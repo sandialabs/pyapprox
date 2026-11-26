@@ -21,6 +21,7 @@ type = forbidden
 source_modules =
     pyapprox.util
 forbidden_modules =
+    pyapprox.linalg
     pyapprox.interface
     pyapprox.probability
     pyapprox.optimization
@@ -33,6 +34,29 @@ forbidden_modules =
     pyapprox.pde
     pyapprox.statest
     pyapprox.expdesign
+
+# linalg (dense and sparse stacks, operators, root finding) sits directly
+# on util: every numerical package may import it.
+[importlinter:contract:linalg-isolation]
+name = linalg imports only util
+type = forbidden
+source_modules =
+    pyapprox.linalg
+forbidden_modules =
+    pyapprox.interface
+    pyapprox.probability
+    pyapprox.optimization
+    pyapprox.implicitfunction
+    pyapprox.ode
+    pyapprox.polynomials
+    pyapprox.surrogates
+    pyapprox.inverse
+    pyapprox.generative
+    pyapprox.sensitivity
+    pyapprox.pde
+    pyapprox.statest
+    pyapprox.expdesign
+    pyapprox.risk
 
 [importlinter:contract:interface-isolation]
 name = interface must not import domain modules
