@@ -5,10 +5,10 @@ from typing import Generic
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.statest.groupacv import GroupACVEstimatorIS
 from pyapprox.statest.groupacv.optimization import (
     GroupACVCostConstraint,

@@ -9,7 +9,7 @@ Analytic jacobian and hvp are declared via the Derivatives bundle.
 import math
 from typing import Generic
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

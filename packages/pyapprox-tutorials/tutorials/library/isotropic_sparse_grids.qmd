@@ -73,11 +73,11 @@ from pyapprox.multiindex import (
     LinearGrowthRule,
     ClenshawCurtisGrowthRule,
 )
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.plot.plot2d_rectangular import (
     Plotter2DRectangularDomain,
     meshgrid_samples,
 )
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.probability.univariate.uniform import UniformMarginal

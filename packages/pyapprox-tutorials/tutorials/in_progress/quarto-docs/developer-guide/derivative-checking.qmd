@@ -31,8 +31,8 @@ Incorrect derivative implementations are a common source of bugs in scientific c
 
 ```{python}
 #| eval: false
-from pyapprox.interface.functions.derivative_checks import DerivativeChecker
-from pyapprox.interface.functions.wrappers import (
+from pyapprox.functions.derivative_checks import DerivativeChecker
+from pyapprox.functions.wrappers import (
     FunctionWithJacobianAndHVPFromCallable
 )
 from pyapprox.util.backends.numpy import NumpyBkd
@@ -302,7 +302,7 @@ For multi-output functions, check weighted HVP: $\mathbf{w}^T H(\mathbf{x}) \mat
 
 ```{python}
 #| eval: false
-from pyapprox.interface.functions.wrappers import (
+from pyapprox.functions.wrappers import (
     FunctionWithJacobianAndWHVPFromCallable
 )
 
@@ -485,7 +485,7 @@ class TestMyKernel(Generic[Array], unittest.TestCase):
             # Reshape to (nsamples, nparams)
             return self._bkd.reshape(jac, (9, -1))
 
-        from pyapprox.interface.functions.wrappers import (
+        from pyapprox.functions.wrappers import (
             FunctionWithJacobianFromCallable
         )
 

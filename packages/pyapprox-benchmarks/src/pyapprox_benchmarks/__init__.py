@@ -5,7 +5,7 @@ validating algorithms in sensitivity analysis, optimization, quadrature,
 multifidelity methods, and inverse problems.
 
 Design Principles:
-- Functions implement existing protocols from pyapprox.interface.functions.protocols
+- Functions implement existing protocols from pyapprox.functions.protocols
 - No inheritance hierarchies - composition and protocol compliance
 - HVP (Hessian-vector product) preferred over full Hessian for efficiency
 - Fixed benchmark instances with known ground truth

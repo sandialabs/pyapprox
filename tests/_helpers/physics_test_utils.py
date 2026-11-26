@@ -6,12 +6,12 @@ and a steady Newton solve with Dirichlet rows.
 
 from typing import Callable, Generic, Sequence
 
-from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.implicitfunction.steady_system import SteadySystem
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.implicitfunction.steady_system import SteadySystem
 from pyapprox.linalg.backend_dense import BackendDenseLU
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.residual_derivatives import backend_state_space

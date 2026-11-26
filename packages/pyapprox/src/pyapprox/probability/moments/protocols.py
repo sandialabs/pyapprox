@@ -2,7 +2,7 @@
 
 from typing import Generic, Optional, Protocol, runtime_checkable
 
-from pyapprox.interface.functions.joint import JointOutputs
+from pyapprox.functions.joint import JointOutputs
 from pyapprox.probability.moments.blocks import DenseBlocks
 from pyapprox.util.backends.protocols import Array, Backend
 

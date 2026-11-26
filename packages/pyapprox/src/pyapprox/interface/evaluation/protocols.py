@@ -55,6 +55,7 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.records import (
     ComputeProvenance,
     Cost,
@@ -64,7 +65,6 @@ from pyapprox.interface.evaluation.records import (
     Outcome,
     Request,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
 
 Task = TypeVar("Task")

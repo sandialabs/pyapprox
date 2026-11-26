@@ -1,6 +1,6 @@
 import pytest
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.optimization.minimize.scipy.diffevol import (

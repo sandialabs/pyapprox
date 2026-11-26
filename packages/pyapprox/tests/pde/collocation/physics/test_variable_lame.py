@@ -16,10 +16,10 @@ from typing import Generic
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.pde.collocation.basis import ChebyshevBasis2D
 from pyapprox.pde.collocation.mesh import (
     TransformedMesh2D,

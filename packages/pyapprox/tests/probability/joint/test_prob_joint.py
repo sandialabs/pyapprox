@@ -396,7 +396,7 @@ class TestIndependentJointPlotter:
 
     def test_plotter_1d_bounded(self, bkd) -> None:
         """Test plotter returns Plotter1D for 1D bounded distribution."""
-        from pyapprox.interface.functions.plot.plot1d import Plotter1D
+        from pyapprox.functions.plot.plot1d import Plotter1D
 
         marginals = [ScipyContinuousMarginal(stats.beta(2, 5), bkd)]
         joint = IndependentJoint(marginals, bkd)
@@ -405,7 +405,7 @@ class TestIndependentJointPlotter:
 
     def test_plotter_2d_bounded(self, bkd) -> None:
         """Test plotter returns Plotter2DRectangularDomain for 2D bounded."""
-        from pyapprox.interface.functions.plot.plot2d_rectangular import (
+        from pyapprox.functions.plot.plot2d_rectangular import (
             Plotter2DRectangularDomain,
         )
 
@@ -437,7 +437,7 @@ class TestIndependentJointPlotter:
 
     def test_plotter_unbounded_with_limits(self, bkd) -> None:
         """Test plotter works for unbounded with plot_limits."""
-        from pyapprox.interface.functions.plot.plot1d import Plotter1D
+        from pyapprox.functions.plot.plot1d import Plotter1D
 
         marginals = [ScipyContinuousMarginal(stats.norm(0, 1), bkd)]
         joint = IndependentJoint(marginals, bkd)
@@ -523,7 +523,7 @@ class TestIndependentJointLogpdfJacobian:
     def test_logpdf_jacobian_vs_numerical(self, bkd) -> None:
         """Test logpdf_jacobian against numerical derivatives using
         DerivativeChecker."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 
@@ -578,7 +578,7 @@ class TestIndependentJointPdfJacobian:
 
     def test_jacobian_vs_numerical(self, bkd) -> None:
         """Test jacobian against numerical derivatives using DerivativeChecker."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 
@@ -714,7 +714,7 @@ class TestIndependentJointJacobianCombinations:
     )
     def test_jacobian_numerical(self, bkd, name: str, marginal_specs: list) -> None:
         """Test jacobian against numerical derivatives."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 

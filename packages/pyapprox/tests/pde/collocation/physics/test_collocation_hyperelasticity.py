@@ -6,7 +6,7 @@ from typing import Callable, Generic, List, Optional
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.ode.residual_derivatives_check import ODEResidualBundleChecker

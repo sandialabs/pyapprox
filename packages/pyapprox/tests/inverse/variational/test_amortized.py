@@ -15,7 +15,7 @@ import numpy as np
 from pyapprox.expdesign.quadrature.gaussian import (
     GaussianQuadratureSampler,
 )
-from pyapprox.interface.functions.protocols.function import (
+from pyapprox.functions.protocols.function import (
     FunctionProtocol,
 )
 from pyapprox.inverse.conjugate.gaussian import (
@@ -610,7 +610,7 @@ class TestAmortizedTorchOnly:
     @slow_test
     def test_amortized_elbo_derivative_checker(self, torch_bkd) -> None:
         """DerivativeChecker on ELBO with ConditionalIndependentJoint."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 
@@ -652,7 +652,7 @@ class TestAmortizedTorchOnly:
 
     def test_elbo_derivative_checker_dense_chol(self, torch_bkd) -> None:
         """DerivativeChecker on ELBO with ConditionalDenseCholGaussian."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 
@@ -707,7 +707,7 @@ class TestAmortizedTorchOnly:
 
     def test_elbo_derivative_checker_low_rank(self, torch_bkd) -> None:
         """DerivativeChecker on ELBO with ConditionalLowRankCholGaussian."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 

@@ -12,8 +12,8 @@ import pytest
 matplotlib.use('Agg')  # Use non-interactive backend for testing
 import matplotlib.pyplot as plt
 
-from pyapprox.interface.functions.plot.plot1d import Plotter1D
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.plot.plot1d import Plotter1D
+from pyapprox.functions.plot.plot2d_rectangular import (
     Plotter2DRectangularDomain,
 )
 from pyapprox.kernels.matern import (

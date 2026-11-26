@@ -20,7 +20,7 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.interface.functions.autograd import (
+from pyapprox.functions.autograd import (
     WithAutogradJacobian,
     WithAutogradJacobianConstraint,
 )
@@ -37,7 +37,7 @@ from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 
 if TYPE_CHECKING:
-    from pyapprox.interface.functions.protocols.objective import (
+    from pyapprox.functions.protocols.objective import (
         ObjectiveProtocol,
     )
     from pyapprox.optimization.minimize.protocols import (

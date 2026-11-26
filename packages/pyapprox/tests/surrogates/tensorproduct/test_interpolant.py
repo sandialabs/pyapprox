@@ -5,7 +5,7 @@ Dual-backend tests for NumPy and PyTorch.
 
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.surrogates.affine.univariate import (

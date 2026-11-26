@@ -36,10 +36,10 @@ from pyapprox.expdesign.reference import (
     ReferenceExpectedInformationGain,
 )
 from pyapprox.expdesign.solver import ExhaustiveSubsetSolver
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.joint import InputTarget, SeparateFunctions
+from pyapprox.functions.joint import InputTarget, SeparateFunctions
 from pyapprox.inverse.joint_gaussian import JointGaussian
 from pyapprox.probability.covariance import DenseCholeskyCovarianceOperator
 from pyapprox.probability.moments import DenseBlocks

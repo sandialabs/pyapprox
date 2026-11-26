@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Generic, List, Optional, Tuple
 
 import numpy as np
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.statest.groupacv.utils import (
     _grouped_acv_sigma,
     _grouped_acv_sigma_block,

@@ -1,6 +1,6 @@
 from typing import Generic
 
-from pyapprox.interface.functions.protocols.validation import (
+from pyapprox.functions.protocols.validation import (
     validate_sample,
 )
 from pyapprox.util.backends.protocols import Array, Backend

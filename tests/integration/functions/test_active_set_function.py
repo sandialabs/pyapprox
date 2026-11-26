@@ -9,7 +9,7 @@ Tests cover:
 - Integration with CantileverBeam2DAnalytical
 """
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 
 
 def _bundle_jac(obj):
@@ -35,7 +35,7 @@ class TestActiveSetFunction:
 
     def _make_asf(self, bkd, function=None, nominal=None, keep=None):
         # TODO: Why do we need a lazy import here
-        from pyapprox.interface.functions.marginalize import (
+        from pyapprox.functions.marginalize import (
             ActiveSetFunction,
         )
 
@@ -123,7 +123,7 @@ class TestActiveSetFunction:
 
     def test_jacobian_derivative_checker(self, bkd):
         """Validate Jacobian via DerivativeChecker."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 
@@ -175,7 +175,7 @@ class TestActiveSetFunction:
 
     def test_with_constraints_model(self, bkd):
         """Works with CantileverBeam2DConstraints."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
         from pyapprox_benchmarks.functions.algebraic.cantilever_beam_2d import (
@@ -198,7 +198,7 @@ class TestActiveSetFunction:
 
     def test_with_objective_model(self, bkd):
         """Works with CantileverBeam2DObjective."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
         from pyapprox_benchmarks.functions.algebraic.cantilever_beam_2d import (

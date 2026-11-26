@@ -8,8 +8,8 @@ designs) and a nonlinear one are the same code.
 from typing import Callable, Generic
 
 from pyapprox.expdesign.protocols.objective import OEDObjectiveProtocol
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols import ObjectiveProtocol
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols import ObjectiveProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 

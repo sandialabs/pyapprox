@@ -14,7 +14,7 @@ EncoderProtocol
 
 from typing import Generic, Protocol, runtime_checkable
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
 

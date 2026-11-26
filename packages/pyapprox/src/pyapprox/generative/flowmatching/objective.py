@@ -7,6 +7,7 @@ chain-rule gradient via ``vf.jacobian_wrt_params()``.
 
 from typing import Generic, Optional
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.generative.flowmatching.protocols import (
     DifferentiableVFProtocol,
     ParameterizedVFProtocol,
@@ -17,7 +18,6 @@ from pyapprox.generative.flowmatching.quad_data import (
     FlowMatchingQuadData,
 )
 from pyapprox.generative.flowmatching.time_weight import UniformWeight
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
 

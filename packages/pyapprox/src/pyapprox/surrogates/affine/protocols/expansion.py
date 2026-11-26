@@ -6,7 +6,7 @@ as linear combinations of basis functions: f(x) ≈ Σ_i c_i φ_i(x).
 
 from typing import Generic, Protocol, Self, runtime_checkable
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

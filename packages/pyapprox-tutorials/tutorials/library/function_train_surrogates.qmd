@@ -362,10 +362,10 @@ coefficients to reproduce the rank-2 Gaussian example from earlier.
 
 from pyapprox.surrogates.functiontrain import ALSFitter
 from pyapprox.surrogates.functiontrain.fitters import MSEFitter
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.plot.plot2d_rectangular import (
     Plotter2DRectangularDomain,
     meshgrid_samples,
 )
@@ -425,7 +425,7 @@ variables the FT can represent. A quick experiment illustrates this:
 
 ```{python}
 from pyapprox_tutorials.figures._function_train import plot_ft_rank_comparison
-from pyapprox.interface.functions.plot.plot2d_rectangular import meshgrid_samples
+from pyapprox.functions.plot.plot2d_rectangular import meshgrid_samples
 
 npts = 100
 X, Y, eval_pts = meshgrid_samples(npts, plot_limits, bkd)

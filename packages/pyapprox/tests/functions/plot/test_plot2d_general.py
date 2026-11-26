@@ -1,12 +1,12 @@
 import matplotlib.pyplot as plt
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.plot.plot2d_general import (
+from pyapprox.functions.plot.plot2d_general import (
     Plotter2DGeneralDomain,
 )
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.plot.plot2d_rectangular import (
     meshgrid_samples,
 )
 

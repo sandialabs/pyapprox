@@ -20,7 +20,7 @@ from typing import List
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.multiindex import (
     LinearGrowthRule,
     MaxLevelCriteria,

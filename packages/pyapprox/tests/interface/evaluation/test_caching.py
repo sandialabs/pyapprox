@@ -22,6 +22,7 @@ usable by someone outside it.
 
 import pytest
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.adapters import (
     EvaluationFailure,
     blocking,
@@ -42,7 +43,6 @@ from pyapprox.interface.evaluation.stores import (
     NpzResultStore,
     StoreWriter,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 
 
 class _CountingModel:

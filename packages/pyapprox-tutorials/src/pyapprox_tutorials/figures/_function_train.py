@@ -286,7 +286,7 @@ def plot_ft_fitted(true_func, ft_fitted, plot_limits, bkd, axes, fig=None):
 
     True rank-2 target vs fitted FT surrogate with pointwise error.
     """
-    from pyapprox.interface.functions.plot.plot2d_rectangular import (
+    from pyapprox.functions.plot.plot2d_rectangular import (
         Plotter2DRectangularDomain,
         meshgrid_samples,
     )
@@ -338,7 +338,7 @@ def plot_ft_rank_comparison(
 
     FT approximation quality vs rank for a rank-2 target.
     """
-    from pyapprox.interface.functions.plot.plot2d_rectangular import (
+    from pyapprox.functions.plot.plot2d_rectangular import (
         Plotter2DRectangularDomain,
     )
     from pyapprox.surrogates.functiontrain import (

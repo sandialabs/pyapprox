@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from scipy.stats import lognorm, uniform
 
-from pyapprox.interface.functions.sweeps import (
+from pyapprox.functions.sweeps import (
     BoundedParameterSweeper,
     GaussianParameterSweeper,
     MarginalParameterSweeper,

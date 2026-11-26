@@ -7,7 +7,7 @@ distribution (constant parameters = single-problem VI).
 
 import numpy as np
 
-from pyapprox.interface.functions.protocols.function import (
+from pyapprox.functions.protocols.function import (
     FunctionProtocol,
 )
 from pyapprox.inverse.variational.elbo import (
@@ -150,7 +150,7 @@ class TestELBOTorch:
         assert jac.shape == (1, elbo.nvars())
 
     def test_elbo_gradient_derivative_checker(self, torch_bkd) -> None:
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 

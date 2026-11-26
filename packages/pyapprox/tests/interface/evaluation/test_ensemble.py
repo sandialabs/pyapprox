@@ -16,6 +16,7 @@ import time
 
 import pytest
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.callable_marshaller import (
     CallableMarshaller,
 )
@@ -30,7 +31,6 @@ from pyapprox.interface.evaluation.records import (
     CostLedger,
     Request,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 
 #: Simulated work per model, sized so the signal dominates the noise.
 #:

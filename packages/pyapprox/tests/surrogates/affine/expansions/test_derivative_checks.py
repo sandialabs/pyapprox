@@ -14,7 +14,7 @@ using DerivativeChecker. Tests cover:
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     BatchDerivativeChecker,
     DerivativeChecker,
 )
@@ -782,7 +782,7 @@ class TestJacobianWrtParams:
         samples = bkd.asarray(np.random.uniform(-0.9, 0.9, (1, 3)))
 
         # Create wrapper: params -> output values
-        from pyapprox.interface.functions.fromcallable.jacobian import (
+        from pyapprox.functions.fromcallable.jacobian import (
             FunctionWithJacobianFromCallable,
         )
 
@@ -830,7 +830,7 @@ class TestJacobianWrtParams:
         # Evaluate at a fixed sample
         samples = bkd.asarray(np.random.uniform(-0.9, 0.9, (2, 1)))
 
-        from pyapprox.interface.functions.fromcallable.jacobian import (
+        from pyapprox.functions.fromcallable.jacobian import (
             FunctionWithJacobianFromCallable,
         )
 
@@ -873,7 +873,7 @@ class TestJacobianWrtParams:
         # Evaluate at a single sample
         samples = bkd.asarray(np.random.uniform(-0.9, 0.9, (2, 1)))
 
-        from pyapprox.interface.functions.fromcallable.jacobian import (
+        from pyapprox.functions.fromcallable.jacobian import (
             FunctionWithJacobianFromCallable,
         )
 
@@ -931,7 +931,7 @@ class TestJacobianWrtParams:
         # Evaluate at a single sample
         samples = bkd.asarray(np.random.uniform(-0.9, 0.9, (2, 1)))
 
-        from pyapprox.interface.functions.fromcallable.jacobian import (
+        from pyapprox.functions.fromcallable.jacobian import (
             FunctionWithJacobianFromCallable,
         )
 

@@ -22,13 +22,13 @@ from pyapprox.expdesign.gaussian import (
     ExpectedInformationGain,
 )
 from pyapprox.expdesign.protocols import GaussianDesignCriterionProtocol
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.interface.functions.joint import JointOutputs
+from pyapprox.functions.joint import JointOutputs
 from pyapprox.inverse.conjugate.gaussian import DenseGaussianConjugatePosterior
 from pyapprox.inverse.joint_gaussian import JointGaussian
 from pyapprox.probability.covariance import DenseCholeskyCovarianceOperator

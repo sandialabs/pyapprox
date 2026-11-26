@@ -17,14 +17,14 @@ differences at :math:`p = (0.1, -0.1)` (error ratio at most 1e-5).
 
 from typing import Generic
 
-from pyapprox.implicitfunction.observation_terms import ObservedValue, StateEntries
-from pyapprox.implicitfunction.state_functional import StateFunctional
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.protocols import (
+from pyapprox.functions.protocols import (
     FunctionProtocol,
 )
+from pyapprox.implicitfunction.observation_terms import ObservedValue, StateEntries
+from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D
 from pyapprox.pde.collocation.mesh import AffineTransform1D, TransformedMesh1D
 from pyapprox.pde.constitutive.coefficient_functions import TimeIndependent

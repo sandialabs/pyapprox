@@ -8,7 +8,7 @@ from typing import List
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
+from pyapprox.functions.fromcallable.function import FunctionFromCallable
 from pyapprox.multiindex import (
     IsotropicSparseGridBasisIndexGenerator,
     LinearGrowthRule,

@@ -33,14 +33,14 @@ from typing import Any, Callable, Generic, Optional
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.implicitfunction.observation_terms import StateEntries
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
     FunctionWithJVPFromCallable,
 )
+from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.linalg.operators.descriptor import SpaceDescriptor
 from pyapprox.linalg.operators.protocols import InnerProductSpaceProtocol
 from pyapprox.ode.integration import Integrator

@@ -12,7 +12,7 @@ by the classes in ``sparsegrids/statistics``, which take a surrogate:
 
 from typing import Generic, List, Optional
 
-from pyapprox.interface.functions.derivatives import (
+from pyapprox.functions.derivatives import (
     Derivatives,
     HessianBatchFn,
     HessianFn,

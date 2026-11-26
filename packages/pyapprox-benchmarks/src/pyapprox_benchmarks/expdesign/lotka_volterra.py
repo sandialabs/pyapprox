@@ -8,7 +8,7 @@ other time point.
 
 from typing import Generic, Optional, Tuple
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.ode.accumulating_sink import MultiSink, PerStateSink
 from pyapprox.ode.stepping_methods import SteppingMethodProtocol
 from pyapprox.util.backends.protocols import Array, Backend

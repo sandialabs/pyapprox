@@ -8,7 +8,7 @@ Implements FunctionProtocol.
 import math
 from typing import Generic, Sequence
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

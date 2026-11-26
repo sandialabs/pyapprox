@@ -16,7 +16,7 @@ from pyapprox.expdesign.evidence import LogEvidence
 from pyapprox.expdesign.likelihood import (
     ParallelGaussianOEDInnerLoopLikelihood,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.parallel import ParallelConfig
 from pyapprox.util.backends.protocols import Array, Backend
 

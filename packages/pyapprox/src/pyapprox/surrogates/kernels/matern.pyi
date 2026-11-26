@@ -5,7 +5,7 @@ from abc import abstractmethod
 from typing import Tuple
 from typing import cast
 import numpy as np
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.base import Kernel
 from pyapprox.kernels.base import KernelInputHVP
 from pyapprox.kernels.base import KernelInputJacobian

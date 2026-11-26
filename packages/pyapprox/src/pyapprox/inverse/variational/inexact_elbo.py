@@ -7,8 +7,8 @@ tolerance passed by ROL's trust-region algorithm.
 
 from typing import Any, Callable, Generic, List, Optional, Tuple
 
-from pyapprox.interface.functions.autograd import autograd_derivatives
-from pyapprox.interface.functions.derivatives import (
+from pyapprox.functions.autograd import autograd_derivatives
+from pyapprox.functions.derivatives import (
     Derivatives,
     InexactSuite,
 )

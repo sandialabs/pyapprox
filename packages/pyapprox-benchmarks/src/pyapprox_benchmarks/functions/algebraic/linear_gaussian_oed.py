@@ -4,7 +4,7 @@ Provides pure functions that construct FunctionProtocol objects for
 observation and QoI models used in linear Gaussian benchmarks.
 """
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.util.backends.protocols import Array, Backend

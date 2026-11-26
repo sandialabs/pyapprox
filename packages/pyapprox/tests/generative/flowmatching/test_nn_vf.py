@@ -5,10 +5,10 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from pyapprox.generative.flowmatching.nn_vf import MLPVelocityField
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     BatchDerivativeChecker,
 )
+from pyapprox.generative.flowmatching.nn_vf import MLPVelocityField
 
 
 class TestMLPVelocityField:

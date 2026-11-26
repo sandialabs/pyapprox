@@ -313,7 +313,7 @@ via the isoprobabilistic transform.
 #| echo: false
 #| fig-cap: "Response of all four models along two random directions through the 6D input space.  Each sweep varies all inputs simultaneously; the x-axis is the distance along the sweep direction.  The linear models closely track the nonlinear HF for deflection, but stress diverges along directions that excite geometric nonlinearity.  The PCE surrogate smoothly approximates f0 over the training range."
 #| label: fig-1d-sweep
-from pyapprox.interface.functions.sweeps import MarginalParameterSweeper
+from pyapprox.functions.sweeps import MarginalParameterSweeper
 from pyapprox_tutorials.figures._aerospace_beam import plot_1d_sweep
 
 marginals = list(ensemble.prior().marginals())

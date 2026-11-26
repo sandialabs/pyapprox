@@ -16,7 +16,7 @@ pytest.importorskip("torch")
 
 import torch
 
-from pyapprox.interface.functions.derivative_checks.base import JVPChecker
+from pyapprox.functions.derivative_checks.base import JVPChecker
 from pyapprox.surrogates.operatorlearning import (
     IdentityFieldEncoder,
     LatentMapProtocol,

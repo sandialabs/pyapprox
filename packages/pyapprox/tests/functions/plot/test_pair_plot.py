@@ -4,12 +4,12 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-from pyapprox.interface.functions.marginalize import (
+from pyapprox.functions.marginalize import (
     CrossSectionReducer,
     FunctionMarginalizer,
     ReducedFunction,
 )
-from pyapprox.interface.functions.plot.pair_plot import PairPlotter
+from pyapprox.functions.plot.pair_plot import PairPlotter
 from pyapprox.quadrature.tensor_product_factory import (
     TensorProductQuadratureFactory,
 )

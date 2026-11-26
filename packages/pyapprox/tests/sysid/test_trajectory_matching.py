@@ -23,10 +23,10 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.implicitfunction.setups import KeepAll
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.implicitfunction.setups import KeepAll
 from pyapprox.linalg.backend_block_diagonal import BlockDiagonalFormat
 from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.linalg.rootfinding.nonlinear import Newton

@@ -14,12 +14,12 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
 from pyapprox.implicitfunction.implicit_map import ArrayParameters, ImplicitMapFunction
 from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
 from pyapprox.linalg.backend_dense import (
     BackendRowPartition,
     BackendRowSet,

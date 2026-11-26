@@ -25,6 +25,7 @@ from typing import Optional, Sequence
 import numpy as np
 import pytest
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.protocols import (
     BatchProtocol,
     DispatcherProtocol,
@@ -43,7 +44,6 @@ from pyapprox.interface.evaluation.records import (
     Outcome,
     Request,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

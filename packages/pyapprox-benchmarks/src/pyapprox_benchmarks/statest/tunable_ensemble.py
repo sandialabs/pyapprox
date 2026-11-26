@@ -3,7 +3,7 @@
 import math
 from typing import Generic, List, Optional
 
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.util.backends.protocols import Array, Backend

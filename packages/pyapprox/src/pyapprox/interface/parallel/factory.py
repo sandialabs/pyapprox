@@ -15,14 +15,14 @@ expdesign likelihoods and objectives independently of this module.
 
 from typing import Generic, Literal, Optional, Union
 
-from pyapprox.interface.functions.derivatives import (
+from pyapprox.functions.derivatives import (
     Derivatives,
     HessianFn,
     HVPFn,
     JacobianFn,
     WHVPFn,
 )
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.interface.parallel.batch_utils import BatchSplitter

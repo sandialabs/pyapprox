@@ -13,11 +13,11 @@ models).
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.marginalize import ActiveSetFunction
-from pyapprox.interface.functions.timing import timed
+from pyapprox.functions.marginalize import ActiveSetFunction
+from pyapprox.functions.timing import timed
 from pyapprox.interface.parallel import make_parallel
 
 BUNDLE_FIELDS = (

@@ -4,7 +4,7 @@ Provides the analytical 1D cantilever beam model as a ForwardUQProblem
 with Beta marginals for the Young's moduli E1 (skin) and E2 (core).
 """
 
-from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.functions.protocols import FunctionProtocol
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.beta import BetaMarginal
 from pyapprox.util.backends.protocols import Array, Backend

@@ -43,13 +43,13 @@ a vector space provides.
 from dataclasses import dataclass, replace
 from typing import Callable, Dict, Generic, List, Optional, Sequence, Tuple, TypeVar
 
-from pyapprox.interface.functions.derivative_checks.bundle_checks import (
+from pyapprox.functions.derivative_checks.bundle_checks import (
     BundleCheckReport,
 )
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     FDCurve,
 )
-from pyapprox.interface.functions.derivative_checks.space_checks import (
+from pyapprox.functions.derivative_checks.space_checks import (
     DEFAULT_FD_STEPS,
     SpaceSampler,
     scalar,

@@ -79,7 +79,7 @@ from pyapprox.multiindex import (
     MaxLevelCriteria,
 )
 from pyapprox.probability.univariate.uniform import UniformMarginal
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 

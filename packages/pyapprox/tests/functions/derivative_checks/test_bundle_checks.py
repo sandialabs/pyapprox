@@ -18,7 +18,7 @@ from typing import Callable, Generic, Optional
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.bundle_checks import (
+from pyapprox.functions.derivative_checks.bundle_checks import (
     BundleCheckReport,
     dot_test_error,
     fd_check,

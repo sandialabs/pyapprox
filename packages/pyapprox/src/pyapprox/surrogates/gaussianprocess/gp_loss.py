@@ -18,8 +18,8 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.interface.functions.autograd import autograd_derivatives
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.autograd import autograd_derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.multioutput.protocols import (
     MultiOutputKernelProtocol,
 )

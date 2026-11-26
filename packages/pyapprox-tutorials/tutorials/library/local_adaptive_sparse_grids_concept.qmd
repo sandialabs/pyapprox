@@ -138,7 +138,7 @@ features.
 #| echo: false
 #| fig-cap: "Local adaptive refinement of $f(x)=|x-0.2|$ on $[-1,1]$.  Points cluster at the kink because surpluses there decay slowly; the smooth regions need only a handful of nodes."
 #| label: fig-1d-clustering
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.surrogates.sparsegrids.basis.hierarchical_basis_1d import (
@@ -195,7 +195,7 @@ from pyapprox.surrogates.sparsegrids.hierarchical.hierarchical_fitter import (
 from pyapprox.multiindex.admissibility import (
     MaxLevelCriteria,
 )
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 

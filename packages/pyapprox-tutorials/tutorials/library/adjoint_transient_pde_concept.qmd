@@ -400,7 +400,7 @@ bundle, so it verifies exactly like the steady one --- the checker cannot
 tell that a whole trajectory is being solved and unwound inside.
 
 ```{python}
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 
@@ -417,7 +417,7 @@ for name, curve in zip(("gradient", "Hessian-vector product"), errors):
 #| echo: false
 #| label: fig-transient-v-curve
 #| fig-cap: "Relative error against finite-difference step size for the transient gradient and Hessian-vector product. The same V as the steady case, with a shallower floor: each difference quotient now stacks the round-off of an entire trajectory of Newton solves rather than of one."
-from pyapprox.interface.functions.derivative_checks.plots import (
+from pyapprox.functions.derivative_checks.plots import (
     plot_fd_error_sweep,
 )
 from pyapprox_tutorials.figures._style import COLORS

@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.marginalize import (
+from pyapprox.functions.marginalize import (
     DimensionReducerProtocol,
     ReducedFunction,
 )

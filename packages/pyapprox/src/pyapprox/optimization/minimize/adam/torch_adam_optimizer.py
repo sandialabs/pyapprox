@@ -6,7 +6,7 @@ per iteration. No numpy conversions, no redundant forward pass.
 
 from typing import Optional, Protocol, Self, cast, runtime_checkable
 
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.optimization.minimize.constraints.protocols import (

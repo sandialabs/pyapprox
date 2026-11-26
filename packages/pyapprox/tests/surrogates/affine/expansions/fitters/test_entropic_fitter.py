@@ -10,7 +10,7 @@ Tests focus on:
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.multiindex import (

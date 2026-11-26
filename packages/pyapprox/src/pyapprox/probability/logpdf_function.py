@@ -15,7 +15,7 @@ finite-difference validation of a distribution's logpdf bundle.
 
 from typing import Generic
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.probability.protocols.distribution import (
     DistributionHasLogpdfDerivativesProtocol,
     DistributionProtocol,

@@ -6,7 +6,7 @@ recovers the correct lower-dimensional marginals.
 
 import numpy as np
 
-from pyapprox.interface.functions.marginalize import (
+from pyapprox.functions.marginalize import (
     FunctionMarginalizer,
 )
 from pyapprox.probability.copula.correlation.cholesky import (

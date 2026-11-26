@@ -18,10 +18,10 @@ from typing import Tuple
 
 import numpy as np
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.pde.constitutive.advection import (

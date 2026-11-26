@@ -7,7 +7,7 @@ original scalar per-QoI loop in SampleAverageSmoothedAVaR.
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.risk.avar import SampleAverageSmoothedAVaR
 from pyapprox.risk.avar_compute import (
     avar_jacobian_batch,
@@ -156,7 +156,7 @@ class TestAVaRJacobianDerivativeChecker:
     @pytest.mark.parametrize("alpha", [0.3, 0.5, 0.8])
     def test_avar_derivative_checker(self, bkd, alpha) -> None:
         """AVaR Jacobian passes DerivativeChecker error_ratio test."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 

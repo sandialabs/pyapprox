@@ -259,12 +259,12 @@ Available names include `IshigamiFunction`, `RosenbrockFunction`,
 
 ### 5.5 Model interface
 
-`pyapprox.interface.wrappers` is class-based:
+`pyapprox.functions.wrappers` is class-based:
 `FiniteDifferenceWrapper`. Evaluation counts and wall times are recorded
 by `FunctionTimer`/`TimedFunction` in
-`pyapprox.interface.functions.timing`. Functions you pass to pyapprox
+`pyapprox.functions.timing`. Functions you pass to pyapprox
 algorithms should satisfy the protocols in
-`pyapprox.interface.functions.protocols` (`FunctionProtocol`, etc.);
+`pyapprox.functions.protocols` (`FunctionProtocol`, etc.);
 `FunctionFromCallable` adapts a plain Python callable. UM-Bridge support
 sits behind the `umbridge` extra (`pyapprox.interface.umbridge`,
 `UMBridgeModel`), and parallel evaluation lives in

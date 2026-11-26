@@ -460,7 +460,7 @@ class TestAdaptiveGPBuilder:
         Verifies that the returned GP's jacobian method produces
         derivatives consistent with finite difference approximation.
         """
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 

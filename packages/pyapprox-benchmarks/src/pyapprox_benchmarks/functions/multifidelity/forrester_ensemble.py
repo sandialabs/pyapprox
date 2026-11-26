@@ -9,7 +9,7 @@ Domain: x in [0, 1].
 
 from typing import Generic, Optional
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

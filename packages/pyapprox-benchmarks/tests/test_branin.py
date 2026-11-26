@@ -4,13 +4,13 @@ import math
 
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.protocols.function import (
+from pyapprox.functions.protocols.function import (
     FunctionProtocol,
 )
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox_benchmarks.functions.algebraic.branin import (

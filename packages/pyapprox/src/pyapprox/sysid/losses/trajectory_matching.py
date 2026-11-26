@@ -11,8 +11,8 @@ method's steps
 
 from typing import Generic, List, Optional, Sequence, Tuple
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.linalg.backend_block_diagonal import BlockDiagonalFormat
 from pyapprox.ode.functional_sink import FunctionalSink
 from pyapprox.ode.integration import Integrator

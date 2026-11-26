@@ -29,16 +29,16 @@ if not package_available("skfem"):
 
 import numpy as np
 
-from pyapprox.implicitfunction.observed_residual import ObservedResidual
-from pyapprox.implicitfunction.pinned_residual import PinnedResidual
-from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
     FunctionWithJVPFromCallable,
 )
+from pyapprox.implicitfunction.observed_residual import ObservedResidual
+from pyapprox.implicitfunction.pinned_residual import PinnedResidual
+from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
 from pyapprox.pde.constitutive.coefficient_functions import (
     CallableReaction,
     NodalFieldDiffusion,

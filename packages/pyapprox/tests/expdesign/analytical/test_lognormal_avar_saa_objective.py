@@ -19,7 +19,7 @@ from pyapprox.expdesign.analytical import (
     ReparameterizedOuterData,
 )
 from pyapprox.expdesign.objective import create_prediction_oed_objective
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.util.backends.numpy import NumpyBkd

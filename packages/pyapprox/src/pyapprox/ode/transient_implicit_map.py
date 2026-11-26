@@ -6,7 +6,7 @@ system a discretization builds at parameters :math:`p`. It works in the
 stack's types alone: a parameter vector of the stack in, a value of
 ``nqoi`` entries out, and the derivatives as stack vectors. It knows
 nothing of batches of samples or of backend arrays as inputs; the
-:class:`~pyapprox.interface.functions.protocols.function.FunctionProtocol`
+:class:`~pyapprox.functions.protocols.function.FunctionProtocol`
 boundary is a wrapper's.
 
 A value is computed during the solve by the functional's sink, so no

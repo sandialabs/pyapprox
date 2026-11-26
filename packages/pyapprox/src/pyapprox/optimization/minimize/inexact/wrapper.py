@@ -9,14 +9,14 @@ bundle.
 
 from typing import Callable, Generic, List, Optional
 
-from pyapprox.interface.functions.derivatives import (
+from pyapprox.functions.derivatives import (
     Derivatives,
     InexactSuite,
     JacobianBatchFn,
     JacobianFn,
 )
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.optimization.minimize.inexact.protocols import (

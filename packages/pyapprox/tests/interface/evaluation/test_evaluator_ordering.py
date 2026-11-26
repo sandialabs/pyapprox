@@ -19,6 +19,7 @@ from typing import Optional, Sequence
 
 import pytest
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.callable_marshaller import (
     CallableMarshaller,
 )
@@ -29,7 +30,6 @@ from pyapprox.interface.evaluation.records import (
     Outcome,
     Request,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 
 
 class _ScrambledHandle:

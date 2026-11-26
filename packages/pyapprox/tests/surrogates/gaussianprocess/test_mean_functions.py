@@ -7,10 +7,10 @@ Jacobian accuracy using DerivativeChecker.
 
 import numpy as np
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.surrogates.gaussianprocess.mean_functions import (
     CompositeMean,
     ConstantMean,

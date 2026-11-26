@@ -51,7 +51,7 @@ extra. Individual extras are also available: `torch`, `fem` (scikit-fem),
 
 ```python
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.probability import UniformMarginal, IndependentJoint

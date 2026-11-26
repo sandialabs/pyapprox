@@ -8,7 +8,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend

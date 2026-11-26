@@ -21,7 +21,7 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.interface.functions.autograd import (
+from pyapprox.functions.autograd import (
     WithAutogradJacobian,
     WithAutogradJacobianConstraint,
 )

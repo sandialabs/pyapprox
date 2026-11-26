@@ -1,10 +1,10 @@
 from typing import Generic
 
+from pyapprox.functions.protocols.validation import (
+    validate_sample,
+)
 from pyapprox.implicitfunction.state_equations.derivatives import (
     SteadyStateEquationDerivatives,
-)
-from pyapprox.interface.functions.protocols.validation import (
-    validate_sample,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.backends.validation import validate_backend

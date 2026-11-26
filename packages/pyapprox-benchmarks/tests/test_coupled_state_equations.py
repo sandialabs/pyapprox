@@ -3,6 +3,10 @@
 import numpy as np
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.implicitfunction.functionals.mean_squared_error import (
     MSEFunctional,
 )
@@ -12,10 +16,6 @@ from pyapprox.implicitfunction.functionals.subset_of_states import (  # noqa: E5
 from pyapprox.implicitfunction.functionals.weighted_sum import (
     WeightedSumFunctional,
 )
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox_benchmarks.problems.coupled_state_equations import (
     CoupledStateEquationsForwardUQ,

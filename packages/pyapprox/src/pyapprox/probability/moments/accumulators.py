@@ -30,7 +30,7 @@ batches.
 from dataclasses import dataclass
 from typing import Generic, Optional
 
-from pyapprox.interface.functions.joint import JointOutputs
+from pyapprox.functions.joint import JointOutputs
 from pyapprox.probability.moments.blocks import DenseBlocks
 from pyapprox.util.backends.protocols import Array, Backend
 

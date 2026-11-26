@@ -19,7 +19,7 @@ from pyapprox.expdesign.protocols.gaussian_criterion import (
     GaussianDesignCriterionProtocol,
 )
 from pyapprox.expdesign.protocols.relaxation import ObservationRelaxationProtocol
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.inverse.joint_gaussian import JointGaussian, LinearGaussianObservation
 from pyapprox.util.backends.protocols import Array, Backend
 

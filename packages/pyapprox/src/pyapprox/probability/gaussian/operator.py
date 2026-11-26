@@ -9,7 +9,7 @@ from typing import Generic, Optional
 
 import numpy as np
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.probability.gaussian.core import (
     GaussianLogPDFCore,
     standard_normal_draws,

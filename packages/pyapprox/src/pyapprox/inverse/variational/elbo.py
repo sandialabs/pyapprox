@@ -7,8 +7,8 @@ plus convenience constructors for common VI setups.
 
 from typing import Any, Callable, Generic, List, Optional, Tuple
 
-from pyapprox.interface.functions.autograd import autograd_derivatives
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.autograd import autograd_derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.inverse.variational.protocols import (
     VariationalDistributionProtocol,
 )

@@ -7,7 +7,7 @@ DerivativeChecker and the backend's autodiff.
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.surrogates.supn import SUPNMSELoss, create_supn

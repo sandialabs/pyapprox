@@ -7,7 +7,7 @@ from typing import Generic, List
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.optimization.minimize.scipy.slsqp import (
     ScipySLSQPOptimizer,
     _convert_constraints_for_slsqp,

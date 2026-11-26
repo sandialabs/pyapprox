@@ -7,10 +7,10 @@ adjoint_ode_concept.qmd
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pyapprox.interface.functions.derivative_checks.plots import (
+from pyapprox.functions.derivative_checks.plots import (
     plot_fd_error_sweep,
 )
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.plot.plot2d_rectangular import (
     Plotter2DRectangularDomain,
 )
 

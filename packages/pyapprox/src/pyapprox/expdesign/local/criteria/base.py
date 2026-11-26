@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from typing import Generic
 
 from pyapprox.expdesign.local.protocols import DesignMatricesProtocol
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

@@ -6,12 +6,12 @@ from typing import Protocol
 from typing import Tuple
 from typing import runtime_checkable
 import numpy as np
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.derivatives import JacobianFn
 from pyapprox.bayesopt.protocols import AcquisitionContext
 from pyapprox.bayesopt.protocols import AcquisitionFunctionProtocol
 from pyapprox.bayesopt.protocols import BODomainProtocol
 from pyapprox.bayesopt.protocols import SurrogateProtocol
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import JacobianFn
 from pyapprox.optimization.minimize.protocols import BindableOptimizerProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend

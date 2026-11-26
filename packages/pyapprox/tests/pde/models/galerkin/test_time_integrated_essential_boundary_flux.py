@@ -51,6 +51,7 @@ if not package_available("skfem"):
 
 import numpy as np
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.implicitfunction.implicit_map import (
     AdjointRows,
     ArrayParameters,
@@ -58,7 +59,6 @@ from pyapprox.implicitfunction.implicit_map import (
     TangentColumns,
 )
 from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.step_plan import FixedStep

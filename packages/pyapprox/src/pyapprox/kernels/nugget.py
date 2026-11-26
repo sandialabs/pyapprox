@@ -6,7 +6,7 @@ from typing import Generic
 
 import numpy as np
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.base import Kernel, KernelInputJacobian
 from pyapprox.kernels.protocols import (
     KernelProtocol,

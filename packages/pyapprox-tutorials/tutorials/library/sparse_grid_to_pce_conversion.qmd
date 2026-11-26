@@ -287,7 +287,7 @@ Let us step through the full conversion on the simple 2D function $f(x_1, x_2) =
 #| fig-cap: "Confirmation that the SG interpolant and converted PCE are identical. Left: SG interpolant contours. Right: pointwise absolute difference between SG and PCE evaluations, confirming machine-precision agreement."
 #| label: fig-sg-vs-pce
 
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.plot.plot2d_rectangular import (
     meshgrid_samples,
 )
 from pyapprox_tutorials.figures._sparse_grids import plot_sg_vs_pce

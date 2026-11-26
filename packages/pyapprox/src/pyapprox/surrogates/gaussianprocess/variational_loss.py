@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Generic, Tuple
 
-from pyapprox.interface.functions.autograd import autograd_derivatives
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.autograd import autograd_derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList

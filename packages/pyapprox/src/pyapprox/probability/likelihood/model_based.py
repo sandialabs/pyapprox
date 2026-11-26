@@ -7,11 +7,11 @@ parameter-to-log-likelihood object.
 
 from typing import Generic, Optional
 
-from pyapprox.interface.functions.derivatives import Derivatives, JacobianFn
-from pyapprox.interface.functions.protocols.function import (
+from pyapprox.functions.derivatives import Derivatives, JacobianFn
+from pyapprox.functions.protocols.function import (
     FunctionProtocol,
 )
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.probability.protocols.likelihood import (
@@ -50,7 +50,7 @@ class ModelBasedLogLikelihood(Generic[Array]):
     ...     DiagonalGaussianLogLikelihood,
     ...     ModelBasedLogLikelihood,
     ... )
-    >>> from pyapprox.interface.functions.fromcallable import (
+    >>> from pyapprox.functions.fromcallable import (
     ...     FunctionFromCallable,
     ... )
     >>> bkd = NumpyBkd()

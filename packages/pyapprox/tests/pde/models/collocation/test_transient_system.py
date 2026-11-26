@@ -24,6 +24,9 @@ from typing import Callable, List, Optional, Tuple
 import numpy as np
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
 from pyapprox.implicitfunction.implicit_map import (
     AdjointRows,
     ArrayParameters,
@@ -32,9 +35,6 @@ from pyapprox.implicitfunction.implicit_map import (
 )
 from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.differentiated_rows import (
     CoupledRows,

@@ -13,13 +13,13 @@ from typing import Callable, Dict, Protocol, Tuple
 
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.interface.functions.marginalize import ActiveSetFunction
+from pyapprox.functions.marginalize import ActiveSetFunction
 from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.functionals.all_states_endpoint import (
     AllStatesEndpointFunctional,

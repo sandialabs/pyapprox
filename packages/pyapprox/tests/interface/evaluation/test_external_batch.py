@@ -14,13 +14,13 @@ from typing import List
 import numpy as np
 import pytest
 
+from pyapprox.functions.protocols.objective import ObjectiveProtocol
 from pyapprox.interface.evaluation.caching import CachedObjective, RoundedHashLookup
 from pyapprox.interface.evaluation.external_batch import (
     ExternalBatchModel,
     PendingEvaluations,
 )
 from pyapprox.interface.evaluation.stores import InMemoryResultStore
-from pyapprox.interface.functions.protocols.objective import ObjectiveProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 _NVARS = 2

@@ -11,8 +11,8 @@ import copy
 import math
 from typing import Generic, Optional
 
-from pyapprox.interface.functions.autograd import autograd_derivatives
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.autograd import autograd_derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.cholesky_factor import CholeskyFactor
 from pyapprox.surrogates.gaussianprocess.data import GPTrainingData

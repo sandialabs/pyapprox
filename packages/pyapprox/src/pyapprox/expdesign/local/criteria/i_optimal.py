@@ -12,7 +12,7 @@ from typing import Generic, Optional
 
 from pyapprox.expdesign.local.adjoint import AdjointModel
 from pyapprox.expdesign.local.protocols import DesignMatricesProtocol
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 from .base import LocalOEDCriterionBase

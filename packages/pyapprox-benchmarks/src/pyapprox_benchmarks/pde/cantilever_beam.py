@@ -73,8 +73,8 @@ MESH_PATHS = {
     ),
 }
 
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols import FunctionProtocol
 from pyapprox.kernels.matern import (
     SquaredExponentialKernel,
 )

@@ -15,15 +15,15 @@ from typing import Tuple
 
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.protocols.function import (
+    FunctionProtocol,
+)
 from pyapprox.implicitfunction.observation_terms import ObservedValue, StateEntries
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.protocols.function import (
-    FunctionProtocol,
-)
 from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.pde.collocation.mesh import TransformedMesh2D
 from pyapprox.pde.collocation.mesh.transforms import PolarTransform

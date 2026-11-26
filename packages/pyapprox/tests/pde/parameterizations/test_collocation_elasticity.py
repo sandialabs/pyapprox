@@ -25,12 +25,12 @@ from typing import Generic, List, Tuple
 import numpy as np
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
 from pyapprox.implicitfunction.observation_terms import ObservedValue, StateEntries
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
 from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.ode.residual_derivatives import STATED_ZERO
 from pyapprox.ode.residual_derivatives_check import ODEResidualBundleChecker

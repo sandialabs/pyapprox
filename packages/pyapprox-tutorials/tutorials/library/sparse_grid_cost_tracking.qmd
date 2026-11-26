@@ -74,7 +74,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.surrogates.sparsegrids import (

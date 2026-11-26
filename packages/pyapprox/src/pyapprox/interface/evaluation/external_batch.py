@@ -49,10 +49,10 @@ from typing import Dict, Generic, List, Set, Tuple
 
 import numpy as np
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.caching import CachedObjective
 from pyapprox.interface.evaluation.protocols import SampleLookup
 from pyapprox.interface.evaluation.stores import save_npz_atomically
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 _BATCH_PREFIX = "batch-"

@@ -15,7 +15,7 @@ derivative never becomes small at any step.
 
 from typing import Callable, Optional, Sequence
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.pde.boundary import time_derivative_functions

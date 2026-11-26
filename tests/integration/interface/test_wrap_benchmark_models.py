@@ -15,7 +15,7 @@ from pyapprox.util.optional_deps import package_available
 if not package_available("skfem"):
     pytest.skip("skfem not installed", allow_module_level=True)
 
-from pyapprox.interface.functions.timing import timed
+from pyapprox.functions.timing import timed
 from pyapprox.interface.parallel import make_parallel
 from pyapprox_benchmarks.pde.cantilever_beam import (
     build_cantilever_beam_1d,

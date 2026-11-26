@@ -7,7 +7,7 @@ and identically distributed Gaussian noise in Gaussian process regression.
 
 from typing import Tuple
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.base import (
     Kernel,
     KernelInputHVP,

@@ -9,10 +9,10 @@ an information-gain criterion and a D-optimal one rank designs alike.
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.joint import SeparateFunctions
+from pyapprox.functions.joint import SeparateFunctions
 from pyapprox.inverse.joint_gaussian import JointGaussian
 from pyapprox.probability.covariance import (
     DenseCholeskyCovarianceOperator,

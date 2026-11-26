@@ -82,7 +82,7 @@ from pyapprox.probability.likelihood import (
 from pyapprox.probability.likelihood.gaussian import (
     MultiExperimentLogLikelihood,
 )
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.inverse.posterior.log_unnormalized import (

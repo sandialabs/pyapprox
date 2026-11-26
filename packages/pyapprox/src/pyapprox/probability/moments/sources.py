@@ -7,7 +7,7 @@ makes a fresh one rather than an instance, and computes its blocks once.
 
 from typing import Callable, Generic, Optional, Protocol, runtime_checkable
 
-from pyapprox.interface.functions.joint import (
+from pyapprox.functions.joint import (
     JointEvaluatorProtocol,
     JointOutputs,
 )

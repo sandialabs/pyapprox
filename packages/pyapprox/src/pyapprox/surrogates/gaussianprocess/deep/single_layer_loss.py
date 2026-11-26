@@ -24,8 +24,8 @@ is deterministic, there is a single sample (S=1), and the weight is 1.
 import math
 from typing import Generic
 
-from pyapprox.interface.functions.autograd import autograd_derivatives
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.autograd import autograd_derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.surrogates.gaussianprocess.deep.layer import DGPLayer
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend

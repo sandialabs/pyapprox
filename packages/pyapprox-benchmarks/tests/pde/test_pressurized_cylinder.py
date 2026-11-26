@@ -7,14 +7,14 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.implicitfunction.state_functional import StateFunctional
-from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.protocols.function import (
+from pyapprox.functions.protocols.function import (
     FunctionProtocol,
 )
+from pyapprox.implicitfunction.state_functional import StateFunctional
+from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
 from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.pde.collocation.mesh import TransformedMesh2D
 from pyapprox.pde.collocation.mesh.transforms import PolarTransform

@@ -16,7 +16,7 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.base import (
     Kernel,
     KernelInputHVP,

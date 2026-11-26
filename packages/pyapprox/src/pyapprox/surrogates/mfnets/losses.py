@@ -7,7 +7,7 @@ nodes in the network.
 import math
 from typing import Dict, Generic, List
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.surrogates.mfnets.network import MFNet
 from pyapprox.util.backends.protocols import Array, Backend
 

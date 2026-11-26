@@ -10,10 +10,10 @@ from typing import Any, Optional, Tuple
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.functions.protocols import FunctionProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox_benchmarks.pde.cantilever_beam import (
     _DEFAULT_MESH_PATH,

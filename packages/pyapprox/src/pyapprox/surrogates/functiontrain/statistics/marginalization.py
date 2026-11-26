@@ -7,7 +7,7 @@ existing statistics modules like FunctionTrainMoments and FunctionTrainSensitivi
 
 from typing import Generic, List, Optional, Sequence, Union
 
-from pyapprox.interface.functions.marginalize import ReducedFunction
+from pyapprox.functions.marginalize import ReducedFunction
 from pyapprox.surrogates.affine.protocols import BasisExpansionProtocol
 from pyapprox.surrogates.functiontrain import FunctionTrain
 from pyapprox.surrogates.functiontrain.core import FunctionTrainCore

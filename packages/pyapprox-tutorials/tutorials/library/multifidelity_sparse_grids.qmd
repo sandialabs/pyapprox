@@ -53,7 +53,7 @@ Complete [Adaptive Sparse Grids](adaptive_sparse_grids.qmd) before this tutorial
 import numpy as np
 import matplotlib.pyplot as plt
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 
@@ -640,10 +640,10 @@ We compare the multi-fidelity surrogate against the true high-fidelity model $f_
 #| fig-cap: "Multi-fidelity surrogate accuracy on the 2D problem. Left: true high-fidelity function. Center: multi-fidelity surrogate. Right: pointwise absolute error, showing the surrogate closely matches the true function."
 #| label: fig-mf-2d-accuracy
 
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.plot.plot2d_rectangular import (
     Plotter2DRectangularDomain,
 )
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox_tutorials.figures._sparse_grids import plot_mf_2d_accuracy

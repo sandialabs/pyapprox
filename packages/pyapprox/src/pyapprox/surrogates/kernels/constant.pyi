@@ -2,7 +2,7 @@
 # ruff: noqa
 from typing import Optional
 from typing import Tuple
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.base import Kernel
 from pyapprox.kernels.base import KernelInputHVP
 from pyapprox.kernels.base import KernelInputJacobian

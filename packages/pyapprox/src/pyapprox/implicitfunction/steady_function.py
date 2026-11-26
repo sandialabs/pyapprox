@@ -10,7 +10,7 @@ bundle over its solved point, :class:`SteadyImplicitPoint`. The residual,
 the linear-solver setups and the nonlinear solver are all injected.
 
 :class:`SteadyImplicitFunction` is that map as a
-:class:`~pyapprox.interface.functions.protocols.function.FunctionProtocol`
+:class:`~pyapprox.functions.protocols.function.FunctionProtocol`
 of backend sample columns, by :class:`~pyapprox.implicitfunction.
 implicit_map.ImplicitMapFunction`, so anything that takes one (sampling,
 sensitivity analysis, optimization, inference) can use it.

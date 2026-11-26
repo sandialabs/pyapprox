@@ -7,7 +7,7 @@ and Uniform marginals for cross-section dimensions (w, t).
 Matches the legacy CantileverBeamModel variable distributions.
 """
 
-from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.functions.protocols import FunctionProtocol
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal

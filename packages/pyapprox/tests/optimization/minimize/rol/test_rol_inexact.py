@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.optional_deps import package_available
 
 if not package_available("pyrol"):
@@ -241,7 +241,7 @@ class TestROLInexactConstraint:
     """Test ROL optimization with InexactWrapper as constraint."""
 
     def _make_quadratic_objective(self, bkd):
-        from pyapprox.interface.functions.fromcallable.hessian import (
+        from pyapprox.functions.fromcallable.hessian import (
             FunctionWithJacobianAndHVPFromCallable,
         )
 
@@ -719,7 +719,7 @@ class TestROLExistingTestsRegression:
 
     def test_non_inexact_objective_unchanged(self, bkd) -> None:
         """Standard objective (no inexact methods) works as before."""
-        from pyapprox.interface.functions.fromcallable.hessian import (
+        from pyapprox.functions.fromcallable.hessian import (
             FunctionWithJacobianAndHVPFromCallable,
         )
 

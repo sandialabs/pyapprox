@@ -45,6 +45,7 @@ from typing import Sequence
 
 import pytest
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.collection import (
     AnomalyKind,
     OutputSpec,
@@ -76,7 +77,6 @@ from pyapprox.interface.evaluation.textfile_marshaller import (
     TextFileMarshaller,
     _Layout,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 
 #: A solver over f(x) = sum(x_i^2). Its jacobian is 2x and its Hessian

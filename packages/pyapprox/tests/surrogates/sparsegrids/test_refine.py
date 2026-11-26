@@ -20,13 +20,13 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.functions.fromcallable.function import FunctionFromCallable
 from pyapprox.interface.evaluation.caching import CachedObjective
 from pyapprox.interface.evaluation.external_batch import (
     ExternalBatchModel,
     PendingEvaluations,
 )
 from pyapprox.interface.evaluation.stores import NpzResultStore
-from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
 from pyapprox.multiindex import LinearGrowthRule, MaxLevelCriteria
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (

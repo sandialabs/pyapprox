@@ -4,13 +4,13 @@ from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 
-from pyapprox.interface.functions.derivatives import Derivatives, JacobianFn
 from pyapprox.bayesopt.protocols import (
     AcquisitionContext,
     AcquisitionFunctionProtocol,
     BODomainProtocol,
     SurrogateProtocol,
 )
+from pyapprox.functions.derivatives import Derivatives, JacobianFn
 from pyapprox.optimization.minimize.protocols import (
     BindableOptimizerProtocol,
 )

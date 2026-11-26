@@ -51,6 +51,10 @@ if not package_available("skfem"):
 
 import numpy as np
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+    predicted_rounding,
+)
 from pyapprox.implicitfunction.functional_terms import ParameterTermProtocol
 from pyapprox.implicitfunction.implicit_map import (
     AdjointRows,
@@ -64,10 +68,6 @@ from pyapprox.implicitfunction.observation_terms import (
 )
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.tikhonov_term import TikhonovTerm
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-    predicted_rounding,
-)
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.linalg.symmetric_weight import ScipySparseWeight

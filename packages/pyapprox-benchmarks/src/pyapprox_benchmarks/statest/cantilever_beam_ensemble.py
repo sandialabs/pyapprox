@@ -20,8 +20,8 @@ from typing import Generic, List, Optional
 import numpy as np
 from scipy.stats import lognorm
 
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
-from pyapprox.interface.functions.timing import TimedFunction
+from pyapprox.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.timing import TimedFunction
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.scipy_continuous import (
@@ -95,7 +95,7 @@ class CantileverBeamEnsembleProblem(Generic[Array]):
         wind_scale: float = 2.5,
         n_jobs: int = -1,
     ) -> None:
-        from pyapprox.interface.functions.timing import timed
+        from pyapprox.functions.timing import timed
         from pyapprox.interface.parallel import make_parallel
 
         self._bkd = bkd

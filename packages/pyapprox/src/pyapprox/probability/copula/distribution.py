@@ -11,8 +11,8 @@ from typing import Generic, List, Optional
 
 import numpy as np
 
-from pyapprox.interface.functions.plot.plot1d import Plotter1D
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.plot.plot1d import Plotter1D
+from pyapprox.functions.plot.plot2d_rectangular import (
     Plotter2DRectangularDomain,
 )
 from pyapprox.probability.copula.protocols import CopulaProtocol
@@ -308,10 +308,10 @@ class CopulaDistribution(Generic[Array]):
             return Plotter2DRectangularDomain(self, plot_limits)
 
         # Lazy imports to avoid circular dependency
-        from pyapprox.interface.functions.marginalize import (
+        from pyapprox.functions.marginalize import (
             FunctionMarginalizer,
         )
-        from pyapprox.interface.functions.plot.pair_plot import (
+        from pyapprox.functions.plot.pair_plot import (
             PairPlotter,
         )
 

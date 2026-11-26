@@ -17,7 +17,7 @@ import subprocess
 import time
 from typing import IO, Any, Dict, Generic, List, Optional, Tuple
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import package_available
 

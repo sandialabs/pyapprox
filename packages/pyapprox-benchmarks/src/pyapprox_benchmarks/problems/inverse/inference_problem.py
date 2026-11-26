@@ -10,7 +10,7 @@ Designed to be movable to pyapprox/inverse/ later.
 
 from typing import Generic
 
-from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.functions.protocols import FunctionProtocol
 from pyapprox.probability.gaussian import DenseCholeskyMultivariateGaussian
 from pyapprox.probability.protocols.distribution import DistributionProtocol
 from pyapprox.util.backends.protocols import Array, Backend

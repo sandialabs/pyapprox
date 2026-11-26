@@ -22,7 +22,7 @@ from typing import Generic, Optional, Protocol, Sequence, Tuple, runtime_checkab
 
 import numpy as np
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
 

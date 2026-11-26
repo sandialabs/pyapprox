@@ -32,13 +32,13 @@ from typing import Any, List, Optional, Tuple
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
 from pyapprox.implicitfunction.observation_terms import ObservedValue, StateEntries
 from pyapprox.implicitfunction.setups import KeepAll, RecomputeAlways
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
 from pyapprox.linalg.operators import InnerProductSpaceProtocol
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.linalg.scipy_stack import ScipySparseLU

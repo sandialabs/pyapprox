@@ -35,13 +35,13 @@ from typing import Generic, Optional, Union
 
 import pytest
 
-from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJVPFromCallable,
 )
+from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D, ChebyshevBasis2D

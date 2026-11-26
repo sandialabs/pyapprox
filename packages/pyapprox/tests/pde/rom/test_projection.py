@@ -31,13 +31,13 @@ if not package_available("skfem"):
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.linalg.inner_product import MassInnerProduct
 from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.pde.constitutive.coefficient_functions import (

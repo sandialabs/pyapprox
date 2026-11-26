@@ -859,7 +859,7 @@ class TestFitterDerivatives:
     @pytest.mark.slow_on("TorchBkd")
     def test_derivative_checker(self, bkd) -> None:
         """Test DerivativeChecker passes for jacobian and HVP."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 

@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.statest.allocation import CVAllocator, MCAllocator
 from pyapprox.statest.cv_estimator import CVEstimator
 from pyapprox.statest.mc_estimator import MCEstimator

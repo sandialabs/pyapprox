@@ -9,7 +9,7 @@ from typing import Callable, Generic, Optional
 
 import numpy as np
 
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.optimization.minimize.constraints.protocols import (

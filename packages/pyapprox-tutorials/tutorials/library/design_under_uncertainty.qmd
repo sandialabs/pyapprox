@@ -115,7 +115,7 @@ First we solve a **deterministic** version: fix the uncertain variables at their
 `ActiveSetFunction` fixes the non-design variables at nominal values and exposes only $w$ and $t$ to the optimizer. It propagates the Jacobian from the wrapped model's `Derivatives` bundle, so the optimizer can use gradient information.
 
 ```{python}
-from pyapprox.interface.functions.marginalize import ActiveSetFunction
+from pyapprox.functions.marginalize import ActiveSetFunction
 
 nominal_values = bkd.asarray([500.0, 1000.0, 2.9e7, 40000.0, 2.5, 3.0])
 design_indices = [4, 5]  # w, t
@@ -130,7 +130,7 @@ Now set up and solve the optimization problem. The constraints must be $\geq 0$ 
 from pyapprox.optimization.minimize.scipy.trust_constr import (
     ScipyTrustConstrOptimizer,
 )
-from pyapprox.interface.functions.protocols.constraint import (
+from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
 )
 

@@ -20,14 +20,14 @@ from typing import Any, Callable, Optional, Sequence, Tuple
 
 import numpy as np
 
+from pyapprox.functions.derivative_checks.bundle_checks import (
+    BundleCheckReport,
+)
 from pyapprox.implicitfunction.observation_terms import ObservedValue, StateEntries
 from pyapprox.implicitfunction.pinned_residual import PinnedResidual
 from pyapprox.implicitfunction.setups import KeepAll, RecomputeAlways
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
-from pyapprox.interface.functions.derivative_checks.bundle_checks import (
-    BundleCheckReport,
-)
 from pyapprox.linalg.operators import (
     InnerProductSpaceProtocol,
     LinearizationPoint,

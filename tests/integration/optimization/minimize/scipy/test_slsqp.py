@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.optimization.minimize.constraints.linear import (

@@ -4,7 +4,7 @@ from typing import Callable
 from typing import Generic
 from typing import List
 from typing import Tuple
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.util.hyperparameter import HyperParameter

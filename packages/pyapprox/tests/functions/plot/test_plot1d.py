@@ -1,9 +1,9 @@
 import matplotlib.pyplot as plt
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.plot.plot1d import Plotter1D
+from pyapprox.functions.plot.plot1d import Plotter1D
 
 
 class TestPlotter1D:

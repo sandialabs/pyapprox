@@ -2,7 +2,7 @@
 
 from typing import Dict, Generic, List, Tuple
 
-from pyapprox.interface.functions.protocols import (
+from pyapprox.functions.protocols import (
     FunctionProtocol,
 )
 from pyapprox.probability.joint.independent import IndependentJoint

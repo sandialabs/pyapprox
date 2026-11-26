@@ -6,7 +6,7 @@ with decreasing fidelity and cost.
 
 from typing import Generic, Union
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

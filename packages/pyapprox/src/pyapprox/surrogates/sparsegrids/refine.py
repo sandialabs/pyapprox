@@ -26,7 +26,7 @@ rebuilds the fitter and calls it from the start, and the store behind
 the model serves every value already evaluated.
 """
 
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,
 )

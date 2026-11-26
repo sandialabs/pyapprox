@@ -22,7 +22,7 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.interface.functions.derivatives import (
+from pyapprox.functions.derivatives import (
     Derivatives,
     HessianFn,
     JacobianFn,

@@ -29,7 +29,7 @@ All code is fully typed, supports dual backends (NumPy and PyTorch), and preserv
 ```python
 import numpy as np
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
+from pyapprox.functions.fromcallable.function import FunctionFromCallable
 from pyapprox.probability import UniformMarginal, IndependentJoint
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import IsotropicSparseGridFitter

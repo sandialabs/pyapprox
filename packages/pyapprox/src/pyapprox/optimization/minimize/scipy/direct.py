@@ -3,10 +3,10 @@ from typing import Generic, Optional, Self
 import numpy as np
 from scipy.optimize import Bounds, direct
 
-from pyapprox.interface.functions.numpy.adapter import (
+from pyapprox.functions.numpy.adapter import (
     NumpyDerivativesAdapter,
 )
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.optimization.minimize.constraints.protocols import (

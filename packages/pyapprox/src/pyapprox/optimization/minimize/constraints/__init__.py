@@ -8,7 +8,7 @@ Key Protocols
 -------------
 - LinearConstraintProtocol: Protocol for linear constraints
 - NonlinearConstraintProtocol lives at its canonical location,
-  ``pyapprox.interface.functions.protocols.objective``
+  ``pyapprox.functions.protocols.objective``
 
 Key Classes
 -----------

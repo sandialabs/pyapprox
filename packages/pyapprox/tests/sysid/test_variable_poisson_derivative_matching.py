@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.sysid.dataset import SnapshotDataset

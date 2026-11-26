@@ -47,6 +47,13 @@ from typing import Callable, Generic, Optional
 
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.fromcallable.jacobian import (
+    FunctionWithJacobianFromCallable,
+    FunctionWithJVPFromCallable,
+)
 from pyapprox.implicitfunction.functional_terms import (
     BackendScalarGradient,
     LinearizationProtocol,
@@ -56,13 +63,6 @@ from pyapprox.implicitfunction.functional_terms import (
 from pyapprox.implicitfunction.mapped_terms import MappedStateTerm
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.tikhonov_term import TikhonovTerm
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.fromcallable.jacobian import (
-    FunctionWithJacobianFromCallable,
-    FunctionWithJVPFromCallable,
-)
 from pyapprox.ode.accumulating_sink import MultiSink
 from pyapprox.ode.functional_sink import FunctionalSink, PlainSum
 from pyapprox.ode.integration import Integrator

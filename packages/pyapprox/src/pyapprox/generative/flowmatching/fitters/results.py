@@ -2,7 +2,7 @@
 
 from typing import Generic
 
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 

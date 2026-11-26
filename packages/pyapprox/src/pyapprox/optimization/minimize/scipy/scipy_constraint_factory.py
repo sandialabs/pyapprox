@@ -18,13 +18,13 @@ from scipy.optimize import (
     NonlinearConstraint,
 )
 
-from pyapprox.interface.functions.numpy.adapter import (
+from pyapprox.functions.numpy.adapter import (
     NumpyArray,
     NumpyDerivativesAdapter,
     NumpyFn,
     NumpyWHVPFn,
 )
-from pyapprox.interface.functions.protocols.constraint import (
+from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
 )
 from pyapprox.optimization.minimize.constraints.linear import (

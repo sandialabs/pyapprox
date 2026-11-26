@@ -25,7 +25,7 @@ if not package_available("skfem"):
 if TYPE_CHECKING:
     from skfem.assembly.form.form import FormExtraParams
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.optimization.minimize.scipy.lbfgsb import LBFGSBOptimizer

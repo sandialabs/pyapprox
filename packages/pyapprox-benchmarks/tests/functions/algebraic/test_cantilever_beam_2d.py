@@ -58,7 +58,7 @@ class TestCantileverBeam2DAnalytical:
 
     def test_jacobian_derivative_checker(self, bkd):
         """Validate analytical Jacobian via DerivativeChecker."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 
@@ -193,7 +193,7 @@ class TestCantileverBeam2DConstraints:
 
     def test_jacobian_derivative_checker(self, bkd):
         """Validate Jacobian via DerivativeChecker."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 
@@ -253,7 +253,7 @@ class TestCantileverBeam2DObjective:
 
     def test_jacobian_derivative_checker(self, bkd):
         """Validate Jacobian via DerivativeChecker."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 

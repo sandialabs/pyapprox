@@ -20,7 +20,7 @@ from pyapprox.expdesign.protocols import (
     OEDObjectiveProtocol,
 )
 from pyapprox.expdesign.solver import RelaxedOEDSolver
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.inverse.joint_gaussian import JointGaussian

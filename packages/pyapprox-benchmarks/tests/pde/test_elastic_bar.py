@@ -3,15 +3,15 @@
 import numpy as np
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.protocols import (
+    FunctionProtocol,
+)
 from pyapprox.implicitfunction.functional_terms import StateTermProtocol
 from pyapprox.implicitfunction.observation_terms import ObservedValue
 from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.protocols import (
-    FunctionProtocol,
-)
 from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.pde.collocation.functionals.observations import point_observation
 from pyapprox.util.backends.protocols import Array, Backend

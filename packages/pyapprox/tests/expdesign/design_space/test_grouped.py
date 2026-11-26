@@ -23,10 +23,10 @@ from pyapprox.expdesign.gaussian import (
 )
 from pyapprox.expdesign.protocols import OEDObjectiveProtocol
 from pyapprox.expdesign.solver import RelaxedOEDSolver
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.inverse.joint_gaussian import JointGaussian

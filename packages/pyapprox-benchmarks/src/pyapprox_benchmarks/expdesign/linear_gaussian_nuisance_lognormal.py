@@ -30,10 +30,10 @@ from pyapprox.expdesign.analytical import (
     relaxed_linear_target_eig,
     relaxed_lognormal_expected_variance,
 )
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.functions.protocols import FunctionProtocol
 from pyapprox.probability.gaussian import DenseCholeskyMultivariateGaussian
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox_benchmarks.problems.inverse import GaussianInferenceProblem

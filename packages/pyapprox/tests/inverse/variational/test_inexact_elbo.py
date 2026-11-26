@@ -4,7 +4,7 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.protocols.function import (
+from pyapprox.functions.protocols.function import (
     FunctionProtocol,
 )
 from pyapprox.inverse.variational.inexact_elbo import (
@@ -494,7 +494,7 @@ class TestInexactELBOTorch:
         assert jac.shape == (1, elbo.nvars())
 
     def test_jacobian_derivative_checker(self, torch_bkd) -> None:
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 

@@ -24,7 +24,7 @@ from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
 
 if TYPE_CHECKING:
-    from pyapprox.interface.functions.protocols.function import (
+    from pyapprox.functions.protocols.function import (
         FunctionProtocol,
     )
     from pyapprox.probability.gaussian.dense import (

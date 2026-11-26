@@ -14,7 +14,7 @@ from typing import Optional
 from pyapprox.expdesign.likelihood import GaussianOEDInnerLoopLikelihood
 from pyapprox.expdesign.objective.kl_objective import KLOEDObjective
 from pyapprox.expdesign.quadrature.strategies import SamplerStrategy, get_sampler
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.util.backends.protocols import Array, Backend

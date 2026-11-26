@@ -12,7 +12,7 @@ giving O(k * n^3) solve cost instead of O((kn)^3).
 
 from typing import Generic, Optional, Tuple
 
-from pyapprox.interface.functions.derivatives import JacobianBatchFn
+from pyapprox.functions.derivatives import JacobianBatchFn
 from pyapprox.linalg.backend_block_diagonal import (
     BackendBlockDiagonalOperator,
     BlockDiagonalFormat,

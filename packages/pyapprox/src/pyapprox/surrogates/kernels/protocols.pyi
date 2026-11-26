@@ -5,7 +5,7 @@ from typing import Generic
 from typing import Protocol
 from typing import runtime_checkable
 import numpy as np
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.util.hyperparameter.hyperparameter_list import HyperParameterList

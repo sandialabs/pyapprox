@@ -9,7 +9,7 @@ Hamiltonian systems are the special case L = J = [[0, I], [-I, 0]].
 
 from typing import Generic
 
-from pyapprox.interface.functions.derivatives import (
+from pyapprox.functions.derivatives import (
     Derivatives,
     HessianBatchFn,
     JacobianBatchFn,

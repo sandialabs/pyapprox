@@ -19,7 +19,7 @@ from typing import Any, Tuple
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.pde.constitutive.coefficient_functions import (

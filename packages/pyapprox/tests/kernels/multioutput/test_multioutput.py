@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.matern import (
     Matern32Kernel,
     Matern52Kernel,
@@ -318,7 +318,7 @@ class TestIndependentMultiOutputKernel:
         This validates that the analytical Jacobian matches numerical
         finite difference approximation.
         """
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 

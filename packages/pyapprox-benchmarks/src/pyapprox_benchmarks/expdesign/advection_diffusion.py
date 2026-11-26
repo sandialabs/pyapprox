@@ -20,7 +20,7 @@ from typing import (
 )
 
 if TYPE_CHECKING:
-    from pyapprox.interface.functions.protocols import FunctionProtocol
+    from pyapprox.functions.protocols import FunctionProtocol
     from pyapprox.ode.stepping_methods import SteppingMethodProtocol
     from pyapprox.probability.protocols import DistributionProtocol
 

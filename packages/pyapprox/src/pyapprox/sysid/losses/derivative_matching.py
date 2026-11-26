@@ -5,7 +5,7 @@ L(eta) = (1/2N) sum_i ||dx_i/dt - F_eta(x_i)||^2
 
 from typing import Generic
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.sysid.dataset import SnapshotDataset
 from pyapprox.sysid.protocols import (
     LearnedFunctionProtocol,

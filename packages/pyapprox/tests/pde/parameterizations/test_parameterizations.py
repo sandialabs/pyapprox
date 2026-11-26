@@ -6,6 +6,12 @@ import math
 import numpy as np
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.fromcallable.jacobian import (
+    FunctionWithJacobianFromCallable,
+)
 from pyapprox.implicitfunction.functionals.weighted_sum import (
     WeightedSumFunctional,
 )
@@ -17,12 +23,6 @@ from pyapprox.implicitfunction.operator.check_derivatives import (
 )
 from pyapprox.implicitfunction.state_equations.derivatives import (
     SteadyStateEquationDerivatives,
-)
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.fromcallable.jacobian import (
-    FunctionWithJacobianFromCallable,
 )
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D
 from pyapprox.pde.collocation.boundary import zero_dirichlet_bc

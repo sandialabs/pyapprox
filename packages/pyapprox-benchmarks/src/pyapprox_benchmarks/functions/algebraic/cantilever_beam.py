@@ -25,7 +25,7 @@ integral_0^L M dx = q0*L^3/8, so integral_0^L sigma dx = 3*q0*L^3/(4*H^2).
 
 from typing import Generic
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 #TODO: Should we rename this file cantiler_beam_1d.py

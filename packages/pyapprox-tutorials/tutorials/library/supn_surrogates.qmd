@@ -199,7 +199,7 @@ def rastrigin_sum(samples):
 We build a 2D test grid:
 
 ```{python}
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.plot.plot2d_rectangular import (
     meshgrid_samples,
 )
 

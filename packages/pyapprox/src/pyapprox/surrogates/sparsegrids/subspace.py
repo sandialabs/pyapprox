@@ -9,7 +9,7 @@ functionality: multi-index tracking, growth rules, and quadrature.
 
 from typing import Generic, List, Optional, Sequence, Union
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.surrogates.affine.protocols import (
     IndexGrowthRuleProtocol,
     InterpolationBasis1DProtocol,

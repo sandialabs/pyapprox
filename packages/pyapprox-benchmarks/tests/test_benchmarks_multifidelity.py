@@ -2,7 +2,7 @@
 
 import pytest
 
-from pyapprox.interface.functions.protocols.function import (
+from pyapprox.functions.protocols.function import (
     FunctionProtocol,
 )
 from pyapprox_benchmarks.functions.multifidelity.polynomial_ensemble import (

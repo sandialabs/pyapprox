@@ -14,7 +14,7 @@ once; per evaluation only the parameter values are rebound.
 
 from typing import Optional, Tuple
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.ode.config import TimeIntegrationConfig
 from pyapprox.ode.functionals.all_states_endpoint import (
     AllStatesEndpointFunctional,

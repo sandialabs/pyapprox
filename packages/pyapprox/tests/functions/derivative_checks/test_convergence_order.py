@@ -19,15 +19,15 @@ import math
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
     FDCurve,
     predicted_rounding,
 )
-from pyapprox.interface.functions.fromcallable.hessian import (
+from pyapprox.functions.fromcallable.hessian import (
     FunctionWithJacobianAndHVPFromCallable,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.util.backends.protocols import Array, Backend

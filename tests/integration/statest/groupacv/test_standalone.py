@@ -8,8 +8,8 @@ from mathematical definitions.
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.autograd import WithAutogradJacobian
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.autograd import WithAutogradJacobian
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.optimization.minimize.chained.chained_optimizer import (

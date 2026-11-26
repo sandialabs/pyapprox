@@ -6,8 +6,8 @@ Converts a multi-QoI objective into constraints t >= f_i(x) for minimax.
 
 from typing import Generic, Optional
 
-from pyapprox.interface.functions.derivatives import Derivatives, JacobianFn
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.derivatives import Derivatives, JacobianFn
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend

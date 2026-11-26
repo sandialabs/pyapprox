@@ -15,14 +15,14 @@ from typing import Any, Generic, List, Tuple
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.fromcallable.hessian import (
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.fromcallable.hessian import (
     FunctionWithJacobianAndHVPFromCallable,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.ode.residual_derivatives import backend_spaces

@@ -1,7 +1,7 @@
 from typing import Generic
 
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols.validation import (
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.validation import (
     validate_hvp,
     validate_jacobian,
     validate_sample,

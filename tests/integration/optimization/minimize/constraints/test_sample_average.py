@@ -8,7 +8,7 @@ Tests cover:
 - Dual-backend testing (NumPy and PyTorch)
 """
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 
 
 def _bundle_jac(obj):
@@ -183,7 +183,7 @@ class TestSampleAverageConstraint:
 
     def test_jacobian_derivative_checker(self, bkd):
         """Validate Jacobian via DerivativeChecker."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
 
@@ -267,7 +267,7 @@ class TestSampleAverageConstraint:
 
     def test_with_mean_plus_stdev_derivative_checker(self, bkd):
         """Validate mean+stdev jacobian via DerivativeChecker."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
         from pyapprox.risk import (
@@ -300,7 +300,7 @@ class TestSampleAverageConstraint:
         Uses CantileverBeam2DConstraints with uncertainty in X and Y
         (random variables) and design variables w and t.
         """
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+        from pyapprox.functions.derivative_checks.derivative_checker import (
             DerivativeChecker,
         )
         from pyapprox.risk import SampleAverageMean

@@ -32,7 +32,7 @@ from pyapprox.expdesign.protocols import (
 from pyapprox.expdesign.protocols.gaussian_criterion import (
     GaussianDesignCriterionProtocol,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.inverse.joint_gaussian import JointGaussian
 from pyapprox.probability.covariance import DenseCholeskyCovarianceOperator
 from pyapprox.probability.moments import DenseBlocks

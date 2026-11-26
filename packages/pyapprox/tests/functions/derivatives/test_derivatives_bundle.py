@@ -14,17 +14,17 @@ import pickle
 
 import pytest
 
-from pyapprox.interface.functions.autograd import (
+from pyapprox.functions.autograd import (
     OverrideDerivatives,
     WithAutogradJacobian,
     autograd_derivatives,
 )
-from pyapprox.interface.functions.derivatives import (
+from pyapprox.functions.derivatives import (
     Derivatives,
     InexactSuite,
     with_shape_validation,
 )
-from pyapprox.interface.functions.protocols import (
+from pyapprox.functions.protocols import (
     NonlinearConstraintProtocol,
     ObjectiveProtocol,
 )

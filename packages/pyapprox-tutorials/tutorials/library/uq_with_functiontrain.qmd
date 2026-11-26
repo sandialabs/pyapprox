@@ -207,7 +207,7 @@ No numerical integration is needed at any stage.
 #| label: fig-ft-marginals
 
 from pyapprox.surrogates.functiontrain import FTDimensionReducer
-from pyapprox.interface.functions.plot.pair_plot import PairPlotter
+from pyapprox.functions.plot.pair_plot import PairPlotter
 
 # Build plot limits from the 99.9th percentile of each marginal
 plot_limits = np.zeros((nvars, 2))

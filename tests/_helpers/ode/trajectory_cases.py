@@ -8,19 +8,19 @@ from typing import Callable, Generic, List, Optional, Union
 
 import numpy as np
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.fromcallable.jacobian import (
+    FunctionWithJacobianFromCallable,
+    FunctionWithJVPFromCallable,
+)
 from pyapprox.implicitfunction.functional_terms import (
     BackendScalarGradient,
     StateTermDerivatives,
     StateTermProtocol,
 )
 from pyapprox.implicitfunction.tikhonov_term import TikhonovTerm
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.fromcallable.jacobian import (
-    FunctionWithJacobianFromCallable,
-    FunctionWithJVPFromCallable,
-)
 from pyapprox.linalg.backend_dense import BackendRowSet, DenseFormat
 from pyapprox.ode.accumulating_sink import MultiSink
 from pyapprox.ode.functional_sink import FunctionalSink

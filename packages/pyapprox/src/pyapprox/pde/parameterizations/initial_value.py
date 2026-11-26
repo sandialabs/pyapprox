@@ -18,7 +18,7 @@ datum's, whichever part writes it.
 
 from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.linalg.operators import VectorSpaceProtocol
 from pyapprox.ode.residual_derivatives import (
     CurvatureFn,

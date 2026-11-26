@@ -25,13 +25,13 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
-from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJVPFromCallable,
 )
+from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.step_plan import FixedStep

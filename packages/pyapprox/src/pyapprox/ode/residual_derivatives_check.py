@@ -1,7 +1,7 @@
 r"""Finite-difference check of an ODE residual's derivatives bundle.
 
 The residual counterpart of
-:class:`~pyapprox.interface.functions.derivative_checks.derivative_checker.DerivativeChecker`:
+:class:`~pyapprox.functions.derivative_checks.derivative_checker.DerivativeChecker`:
 it checks whatever the bundle from ``derivatives()`` declares, so a
 residual is checked in one call however its derivatives were written
 (dense matrices, actions, assembled operators).
@@ -39,14 +39,14 @@ from typing import Callable, Dict, Generic, List, Optional
 
 import numpy as np
 
-from pyapprox.interface.functions.derivative_checks.bundle_checks import (
+from pyapprox.functions.derivative_checks.bundle_checks import (
     BundleCheckReport,
     fd_check,
     random_column,
     refetched,
     transpose_errors,
 )
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     FDCurve,
 )
 from pyapprox.linalg.operators import FormatProtocol, LinearizationPoint

@@ -13,6 +13,7 @@ and no parallelism.
 
 import pytest
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.callable_marshaller import (
     UNBOUNDED_SAMPLES_PER_TASK,
     CallableMarshaller,
@@ -28,7 +29,6 @@ from pyapprox.interface.evaluation.records import (
     Outcome,
     Request,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 
 
 def _sumsq(bkd):

@@ -678,7 +678,7 @@ def plot_samples_and_surface(model, samples, qoi_values, bkd, ax1, ax2,
     """
     from matplotlib.patches import FancyArrowPatch
 
-    from pyapprox.interface.functions.plot.plot2d_rectangular import (
+    from pyapprox.functions.plot.plot2d_rectangular import (
         Plotter2DRectangularDomain,
     )
 

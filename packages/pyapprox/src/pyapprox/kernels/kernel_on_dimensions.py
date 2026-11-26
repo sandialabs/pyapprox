@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Generic, List
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.base import (
     Kernel,
     KernelInputHVP,

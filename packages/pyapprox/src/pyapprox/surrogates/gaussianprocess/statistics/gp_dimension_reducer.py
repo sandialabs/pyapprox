@@ -7,7 +7,7 @@ other dimension-reduction tools.
 
 from typing import Generic, List
 
-from pyapprox.interface.functions.marginalize import ReducedFunction
+from pyapprox.functions.marginalize import ReducedFunction
 from pyapprox.surrogates.gaussianprocess.protocols import (
     PredictiveGPProtocol,
 )

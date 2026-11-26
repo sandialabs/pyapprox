@@ -12,16 +12,16 @@ The manufactured tests of the physics on the polar domain are in
 import math
 from typing import Callable, Optional
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.protocols.function import (
+    FunctionProtocol,
+)
 from pyapprox.implicitfunction.functional_terms import StateTermProtocol
 from pyapprox.implicitfunction.observation_terms import ObservedValue, StateEntries
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.protocols.function import (
-    FunctionProtocol,
-)
 from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.pde.collocation.basis import ChebyshevBasis2D
 from pyapprox.pde.collocation.functionals.observations import (

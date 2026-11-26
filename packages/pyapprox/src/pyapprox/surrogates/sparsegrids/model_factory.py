@@ -12,8 +12,8 @@ Classes
 
 from typing import Dict, Generic, Protocol, runtime_checkable
 
-from pyapprox.interface.functions.protocols import FunctionProtocol
-from pyapprox.interface.functions.timing import (
+from pyapprox.functions.protocols import FunctionProtocol
+from pyapprox.functions.timing import (
     FunctionTimer,
     TimedFunction,
 )

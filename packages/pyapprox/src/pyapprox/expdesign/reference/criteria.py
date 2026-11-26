@@ -32,8 +32,8 @@ import math
 from typing import Generic, List, Optional, Sequence, Tuple
 
 from pyapprox.expdesign.protocols.relaxation import ObservationRelaxationProtocol
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.joint import JointEvaluatorProtocol
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.joint import JointEvaluatorProtocol
 from pyapprox.probability.moments import WeightedRuleProtocol
 from pyapprox.probability.protocols.covariance import CovarianceOperatorProtocol
 from pyapprox.util.backends.protocols import Array, Backend

@@ -2,10 +2,10 @@
 
 import pytest
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.wrappers.finite_difference import (
+from pyapprox.functions.wrappers.finite_difference import (
     FiniteDifferenceWrapper,
 )
 

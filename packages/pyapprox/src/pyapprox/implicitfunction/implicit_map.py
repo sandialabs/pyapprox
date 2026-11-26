@@ -12,11 +12,11 @@ weakest of its parts' bundles, so a consumer reads it before any solve.
 
 A map works in its stack's types: a parameter vector in, a value of
 ``nqoi`` entries out. :class:`ImplicitMapFunction` makes one a
-:class:`~pyapprox.interface.functions.protocols.function.FunctionProtocol`
+:class:`~pyapprox.functions.protocols.function.FunctionProtocol`
 of backend sample columns, converting each sample to the stack's
 parameter vector through a :class:`ParameterSpaceMapProtocol`, and
 offers the map's derivatives in a
-:class:`~pyapprox.interface.functions.derivatives.Derivatives` bundle: the
+:class:`~pyapprox.functions.derivatives.Derivatives` bundle: the
 Jacobian, formed by rows of gradients or columns of tangents, and the
 weighted Hessian-vector product for every ``nqoi``.
 """
@@ -24,8 +24,8 @@ weighted Hessian-vector product for every ``nqoi``.
 from dataclasses import dataclass
 from typing import Callable, Generic, Optional, Protocol, TypeVar, runtime_checkable
 
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols.validation import (
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.validation import (
     validate_sample,
     validate_samples,
 )
@@ -284,7 +284,7 @@ class TangentColumns:
 
 class ImplicitMapFunction(Generic[P, V, A]):
     r"""An implicit map as a
-    :class:`~pyapprox.interface.functions.protocols.function.FunctionProtocol`
+    :class:`~pyapprox.functions.protocols.function.FunctionProtocol`
     of backend sample columns (see the module docstring).
 
     ``derivatives()`` is decided once, here, from the map's bundle: none

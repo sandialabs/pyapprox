@@ -14,16 +14,16 @@ import pytest
 from pyapprox.expdesign.analytical import relaxed_linear_target_covariance
 from pyapprox.expdesign.gaussian import BlendedObservation
 from pyapprox.expdesign.protocols import ObservationRelaxationProtocol
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.interface.functions.joint import SeparateFunctions
+from pyapprox.functions.joint import SeparateFunctions
 from pyapprox.inverse.conjugate.gaussian import DenseGaussianConjugatePosterior
 from pyapprox.inverse.joint_gaussian import JointGaussian
 from pyapprox.probability.covariance import DenseCholeskyCovarianceOperator

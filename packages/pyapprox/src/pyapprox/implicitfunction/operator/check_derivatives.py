@@ -1,17 +1,17 @@
 from typing import Generic, Optional, TypeVar
 
-from pyapprox.implicitfunction.operator.protocols import (
-    ImplicitOperatorProtocol,
-)
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
     FunctionWithJVPFromCallable,
 )
-from pyapprox.interface.functions.protocols.validation import (
+from pyapprox.functions.protocols.validation import (
     validate_sample,
+)
+from pyapprox.implicitfunction.operator.protocols import (
+    ImplicitOperatorProtocol,
 )
 from pyapprox.util.backends.protocols import Array
 

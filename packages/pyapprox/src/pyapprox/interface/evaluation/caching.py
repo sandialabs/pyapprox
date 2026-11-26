@@ -44,6 +44,10 @@ from typing import Any, Callable, Dict, Generic, Optional
 
 import numpy as np
 
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.objective import (
+    ObjectiveProtocol,
+)
 from pyapprox.interface.evaluation.protocols import (
     ResultStore,
     SampleLookup,
@@ -52,10 +56,6 @@ from pyapprox.interface.evaluation.records import (
     ComputeProvenance,
     Cost,
     Decoded,
-)
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols.objective import (
-    ObjectiveProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 

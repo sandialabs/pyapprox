@@ -412,7 +412,7 @@ Each evaluation sets the parameters, solves forward, and for a derivative
 solves the adjoint with the constrained entries handled as above.
 
 ```{python}
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.implicitfunction.observation_terms import (
@@ -454,7 +454,7 @@ the Hessian-vector product against a difference of the gradient.
 #| fig-cap: "Relative error against finite-difference step size, log-log. Each curve falls with slope one --- the truncation error of a one-sided difference --- until round-off in the PDE solve takes over and it rises again. The V bottom near $\\epsilon = 10^{-7}$ is the sharpest a one-sided difference can be. A gradient wrong by a boundary term does not produce a shallow V; it produces a flat line, because the discrepancy is a property of the derivative rather than of the step size."
 import matplotlib.pyplot as plt
 
-from pyapprox.interface.functions.derivative_checks.plots import (
+from pyapprox.functions.derivative_checks.plots import (
     plot_fd_error_sweep,
 )
 from pyapprox_tutorials.figures._style import COLORS

@@ -227,8 +227,8 @@ PyApprox provides `CrossSectionReducer` and `PairPlotter` to automate this. The 
 #| fig-cap: "PCE cross sections for tip deflection. Diagonal: 1D slices through each input. Lower triangle: 2D contour plots for each pair of inputs. Non-plotted variables are fixed at zero."
 #| label: fig-cross-sections
 
-from pyapprox.interface.functions.marginalize import CrossSectionReducer
-from pyapprox.interface.functions.plot.pair_plot import PairPlotter
+from pyapprox.functions.marginalize import CrossSectionReducer
+from pyapprox.functions.plot.pair_plot import PairPlotter
 
 nominal = bkd.zeros(nvars)
 plot_limits = bkd.full((nvars, 2), 0.0)

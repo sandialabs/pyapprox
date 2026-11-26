@@ -22,7 +22,7 @@ Functions (from functions submodule):
 - FunctionProtocol, FunctionFromCallable, etc. (see functions submodule)
 """
 
-from pyapprox.interface.wrappers import (
+from pyapprox.functions.wrappers import (
     FiniteDifferenceWrapper,
 )
 

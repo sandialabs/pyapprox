@@ -40,7 +40,7 @@ from typing import (
 )
 
 if TYPE_CHECKING:
-    from pyapprox.interface.functions.protocols.objective import (
+    from pyapprox.functions.protocols.objective import (
         ObjectiveProtocol,
     )
     from pyapprox.optimization.minimize.scipy.trust_constr import (
@@ -49,7 +49,7 @@ if TYPE_CHECKING:
 
 import numpy as np
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.surrogates.affine.protocols import Basis1DWithDerivativesProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 

@@ -1,6 +1,6 @@
 from typing import Generic, Optional, Self, cast
 
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.optimization.minimize.constraints.protocols import (

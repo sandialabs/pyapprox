@@ -13,7 +13,7 @@ with autograd through the computation graph.
 
 from typing import Callable, Generic, List, Tuple
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameter, HyperParameterList
 

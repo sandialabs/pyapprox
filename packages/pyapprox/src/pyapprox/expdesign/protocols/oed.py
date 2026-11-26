@@ -22,7 +22,7 @@ analytics should do an explicit ``isinstance`` check.
 
 from typing import Protocol, runtime_checkable
 
-from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.functions.protocols import FunctionProtocol
 from pyapprox.probability.gaussian import DenseCholeskyMultivariateGaussian
 from pyapprox.probability.protocols.distribution import DistributionProtocol
 from pyapprox.util.backends.protocols import Array, Backend

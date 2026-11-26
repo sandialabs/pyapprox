@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING, Any, Generic, Optional, Self
 
 import numpy as np
 
-from pyapprox.interface.functions.protocols.constraint import (
+from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
 )
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.optimization.minimize.constraints.linear import (

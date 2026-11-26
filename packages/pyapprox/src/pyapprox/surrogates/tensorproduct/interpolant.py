@@ -7,7 +7,7 @@ InterpolationBasis1DProtocol.
 
 from typing import Generic, List, Optional, Sequence
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.surrogates.tensorproduct.dispatch import (
     get_tp_eval_impl,
 )

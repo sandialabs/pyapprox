@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.joint import (
+from pyapprox.functions.joint import (
     InputTarget,
     JointEvaluatorProtocol,
     JointOutputs,

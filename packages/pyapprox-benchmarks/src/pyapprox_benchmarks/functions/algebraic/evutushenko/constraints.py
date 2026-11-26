@@ -2,8 +2,8 @@ from typing import Generic
 
 import numpy as np
 
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols.validation import (
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.validation import (
     validate_jacobian,
     validate_sample,
     validate_samples,

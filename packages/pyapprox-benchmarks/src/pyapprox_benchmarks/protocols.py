@@ -1,7 +1,7 @@
 """Benchmark protocols for the PyApprox benchmarks module.
 
 This module defines minimal protocols specific to benchmarks. Function protocols
-are reused from pyapprox.interface.functions.protocols.
+are reused from pyapprox.functions.protocols.
 
 Structural protocols:
     DomainProtocol — input domain specification

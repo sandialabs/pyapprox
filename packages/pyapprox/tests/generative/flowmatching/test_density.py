@@ -2,11 +2,11 @@
 
 import numpy as np
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.generative.flowmatching.density import (
     compute_flow_density,
     compute_kl_divergence,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 
 
 class _LinearVF:

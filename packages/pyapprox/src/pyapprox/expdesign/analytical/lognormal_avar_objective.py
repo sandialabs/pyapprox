@@ -9,8 +9,8 @@ gradients through the entire formula.
 import itertools
 from typing import Generic, List, Optional, Tuple
 
-from pyapprox.interface.functions.autograd import autograd_derivatives
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.autograd import autograd_derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -286,7 +286,7 @@ class LogNormalDataMeanQoIAVaRStdDevObjective(Generic[Array]):
         """Derivatives bundle: autograd when the backend supports it.
 
         Framework-policy automatic fallback (see
-        ``pyapprox.interface.functions.autograd``): no analytic jacobian
+        ``pyapprox.functions.autograd``): no analytic jacobian
         is implemented, so backend autograd when available, else an
         empty bundle (optimizers then use their own finite differences
         on the value).

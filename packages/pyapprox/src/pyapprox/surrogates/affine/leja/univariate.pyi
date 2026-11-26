@@ -9,10 +9,10 @@ from typing import Generic
 from typing import Optional
 from typing import Tuple
 from typing import Type
-from pyapprox.interface.functions.protocols.objective import ObjectiveProtocol
+from pyapprox.functions.protocols.objective import ObjectiveProtocol
 from pyapprox.optimization.minimize.scipy.trust_constr import ScipyTrustConstrOptimizer
 import numpy as np
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.surrogates.affine.protocols import Basis1DWithDerivativesProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend

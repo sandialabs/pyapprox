@@ -9,7 +9,7 @@ from typing import Any, Callable, Tuple
 
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.probability import (

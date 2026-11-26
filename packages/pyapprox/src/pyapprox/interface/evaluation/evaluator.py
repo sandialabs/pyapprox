@@ -37,6 +37,7 @@ from typing import (
     TypeVar,
 )
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.protocols import (
     DispatcherProtocol,
     JobHandle,
@@ -56,7 +57,6 @@ from pyapprox.interface.evaluation.records import (
     Outcome,
     Request,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 Task = TypeVar("Task", bound=TaskProtocol)

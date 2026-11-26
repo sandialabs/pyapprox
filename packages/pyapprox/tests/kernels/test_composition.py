@@ -1,10 +1,10 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.hessian import (
+from pyapprox.functions.fromcallable.hessian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.kernels.base import (

@@ -5,14 +5,14 @@ from typing import Any, Generic, List, Optional
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
     VShapeReport,
     predicted_rounding,
 )
-from pyapprox.interface.functions.derivative_checks.resolve import resolve_bundle
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.derivative_checks.resolve import resolve_bundle
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.ode.operator.time_adjoint_hvp import (
     TimeAdjointOperatorWithHVP,
 )

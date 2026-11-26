@@ -2,7 +2,7 @@
 Tests for minimax and AVaR optimizers.
 """
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.optimization.minimize.avar import (
     AVaRConstraint,
     AVaRObjective,

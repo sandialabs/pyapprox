@@ -21,7 +21,7 @@ Proceedings of the Royal Society A, 473(2198), 20160751.
 import math
 from typing import Generic
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

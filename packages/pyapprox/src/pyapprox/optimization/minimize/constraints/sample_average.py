@@ -11,9 +11,9 @@ stat classes in a future consolidation.
 
 from typing import Callable, Generic, List, Optional
 
-from pyapprox.interface.functions.derivatives import Derivatives, JacobianFn
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.derivatives import Derivatives, JacobianFn
+from pyapprox.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.optimization.minimize.utils import assemble_full_samples

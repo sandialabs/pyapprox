@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from pyapprox.interface.functions.marginalize import (
+from pyapprox.functions.marginalize import (
     QuadratureFactoryProtocol,
 )
 from pyapprox.quadrature.probability_measure_factory import (

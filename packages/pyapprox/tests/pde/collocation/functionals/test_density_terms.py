@@ -34,13 +34,13 @@ from typing import Callable, Generic, List, Tuple
 import numpy as np
 import pytest
 
-from pyapprox.implicitfunction.functional_terms import LinearizationProtocol
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.jacobian import (
+from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.implicitfunction.functional_terms import LinearizationProtocol
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D, ChebyshevBasis2D
 from pyapprox.pde.collocation.functionals.density_terms import (
     GradientDensity1D,

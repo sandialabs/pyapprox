@@ -1,6 +1,6 @@
 from typing import Any, List, Sequence
 
-from pyapprox.interface.functions.protocols.constraint import (
+from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
 )
 from pyapprox.optimization.minimize.constraints.linear import (

@@ -9,9 +9,9 @@ from typing import Generic, Optional
 
 import numpy as np
 
-from pyapprox.interface.functions.derivatives import JacobianFn
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.derivatives import JacobianFn
+from pyapprox.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.probability.conditional.protocols import (

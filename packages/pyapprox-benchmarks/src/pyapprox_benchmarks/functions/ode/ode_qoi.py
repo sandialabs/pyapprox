@@ -19,8 +19,8 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.ode.accumulating_sink import AccumulatingSinkProtocol, PerStateSink
 from pyapprox.ode.integration import Integrator

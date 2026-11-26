@@ -33,14 +33,14 @@ from typing import Optional
 
 import pytest
 
-from pyapprox.implicitfunction.implicit_map import ImplicitMapFunction
-from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.hessian import (
+from pyapprox.functions.fromcallable.hessian import (
     FunctionWithJacobianAndHVPFromCallable,
 )
+from pyapprox.implicitfunction.implicit_map import ImplicitMapFunction
+from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.residual_derivatives import (

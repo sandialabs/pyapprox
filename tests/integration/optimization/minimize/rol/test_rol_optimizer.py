@@ -6,10 +6,10 @@ from pyapprox.util.optional_deps import package_available
 if not package_available("pyrol"):
     pytest.skip("pyrol not installed", allow_module_level=True)
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.fromcallable.hessian import (
+from pyapprox.functions.fromcallable.hessian import (
     FunctionWithJacobianAndHVPFromCallable,
 )
 from pyapprox.optimization.minimize.constraints.linear import (

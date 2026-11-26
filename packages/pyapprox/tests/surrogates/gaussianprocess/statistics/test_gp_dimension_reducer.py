@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from pyapprox.interface.functions.marginalize import (
+from pyapprox.functions.marginalize import (
     DimensionReducerProtocol,
     FunctionMarginalizer,
 )

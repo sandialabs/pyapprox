@@ -24,8 +24,8 @@ finite-difference checker does not need.
 
 from typing import Callable, Generic, List, Optional
 
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols.validation import (
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.validation import (
     validate_sample,
     validate_samples,
 )

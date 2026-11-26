@@ -7,7 +7,7 @@ useful for verifying the parallel mixin pattern
 
 from typing import Any, Generic
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

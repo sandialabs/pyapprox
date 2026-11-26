@@ -6,7 +6,7 @@ functions: f(x) = Σ_i c_i φ_i(x).
 
 from typing import Generic, Optional, Self
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.surrogates.affine.protocols import (
     BasisHasHessianProtocol,
     BasisHasJacobianProtocol,

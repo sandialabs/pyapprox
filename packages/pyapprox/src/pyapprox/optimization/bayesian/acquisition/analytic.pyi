@@ -6,10 +6,10 @@ from typing import Optional
 from typing import Protocol
 from typing import Tuple
 from typing import runtime_checkable
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.bayesopt.math_utils import normal_cdf
 from pyapprox.bayesopt.math_utils import normal_pdf
 from pyapprox.bayesopt.protocols import AcquisitionContext
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.bayesopt.acquisition.analytic import _HasPredictStdJacobian as _HasPredictStdJacobian
 from pyapprox.bayesopt.acquisition.analytic import _get_mean_and_std_jacobians as _get_mean_and_std_jacobians

@@ -11,7 +11,7 @@ import copy
 import math
 from typing import Generic, List, Optional, Sequence, Tuple, Union
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.kernels.multioutput.protocols import (
     MultiOutputKernelProtocol,
 )

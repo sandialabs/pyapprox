@@ -5,10 +5,10 @@ from typing import Generic
 
 import pytest
 
-from pyapprox.interface.functions.fromcallable.function import (
+from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.interface.functions.timing import (
+from pyapprox.functions.timing import (
     FunctionTimer,
     MethodTimer,
     TimedFunction,

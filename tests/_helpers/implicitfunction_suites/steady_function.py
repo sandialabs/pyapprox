@@ -38,6 +38,10 @@ from typing import Generic, List, Optional, Tuple
 
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.implicitfunction.implicit_map import (
     AdjointRows,
     ImplicitJacobianProtocol,
@@ -52,10 +56,6 @@ from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_derivatives import SteadyDerivatives
 from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
 from pyapprox.implicitfunction.steady_system import SteadySystem
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
 from pyapprox.linalg.operators import LinearSolverProtocol, SolverHandleProtocol
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from tests._helpers.implicitfunction_stack_cases import (

@@ -221,7 +221,7 @@ $$
 #| fig-cap: "Marginal density estimates at equal wall-clock cost. MC (blue) uses 500 beam evaluations. SG (orange) uses N_SG beam evaluations for training plus M equivalent-cost surrogate evaluations. The sparse grid surrogate produces much smoother densities because the cheap surrogate allows orders of magnitude more samples in the same time budget."
 #| label: fig-sg-marginals
 
-from pyapprox.interface.functions.timing import timed
+from pyapprox.functions.timing import timed
 from pyapprox_tutorials.figures._sparse_grids import plot_sg_marginals
 
 # Measure per-evaluation cost

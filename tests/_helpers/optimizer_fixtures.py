@@ -8,7 +8,7 @@ bind()/minimize() API.
 
 from typing import Any, Generic, List
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

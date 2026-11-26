@@ -12,8 +12,8 @@ and the inner expectation is closed-form for Gaussian likelihoods.
 import math
 from typing import Dict, Generic, Hashable, Tuple
 
-from pyapprox.interface.functions.autograd import autograd_derivatives
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.autograd import autograd_derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
     DeepGaussianProcess,
 )

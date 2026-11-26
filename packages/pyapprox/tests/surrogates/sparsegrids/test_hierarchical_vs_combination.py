@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
+from pyapprox.functions.fromcallable.function import FunctionFromCallable
 from pyapprox.multiindex.admissibility import (
     MaxLevelCriteria,
 )

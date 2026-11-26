@@ -86,7 +86,7 @@ across the domain --- a polynomial will need several terms to capture it.
 import numpy as np
 import matplotlib.pyplot as plt
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
+from pyapprox.functions.fromcallable.function import FunctionFromCallable
 
 bkd = NumpyBkd()
 

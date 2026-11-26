@@ -1,7 +1,7 @@
 from typing import Any, List
 
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 

@@ -9,10 +9,10 @@ from typing import Generic, List, Optional, Sequence
 
 import numpy as np
 
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.marginalize import DimensionReducerProtocol
-from pyapprox.interface.functions.plot.plot1d import Plotter1D
-from pyapprox.interface.functions.plot.plot2d_rectangular import (
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.marginalize import DimensionReducerProtocol
+from pyapprox.functions.plot.plot1d import Plotter1D
+from pyapprox.functions.plot.plot2d_rectangular import (
     Plotter2DRectangularDomain,
 )
 from pyapprox.probability.protocols.distribution import (
@@ -628,10 +628,10 @@ class IndependentJoint(Generic[Array]):
             return Plotter2DRectangularDomain(self, plot_limits)
 
         # Lazy imports to avoid circular dependency
-        from pyapprox.interface.functions.marginalize import (
+        from pyapprox.functions.marginalize import (
             ReducedFunction,
         )
-        from pyapprox.interface.functions.plot.pair_plot import (
+        from pyapprox.functions.plot.pair_plot import (
             PairPlotter,
         )
 

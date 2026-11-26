@@ -751,7 +751,7 @@ $\langle Hd, o\rangle = \langle Ho, d\rangle$ is immune to
 finite-difference noise entirely.
 
 ```{python}
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 

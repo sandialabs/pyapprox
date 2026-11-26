@@ -24,6 +24,10 @@ from typing import Generic, Sequence, Tuple
 
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.protocols import FunctionProtocol
 from pyapprox.implicitfunction.implicit_map import (
     ArrayParameters,
     ImplicitMapFunction,
@@ -31,10 +35,6 @@ from pyapprox.implicitfunction.implicit_map import (
 from pyapprox.implicitfunction.observation_terms import ObservedValue, StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.state_functional import StateFunctional
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.protocols import FunctionProtocol
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.observation_terms import EndpointTerm
 from pyapprox.ode.pinned_rows import AtStepEnd

@@ -417,10 +417,10 @@ class TestEulerBernoulliVaryingEI:
     def test_jacobian_derivative_checker(self, numpy_bkd: NumpyBkd) -> None:
         """Verify Jacobian of residual using DerivativeChecker."""
         bkd = numpy_bkd
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (  # noqa: E501
+        from pyapprox.functions.derivative_checks.derivative_checker import (  # noqa: E501
             DerivativeChecker,
         )
-        from pyapprox.interface.functions.fromcallable.jacobian import (
+        from pyapprox.functions.fromcallable.jacobian import (
             FunctionWithJacobianFromCallable,
         )
 

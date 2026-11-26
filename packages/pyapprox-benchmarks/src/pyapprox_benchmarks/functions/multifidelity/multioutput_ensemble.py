@@ -6,7 +6,7 @@ Reference: Dixon et al. (2024), SIAM/ASA JUQ
 
 from typing import Callable, Generic
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

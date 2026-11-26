@@ -3,11 +3,11 @@
 import numpy as np
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols.constraint import (
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
 )
 from pyapprox.optimization.minimize.inexact.fixed import (

@@ -3,6 +3,10 @@
 import numpy as np
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.implicitfunction.functionals.subset_of_states import (  # noqa: E501
     SubsetOfStatesFunctional,
 )
@@ -15,10 +19,6 @@ from pyapprox.implicitfunction.operator.adjoint_operator import (
 from pyapprox.implicitfunction.operator.as_function import (
     ImplicitFunctionOfParameters,
 )
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
 from pyapprox_benchmarks.functions.algebraic.wildeys_nonlinear_state_equation import (
     NonLinearCoupledStateEquations,
 )

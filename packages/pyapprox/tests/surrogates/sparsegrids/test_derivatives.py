@@ -7,7 +7,7 @@ from typing import List
 
 import pytest
 
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
+from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.multiindex import LinearGrowthRule
@@ -473,7 +473,7 @@ class TestSparseGridBatchDerivatives:
         self, bkd
     ) -> None:
         """Finite differences, independent of the single-sample route."""
-        from pyapprox.interface.functions.derivative_checks.derivative_checker import (  # noqa: E501
+        from pyapprox.functions.derivative_checks.derivative_checker import (  # noqa: E501
             BatchDerivativeChecker,
         )
 

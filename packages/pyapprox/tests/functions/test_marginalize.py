@@ -9,7 +9,7 @@ from typing import Generic, List, Tuple
 
 import numpy as np
 
-from pyapprox.interface.functions.marginalize import (
+from pyapprox.functions.marginalize import (
     CrossSectionReducer,
     FunctionMarginalizer,
 )

@@ -9,7 +9,7 @@ from typing import Generic, List
 
 import numpy as np
 
-from pyapprox.interface.functions.marginalize import ReducedFunction
+from pyapprox.functions.marginalize import ReducedFunction
 from pyapprox.surrogates.affine.basis import (
     OrthonormalPolynomialBasis,
 )

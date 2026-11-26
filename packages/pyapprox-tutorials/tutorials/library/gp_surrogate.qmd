@@ -447,8 +447,8 @@ and also overlay the posterior uncertainty.
 #| fig-cap: "GP cross sections for tip deflection. Diagonal: 1D slices through each input with ±2σ* uncertainty bands. Lower triangle: 2D posterior mean contours. Non-plotted variables are fixed at zero (the prior mean)."
 #| label: fig-cross-sections
 
-from pyapprox.interface.functions.marginalize import CrossSectionReducer
-from pyapprox.interface.functions.plot.pair_plot import PairPlotter
+from pyapprox.functions.marginalize import CrossSectionReducer
+from pyapprox.functions.plot.pair_plot import PairPlotter
 
 nominal       = bkd.zeros(nvars)
 plot_limits   = bkd.full((nvars, 2), 0.0)

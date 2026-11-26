@@ -7,8 +7,8 @@ s_i + t - f_i(x) >= 0 for all i.
 
 from typing import Generic, Optional
 
-from pyapprox.interface.functions.derivatives import Derivatives, JacobianFn
-from pyapprox.interface.functions.protocols.objective import (
+from pyapprox.functions.derivatives import Derivatives, JacobianFn
+from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
 from pyapprox.optimization.minimize.minimax.protocols import (

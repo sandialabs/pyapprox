@@ -1,13 +1,13 @@
 from typing import Generic
 
+from pyapprox.functions.protocols.validation import (
+    validate_sample,
+)
 from pyapprox.implicitfunction.state_equations.derivatives import (
     SteadyStateEquationDerivatives,
 )
 from pyapprox.implicitfunction.state_equations.wrappers import (
     ParameterizedStateEquationAsNewtonEquation,
-)
-from pyapprox.interface.functions.protocols.validation import (
-    validate_sample,
 )
 from pyapprox.linalg.rootfinding.newton import (
     NewtonSolver,

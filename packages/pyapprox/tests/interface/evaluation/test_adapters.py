@@ -18,6 +18,14 @@ that a marshalled model reaches the blocking half of the library.
 
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.function import FunctionProtocol
+from pyapprox.functions.protocols.objective import (
+    ObjectiveProtocol,
+)
 from pyapprox.interface.evaluation.adapters import (
     BlockingModel,
     EvaluationFailure,
@@ -28,14 +36,6 @@ from pyapprox.interface.evaluation.callable_marshaller import (
 )
 from pyapprox.interface.evaluation.evaluator import Evaluator
 from pyapprox.interface.evaluation.inline_dispatcher import InlineDispatcher
-from pyapprox.interface.functions.derivative_checks.derivative_checker import (
-    DerivativeChecker,
-)
-from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.interface.functions.protocols.function import FunctionProtocol
-from pyapprox.interface.functions.protocols.objective import (
-    ObjectiveProtocol,
-)
 
 
 def _quadratic(bkd):

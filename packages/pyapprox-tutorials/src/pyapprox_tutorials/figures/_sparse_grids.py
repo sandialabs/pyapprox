@@ -321,7 +321,7 @@ def plot_mf_2d_accuracy(
 
     Multi-fidelity surrogate accuracy: true, surrogate, and error.
     """
-    from pyapprox.interface.functions.plot.plot2d_rectangular import (
+    from pyapprox.functions.plot.plot2d_rectangular import (
         meshgrid_samples,
     )
 

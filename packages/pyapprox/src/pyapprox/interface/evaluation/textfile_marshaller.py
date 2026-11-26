@@ -62,6 +62,7 @@ from typing import (
     Tuple,
 )
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.interface.evaluation.collection import (
     EagerCollector,
     TransferResult,
@@ -88,7 +89,6 @@ from pyapprox.interface.evaluation.subprocess_dispatcher import (
     ShellPayload,
     ShellTask,
 )
-from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 #: What the solver reads and writes, relative to its working directory.

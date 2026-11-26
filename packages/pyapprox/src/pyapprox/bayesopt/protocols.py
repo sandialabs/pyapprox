@@ -7,7 +7,7 @@ fitters, and batch selection strategies.
 from dataclasses import dataclass
 from typing import Callable, Generic, Optional, Protocol, runtime_checkable
 
-from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

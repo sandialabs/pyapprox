@@ -3,7 +3,7 @@
 The pde parameterization family's optional derivatives are
 ``(state, time, params, ...)`` callables closed over a physics instance
 bound at producer construction — they cannot be curried into the
-optimizer :class:`~pyapprox.interface.functions.derivatives.
+optimizer :class:`~pyapprox.functions.derivatives.
 Derivatives` bundle (state/time vary per call), so per the
 family-bundle rule in ``docs/conventions/optional_methods.md`` the family
 gets its own frozen bundle, exposed through the
