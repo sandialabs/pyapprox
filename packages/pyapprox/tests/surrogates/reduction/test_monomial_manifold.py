@@ -16,12 +16,12 @@ from pyapprox.linalg.inner_product import (
     DiagonalInnerProduct,
     MassInnerProduct,
 )
+from pyapprox.randomfields.snapshot_eigensolvers import (
+    MethodOfSnapshotsSolver,
+)
 from pyapprox.surrogates.kerneloperator.protocols import (
     FunctionEncoderProtocol,
     StdDecodingEncoderProtocol,
-)
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
-    MethodOfSnapshotsSolver,
 )
 from pyapprox.surrogates.reduction.feature_maps import (
     MonomialFeatureMap,

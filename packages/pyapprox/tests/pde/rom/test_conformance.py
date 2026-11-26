@@ -44,7 +44,7 @@ from pyapprox.pde.rom import (
     projection_errors,
     solve_reduced_steady,
 )
-from pyapprox.surrogates.kle import as_basis_operator
+from pyapprox.randomfields import as_basis_operator
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.rom_problem import RomProblem
 

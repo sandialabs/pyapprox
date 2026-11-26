@@ -59,7 +59,7 @@ import matplotlib.pyplot as plt
 
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.surrogates.kernels import ExponentialKernel
-from pyapprox.surrogates.kle import MeshKLE, DataDrivenKLE
+from pyapprox.randomfields import MeshKLE, DataDrivenKLE
 
 bkd = NumpyBkd()
 rng = np.random.default_rng(0)
@@ -203,7 +203,7 @@ The error in eigenvalue $k$ scales as $O(h^2)$ for the trapezoid rule.
 ```{python}
 #| label: fig-mesh-convergence
 #| fig-cap: "Left: `MeshKLE` eigenvalue convergence with mesh refinement (relative to the analytical solution), showing $O(h^2)$ convergence for the trapezoid rule. Right: summary comparison of `MeshKLE` vs `DataDrivenKLE` properties."
-from pyapprox.surrogates.kle import AnalyticalExponentialKLE1D
+from pyapprox.randomfields import AnalyticalExponentialKLE1D
 from pyapprox_tutorials.figures._kle import plot_mesh_convergence
 
 npts_list = [20, 40, 80, 160, 320]

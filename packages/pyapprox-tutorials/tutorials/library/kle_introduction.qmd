@@ -52,7 +52,7 @@ import matplotlib.pyplot as plt
 
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.surrogates.kernels import ExponentialKernel
-from pyapprox.surrogates.kle import MeshKLE
+from pyapprox.randomfields import MeshKLE
 
 bkd = NumpyBkd()
 rng = np.random.default_rng(42)
@@ -249,7 +249,7 @@ to validate the numerical `MeshKLE` solution.
 ```{python}
 #| label: fig-analytical-validation
 #| fig-cap: "Left: eigenvalues from the numerical `MeshKLE` (blue) vs the analytical solution (orange) for the exponential kernel on $[0, 2]$. Right: relative eigenvalue error on a log scale, showing the numerical discretisation error decreases with mesh refinement."
-from pyapprox.surrogates.kle import AnalyticalExponentialKLE1D
+from pyapprox.randomfields import AnalyticalExponentialKLE1D
 from pyapprox_tutorials.figures._kle import plot_analytical_validation
 
 # Analytical solution for the same kernel on [0, 2]

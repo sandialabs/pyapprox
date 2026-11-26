@@ -30,19 +30,19 @@ from pyapprox.linalg import (
     NoBlocking,
     RowBlockingProtocol,
 )
+from pyapprox.randomfields.io import load_nystrom_kle, save_nystrom_kle
+from pyapprox.randomfields.mesh_kle import MeshKLE
+from pyapprox.randomfields.nystrom_kle import (
+    NystromKLE,
+    _nystrom_extension,
+    create_nystrom_kle,
+)
+from pyapprox.randomfields.protocols import KLEProtocol
 from pyapprox.surrogates.kernels.matern import (
     Matern32Kernel,
     SquaredExponentialKernel,
 )
 from pyapprox.surrogates.kernels.protocols import KernelProtocol
-from pyapprox.surrogates.kle.io import load_nystrom_kle, save_nystrom_kle
-from pyapprox.surrogates.kle.mesh_kle import MeshKLE
-from pyapprox.surrogates.kle.nystrom_kle import (
-    NystromKLE,
-    _nystrom_extension,
-    create_nystrom_kle,
-)
-from pyapprox.surrogates.kle.protocols import KLEProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 

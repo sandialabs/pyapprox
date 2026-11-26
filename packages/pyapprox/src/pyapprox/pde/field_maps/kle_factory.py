@@ -25,7 +25,7 @@ For large meshes, prefer a sparse SPDE-based Matern KLE (O(N) memory):
 the eigenpairs of a precision operator such as
 :class:`~pyapprox.pde.galerkin.bilaplacian.BiLaplacianPrior`'s, turned
 into a KLE by
-:func:`~pyapprox.surrogates.kle.spde_kle.spde_matern_kle_from_precision_eigenpairs`
+:func:`~pyapprox.randomfields.spde_kle.spde_matern_kle_from_precision_eigenpairs`
 and exponentiated by
 :func:`~pyapprox.pde.field_maps.transformed.exponentiated_field_map`.
 For arbitrary kernels, ``create_fem_nystrom_nodes_kle``.
@@ -49,12 +49,12 @@ from pyapprox.pde.field_maps.transformed import (
     TransformedFieldMap,
     exponentiated_field_map,
 )
+from pyapprox.randomfields.galerkin_kle import GalerkinKLE
+from pyapprox.randomfields.mesh_kle import MeshKLE
 from pyapprox.surrogates.kernels.matern import (
     SquaredExponentialKernel,
 )
 from pyapprox.surrogates.kernels.protocols import KernelProtocol
-from pyapprox.surrogates.kle.galerkin_kle import GalerkinKLE
-from pyapprox.surrogates.kle.mesh_kle import MeshKLE
 from pyapprox.util.backends.protocols import Array, Backend
 
 

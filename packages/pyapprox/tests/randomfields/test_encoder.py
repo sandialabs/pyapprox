@@ -19,20 +19,20 @@ from pyapprox.linalg.inner_product import (
     MassInnerProduct,
     m_orthonormality_drift,
 )
-from pyapprox.surrogates.kerneloperator.protocols import (
-    FunctionEncoderProtocol,
-    StdDecodingEncoderProtocol,
-)
-from pyapprox.surrogates.kle.basis_sinks import (
+from pyapprox.randomfields.basis_sinks import (
     ArrayBasisSink,
     MemmapBasisSink,
 )
-from pyapprox.surrogates.kle.data_driven_kle import DataDrivenKLE
-from pyapprox.surrogates.kle.encoder import KLEEncoder, fit_kle_encoder
-from pyapprox.surrogates.kle.precomputed_kle import PrecomputedKLE
-from pyapprox.surrogates.kle.protocols import KLEProtocol
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
+from pyapprox.randomfields.data_driven_kle import DataDrivenKLE
+from pyapprox.randomfields.encoder import KLEEncoder, fit_kle_encoder
+from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
+from pyapprox.randomfields.protocols import KLEProtocol
+from pyapprox.randomfields.snapshot_eigensolvers import (
     MethodOfSnapshotsSolver,
+)
+from pyapprox.surrogates.kerneloperator.protocols import (
+    FunctionEncoderProtocol,
+    StdDecodingEncoderProtocol,
 )
 from pyapprox.surrogates.operatorlearning.protocols import (
     FieldEncoderProtocol,

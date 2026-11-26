@@ -22,18 +22,18 @@ from pyapprox.linalg.inner_product import (
     m_orthonormality_drift,
 )
 from pyapprox.linalg.orthonormalize import HouseholderQR
-from pyapprox.surrogates.kle.basis_sinks import (
+from pyapprox.randomfields.basis_sinks import (
     ArrayBasisSink,
     MemmapBasisSink,
 )
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
+from pyapprox.randomfields.snapshot_eigensolvers import (
     MethodOfSnapshotsSolver,
     RandomizedSnapshotSolver,
     SnapshotEigenSolverProtocol,
     SVDSnapshotSolver,
     default_snapshot_eigensolver,
 )
-from pyapprox.surrogates.kle.snapshot_sources import ArraySnapshotSource
+from pyapprox.randomfields.snapshot_sources import ArraySnapshotSource
 
 
 def _snapshots(bkd, nstates=12, nsamples=8, seed=0):

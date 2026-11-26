@@ -1,6 +1,6 @@
 """Function encoders for kernel operator learning.
 
-For a PCA encoder use ``pyapprox.surrogates.kle.fit_kle_encoder``, which
+For a PCA encoder use ``pyapprox.randomfields.fit_kle_encoder``, which
 returns a ``KLEEncoder`` satisfying the same protocol.
 
 It lives beside the expansions because a PCA basis and a data-driven KLE

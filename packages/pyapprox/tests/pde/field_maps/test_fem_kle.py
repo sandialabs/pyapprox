@@ -25,10 +25,10 @@ from pyapprox.pde.field_maps.kle_factory import (
     create_fem_nystrom_nodes_kle,
     create_fem_nystrom_quadrature_kle,
 )
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
-from pyapprox.surrogates.kle.analytical import (
+from pyapprox.randomfields.analytical import (
     AnalyticalExponentialKLE1D,
 )
+from pyapprox.surrogates.kernels.matern import ExponentialKernel
 from pyapprox.util.backends.numpy import NumpyBkd
 
 

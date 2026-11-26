@@ -10,8 +10,7 @@ defect rather than rounding.
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
-from pyapprox.surrogates.kle.io import (
+from pyapprox.randomfields.io import (
     NYSTROM_SCHEMA_VERSION,
     SCHEMA_VERSION,
     load_kle,
@@ -19,10 +18,11 @@ from pyapprox.surrogates.kle.io import (
     save_kle,
     save_nystrom_kle,
 )
-from pyapprox.surrogates.kle.mesh_kle import MeshKLE
-from pyapprox.surrogates.kle.nystrom_kle import NystromKLE, create_nystrom_kle
-from pyapprox.surrogates.kle.precomputed_kle import PrecomputedKLE
-from pyapprox.surrogates.kle.protocols import KLEProtocol
+from pyapprox.randomfields.mesh_kle import MeshKLE
+from pyapprox.randomfields.nystrom_kle import NystromKLE, create_nystrom_kle
+from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
+from pyapprox.randomfields.protocols import KLEProtocol
+from pyapprox.surrogates.kernels.matern import ExponentialKernel
 
 
 def _coords(bkd, npoints=60):

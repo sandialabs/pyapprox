@@ -76,7 +76,7 @@ from pyapprox.pde.rom import (
     fit_pod_trial_space,
     homogenize,
 )
-from pyapprox.surrogates.kle import as_basis_operator
+from pyapprox.randomfields import as_basis_operator
 from pyapprox.util.backends.numpy import NumpyBkd
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.rom_problem import SteadyStateAt, steady_snapshots

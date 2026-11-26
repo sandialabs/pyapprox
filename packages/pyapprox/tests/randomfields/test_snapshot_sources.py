@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from pyapprox.linalg.randomized import DenseMatVecOperator
-from pyapprox.surrogates.kle.snapshot_sources import (
+from pyapprox.randomfields.snapshot_sources import (
     ArraySnapshotSource,
     SnapshotSourceOperator,
     SnapshotSourceProtocol,

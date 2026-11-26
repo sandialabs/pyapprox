@@ -21,11 +21,11 @@ from pyapprox.linalg.row_blocking import (
     NoBlocking,
     RowBlockingProtocol,
 )
+from pyapprox.randomfields.eigensolvers import PivotedCholeskyEigenSolver
 from pyapprox.surrogates.kernels.matern import (
     Matern32Kernel,
     SquaredExponentialKernel,
 )
-from pyapprox.surrogates.kle.eigensolvers import PivotedCholeskyEigenSolver
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import package_available

@@ -35,7 +35,7 @@ the nearest point, with no error. The projection solves with the
 basis that is not exactly orthonormal (from a greedy method, or a POD
 basis evaluated in a different metric) still projects correctly.
 
-POD fitting is :func:`~pyapprox.surrogates.kle.fit_kle_encoder`, whose
+POD fitting is :func:`~pyapprox.randomfields.fit_kle_encoder`, whose
 metric, eigensolver and truncation policy are already injectable; this
 module adds the reduced-model view of its result and the diagnostics
 used to choose the truncation.
@@ -48,7 +48,7 @@ from pyapprox.linalg.inner_product import (
     InnerProductProtocol,
 )
 from pyapprox.pde.rom.snapshots import SnapshotSet
-from pyapprox.surrogates.kle import (
+from pyapprox.randomfields import (
     BasisOperatorProtocol,
     DataDrivenKLE,
     SnapshotEigenSolverProtocol,

@@ -70,7 +70,7 @@ from pyapprox.pde.rom import (
     projection_errors,
     snapshot_spectrum,
 )
-from pyapprox.surrogates.kle import as_basis_operator
+from pyapprox.randomfields import as_basis_operator
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.adjoint_checks import NumpyArray

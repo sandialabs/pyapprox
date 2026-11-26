@@ -13,7 +13,7 @@ import pytest
 from scipy.sparse import diags
 
 from pyapprox.linalg.inner_product import MassInnerProduct
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
+from pyapprox.randomfields.snapshot_eigensolvers import (
     MethodOfSnapshotsSolver,
 )
 from pyapprox.surrogates.reduction.feature_maps import (

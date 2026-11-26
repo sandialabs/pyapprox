@@ -162,7 +162,7 @@ via the multi-RHS shortcut covered in
 
 ```{python}
 from pyapprox.surrogates.kernels.matern import Matern52Kernel
-from pyapprox.surrogates.kle import fit_kle_encoder
+from pyapprox.randomfields import fit_kle_encoder
 from pyapprox.surrogates.kerneloperator.fitters import (
     KernelOperatorMaximumLikelihoodFitter,
 )

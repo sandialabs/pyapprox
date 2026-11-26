@@ -1,6 +1,6 @@
 """A random field solved once and reused across real 2D meshes.
 
-Crosses ``pyapprox.surrogates.kle`` and ``pyapprox.pde.galerkin.mesh``, so
+Crosses ``pyapprox.randomfields`` and ``pyapprox.pde.galerkin.mesh``, so
 it lives in the integration tier: the unit tests for this capability use
 bare coordinate arrays, because the library deliberately knows nothing
 about meshes. What is only checkable here is that the workflow survives
@@ -23,14 +23,14 @@ exercise arithmetic the nested ones would skip.
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
-from pyapprox.surrogates.kle import (
+from pyapprox.randomfields import (
     create_nystrom_kle,
     load_nystrom_kle,
     nystrom_kles_on_meshes,
     save_nystrom_kle,
 )
-from pyapprox.surrogates.kle.protocols import KLEProtocol
+from pyapprox.randomfields.protocols import KLEProtocol
+from pyapprox.surrogates.kernels.matern import ExponentialKernel
 from pyapprox.util.optional_deps import package_available
 
 if not package_available("skfem"):

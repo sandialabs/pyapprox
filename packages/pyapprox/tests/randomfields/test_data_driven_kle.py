@@ -8,6 +8,13 @@ from pyapprox.linalg.inner_product import (
     DiagonalInnerProduct,
     MassInnerProduct,
 )
+from pyapprox.randomfields.data_driven_kle import DataDrivenKLE
+from pyapprox.randomfields.mesh_kle import MeshKLE
+from pyapprox.randomfields.snapshot_eigensolvers import (
+    MethodOfSnapshotsSolver,
+    RandomizedSnapshotSolver,
+    SVDSnapshotSolver,
+)
 from pyapprox.surrogates.affine.univariate.globalpoly import (
     LegendrePolynomial1D,
 )
@@ -15,13 +22,6 @@ from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
     GaussQuadratureRule,
 )
 from pyapprox.surrogates.kernels.matern import ExponentialKernel
-from pyapprox.surrogates.kle.data_driven_kle import DataDrivenKLE
-from pyapprox.surrogates.kle.mesh_kle import MeshKLE
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
-    MethodOfSnapshotsSolver,
-    RandomizedSnapshotSolver,
-    SVDSnapshotSolver,
-)
 from tests._helpers.markers import slow_test
 
 

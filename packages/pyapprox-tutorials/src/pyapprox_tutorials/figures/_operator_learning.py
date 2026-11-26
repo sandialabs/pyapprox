@@ -35,8 +35,8 @@ from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
     skfem_discretization,
 )
 from pyapprox.pde.models.galerkin.steady_residual import solve_galerkin_steady
+from pyapprox.randomfields import MeshKLE
 from pyapprox.surrogates.kernels import SquaredExponentialKernel
-from pyapprox.surrogates.kle import MeshKLE
 from pyapprox.util.backends.numpy import NumpyBkd
 
 # ---------------------------------------------------------------------------

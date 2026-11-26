@@ -9,6 +9,7 @@ import numpy as np
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.randomfields.encoder import fit_kle_encoder
 from pyapprox.surrogates.gaussianprocess.gp_loss import (
     GPNegativeLogMarginalLikelihoodLoss,
 )
@@ -26,7 +27,6 @@ from pyapprox.surrogates.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.kernels.multioutput.independent import (
     IndependentMultiOutputKernel,
 )
-from pyapprox.surrogates.kle.encoder import fit_kle_encoder
 
 
 def _identity_factory(ngrid):

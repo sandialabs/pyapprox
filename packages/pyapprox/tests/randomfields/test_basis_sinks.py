@@ -18,11 +18,11 @@ from typing import Any, Iterator, Optional, Tuple
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.kle.basis_operator import (
+from pyapprox.randomfields.basis_operator import (
     ArrayBasis,
     BasisOperatorProtocol,
 )
-from pyapprox.surrogates.kle.basis_sinks import (
+from pyapprox.randomfields.basis_sinks import (
     ArrayBasisSink,
     BasisSinkProtocol,
     MemmapBasisSink,

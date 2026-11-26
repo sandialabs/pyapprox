@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from pyapprox.probability import UniformMarginal
+from pyapprox.randomfields.encoder import fit_kle_encoder
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
 )
@@ -22,7 +23,6 @@ from pyapprox.surrogates.affine.indices.utils import (
     compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.univariate.factory import create_bases_1d
-from pyapprox.surrogates.kle.encoder import fit_kle_encoder
 from pyapprox.surrogates.operatorlearning import (
     FieldEncoderProtocol,
     GramProjectionEncoder,

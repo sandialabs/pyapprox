@@ -18,15 +18,15 @@ import numpy as np
 import pytest
 
 from pyapprox.linalg.eigenvector_signs import eigenvector_signs
-from pyapprox.surrogates.kle.basis_lift import (
+from pyapprox.randomfields.basis_lift import (
     lift_basis,
     pivot_signs,
 )
-from pyapprox.surrogates.kle.basis_sinks import ArrayBasisSink
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
+from pyapprox.randomfields.basis_sinks import ArrayBasisSink
+from pyapprox.randomfields.snapshot_eigensolvers import (
     MethodOfSnapshotsSolver,
 )
-from pyapprox.surrogates.kle.snapshot_sources import ArraySnapshotSource
+from pyapprox.randomfields.snapshot_sources import ArraySnapshotSource
 from pyapprox.util.backends.protocols import Array, Backend
 
 NSTATES, NSAMPLES, NTERMS = 400, 30, 8

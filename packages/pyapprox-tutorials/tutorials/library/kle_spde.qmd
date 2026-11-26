@@ -56,7 +56,7 @@ from scipy.special import gamma as gamma_fn
 
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.surrogates.kernels import Matern32Kernel, ExponentialKernel
-from pyapprox.surrogates.kle import MeshKLE
+from pyapprox.randomfields import MeshKLE
 from pyapprox.pde.galerkin.mesh.structured import StructuredMesh1D
 from pyapprox.pde.galerkin.basis.lagrange import LagrangeBasis
 from pyapprox.pde.field_maps.kle_factory import (
@@ -68,7 +68,7 @@ from pyapprox.pde.galerkin.bilaplacian import (
     default_robin_coefficient,
 )
 from pyapprox.pde.galerkin.noise_mass import ConsistentNoiseMass
-from pyapprox.surrogates.kle.spde_kle import (
+from pyapprox.randomfields.spde_kle import (
     spde_matern_kle_from_precision_eigenpairs,
 )
 

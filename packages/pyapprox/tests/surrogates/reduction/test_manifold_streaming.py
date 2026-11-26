@@ -19,12 +19,12 @@ from typing import Any, List
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.kle.basis_operator import ArrayBasis
-from pyapprox.surrogates.kle.basis_sinks import (
+from pyapprox.randomfields.basis_operator import ArrayBasis
+from pyapprox.randomfields.basis_sinks import (
     ArrayBasisSink,
     MemmapBasisSink,
 )
-from pyapprox.surrogates.kle.snapshot_sources import ArraySnapshotSource
+from pyapprox.randomfields.snapshot_sources import ArraySnapshotSource
 from pyapprox.surrogates.reduction.feature_maps import MonomialFeatureMap
 from pyapprox.surrogates.reduction.manifold_scoring import ManifoldScorer
 from pyapprox.surrogates.reduction.manifold_streaming import (

@@ -11,8 +11,7 @@ import warnings
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
-from pyapprox.surrogates.kle.eigensolvers import (
+from pyapprox.randomfields.eigensolvers import (
     _DENSE_WARN_BYTES,
     DenseEigenSolver,
     KLEEigenSolverProtocol,
@@ -20,10 +19,11 @@ from pyapprox.surrogates.kle.eigensolvers import (
     RandomizedEigenSolver,
     finalize_eigenpairs,
 )
-from pyapprox.surrogates.kle.utils import (
+from pyapprox.randomfields.utils import (
     eigendecomposition_unweighted,
     eigendecomposition_weighted,
 )
+from pyapprox.surrogates.kernels.matern import ExponentialKernel
 
 
 def _setup(bkd, npoints=40, lenscale=0.3):

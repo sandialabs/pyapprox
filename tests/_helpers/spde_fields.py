@@ -31,7 +31,7 @@ from pyapprox.pde.galerkin.noise_mass import (
     NoiseMassProtocol,
 )
 from pyapprox.pde.galerkin.protocols.basis import GalerkinBasisProtocol
-from pyapprox.surrogates.kle.spde_kle import (
+from pyapprox.randomfields.spde_kle import (
     SPDEMaternKLE,
     spde_matern_kle_from_precision_eigenpairs,
 )

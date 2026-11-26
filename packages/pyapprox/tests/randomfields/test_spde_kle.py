@@ -10,7 +10,7 @@ from typing import Any, Tuple
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.kle.spde_kle import (
+from pyapprox.randomfields.spde_kle import (
     spde_matern_kle_from_precision_eigenpairs,
 )
 from pyapprox.util.backends.protocols import Array, Backend

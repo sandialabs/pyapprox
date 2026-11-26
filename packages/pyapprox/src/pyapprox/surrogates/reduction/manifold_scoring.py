@@ -36,13 +36,13 @@ import numpy as np
 import numpy.typing as npt
 
 from pyapprox.linalg.inner_product import InnerProductProtocol
-from pyapprox.surrogates.affine.indices import (
-    restrict_indices_to_leading_vars,
-)
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
+from pyapprox.randomfields.snapshot_eigensolvers import (
     SnapshotDecomposition,
     SnapshotEigenSolverProtocol,
     default_snapshot_eigensolver,
+)
+from pyapprox.surrogates.affine.indices import (
+    restrict_indices_to_leading_vars,
 )
 from pyapprox.surrogates.reduction.feature_maps import FeatureMap
 from pyapprox.util.backends.protocols import Array, Backend
@@ -63,7 +63,7 @@ def center_and_decompose(
     """Center the snapshot matrix and extract a basis from it.
 
     The decomposition is delegated to a
-    :class:`~pyapprox.surrogates.kle.SnapshotEigenSolverProtocol`, the
+    :class:`~pyapprox.randomfields.SnapshotEigenSolverProtocol`, the
     same seam the data-driven KLE uses, rather than being an inline SVD.
     That is what lets a caller who cannot symmetrize -- an assembled FEM
     mass matrix has no cheap square root -- supply the method of

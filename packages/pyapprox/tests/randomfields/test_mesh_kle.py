@@ -3,6 +3,10 @@
 import numpy as np
 import pytest
 
+from pyapprox.randomfields.analytical import (
+    AnalyticalExponentialKLE1D,
+)
+from pyapprox.randomfields.mesh_kle import MeshKLE
 from pyapprox.surrogates.affine.univariate.globalpoly import (
     LegendrePolynomial1D,
 )
@@ -15,10 +19,6 @@ from pyapprox.surrogates.kernels.matern import (
     Matern52Kernel,
     SquaredExponentialKernel,
 )
-from pyapprox.surrogates.kle.analytical import (
-    AnalyticalExponentialKLE1D,
-)
-from pyapprox.surrogates.kle.mesh_kle import MeshKLE
 
 
 def _gauss_legendre_quad(lb, ub, npts, bkd):

@@ -90,16 +90,16 @@ import warnings
 from typing import Generic, List, Optional, Sequence, Tuple
 
 from pyapprox.linalg.inner_product import InnerProductProtocol
-from pyapprox.surrogates.kle.basis_operator import (
+from pyapprox.randomfields.basis_operator import (
     BasisOperatorProtocol,
     as_basis_operator,
 )
-from pyapprox.surrogates.kle.basis_sinks import BasisSinkProtocol
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
+from pyapprox.randomfields.basis_sinks import BasisSinkProtocol
+from pyapprox.randomfields.snapshot_eigensolvers import (
     SnapshotDecomposition,
     SnapshotEigenSolverProtocol,
 )
-from pyapprox.surrogates.kle.snapshot_sources import (
+from pyapprox.randomfields.snapshot_sources import (
     SnapshotSourceProtocol,
 )
 from pyapprox.surrogates.reduction.feature_maps import (
@@ -208,7 +208,7 @@ class MonomialManifoldEncoder(Generic[Array]):
         two and degrade reconstruction, not improve it.
 
         This reads like an inconsistency with
-        :class:`~pyapprox.surrogates.kle.encoder.KLEEncoder`, whose
+        :class:`~pyapprox.randomfields.encoder.KLEEncoder`, whose
         encode is :math:`V^T M (f - \bar{f})`, and the difference is
         real: there the basis is the whole model, so the projection must
         be the :math:`M`-orthogonal one; here the basis is half of it.
@@ -534,7 +534,7 @@ class MonomialManifoldEncoder(Generic[Array]):
         decomposition, a streamed one, a basis loaded from a file --
         is a separate decision from how the correction is fitted. A
         caller who wants both streamed decomposes with
-        :class:`~pyapprox.surrogates.kle.snapshot_eigensolvers.RandomizedSnapshotSolver`
+        :class:`~pyapprox.randomfields.snapshot_eigensolvers.RandomizedSnapshotSolver`
         and passes the basis here.
 
         Parameters

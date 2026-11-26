@@ -227,7 +227,7 @@ from pyapprox.pde.galerkin.noise_mass import (
     ConsistentNoiseMass,
     LumpedNoiseMass,
 )
-from pyapprox.surrogates.kle.protocols import KLEProtocol
+from pyapprox.randomfields.protocols import KLEProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
 from tests._helpers.spde_fields import (
     spde_lognormal_field_map,
