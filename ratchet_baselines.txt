@@ -23,6 +23,7 @@ moved:pyapprox.surrogates.quadrature=0
 moved:pyapprox.util.sampling=0
 moved:pyapprox.surrogates.affine.indices=0
 moved:pyapprox.optimization.bayesian=0
+moved:pyapprox.surrogates.dynamical_systems=39
 superseded:pyapprox.pde.manufactured=29
 superseded:pyapprox.pde.galerkin.manufactured=11
 # Calls to superseded backend methods (pyapprox._superseded_ratchet).

@@ -11,8 +11,8 @@ from pyapprox.surrogates.affine.expansions.fitters.results import (
     DirectSolverResult,
 )
 from pyapprox.surrogates.affine.protocols import LinearSystemSolverProtocol
-from pyapprox.surrogates.dynamical_systems.dataset import SnapshotDataset
-from pyapprox.surrogates.dynamical_systems.surrogates.variable_poisson_fixed_hamiltonian import (  # noqa: E501
+from pyapprox.sysid.dataset import SnapshotDataset
+from pyapprox.sysid.surrogates.variable_poisson_fixed_hamiltonian import (  # noqa: E501
     VariablePoissonFixedHamiltonianSurrogate,
 )
 from pyapprox.util.backends.protocols import Array, Backend

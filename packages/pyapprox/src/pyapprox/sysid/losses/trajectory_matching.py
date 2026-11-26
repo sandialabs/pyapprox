@@ -31,7 +31,7 @@ from pyapprox.ode.trajectory_store import (
     TrajectorySinkProtocol,
 )
 from pyapprox.ode.trajectory_terms import TrajectoryFunctional
-from pyapprox.surrogates.dynamical_systems.batched_ode_residual import (
+from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
 )
 from pyapprox.util.backends.protocols import Array, Backend

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Generic, List, Optional
 
-from pyapprox.surrogates.dynamical_systems.protocols import EncoderProtocol
+from pyapprox.sysid.protocols import EncoderProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.backends.validation import validate_backend
 

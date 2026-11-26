@@ -35,7 +35,7 @@ from pyapprox.ode.residual_derivatives import (
     dense_operator,
 )
 from pyapprox.ode.residual_form import BackendColumnForm
-from pyapprox.surrogates.dynamical_systems.protocols import (
+from pyapprox.sysid.protocols import (
     LearnedFunctionProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend

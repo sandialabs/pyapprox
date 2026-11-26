@@ -21,13 +21,13 @@ from pyapprox.optimization.minimize.result_protocol import (
 from pyapprox.optimization.minimize.scipy.trust_constr import (
     ScipyTrustConstrOptimizer,
 )
-from pyapprox.surrogates.dynamical_systems.batched_ode_residual import (
+from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
 )
-from pyapprox.surrogates.dynamical_systems.losses.trajectory_matching import (
+from pyapprox.sysid.losses.trajectory_matching import (
     TrajectoryMatchingLoss,
 )
-from pyapprox.surrogates.dynamical_systems.protocols import (
+from pyapprox.sysid.protocols import (
     LearnedFunctionProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
