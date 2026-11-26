@@ -68,6 +68,7 @@ type = forbidden
 source_modules =
     pyapprox.interface
     pyapprox.functions
+    pyapprox.evaluation
 forbidden_modules =
     pyapprox.probability
     pyapprox.optimization
