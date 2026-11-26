@@ -3,16 +3,16 @@
 import warnings
 from typing import Any, Callable, Generic, List, Optional, Tuple
 
-from pyapprox.optimization.bayesian.batch.greedy import KrigingBeliever
-from pyapprox.optimization.bayesian.convergence import (
+from pyapprox.bayesopt.batch.greedy import KrigingBeliever
+from pyapprox.bayesopt.convergence import (
     ConvergenceCriterionProtocol,
 )
-from pyapprox.optimization.bayesian.fitter_adapter import GPIncrementalFitterAdapter
-from pyapprox.optimization.bayesian.hp_schedule import (
+from pyapprox.bayesopt.fitter_adapter import GPIncrementalFitterAdapter
+from pyapprox.bayesopt.hp_schedule import (
     AlwaysOptimizeSchedule,
     HPRefitScheduleProtocol,
 )
-from pyapprox.optimization.bayesian.protocols import (
+from pyapprox.bayesopt.protocols import (
     AcquisitionContext,
     AcquisitionFunctionProtocol,
     AcquisitionOptimizerProtocol,
@@ -21,7 +21,7 @@ from pyapprox.optimization.bayesian.protocols import (
     SurrogateFitterProtocol,
     SurrogateProtocol,
 )
-from pyapprox.optimization.bayesian.state import (
+from pyapprox.bayesopt.state import (
     AskResult,
     BestResult,
     BOState,

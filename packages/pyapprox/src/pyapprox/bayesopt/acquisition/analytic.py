@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
 from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.optimization.bayesian.math_utils import normal_cdf, normal_pdf
-from pyapprox.optimization.bayesian.protocols import AcquisitionContext
+from pyapprox.bayesopt.math_utils import normal_cdf, normal_pdf
+from pyapprox.bayesopt.protocols import AcquisitionContext
 from pyapprox.util.backends.protocols import Array
 
 

@@ -1,6 +1,6 @@
 """Acquisition functions for Bayesian optimization."""
 
-from pyapprox.optimization.bayesian.acquisition.analytic import (
+from pyapprox.bayesopt.acquisition.analytic import (
     ExpectedImprovement,
     ProbabilityOfImprovement,
     UpperConfidenceBound,

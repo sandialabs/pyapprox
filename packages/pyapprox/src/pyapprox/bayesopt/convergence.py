@@ -8,7 +8,7 @@ from typing import Generic, Protocol, runtime_checkable
 
 import numpy as np
 
-from pyapprox.optimization.bayesian.state import ConvergenceContext
+from pyapprox.bayesopt.state import ConvergenceContext
 from pyapprox.util.backends.protocols import Array
 
 

@@ -2,7 +2,7 @@
 
 from typing import Callable, Generic, Optional
 
-from pyapprox.optimization.bayesian.protocols import (
+from pyapprox.bayesopt.protocols import (
     AcquisitionContext,
     AcquisitionFunctionProtocol,
     AcquisitionOptimizerProtocol,

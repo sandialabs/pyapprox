@@ -4,39 +4,39 @@ Provides ask/tell/step/run workflows, stateless acquisition functions,
 multi-start acquisition optimization, and batch selection strategies.
 """
 
-from pyapprox.optimization.bayesian.acquisition import (
+from pyapprox.bayesopt.acquisition import (
     ExpectedImprovement,
     ProbabilityOfImprovement,
     UpperConfidenceBound,
 )
-from pyapprox.optimization.bayesian.acquisition_optimizer import (
+from pyapprox.bayesopt.acquisition_optimizer import (
     AcquisitionOptimizer,
     CandidateGeneratorProtocol,
     SobolCandidateGenerator,
     UniformRandomCandidateGenerator,
 )
-from pyapprox.optimization.bayesian.batch import KrigingBeliever
-from pyapprox.optimization.bayesian.convergence import (
+from pyapprox.bayesopt.batch import KrigingBeliever
+from pyapprox.bayesopt.convergence import (
     AcquisitionToleranceCriterion,
     ConvergenceCriterionProtocol,
     DistanceToleranceCriterion,
     ValueToleranceCriterion,
 )
-from pyapprox.optimization.bayesian.domain import BoxDomain
-from pyapprox.optimization.bayesian.fitter_adapter import (
+from pyapprox.bayesopt.domain import BoxDomain
+from pyapprox.bayesopt.fitter_adapter import (
     GPFitterAdapter,
     GPFixedFitterAdapter,
     GPIncrementalFitterAdapter,
 )
-from pyapprox.optimization.bayesian.hp_schedule import (
+from pyapprox.bayesopt.hp_schedule import (
     AlwaysOptimizeSchedule,
     EveryKSchedule,
     GeometricSchedule,
     HPRefitScheduleProtocol,
 )
-from pyapprox.optimization.bayesian.math_utils import normal_cdf, normal_pdf
-from pyapprox.optimization.bayesian.optimizer import BayesianOptimizer
-from pyapprox.optimization.bayesian.protocols import (
+from pyapprox.bayesopt.math_utils import normal_cdf, normal_pdf
+from pyapprox.bayesopt.optimizer import BayesianOptimizer
+from pyapprox.bayesopt.protocols import (
     AcquisitionContext,
     AcquisitionFunctionProtocol,
     AcquisitionOptimizerProtocol,
@@ -45,7 +45,7 @@ from pyapprox.optimization.bayesian.protocols import (
     SurrogateFitterProtocol,
     SurrogateProtocol,
 )
-from pyapprox.optimization.bayesian.state import (
+from pyapprox.bayesopt.state import (
     AskResult,
     BestResult,
     BOState,

@@ -5,7 +5,7 @@ from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 import numpy as np
 
 from pyapprox.interface.functions.derivatives import Derivatives, JacobianFn
-from pyapprox.optimization.bayesian.protocols import (
+from pyapprox.bayesopt.protocols import (
     AcquisitionContext,
     AcquisitionFunctionProtocol,
     BODomainProtocol,

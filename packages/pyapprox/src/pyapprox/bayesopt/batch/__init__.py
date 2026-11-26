@@ -1,5 +1,5 @@
 """Batch selection strategies for Bayesian optimization."""
 
-from pyapprox.optimization.bayesian.batch.greedy import KrigingBeliever
+from pyapprox.bayesopt.batch.greedy import KrigingBeliever
 
 __all__ = ["KrigingBeliever"]

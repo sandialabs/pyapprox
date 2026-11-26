@@ -2,7 +2,7 @@
 
 from typing import Generic, Optional
 
-from pyapprox.optimization.bayesian.protocols import SurrogateProtocol
+from pyapprox.bayesopt.protocols import SurrogateProtocol
 from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import (
     GPMaximumLikelihoodFitter,
 )

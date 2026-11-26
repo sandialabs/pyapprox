@@ -9,10 +9,6 @@ type = acyclic_siblings
 ancestors =
     pyapprox
 ignore_imports =
-    # TECH DEBT: real cycle; potential fix: extract bayesian optimization into its own top-level module
-    pyapprox.optimization.bayesian.fitter_adapter -> pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter
-    pyapprox.optimization.bayesian.fitter_adapter -> pyapprox.surrogates.gaussianprocess.fitters.fixed_hyperparameter_fitter
-    pyapprox.optimization.bayesian.fitter_adapter -> pyapprox.surrogates.gaussianprocess.fitters.incremental_fitter
     # TECH DEBT: randomfields names surrogates' kernel protocol (fix: own a
     # kernel protocol) and builds Fourier modes from a surrogates expansion
     # (fix: supply them inline), while surrogates.reduction and
