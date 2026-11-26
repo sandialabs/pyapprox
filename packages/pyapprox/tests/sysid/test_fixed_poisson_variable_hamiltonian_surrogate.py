@@ -8,10 +8,10 @@ from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.surrogates.affine.univariate import create_bases_1d
-from pyapprox.surrogates.dynamical_systems.protocols import (
+from pyapprox.sysid.protocols import (
     LearnedFunctionProtocol,
 )
-from pyapprox.surrogates.dynamical_systems.surrogates.fixed_poisson_variable_hamiltonian import (  # noqa: E501
+from pyapprox.sysid.surrogates.fixed_poisson_variable_hamiltonian import (  # noqa: E501
     FixedPoissonVariableHamiltonianSurrogate,
 )
 

@@ -5,14 +5,14 @@ import numpy as np
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.surrogates.dynamical_systems.dataset import SnapshotDataset
-from pyapprox.surrogates.dynamical_systems.fitters.variable_poisson_fixed_hamiltonian_fitter import (  # noqa: E501
+from pyapprox.sysid.dataset import SnapshotDataset
+from pyapprox.sysid.fitters.variable_poisson_fixed_hamiltonian_fitter import (  # noqa: E501
     VariablePoissonFixedHamiltonianDerivativeMatchingFitter,
 )
-from pyapprox.surrogates.dynamical_systems.losses.derivative_matching import (
+from pyapprox.sysid.losses.derivative_matching import (
     DerivativeMatchingLoss,
 )
-from pyapprox.surrogates.dynamical_systems.surrogates.variable_poisson_fixed_hamiltonian import (  # noqa: E501
+from pyapprox.sysid.surrogates.variable_poisson_fixed_hamiltonian import (  # noqa: E501
     VariablePoissonFixedHamiltonianSurrogate,
 )
 

@@ -14,7 +14,7 @@ from pyapprox.ode.integration import Integrator
 from pyapprox.ode.step_plan import GivenSizes
 from pyapprox.ode.stepping_methods import SteppingMethodProtocol
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore, trajectory_array
-from pyapprox.surrogates.dynamical_systems.batched_ode_residual import (
+from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
 )
 from pyapprox.util.backends.protocols import Array

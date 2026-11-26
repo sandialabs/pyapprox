@@ -2,11 +2,11 @@
 
 import numpy as np
 
-from pyapprox.surrogates.dynamical_systems.encoders import (
+from pyapprox.sysid.encoders import (
     IdentityEncoder,
     LinearEncoder,
 )
-from pyapprox.surrogates.dynamical_systems.protocols import EncoderProtocol
+from pyapprox.sysid.protocols import EncoderProtocol
 
 
 class TestIdentityEncoder:

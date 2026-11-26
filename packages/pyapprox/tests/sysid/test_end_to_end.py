@@ -18,10 +18,10 @@ from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.surrogates.affine.univariate import create_bases_1d
-from pyapprox.surrogates.dynamical_systems.batched_ode_residual import (
+from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
 )
-from pyapprox.surrogates.dynamical_systems.losses.trajectory_matching import (
+from pyapprox.sysid.losses.trajectory_matching import (
     TrajectoryMatchingLoss,
 )
 from pyapprox.util.backends.protocols import Array, Backend

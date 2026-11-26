@@ -16,13 +16,13 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.stepping_methods import RungeKutta, SteppingMethodProtocol
 from pyapprox.ode.tableau import crank_nicolson
-from pyapprox.surrogates.dynamical_systems.batched_ode_residual import (
+from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
 )
-from pyapprox.surrogates.dynamical_systems.losses.trajectory_matching import (
+from pyapprox.sysid.losses.trajectory_matching import (
     TrajectoryMatchingLoss,
 )
-from pyapprox.surrogates.dynamical_systems.surrogates.variable_poisson_fixed_hamiltonian import (  # noqa: E501
+from pyapprox.sysid.surrogates.variable_poisson_fixed_hamiltonian import (  # noqa: E501
     VariablePoissonFixedHamiltonianSurrogate,
 )
 from pyapprox.util.backends.protocols import Array, Backend

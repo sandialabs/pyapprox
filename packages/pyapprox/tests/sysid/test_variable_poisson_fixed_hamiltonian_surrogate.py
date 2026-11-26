@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.dynamical_systems.protocols import (
+from pyapprox.sysid.protocols import (
     LearnedFunctionProtocol,
 )
-from pyapprox.surrogates.dynamical_systems.surrogates.variable_poisson_fixed_hamiltonian import (  # noqa: E501
+from pyapprox.sysid.surrogates.variable_poisson_fixed_hamiltonian import (  # noqa: E501
     VariablePoissonFixedHamiltonianSurrogate,
 )
 

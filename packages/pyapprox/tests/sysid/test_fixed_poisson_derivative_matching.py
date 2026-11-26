@@ -10,14 +10,14 @@ from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.surrogates.affine.univariate import create_bases_1d
-from pyapprox.surrogates.dynamical_systems.dataset import SnapshotDataset
-from pyapprox.surrogates.dynamical_systems.fitters.fixed_poisson_variable_hamiltonian_fitter import (  # noqa: E501
+from pyapprox.sysid.dataset import SnapshotDataset
+from pyapprox.sysid.fitters.fixed_poisson_variable_hamiltonian_fitter import (  # noqa: E501
     FixedPoissonVariableHamiltonianDerivativeMatchingFitter,
 )
-from pyapprox.surrogates.dynamical_systems.losses.derivative_matching import (
+from pyapprox.sysid.losses.derivative_matching import (
     DerivativeMatchingLoss,
 )
-from pyapprox.surrogates.dynamical_systems.surrogates.fixed_poisson_variable_hamiltonian import (  # noqa: E501
+from pyapprox.sysid.surrogates.fixed_poisson_variable_hamiltonian import (  # noqa: E501
     FixedPoissonVariableHamiltonianSurrogate,
 )
 

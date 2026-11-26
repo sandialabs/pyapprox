@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from pyapprox.surrogates.dynamical_systems.dataset import SnapshotDataset
-from pyapprox.surrogates.dynamical_systems.encoders import (
+from pyapprox.sysid.dataset import SnapshotDataset
+from pyapprox.sysid.encoders import (
     IdentityEncoder,
     LinearEncoder,
 )

@@ -67,7 +67,7 @@ and `mu_batch` mechanics from
 ## Setup
 
 The Hamiltonian surrogate classes and their fitters are exported from the
-same `pyapprox.surrogates.dynamical_systems` package used in earlier
+same `pyapprox.sysid` package used in earlier
 tutorials, alongside three implicit time-stepper classes:
 
 ```{python}
@@ -81,7 +81,7 @@ from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.univariate import create_bases_1d
-from pyapprox.surrogates.dynamical_systems import (
+from pyapprox.sysid import (
     BatchedBoundODEResidual,
     SnapshotDataset,
     FixedPoissonVariableHamiltonianSurrogate,
