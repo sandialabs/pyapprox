@@ -3,23 +3,23 @@
 import numpy as np
 import pytest
 
-from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.bayesian.acquisition.analytic import (
+from pyapprox.bayesopt.acquisition.analytic import (
     ExpectedImprovement,
 )
-from pyapprox.optimization.bayesian.acquisition_optimizer import (
+from pyapprox.bayesopt.acquisition_optimizer import (
     AcquisitionOptimizer,
 )
-from pyapprox.optimization.bayesian.domain.box import BoxDomain
-from pyapprox.optimization.bayesian.fitter_adapter import (
+from pyapprox.bayesopt.domain.box import BoxDomain
+from pyapprox.bayesopt.fitter_adapter import (
     GPFitterAdapter,
     GPFixedFitterAdapter,
 )
-from pyapprox.optimization.bayesian.hp_schedule import (
+from pyapprox.bayesopt.hp_schedule import (
     EveryKSchedule,
     GeometricSchedule,
 )
-from pyapprox.optimization.bayesian.optimizer import BayesianOptimizer
+from pyapprox.bayesopt.optimizer import BayesianOptimizer
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.optimization.minimize.scipy.slsqp import (
     ScipySLSQPOptimizer,
 )
@@ -35,7 +35,7 @@ def _make_bo(
     convergence=None,
 ):
     """Helper to create a BayesianOptimizer for testing."""
-    from pyapprox.optimization.bayesian.acquisition_optimizer import (
+    from pyapprox.bayesopt.acquisition_optimizer import (
         SobolCandidateGenerator,
     )
 

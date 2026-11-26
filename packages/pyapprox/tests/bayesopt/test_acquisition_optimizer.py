@@ -2,14 +2,14 @@
 
 import numpy as np
 
-from pyapprox.optimization.bayesian.acquisition.analytic import (
+from pyapprox.bayesopt.acquisition.analytic import (
     ExpectedImprovement,
 )
-from pyapprox.optimization.bayesian.acquisition_optimizer import (
+from pyapprox.bayesopt.acquisition_optimizer import (
     AcquisitionOptimizer,
 )
-from pyapprox.optimization.bayesian.domain.box import BoxDomain
-from pyapprox.optimization.bayesian.protocols import AcquisitionContext
+from pyapprox.bayesopt.domain.box import BoxDomain
+from pyapprox.bayesopt.protocols import AcquisitionContext
 from pyapprox.optimization.minimize.scipy.slsqp import (
     ScipySLSQPOptimizer,
 )

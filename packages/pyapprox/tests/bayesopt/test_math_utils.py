@@ -2,7 +2,7 @@
 
 from scipy.stats import norm
 
-from pyapprox.optimization.bayesian.math_utils import normal_cdf, normal_pdf
+from pyapprox.bayesopt.math_utils import normal_cdf, normal_pdf
 
 
 class TestMathUtils:

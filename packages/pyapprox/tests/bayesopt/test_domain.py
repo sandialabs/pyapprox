@@ -2,7 +2,7 @@
 
 import pytest
 
-from pyapprox.optimization.bayesian.domain.box import BoxDomain
+from pyapprox.bayesopt.domain.box import BoxDomain
 
 
 class TestBoxDomain:

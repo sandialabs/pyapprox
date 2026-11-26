@@ -2,7 +2,7 @@
 
 import pytest
 
-from pyapprox.optimization.bayesian.hp_schedule import (
+from pyapprox.bayesopt.hp_schedule import (
     AlwaysOptimizeSchedule,
     EveryKSchedule,
     GeometricSchedule,

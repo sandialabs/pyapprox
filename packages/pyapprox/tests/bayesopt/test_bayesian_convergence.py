@@ -2,21 +2,21 @@
 
 import numpy as np
 
-from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.bayesian.acquisition.analytic import (
+from pyapprox.bayesopt.acquisition.analytic import (
     ExpectedImprovement,
 )
-from pyapprox.optimization.bayesian.acquisition_optimizer import (
+from pyapprox.bayesopt.acquisition_optimizer import (
     AcquisitionOptimizer,
 )
-from pyapprox.optimization.bayesian.convergence import (
+from pyapprox.bayesopt.convergence import (
     AcquisitionToleranceCriterion,
     DistanceToleranceCriterion,
     ValueToleranceCriterion,
 )
-from pyapprox.optimization.bayesian.domain.box import BoxDomain
-from pyapprox.optimization.bayesian.fitter_adapter import GPFitterAdapter
-from pyapprox.optimization.bayesian.optimizer import BayesianOptimizer
+from pyapprox.bayesopt.domain.box import BoxDomain
+from pyapprox.bayesopt.fitter_adapter import GPFitterAdapter
+from pyapprox.bayesopt.optimizer import BayesianOptimizer
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
 from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import (

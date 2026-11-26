@@ -1,12 +1,12 @@
 """Tests for analytic acquisition functions."""
 
 
-from pyapprox.optimization.bayesian.acquisition.analytic import (
+from pyapprox.bayesopt.acquisition.analytic import (
     ExpectedImprovement,
     ProbabilityOfImprovement,
     UpperConfidenceBound,
 )
-from pyapprox.optimization.bayesian.protocols import AcquisitionContext
+from pyapprox.bayesopt.protocols import AcquisitionContext
 
 
 class _MockSurrogate:
