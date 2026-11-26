@@ -1,9 +1,9 @@
 """Multi-index generation for affine surrogates."""
 
-from pyapprox.surrogates.affine.indices.adaptive import (
+from pyapprox.multiindex.adaptive import (
     AdaptiveIndexRefinement,
 )
-from pyapprox.surrogates.affine.indices.admissibility import (
+from pyapprox.multiindex.admissibility import (
     AdmissibilityCriteria,
     AlwaysAdmissible,
     CompositeCriteria,
@@ -11,10 +11,10 @@ from pyapprox.surrogates.affine.indices.admissibility import (
     MaxIndicesCriteria,
     MaxLevelCriteria,
 )
-from pyapprox.surrogates.affine.indices.basis_generator import (
+from pyapprox.multiindex.basis_generator import (
     BasisIndexGenerator,
 )
-from pyapprox.surrogates.affine.indices.generators import (
+from pyapprox.multiindex.generators import (
     HyperbolicIndexGenerator,
     HyperbolicIndexSequence,
     IndexGenerator,
@@ -22,7 +22,7 @@ from pyapprox.surrogates.affine.indices.generators import (
     IterativeIndexGenerator,
     SparseGridIndexSequence,
 )
-from pyapprox.surrogates.affine.indices.growth_rules import (
+from pyapprox.multiindex.growth_rules import (
     ClenshawCurtisGrowthRule,
     ConstantGrowthRule,
     CubicNestedGrowthRule,
@@ -32,16 +32,16 @@ from pyapprox.surrogates.affine.indices.growth_rules import (
     inverse_growth_rule,
     max_level_for_univariate_npoints,
 )
-from pyapprox.surrogates.affine.indices.plot import (
+from pyapprox.multiindex.plot import (
     format_index_axes,
     plot_index_sets,
     plot_indices_2d,
     plot_indices_3d,
 )
-from pyapprox.surrogates.affine.indices.priority_queue import (
+from pyapprox.multiindex.priority_queue import (
     PriorityQueue,
 )
-from pyapprox.surrogates.affine.indices.refinement import (
+from pyapprox.multiindex.refinement import (
     CostFunction,
     CostWeightedRefinementCriteria,
     ExponentialCostFunction,
@@ -50,7 +50,7 @@ from pyapprox.surrogates.affine.indices.refinement import (
     RefinementCriteria,
     UnitCostFunction,
 )
-from pyapprox.surrogates.affine.indices.utils import (
+from pyapprox.multiindex.utils import (
     argsort_indices_lexiographically,
     compute_downward_closure,
     compute_hyperbolic_indices,

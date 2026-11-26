@@ -19,7 +19,7 @@ True
 from abc import ABC, abstractmethod
 from typing import Generic, List, Optional, Protocol, runtime_checkable
 
-from pyapprox.surrogates.affine.indices.utils import indices_pnorm
+from pyapprox.multiindex.utils import indices_pnorm
 from pyapprox.util.backends.protocols import Array, Backend
 
 

@@ -8,10 +8,10 @@ PCE and sparse grid contexts.
 import math
 from typing import Dict, Generic, List, Optional, Tuple, Union
 
-from pyapprox.surrogates.affine.indices.growth_rules import (
+from pyapprox.multiindex.growth_rules import (
     LinearGrowthRule,
 )
-from pyapprox.surrogates.affine.indices.utils import hash_index
+from pyapprox.multiindex.utils import hash_index
 from pyapprox.surrogates.affine.protocols.index import (
     IndexGrowthRuleProtocol,
 )

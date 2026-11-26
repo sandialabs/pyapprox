@@ -18,17 +18,17 @@ IsotropicSparseGridBasisIndexGenerator
 from abc import ABC, abstractmethod
 from typing import Dict, Generic, List, Optional, Union
 
-from pyapprox.surrogates.affine.indices.admissibility import (
+from pyapprox.multiindex.admissibility import (
     AdmissibilityCriteria,
     CompositeCriteria,
     Max1DLevelsCriteria,
     MaxLevelCriteria,
 )
-from pyapprox.surrogates.affine.indices.growth_rules import (
+from pyapprox.multiindex.growth_rules import (
     IndexGrowthRule,
     LinearGrowthRule,
 )
-from pyapprox.surrogates.affine.indices.utils import (
+from pyapprox.multiindex.utils import (
     compute_hyperbolic_indices,
     hash_index,
     indices_pnorm,

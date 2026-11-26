@@ -6,16 +6,16 @@ adaptive refinement using priority queues and refinement criteria.
 
 from typing import Callable, Generic, Optional
 
-from pyapprox.surrogates.affine.indices.basis_generator import (
+from pyapprox.multiindex.basis_generator import (
     BasisIndexGenerator,
 )
-from pyapprox.surrogates.affine.indices.generators import (
+from pyapprox.multiindex.generators import (
     IterativeIndexGenerator,
 )
-from pyapprox.surrogates.affine.indices.priority_queue import (
+from pyapprox.multiindex.priority_queue import (
     PriorityQueue,
 )
-from pyapprox.surrogates.affine.indices.refinement import (
+from pyapprox.multiindex.refinement import (
     LevelRefinementCriteria,
     RefinementCriteria,
 )
@@ -44,7 +44,7 @@ class AdaptiveIndexRefinement(Generic[Array]):
     Examples
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.surrogates.affine.indices import (
+    >>> from pyapprox.multiindex import (
     ...     IterativeIndexGenerator,
     ...     BasisIndexGenerator,
     ... )

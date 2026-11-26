@@ -34,6 +34,7 @@ MOVED: dict[str, str] = {
     "pyapprox.surrogates.kernels": "pyapprox.kernels",
     "pyapprox.surrogates.quadrature": "pyapprox.quadrature",
     "pyapprox.util.sampling": "pyapprox.quadrature.sampling",
+    "pyapprox.surrogates.affine.indices": "pyapprox.multiindex",
 }
 """Old prefix -> new prefix, one entry per moved directory."""
 
