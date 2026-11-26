@@ -32,6 +32,8 @@ if not package_available("skfem"):
     pytest.skip("skfem not installed", allow_module_level=True)
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import RungeKutta
 from pyapprox.ode.tableau import (
@@ -64,8 +66,6 @@ from pyapprox.pde.verification.terms import (
     TimeDerivative,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _Np = NDArray[Any]
 

@@ -118,7 +118,7 @@ Analytical
 - AnalyticalExponentialKLE1D: Analytical KLE for 1D exponential kernel
 """
 
-from pyapprox.util.linalg.eigenvector_signs import adjust_sign_eig
+from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
 
 from .analytical import AnalyticalExponentialKLE1D
 from .basis_lift import lift_basis, pivot_signs

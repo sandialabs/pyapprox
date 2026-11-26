@@ -19,6 +19,19 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.hessian import (
     FunctionWithJacobianAndHVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import (
+    GMRES,
+    ActionOperatorProtocol,
+    SolveFailedError,
+    SolverHandleProtocol,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.explicit_steppers.forward_euler import ForwardEulerHVP
 from pyapprox.ode.explicit_steppers.heun import HeunHVP, HeunStepper
 from pyapprox.ode.functionals.endpoint import EndpointFunctional
@@ -28,19 +41,6 @@ from pyapprox.ode.mass_solve import MassSolve
 from pyapprox.ode.operator.time_adjoint_hvp import TimeAdjointOperatorWithHVP
 from pyapprox.ode.step_context import StepContext
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import (
-    GMRES,
-    ActionOperatorProtocol,
-    SolveFailedError,
-    SolverHandleProtocol,
-    SpaceDescriptor,
-)
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from tests._helpers.linalg.no_transpose_solver import NoTransposeSolver
 from tests._helpers.ode_models import LotkaVolterra
 

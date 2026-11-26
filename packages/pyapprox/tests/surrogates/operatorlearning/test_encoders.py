@@ -6,6 +6,11 @@ import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
 
+from pyapprox.linalg.inner_product import (
+    DiagonalInnerProduct,
+    EuclideanInnerProduct,
+    MassInnerProduct,
+)
 from pyapprox.surrogates.operatorlearning import (
     FieldEncoderProtocol,
     GramProjectionEncoder,
@@ -14,11 +19,6 @@ from pyapprox.surrogates.operatorlearning import (
     orthonormalize_basis,
 )
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.inner_product import (
-    DiagonalInnerProduct,
-    EuclideanInnerProduct,
-    MassInnerProduct,
-)
 
 
 def _fourier_basis(bkd: Backend, ngrid: int, ncodes: int) -> Any:

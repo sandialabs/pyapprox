@@ -22,11 +22,11 @@ from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.symmetric_weight import DenseMatrixWeight
 from pyapprox.ode.integrands import WeightedSquaredNorm
 from pyapprox.ode.time_integral import IntegrandProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.symmetric_weight import DenseMatrixWeight
 
 _N = 4
 

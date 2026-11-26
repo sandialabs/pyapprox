@@ -23,6 +23,7 @@ from typing import Any, Tuple, Union
 
 from numpy.typing import NDArray
 
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.constitutive.neo_hookean import NeoHookeanStress
 from pyapprox.pde.galerkin.compose import compose_galerkin_system
 from pyapprox.pde.galerkin.physics import (
@@ -55,7 +56,6 @@ from pyapprox.pde.verification.solid_mechanics import (
     neo_hookean_stress,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
 from tests._helpers.galerkin_steady_solve import steady_solve
 
 _NumpyArray = NDArray[Any]

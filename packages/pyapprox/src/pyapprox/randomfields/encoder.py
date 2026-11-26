@@ -43,6 +43,13 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.inner_product import (
+    EuclideanInnerProduct,
+    InnerProductProtocol,
+    RowSeparableMetric,
+    m_orthonormality_drift,
+    m_orthonormality_drift_from_blocks,
+)
 from pyapprox.randomfields.basis_operator import (
     BasisOperatorProtocol,
     as_basis_operator,
@@ -55,13 +62,6 @@ from pyapprox.randomfields.snapshot_eigensolvers import (
 )
 from pyapprox.randomfields.snapshot_sources import rows_per_block
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
-from pyapprox.util.linalg.inner_product import (
-    EuclideanInnerProduct,
-    InnerProductProtocol,
-    RowSeparableMetric,
-    m_orthonormality_drift,
-    m_orthonormality_drift_from_blocks,
-)
 
 
 @runtime_checkable

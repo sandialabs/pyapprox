@@ -24,6 +24,8 @@ from pyapprox.implicitfunction.pinned_residual import PinnedResidual
 from pyapprox.implicitfunction.pinned_rows import RowPin
 from pyapprox.implicitfunction.setups import SetupStrategyProtocol, SteadyRequest
 from pyapprox.implicitfunction.steady_system import SteadyPoint, SteadySystem
+from pyapprox.linalg.operators import FormatProtocol
+from pyapprox.linalg.rootfinding.nonlinear import NonlinearSolverProtocol
 from pyapprox.ode.pinned_rows import values_at_time
 from pyapprox.ode.residual_at_time import RightHandSideAtTime
 from pyapprox.ode.residual_derivatives import STATED_ZERO
@@ -39,8 +41,6 @@ from pyapprox.pde.models.galerkin.unconstrained_system import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import FormatProtocol
-from pyapprox.util.rootfinding.nonlinear import NonlinearSolverProtocol
 
 F = TypeVar("F", bound=FormatProtocol)
 

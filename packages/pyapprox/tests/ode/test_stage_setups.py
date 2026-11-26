@@ -36,6 +36,9 @@ from typing import Callable, Generic, List, Tuple, Union
 import pytest
 
 from pyapprox.implicitfunction.setups import KeepAll, KeepStateFree, RecomputeAlways
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.operators import BlockVector, LinearSolverProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.linear_multistep import LinearMultistepStepper
 from pyapprox.ode.mass_form_system import dense_mass_form_system
@@ -52,9 +55,6 @@ from pyapprox.ode.tableau import ButcherTableau, alexander_sdirk3, backward_eule
 from pyapprox.ode.trajectory_derivatives import TrajectoryDerivatives
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.linalg.operators import BlockVector, LinearSolverProtocol
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.linalg.counting_solver import CountingSolver
 from tests._helpers.ode.runge_kutta_cases import LV_PARAM, lotka_volterra_with_mass
 from tests._helpers.ode.trajectory_cases import (

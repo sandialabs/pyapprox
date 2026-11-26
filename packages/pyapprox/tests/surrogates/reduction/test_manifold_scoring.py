@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from scipy.sparse import diags
 
+from pyapprox.linalg.inner_product import MassInnerProduct
 from pyapprox.surrogates.kle.snapshot_eigensolvers import (
     MethodOfSnapshotsSolver,
 )
@@ -23,7 +24,6 @@ from pyapprox.surrogates.reduction.manifold_scoring import (
     ManifoldScorer,
     center_and_decompose,
 )
-from pyapprox.util.linalg.inner_product import MassInnerProduct
 
 
 def _coords(rank, nsnapshots, seed, bkd):

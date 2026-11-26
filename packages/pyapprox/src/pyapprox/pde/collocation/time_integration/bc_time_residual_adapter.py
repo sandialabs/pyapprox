@@ -25,6 +25,8 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.backend_dense import BackendRowSet
+from pyapprox.linalg.operators import FormatProtocol, RowsZeroedOperator
 from pyapprox.ode.linear_operator import LinearOperatorProtocol, MatrixOperator
 from pyapprox.ode.protocols.ode_residual import (
     ODEResidualProtocol,
@@ -45,8 +47,6 @@ from pyapprox.pde.collocation.protocols.boundary import (
 )
 from pyapprox.pde.collocation.protocols.physics import PhysicsProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet
-from pyapprox.util.linalg.operators import FormatProtocol, RowsZeroedOperator
 
 
 @runtime_checkable

@@ -21,6 +21,7 @@ from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import BackendRowSet, DenseFormat
 from pyapprox.ode.accumulating_sink import MultiSink
 from pyapprox.ode.functional_sink import FunctionalSink
 from pyapprox.ode.functionals.mse import TransientMSEFunctional
@@ -66,7 +67,6 @@ from pyapprox.ode.trajectory_terms import (
     TrajectoryFunctional,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet, DenseFormat
 from tests._helpers.ode.multistep_cases import METHOD_IDS, METHODS, lm_stepper
 from tests._helpers.ode.runge_kutta_cases import (
     LV_PARAM,

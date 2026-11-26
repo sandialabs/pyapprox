@@ -13,6 +13,7 @@ from numpy.typing import NDArray
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.stepping_methods import RungeKutta, SteppingMethodProtocol
 from pyapprox.ode.tableau import crank_nicolson
 from pyapprox.surrogates.dynamical_systems.batched_ode_residual import (
@@ -25,7 +26,6 @@ from pyapprox.surrogates.dynamical_systems.surrogates.variable_poisson_fixed_ham
     VariablePoissonFixedHamiltonianSurrogate,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.surrogates.dynamical_systems import solve_batched, step_times
 
 

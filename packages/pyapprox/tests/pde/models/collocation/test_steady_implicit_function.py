@@ -54,6 +54,8 @@ from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D
 from pyapprox.pde.collocation.boundary.closure_rows import (
     ClosureRowsProtocol,
@@ -96,8 +98,6 @@ from pyapprox.pde.parameterizations.diffusion import (
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.pde.parameterizations.protocol import ParameterizationProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.adjoint_checks import NoHVPQuadraticFieldMap
 
 _CASES = [

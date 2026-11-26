@@ -10,6 +10,8 @@ from typing import Any, Optional
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.operators import LinearSolverProtocol, SpaceDescriptor
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.pde.assembly import ScipyAssemblyStack
 from pyapprox.pde.galerkin.protocols.system import (
     GalerkinTransientSystemProtocol,
@@ -30,8 +32,6 @@ from pyapprox.pde.galerkin.time_integration.skfem_mass_assembler import (
 from pyapprox.pde.galerkin.time_integration.stack_discretization import (
     GalerkinStackDiscretization,
 )
-from pyapprox.util.linalg.operators import LinearSolverProtocol, SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
 
 # NumPy backend arrays: the dtype varies.
 _Np = NDArray[Any]

@@ -4,7 +4,7 @@ from typing import Optional
 
 import pytest
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     OperatorProperties,
     block_properties,
     product_properties,

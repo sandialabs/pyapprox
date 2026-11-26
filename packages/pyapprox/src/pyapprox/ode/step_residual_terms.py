@@ -33,6 +33,11 @@ from typing import Callable, Dict, Generic, Optional, TypeVar
 
 from pyapprox.implicitfunction.functional_terms import LinearizationProtocol
 from pyapprox.implicitfunction.observation_terms import StateObservationProtocol
+from pyapprox.linalg.operators import (
+    BlockInnerProductSpace,
+    BlockVector,
+    SpaceDescriptor,
+)
 from pyapprox.ode.protocols import DifferentiableStepperProtocol
 from pyapprox.ode.stepper_derivatives import (
     StepOperator,
@@ -46,11 +51,6 @@ from pyapprox.ode.trajectory_terms import (
     StepTermDerivatives,
 )
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
-    BlockInnerProductSpace,
-    BlockVector,
-    SpaceDescriptor,
-)
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

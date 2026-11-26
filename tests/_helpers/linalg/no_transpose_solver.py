@@ -6,14 +6,14 @@ their first transposed solve (an adjoint's).
 
 from typing import Generic, Optional
 
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     SolveInfo,
     SolverHandleBase,
     SolverHandleProtocol,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class NoTransposeHandle(SolverHandleBase[Array]):

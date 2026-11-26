@@ -32,6 +32,15 @@ from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendRowSet,
+    BackendVectorSpace,
+)
+from pyapprox.linalg.operators import InnerProductSpaceProtocol, MatrixFree
+from pyapprox.linalg.operators.krylov import GMRES
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import NumpyRowSet, ScipySparseLU
 from pyapprox.pde.boundary import DirichletConstraintSet
 from pyapprox.pde.constitutive.coefficient_functions import (
     CallableReaction,
@@ -74,15 +83,6 @@ from pyapprox.pde.models.galerkin.steady_residual import (
     solve_galerkin_steady,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendRowSet,
-    BackendVectorSpace,
-)
-from pyapprox.util.linalg.operators import InnerProductSpaceProtocol, MatrixFree
-from pyapprox.util.linalg.operators.krylov import GMRES
-from pyapprox.util.linalg.scipy_stack import NumpyRowSet, ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.mock_elementwise import MockP1Operator
 from tests._helpers.rom_problem import FixedValue
 

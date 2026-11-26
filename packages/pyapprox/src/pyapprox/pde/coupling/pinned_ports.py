@@ -41,8 +41,7 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualDerivatives,
     ResidualParamFn,
 )
-from pyapprox.pde.coupling.ports import PortRowsProtocol
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     FormatProtocol,
     MatrixFree,
     OperatorProperties,
@@ -51,7 +50,8 @@ from pyapprox.util.linalg.operators import (
     VectorSpaceProtocol,
     ZeroOperator,
 )
-from pyapprox.util.linalg.operators.algebra import Product, Transposed
+from pyapprox.linalg.operators.algebra import Product, Transposed
+from pyapprox.pde.coupling.ports import PortRowsProtocol
 
 V = TypeVar("V")
 P = TypeVar("P")

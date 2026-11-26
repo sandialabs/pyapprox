@@ -34,6 +34,13 @@ import numpy as np
 import pytest
 
 from pyapprox.implicitfunction.setups import KeepAll, KeepStateFree, RecomputeAlways
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    LinearSolverProtocol,
+    SolverHandleProtocol,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.linear_multistep import LinearMultistepStepper
 from pyapprox.ode.mass_form_system import dense_mass_form_system
@@ -62,13 +69,6 @@ from pyapprox.ode.trajectory_derivatives import (
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.ode.trajectory_terms import TrajectoryFunctional
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    LinearSolverProtocol,
-    SolverHandleProtocol,
-)
-from pyapprox.util.rootfinding.nonlinear import Newton
 from pyapprox_benchmarks.functions.ode.linear_ode import LinearODEResidual
 
 _Np = Any

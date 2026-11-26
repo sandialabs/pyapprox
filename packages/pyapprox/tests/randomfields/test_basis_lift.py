@@ -17,6 +17,7 @@ from typing import Any, Tuple
 import numpy as np
 import pytest
 
+from pyapprox.linalg.eigenvector_signs import eigenvector_signs
 from pyapprox.surrogates.kle.basis_lift import (
     lift_basis,
     pivot_signs,
@@ -27,7 +28,6 @@ from pyapprox.surrogates.kle.snapshot_eigensolvers import (
 )
 from pyapprox.surrogates.kle.snapshot_sources import ArraySnapshotSource
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.eigenvector_signs import eigenvector_signs
 
 NSTATES, NSAMPLES, NTERMS = 400, 30, 8
 

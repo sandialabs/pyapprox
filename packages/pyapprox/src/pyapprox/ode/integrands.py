@@ -11,9 +11,9 @@ from pyapprox.implicitfunction.functional_terms import (
     BackendScalarGradient,
     LinearizationProtocol,
 )
+from pyapprox.linalg.symmetric_weight import SymmetricWeightProtocol
 from pyapprox.ode.time_integral import IntegrandDerivatives
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.symmetric_weight import SymmetricWeightProtocol
 
 
 class WeightedSquaredNorm(Generic[Array]):

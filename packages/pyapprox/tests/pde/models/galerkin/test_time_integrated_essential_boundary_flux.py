@@ -59,6 +59,8 @@ from pyapprox.implicitfunction.implicit_map import (
 )
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.step_residual_terms import StepResidualTerm
 from pyapprox.ode.stepping_methods import RungeKutta
@@ -111,8 +113,6 @@ from pyapprox.pde.parameterizations.galerkin_advection_diffusion import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.adjoint_checks import (
     NumpyArray,
     central_derivatives_pass_fd,

@@ -15,9 +15,9 @@ except ImportError:
         "skfem", feature_name="Galerkin module", extra_name="fem"
     )
 
+from pyapprox.linalg.sparse_dispatch import solve_maybe_sparse
 from pyapprox.pde.galerkin.protocols.basis import GalerkinBasisProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.sparse_dispatch import solve_maybe_sparse
 
 
 class ScalarMassAssembler(Generic[Array]):

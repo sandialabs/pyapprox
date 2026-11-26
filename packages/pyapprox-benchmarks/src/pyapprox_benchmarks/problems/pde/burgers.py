@@ -13,6 +13,7 @@ from typing import Any
 
 from numpy.typing import NDArray
 
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import RungeKutta
 from pyapprox.ode.tableau import crank_nicolson
@@ -24,7 +25,6 @@ from pyapprox.pde.galerkin.protocols.system import (
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 # Bound to NumPy: the systems assemble with skfem.
 _Np = NDArray[Any]

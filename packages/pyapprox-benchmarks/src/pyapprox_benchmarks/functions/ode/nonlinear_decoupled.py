@@ -1,5 +1,6 @@
 from typing import Generic
 
+from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.ode.mass_matrix import IdentityMassMatrix
 from pyapprox.ode.mixins.default_newton_jacobian import (
     DefaultNewtonJacobianMixin,
@@ -12,7 +13,6 @@ from pyapprox.ode.residual_derivatives import (
     dense_operator,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
 
 
 class NonLinearDecoupledODE(DefaultNewtonJacobianMixin[Array], Generic[Array]):

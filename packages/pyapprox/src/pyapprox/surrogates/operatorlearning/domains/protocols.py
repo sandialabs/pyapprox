@@ -35,8 +35,8 @@ from __future__ import annotations
 
 from typing import Generic, Protocol, runtime_checkable
 
+from pyapprox.linalg.inner_product import InnerProductProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import InnerProductProtocol
 
 
 @runtime_checkable

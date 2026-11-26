@@ -27,6 +27,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.implicit_steppers import (
     BackwardEulerHVP,
     CrankNicolsonHVP,
@@ -74,8 +76,6 @@ from pyapprox.pde.verification.terms import (
     TimeDerivative,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.galerkin_verification import coded
 from tests._helpers.markers import slow_test
 

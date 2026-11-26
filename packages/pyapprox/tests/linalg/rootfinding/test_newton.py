@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.newton import (
+from pyapprox.linalg.rootfinding.newton import (
     NewtonSolver,
     NewtonSolverResidualProtocol,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class TestNewtonSolver:

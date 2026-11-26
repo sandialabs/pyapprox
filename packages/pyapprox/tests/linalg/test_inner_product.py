@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from scipy.sparse import csr_matrix, diags
 
-from pyapprox.util.linalg.inner_product import (
+from pyapprox.linalg.inner_product import (
     DiagonalInnerProduct,
     EuclideanInnerProduct,
     InnerProductProtocol,

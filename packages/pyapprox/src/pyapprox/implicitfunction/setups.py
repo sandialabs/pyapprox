@@ -44,7 +44,7 @@ from typing import (
 )
 
 from pyapprox.implicitfunction.residual import ResidualProtocol
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     LinearizationPoint,

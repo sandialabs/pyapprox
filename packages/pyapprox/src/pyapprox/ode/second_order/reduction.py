@@ -57,6 +57,20 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    FormatProtocol,
+    InnerProductSpaceProtocol,
+    JacobianSnapshotProtocol,
+    LinearizationPoint,
+    LinearizedOperator,
+    LinearSolverProtocol,
+    MatrixFree,
+    OperatorProperties,
+    ScaledSum,
+    SpaceDescriptor,
+    VectorSpaceProtocol,
+)
 from pyapprox.ode.mass_form_system import (
     MassFormSystem,
     RightHandSideProtocol,
@@ -73,20 +87,6 @@ from pyapprox.ode.residual_derivatives import (
 )
 from pyapprox.ode.residual_form import ResidualFormProtocol
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    FormatProtocol,
-    InnerProductSpaceProtocol,
-    JacobianSnapshotProtocol,
-    LinearizationPoint,
-    LinearizedOperator,
-    LinearSolverProtocol,
-    MatrixFree,
-    OperatorProperties,
-    ScaledSum,
-    SpaceDescriptor,
-    VectorSpaceProtocol,
-)
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)
@@ -139,7 +139,7 @@ class StateBlocksProtocol(Protocol[V, A_co, F, G]):
     def assemble(self, blocks: Blocks[V, F]) -> ActionOperatorProtocol[V, G]:
         """The operator with these blocks, a None block zero, declaring
         the properties its blocks imply
-        (:func:`~pyapprox.util.linalg.operators.block_properties`)."""
+        (:func:`~pyapprox.linalg.operators.block_properties`)."""
         ...
 
     def solver(self) -> LinearSolverProtocol[V, G]:

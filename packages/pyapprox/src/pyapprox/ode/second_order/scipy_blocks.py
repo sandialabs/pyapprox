@@ -9,16 +9,16 @@ from typing import Optional
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.ode.second_order.assembled_blocks import AssembledStateBlocks
-from pyapprox.ode.second_order.condensed_blocks import CondensedStateBlocks
-from pyapprox.util.linalg.operators import LinearSolverProtocol, SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import (
+from pyapprox.linalg.operators import LinearSolverProtocol, SpaceDescriptor
+from pyapprox.linalg.scipy_stack import (
     CSRFormat,
     NumpyRowPartition,
     NumpyVectorSpace,
     ScipyCSROperator,
     ScipySparseLU,
 )
+from pyapprox.ode.second_order.assembled_blocks import AssembledStateBlocks
+from pyapprox.ode.second_order.condensed_blocks import CondensedStateBlocks
 
 _Vector = NDArray[np.float64]
 

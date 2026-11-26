@@ -41,6 +41,16 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendDenseOperator,
+    BackendVectorSpace,
+    DenseFormat,
+    backend_dtype_name,
+)
+from pyapprox.linalg.operators import SpaceDescriptor
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import CSRFormat, NumpyRowSet, ScipySparseLU
 from pyapprox.pde.boundary import ExceptDofs
 from pyapprox.pde.constitutive.coefficient_functions import (
     CallableReaction,
@@ -67,16 +77,6 @@ from pyapprox.pde.galerkin.physics import AdvectionDiffusionReaction
 from pyapprox.pde.galerkin.time_integration import skfem_discretization
 from pyapprox.pde.models.galerkin.steady_residual import galerkin_steady_residual
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendDenseOperator,
-    BackendVectorSpace,
-    DenseFormat,
-    backend_dtype_name,
-)
-from pyapprox.util.linalg.operators import SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import CSRFormat, NumpyRowSet, ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.coupling_skfem import (
     STEADY,
     CoupledProblem,

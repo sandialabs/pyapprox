@@ -10,6 +10,13 @@ import pytest
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    BackendRowPartition,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import OperatorProperties, SpaceDescriptor
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipyCSROperator
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.ode.second_order.assembled_blocks import (
     AssembledStateBlocks,
@@ -17,13 +24,6 @@ from pyapprox.ode.second_order.assembled_blocks import (
 )
 from pyapprox.ode.second_order.scipy_blocks import scipy_csr_state_blocks
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    BackendRowPartition,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import OperatorProperties, SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipyCSROperator
 
 _N = 4
 

@@ -38,6 +38,8 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.inner_product import MassInnerProduct
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.pde.constitutive.coefficient_functions import (
     CallableReaction,
     NodalFieldDiffusion,
@@ -76,8 +78,6 @@ from pyapprox.pde.rom import (
 )
 from pyapprox.surrogates.kle import as_basis_operator
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.inner_product import MassInnerProduct
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.rom_problem import SteadyStateAt, steady_snapshots
 

@@ -5,7 +5,7 @@ stack.
 :class:`~pyapprox.ode.second_order.reduction.StateBlocksProtocol` for any
 stack: :math:`w = [u; v]` is one of the stack's vectors, the displacement
 first, and a block operator is a
-:class:`~pyapprox.util.linalg.operators.BlockAssembled` whose format is
+:class:`~pyapprox.linalg.operators.BlockAssembled` whose format is
 assembled by the stack's format and factored by the stack's solver at
 size :math:`2n`. A stack supplies its spaces, its row partition (which
 also joins row sets of the blocks into row sets of :math:`w`), the
@@ -16,16 +16,13 @@ supplies them for the dense backend stack, and
 
 from typing import Generic, Optional, Protocol, Sequence, TypeVar, runtime_checkable
 
-from pyapprox.ode.residual_derivatives import backend_state_space
-from pyapprox.ode.second_order.reduction import Blocks
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseLU,
     BackendDenseOperator,
     BackendRowPartition,
     DenseFormat,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     BlockAssembled,
     FormatProtocol,
@@ -34,6 +31,9 @@ from pyapprox.util.linalg.operators import (
     RowSetProtocol,
     VectorSpaceProtocol,
 )
+from pyapprox.ode.residual_derivatives import backend_state_space
+from pyapprox.ode.second_order.reduction import Blocks
+from pyapprox.util.backends.protocols import Array, Backend
 
 V = TypeVar("V")
 A = TypeVar("A")

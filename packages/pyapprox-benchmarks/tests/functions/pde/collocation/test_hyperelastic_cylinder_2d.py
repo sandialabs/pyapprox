@@ -22,6 +22,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.protocols.function import (
     FunctionProtocol,
 )
+from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.pde.collocation.basis import ChebyshevBasis2D
 from pyapprox.pde.collocation.functionals.observations import (
     average_radial_displacement_observation,
@@ -39,7 +40,6 @@ from pyapprox.pde.models.collocation.steady_function import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
 from pyapprox_benchmarks.functions.pde.collocation.hyperelastic_cylinder_2d import (
     build_hyperelastic_pressurized_cylinder_2d,
 )

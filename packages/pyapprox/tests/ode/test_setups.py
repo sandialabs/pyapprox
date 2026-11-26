@@ -35,6 +35,17 @@ from pyapprox.implicitfunction.setups import (
     RecomputeAlways,
 )
 from pyapprox.implicitfunction.setups_check import check_strategy
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendDenseOperator,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    FormatProtocol,
+    RowsZeroedOperator,
+    VectorSpaceProtocol,
+)
 from pyapprox.ode.mass_form_system import MassFormSystem, dense_mass_form_system
 from pyapprox.ode.mass_matrix import ConstantDenseMassMatrix
 from pyapprox.ode.pinned_rows import BlockPinProtocol, RowPin
@@ -49,17 +60,6 @@ from pyapprox.ode.residual_derivatives import (
 from pyapprox.ode.setups import MassShiftBuilder, MassShiftRequest, StatePosition
 from pyapprox.ode.stepper_derivatives import StepOrigin, TrajectoryId
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendDenseOperator,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    FormatProtocol,
-    RowsZeroedOperator,
-    VectorSpaceProtocol,
-)
 from tests._helpers.linalg.counting_solver import CountingSolver
 from tests._helpers.ode.trajectory_cases import PinnedPrey
 

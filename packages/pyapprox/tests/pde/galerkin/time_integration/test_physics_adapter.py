@@ -14,6 +14,7 @@ if not package_available("skfem"):
 
 import numpy as np
 
+from pyapprox.linalg.sparse_dispatch import solve_maybe_sparse
 from pyapprox.ode.implicit_steppers import BackwardEulerHVP
 from pyapprox.ode.step_context import StepContext
 from pyapprox.pde.galerkin.basis import LagrangeBasis
@@ -24,7 +25,6 @@ from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
     skfem_ode_residual,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.sparse_dispatch import solve_maybe_sparse
 
 
 class TestPhysicsAdapterBase:

@@ -52,6 +52,8 @@ from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.accumulating_sink import MultiSink
 from pyapprox.ode.functional_sink import FunctionalSink
 from pyapprox.ode.functionals.mse import TransientMSEFunctional
@@ -84,8 +86,6 @@ from pyapprox.ode.trajectory_store import (
 )
 from pyapprox.ode.trajectory_terms import TrajectoryFunctional
 from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
-from pyapprox.util.rootfinding.newton import NewtonSolver
-from pyapprox.util.rootfinding.nonlinear import Newton
 from pyapprox_benchmarks.functions.ode.nonlinear_decoupled import (
     NonLinearDecoupledODE,
 )

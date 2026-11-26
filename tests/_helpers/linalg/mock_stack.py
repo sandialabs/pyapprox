@@ -23,7 +23,7 @@ import scipy.linalg
 from numpy.typing import NDArray
 from scipy.sparse import issparse, spmatrix
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     OperatorProperties,
     RowSetProtocol,
@@ -33,8 +33,8 @@ from pyapprox.util.linalg.operators import (
     SpaceDescriptor,
     Transposed,
 )
-from pyapprox.util.linalg.operators.descriptor import check_column
-from pyapprox.util.linalg.operators.solvers import require_format, require_square
+from pyapprox.linalg.operators.descriptor import check_column
+from pyapprox.linalg.operators.solvers import require_format, require_square
 
 # The mock holds float64 entries, indexed by intp row and column arrays.
 _Array = NDArray[np.float64]

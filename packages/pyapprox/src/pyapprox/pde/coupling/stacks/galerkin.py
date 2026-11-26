@@ -24,6 +24,8 @@ from pyapprox.implicitfunction.setups import (
     SetupStrategyProtocol,
     SteadyRequest,
 )
+from pyapprox.linalg.rootfinding.nonlinear import NonlinearSolverProtocol
+from pyapprox.linalg.scipy_stack import CSRFormat, NumpyRowSet, ScipySparseLU
 from pyapprox.ode.differentiated_rows import CoupledRows, differentiated_rows
 from pyapprox.ode.mass_form_system import MassFormSystem
 from pyapprox.ode.pinned_rows import (
@@ -74,8 +76,6 @@ from pyapprox.pde.models.galerkin.unconstrained_system import (
     galerkin_unconstrained_system,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import CSRFormat, NumpyRowSet, ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import NonlinearSolverProtocol
 
 # NumPy backend arrays: the dtype varies.
 _Np = NDArray[Any]

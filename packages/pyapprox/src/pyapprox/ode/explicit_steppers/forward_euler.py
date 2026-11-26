@@ -12,6 +12,7 @@ Split into three classes via mixin composition:
 
 from typing import Generic, Optional, TypeVar
 
+from pyapprox.linalg.operators import ActionOperatorProtocol, FormatProtocol
 from pyapprox.ode.linear_operator import (
     LinearOperatorProtocol,
     MassMatrixTransposeOperator,
@@ -34,7 +35,6 @@ from pyapprox.ode.time_quadrature import (
     left_rectangle_quadrature,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import ActionOperatorProtocol, FormatProtocol
 
 F = TypeVar("F")
 

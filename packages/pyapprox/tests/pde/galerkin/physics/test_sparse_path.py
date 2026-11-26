@@ -17,6 +17,11 @@ from typing import List, Tuple
 import numpy as np
 from scipy.sparse import issparse
 
+from pyapprox.linalg.operators import LinearizationPoint
+from pyapprox.linalg.sparse_dispatch import (
+    solve_maybe_sparse,
+    sparse_or_dense_solve,
+)
 from pyapprox.pde.galerkin.basis import (
     CubicHermiteBasis,
     LagrangeBasis,
@@ -44,11 +49,6 @@ from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
 )
 from pyapprox.pde.models.galerkin.steady_residual import galerkin_steady_residual
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import LinearizationPoint
-from pyapprox.util.linalg.sparse_dispatch import (
-    solve_maybe_sparse,
-    sparse_or_dense_solve,
-)
 from tests._helpers.adjoint_checks import NumpyArray
 
 

@@ -11,7 +11,7 @@ wraps any skeleton residual :math:`S` and replaces the pinned rows,
 
 with :math:`P` the diagonal 0/1 selection of the pinned DOFs. Its
 Jacobian is :math:`(I - P) J + P`
-(:class:`~pyapprox.util.linalg.operators.RowReplacedOperator`), in the
+(:class:`~pyapprox.linalg.operators.RowReplacedOperator`), in the
 inner Jacobian's format: free rows keep their dependence on the pinned
 values, pinned rows are the identity, so Newton's first step sets them
 to :math:`g` exactly. Subdomains receive :math:`g` through
@@ -26,7 +26,7 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualDerivatives,
     ResidualJacobian,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     FormatProtocol,
     LinearizationPoint,
     LinearizedOperator,

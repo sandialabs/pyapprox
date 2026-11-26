@@ -11,6 +11,9 @@ from typing import Callable, Generic, Optional, TypeVar
 
 from pyapprox.implicitfunction.setups import SetupStrategyProtocol, SteadyRequest
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.inner_product import InnerProductProtocol
+from pyapprox.linalg.operators import FormatProtocol, InnerProductSpaceProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.boundary import ConstraintSetProtocol
 from pyapprox.pde.elementwise import ElementwiseOperatorProtocol
 from pyapprox.pde.galerkin.protocols.discretization import (
@@ -27,9 +30,6 @@ from pyapprox.pde.rom import (
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import InnerProductProtocol
-from pyapprox.util.linalg.operators import FormatProtocol, InnerProductSpaceProtocol
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.adjoint_checks import NumpyArray
 
 F = TypeVar("F", bound=FormatProtocol)

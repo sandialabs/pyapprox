@@ -11,18 +11,17 @@ import pytest
 import scipy.linalg
 from numpy.typing import NDArray
 
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_block_diagonal import (
+from pyapprox.linalg.backend_block_diagonal import (
     BackendBlockDiagonalOperator,
     BlockDiagonalFormat,
     BlockDiagonalLU,
 )
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseOperator,
     BackendRowSet,
     BackendVectorSpace,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     DiagonalCapableProtocol,
     OperatorProperties,
     RowReplacedOperator,
@@ -32,7 +31,8 @@ from pyapprox.util.linalg.operators import (
     SpaceDescriptor,
     Transposed,
 )
-from pyapprox.util.linalg.scipy_stack import NumpyRowSet
+from pyapprox.linalg.scipy_stack import NumpyRowSet
+from pyapprox.util.backends.protocols import Array, Backend
 
 _K, _M = 3, 2
 _U = SpaceDescriptor("u", _K * _M)

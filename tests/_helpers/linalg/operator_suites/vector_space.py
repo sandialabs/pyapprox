@@ -7,7 +7,7 @@ defines the fixture.
 
 import pytest
 
-from pyapprox.util.linalg.operators import InnerProductSpaceProtocol, SpaceDescriptor
+from pyapprox.linalg.operators import InnerProductSpaceProtocol, SpaceDescriptor
 from tests._helpers.linalg.stack_case import A, F, TypedStackCase, V
 
 _N = 6

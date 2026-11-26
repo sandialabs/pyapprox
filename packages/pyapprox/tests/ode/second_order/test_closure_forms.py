@@ -18,6 +18,12 @@ import pytest
 from pyapprox.implicitfunction.implicit_map import ArrayParameters, ImplicitMapFunction
 from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    BackendRowSet,
+    DenseFormat,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.affine_rows import AffineRowPinning, AffineRowsProtocol
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.mass_form_system import MassFormSystem
@@ -46,12 +52,6 @@ from pyapprox.ode.transient_implicit_map import (
     TransientPoint,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    BackendRowSet,
-    DenseFormat,
-)
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.ode.second_order_cases import (
     G,
     N,

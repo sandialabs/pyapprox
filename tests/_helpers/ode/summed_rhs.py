@@ -7,6 +7,13 @@ parameter version, given to it.
 
 from typing import Callable, Generic, Sequence
 
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import (
+    LinearizationPoint,
+    LinearizedOperator,
+    ScaledSum,
+    VectorSpaceProtocol,
+)
 from pyapprox.ode.mass_form_system import RightHandSideProtocol
 from pyapprox.ode.residual_derivatives import (
     DerivativeOperator,
@@ -14,13 +21,6 @@ from pyapprox.ode.residual_derivatives import (
     ODEResidualDerivatives,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import (
-    LinearizationPoint,
-    LinearizedOperator,
-    ScaledSum,
-    VectorSpaceProtocol,
-)
 
 _Rhs = RightHandSideProtocol[Array, DenseFormat[Array]]
 

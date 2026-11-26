@@ -17,9 +17,9 @@ life, so a consumer reads such a residual's version as 0.
 
 from typing import Protocol, runtime_checkable
 
+from pyapprox.linalg.operators import FormatProtocol
 from pyapprox.ode.residual_derivatives import ODEResidualDerivatives
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import FormatProtocol
 
 
 @runtime_checkable

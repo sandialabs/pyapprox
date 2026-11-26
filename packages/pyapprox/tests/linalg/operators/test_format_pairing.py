@@ -22,7 +22,7 @@ _SNIPPET = textwrap.dedent(
     import numpy as np
     from numpy.typing import NDArray
 
-    from pyapprox.util.linalg.operators import (
+    from pyapprox.linalg.operators import (
         ActionOperatorProtocol,
         SpaceDescriptor,
         MatrixFree,
@@ -30,7 +30,7 @@ _SNIPPET = textwrap.dedent(
         ScaledSum,
         as_matrix_free,
     )
-    from pyapprox.util.linalg.scipy_stack import (
+    from pyapprox.linalg.scipy_stack import (
         CSRFormat,
         NumpyVectorSpace,
         ScipyCSROperator,

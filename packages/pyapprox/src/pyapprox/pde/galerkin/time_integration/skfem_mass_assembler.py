@@ -15,6 +15,11 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import spmatrix
 
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    OperatorProperties,
+    SpaceDescriptor,
+)
 from pyapprox.pde.assembly.protocols import (
     BulkCapableAssemblyStackProtocol,
     BulkCapableMatrixSinkProtocol,
@@ -32,11 +37,6 @@ from pyapprox.pde.galerkin.time_integration.skfem_jacobian_assembler import (
     require_sparse,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    OperatorProperties,
-    SpaceDescriptor,
-)
 
 V = TypeVar("V")
 # The stack's reduction type; unused here but in the stack's type.
@@ -56,7 +56,7 @@ class SkfemMassAssembler(Generic[Array, V, F]):
     row sums. Assembly goes through skfem and SciPy, so the operator is
     not differentiable through. The essential rows are left as assembled:
     a time integrator replaces them, for instance with
-    :class:`~pyapprox.util.linalg.operators.RowReplacedOperator`.
+    :class:`~pyapprox.linalg.operators.RowReplacedOperator`.
 
     Parameters
     ----------

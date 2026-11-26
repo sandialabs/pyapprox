@@ -55,6 +55,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.pinned_rows import AtEveryBlock, AtStepEnd, PinPlacementProtocol
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import RungeKutta
@@ -114,8 +116,6 @@ from pyapprox.pde.verification.transient import (
     refine_time,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.galerkin_verification import (
     converges_on,
     recovers_on,

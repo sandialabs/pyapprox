@@ -41,6 +41,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.hessian import (
     FunctionWithJacobianAndHVPFromCallable,
 )
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.residual_derivatives import (
     STATED_ZERO,
@@ -61,7 +62,6 @@ from pyapprox.ode.transient_implicit_map import (
     TransientPoint,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.ode.second_order_cases import (
     Checked,
     Dense,

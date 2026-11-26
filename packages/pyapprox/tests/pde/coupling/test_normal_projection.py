@@ -15,6 +15,8 @@ import math
 
 import pytest
 
+from pyapprox.linalg.backend_dense import BackendDenseOperator
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.pde.coupling.ports import (
     BackendPortRows,
     MatchingNodalTransfer,
@@ -23,8 +25,6 @@ from pyapprox.pde.coupling.ports import (
 )
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 _SKELETON = SpaceDescriptor("skeleton", 6)
 _DOFS = [4, 1, 2, 5]

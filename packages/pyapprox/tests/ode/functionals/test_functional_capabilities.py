@@ -21,6 +21,7 @@ from pyapprox.implicitfunction.functionals.subset_of_states import (  # noqa: E5
 from pyapprox.implicitfunction.functionals.weighted_sum import (
     WeightedSumFunctional,
 )
+from pyapprox.linalg.inner_product import EuclideanInnerProduct
 from pyapprox.ode.functionals.all_states_endpoint import (
     AllStatesEndpointFunctional,
 )
@@ -44,7 +45,6 @@ from pyapprox.ode.time_quadrature import (
     trapezoidal_quadrature,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.inner_product import EuclideanInnerProduct
 
 _NSTATES, _NPARAMS = 3, 2
 _JAC = {"state_jacobian", "param_jacobian"}

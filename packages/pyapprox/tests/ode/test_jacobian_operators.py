@@ -9,6 +9,21 @@ and the matrix-free transpose against the dot identity.
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import (
+    GMRES,
+    ActionOperatorProtocol,
+    FormatProtocol,
+    JacobianSnapshotProtocol,
+    LinearizationPoint,
+    MatrixFree,
+    ScaledSum,
+    SpaceDescriptor,
+)
 from pyapprox.ode.dense_jacobian_operator import (
     DenseJacobianOperator,
     DenseJacobianSnapshot,
@@ -19,21 +34,6 @@ from pyapprox.ode.matrix_free_jacobian_operator import (
 )
 from pyapprox.ode.protocols import JacobianOperatorProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import (
-    GMRES,
-    ActionOperatorProtocol,
-    FormatProtocol,
-    JacobianSnapshotProtocol,
-    LinearizationPoint,
-    MatrixFree,
-    ScaledSum,
-    SpaceDescriptor,
-)
 from tests._helpers.ode_models import LotkaVolterra
 
 _Y = SpaceDescriptor("y", 2)

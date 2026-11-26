@@ -31,6 +31,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import BackendDenseLU
+from pyapprox.linalg.inner_product import DiagonalInnerProduct
 from pyapprox.ode.state_derivatives import StateDerivatives
 from pyapprox.pde.boundary import DirichletConstraintSet
 from pyapprox.pde.elementwise import (
@@ -52,8 +54,6 @@ from pyapprox.pde.parameterizations.derivatives import (
 from pyapprox.pde.rom import AlgebraicLift
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU
-from pyapprox.util.linalg.inner_product import DiagonalInnerProduct
 from tests._helpers.rom_problem import FixedValue, RomProblem, SteadyStateAt
 
 _Points = NDArray[np.floating[Any]]

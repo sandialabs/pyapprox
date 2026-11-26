@@ -12,6 +12,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.explicit_steppers.forward_euler import (
     ForwardEulerHVP,
 )
@@ -34,7 +35,6 @@ from pyapprox.ode.operator.time_adjoint_hvp import (
     TimeAdjointOperatorWithHVP,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from pyapprox_benchmarks.functions.ode.linear_ode import (
     LinearODEResidual,
     QuadraticODEResidual,

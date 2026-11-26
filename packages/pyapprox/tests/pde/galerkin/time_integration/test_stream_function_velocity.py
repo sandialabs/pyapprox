@@ -25,6 +25,8 @@ from numpy.typing import NDArray
 from pyapprox.implicitfunction.implicit_map import ArrayParameters, ImplicitMapFunction
 from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.observation_terms import EndpointTerm
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import RungeKutta
@@ -55,8 +57,6 @@ from pyapprox.pde.parameterizations.galerkin_advection_diffusion import (
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _Np = NDArray[Any]
 

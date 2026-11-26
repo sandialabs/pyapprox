@@ -15,6 +15,7 @@ through.
 
 import pytest
 
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.residual_form import (
     BackendColumnForm,
     IdentityForm,
@@ -27,7 +28,6 @@ from pyapprox.ode.stepper_derivatives import (
     StepWindow,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import BlockVector
 
 
 def _window(bkd: Backend[Array]) -> StepWindow[Array]:

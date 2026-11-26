@@ -357,7 +357,7 @@ from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
 from pyapprox.pde.models.galerkin.transient import (
     GalerkinTransientForwardModel,
 )
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 
 FINAL_TIME = 3.0
 

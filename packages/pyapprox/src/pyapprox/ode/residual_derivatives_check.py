@@ -49,6 +49,7 @@ from pyapprox.interface.functions.derivative_checks.bundle_checks import (
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     FDCurve,
 )
+from pyapprox.linalg.operators import FormatProtocol, LinearizationPoint
 from pyapprox.ode.protocols import (
     DifferentiableODEResidualProtocol,
     ParameterizedODEResidualProtocol,
@@ -58,7 +59,6 @@ from pyapprox.ode.residual_derivatives import (
     ODEResidualDerivatives,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import FormatProtocol, LinearizationPoint
 
 _Bundle = ODEResidualDerivatives[Array, FormatProtocol]
 _Term = tuple[str, Array, Callable[[Array], Array], Callable[[Array, Array], Array]]

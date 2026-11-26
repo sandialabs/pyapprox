@@ -33,6 +33,8 @@ from pyapprox.implicitfunction.setups import (
 )
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.pde.models.collocation.closed_system import CollocationSystem
 from pyapprox.pde.models.collocation.steady_residual import (
@@ -41,8 +43,6 @@ from pyapprox.pde.models.collocation.steady_residual import (
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.pde.parameterizations.protocol import ParameterizationProtocol
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 
 B = TypeVar("B")
 

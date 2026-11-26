@@ -21,6 +21,7 @@ from typing import (
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.ode.accumulating_sink import AccumulatingSinkProtocol, PerStateSink
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.mass_form_system import DenseModelProtocol, dense_mass_form_system
@@ -35,7 +36,6 @@ from pyapprox.ode.trajectory_store import (
     trajectory_array,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
 
 
 @runtime_checkable

@@ -80,6 +80,8 @@ class _BeamSolve:
     def __init__(self, beam, system, bkd):
         from pyapprox.implicitfunction.setups import RecomputeAlways
         from pyapprox.implicitfunction.steady_system import SteadySystem
+        from pyapprox.linalg.rootfinding.nonlinear import Newton
+        from pyapprox.linalg.scipy_stack import ScipySparseLU
         from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
             skfem_discretization,
         )
@@ -90,8 +92,6 @@ class _BeamSolve:
             BendingStiffnessApplyOnlyParameterization,
         )
         from pyapprox.pde.parameterizations.parameter_state import ParameterState
-        from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-        from pyapprox.util.rootfinding.nonlinear import Newton
 
         self._nelements = beam.basis().mesh().nelements()
         self._parameters = ParameterState(

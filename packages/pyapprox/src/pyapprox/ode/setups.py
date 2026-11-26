@@ -30,16 +30,16 @@ from pyapprox.implicitfunction.setups import (
     SetupStrategyProtocol,
     state_key,
 )
-from pyapprox.ode.mass_form_system import MassFormSystem, parameters_version_reader
-from pyapprox.ode.pinned_rows import BlockPinProtocol
-from pyapprox.ode.stepper_derivatives import StepOrigin
-from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     LinearizationPoint,
     ScaledSum,
 )
+from pyapprox.ode.mass_form_system import MassFormSystem, parameters_version_reader
+from pyapprox.ode.pinned_rows import BlockPinProtocol
+from pyapprox.ode.stepper_derivatives import StepOrigin
+from pyapprox.util.backends.protocols import ArrayProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

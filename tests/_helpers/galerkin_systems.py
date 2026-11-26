@@ -11,6 +11,7 @@ from typing import Any, Callable, Sequence
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.ode.protocols import SpatialOperatorProtocol
 from pyapprox.pde.assembly import ElementDofMapProtocol
 from pyapprox.pde.boundary import BoundaryConditionRole, ConstraintSetProtocol
@@ -27,7 +28,6 @@ from pyapprox.pde.galerkin.physics.stokes import StokesPhysics
 from pyapprox.pde.galerkin.system import GalerkinSystem
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 NpArray = NDArray[Any]
 Dofs = NDArray[np.int64]

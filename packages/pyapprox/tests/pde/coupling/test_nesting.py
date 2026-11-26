@@ -9,10 +9,10 @@ import pytest
 
 from pyapprox.implicitfunction.pinned_rows import PinnedValuesProtocol
 from pyapprox.implicitfunction.residual_derivatives import StatedZero
+from pyapprox.linalg.backend_dense import BackendRowSet, BackendVectorSpace
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.pde.coupling.nesting import FixedValues, GroupDofs, group_dofs
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet, BackendVectorSpace
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 # Four children in a chain sharing one DOF each: 0-1 share 2, 1-2 share
 # 5, 2-3 share 8.

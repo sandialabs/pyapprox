@@ -115,7 +115,7 @@ class MultiOutputIVARSampler(Generic[Array]):
         self._ivar._P = P
 
         # Reset Cholesky and re-add existing pivots
-        from pyapprox.util.linalg.incremental_cholesky import (
+        from pyapprox.linalg.incremental_cholesky import (
             IncrementalCholeskyFactorization,
         )
 

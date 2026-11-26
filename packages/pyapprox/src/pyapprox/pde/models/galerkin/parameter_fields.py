@@ -18,6 +18,13 @@ converted.
 
 from typing import Generic, Optional, TypeVar, Union
 
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    MatrixFree,
+    OperatorProperties,
+    SpaceDescriptor,
+    VectorSpaceProtocol,
+)
 from pyapprox.ode.residual_derivatives import (
     STATED_ZERO,
     CurvatureFn,
@@ -42,13 +49,6 @@ from pyapprox.pde.parameterizations.initial_value import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    MatrixFree,
-    OperatorProperties,
-    SpaceDescriptor,
-    VectorSpaceProtocol,
-)
 
 F = TypeVar("F", bound=FormatProtocol)
 

@@ -36,6 +36,9 @@ from skfem.models.elasticity import lame_parameters
 
 from pyapprox.implicitfunction.setups import KeepAll
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.operators import InnerProductSpaceProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.constitutive.coefficient_functions import TimeIndependent
 from pyapprox.pde.galerkin.basis import CubicHermiteBasis, VectorLagrangeBasis
 from pyapprox.pde.galerkin.boundary.implementations import DirichletBC, NeumannBC
@@ -57,9 +60,6 @@ from pyapprox.pde.parameterizations.galerkin_lame import (
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.pde.parameterizations.protocol import ParameterizationProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import InnerProductSpaceProtocol
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.adjoint_checks import NumpyArray
 
 _NCELLS = 8

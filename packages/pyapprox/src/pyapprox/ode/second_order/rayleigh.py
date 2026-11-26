@@ -32,11 +32,7 @@ derivatives only.
 
 from typing import Generic, List, Optional, Tuple, TypeVar
 
-from pyapprox.ode.mass_form_system import MassFormSystem, parameters_version_reader
-from pyapprox.ode.residual_derivatives import Jacobian, constant_jacobian
-from pyapprox.ode.second_order.reduction import VelocityForceDerivatives
-from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     JacobianSnapshotProtocol,
@@ -44,6 +40,10 @@ from pyapprox.util.linalg.operators import (
     LinearizedOperator,
     ScaledSum,
 )
+from pyapprox.ode.mass_form_system import MassFormSystem, parameters_version_reader
+from pyapprox.ode.residual_derivatives import Jacobian, constant_jacobian
+from pyapprox.ode.second_order.reduction import VelocityForceDerivatives
+from pyapprox.util.backends.protocols import ArrayProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

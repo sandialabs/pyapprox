@@ -19,6 +19,16 @@ essential declaration directly; collocation's mass is one on those rows.
 
 from typing import Generic, Optional, Protocol, runtime_checkable
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendDenseOperator,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import (
+    LinearSolverProtocol,
+    OperatorProperties,
+    SpaceDescriptor,
+)
 from pyapprox.ode.mass_form_system import MassFormSystem
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.ode.residual_form import BackendColumnForm
@@ -30,16 +40,6 @@ from pyapprox.pde.models.collocation.right_hand_side import CollocationRightHand
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.pde.time_order import refuse_second_order_in_time
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendDenseOperator,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import (
-    LinearSolverProtocol,
-    OperatorProperties,
-    SpaceDescriptor,
-)
 
 
 @runtime_checkable

@@ -21,6 +21,7 @@ from typing import List, Sequence, Tuple
 
 import pytest
 
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.protocols import StepTakerProtocol
 from pyapprox.ode.step_plan import (
     FixedStep,
@@ -29,7 +30,6 @@ from pyapprox.ode.step_plan import (
     StepSequenceProtocol,
 )
 from pyapprox.ode.step_span import StepSpan
-from pyapprox.util.linalg.operators import BlockVector
 
 
 class _RecordingStepper:

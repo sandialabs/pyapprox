@@ -11,11 +11,11 @@ stepper unchanged.
 
 from typing import Protocol, TypeVar, runtime_checkable
 
-from pyapprox.util.backends.protocols import Array_contra
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     JacobianSnapshotProtocol,
     LinearizationPoint,
 )
+from pyapprox.util.backends.protocols import Array_contra
 
 V = TypeVar("V")
 F_co = TypeVar("F_co", covariant=True)

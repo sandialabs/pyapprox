@@ -4,6 +4,10 @@ import numpy as np
 import pytest
 from scipy.sparse import diags
 
+from pyapprox.linalg.inner_product import (
+    DiagonalInnerProduct,
+    MassInnerProduct,
+)
 from pyapprox.surrogates.affine.univariate.globalpoly import (
     LegendrePolynomial1D,
 )
@@ -17,10 +21,6 @@ from pyapprox.surrogates.kle.snapshot_eigensolvers import (
     MethodOfSnapshotsSolver,
     RandomizedSnapshotSolver,
     SVDSnapshotSolver,
-)
-from pyapprox.util.linalg.inner_product import (
-    DiagonalInnerProduct,
-    MassInnerProduct,
 )
 from tests._helpers.markers import slow_test
 

@@ -40,6 +40,12 @@ from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    BackendRowSet,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.differentiated_rows import (
     CoupledRows,
     RowRatesTreatmentProtocol,
@@ -70,12 +76,6 @@ from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.ode.trajectory_terms import TrajectoryFunctional
 from pyapprox.ode.trajectory_terms_check import TrajectoryTermChecker
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    BackendRowSet,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import BlockVector
 from tests._helpers.ode.runge_kutta_cases import (
     LV_PARAM,
     backend_sample,

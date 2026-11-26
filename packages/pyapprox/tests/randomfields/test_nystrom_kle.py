@@ -24,6 +24,12 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.linalg import (
+    ByteBudgetBlocking,
+    FixedRowBlocking,
+    NoBlocking,
+    RowBlockingProtocol,
+)
 from pyapprox.surrogates.kernels.matern import (
     Matern32Kernel,
     SquaredExponentialKernel,
@@ -39,12 +45,6 @@ from pyapprox.surrogates.kle.nystrom_kle import (
 from pyapprox.surrogates.kle.protocols import KLEProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg import (
-    ByteBudgetBlocking,
-    FixedRowBlocking,
-    NoBlocking,
-    RowBlockingProtocol,
-)
 
 
 def _coords(bkd: Backend[Array], npoints: int = 100) -> Array:

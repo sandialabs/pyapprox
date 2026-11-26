@@ -21,6 +21,8 @@ from typing import Callable, Generic, Optional, Sequence
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_dense import BackendRowSet
+from pyapprox.linalg.operators import RowSetProtocol
 from pyapprox.ode.pinned_rows import PinnedRowsParamDerivatives
 from pyapprox.ode.residual_derivatives import backend_spaces
 from pyapprox.pde.coupling.ports import BackendPortRows
@@ -32,8 +34,6 @@ from pyapprox.pde.coupling.transient import (
     WindowPortRows,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet
-from pyapprox.util.linalg.operators import RowSetProtocol
 
 _PORTS = [1, 2, 4]
 _START, _H = 0.1, 0.2

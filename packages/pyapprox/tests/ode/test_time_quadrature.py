@@ -11,6 +11,7 @@ scheme's convergence order).
 import numpy as np
 import pytest
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.explicit_steppers.forward_euler import ForwardEulerHVP
 from pyapprox.ode.explicit_steppers.heun import HeunHVP
 from pyapprox.ode.implicit_steppers.backward_euler import BackwardEulerHVP
@@ -31,7 +32,6 @@ from pyapprox.ode.time_quadrature import (
     StepResidualRuleProtocol,
     TrajectoryQuadratureProtocol,
 )
-from pyapprox.util.rootfinding.newton import NewtonSolver
 
 _NSTATES = 3
 

@@ -3,10 +3,10 @@
 from typing import Generic
 from typing import Union
 import numpy as np
+from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
 from pyapprox.randomfields.utils import sort_eigenpairs
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.eigenvector_signs import adjust_sign_eig
 from pyapprox.randomfields.spde_kle import SPDEMaternKLE as SPDEMaternKLE
 from pyapprox.randomfields.spde_kle import spde_matern_kle_from_precision_eigenpairs as spde_matern_kle_from_precision_eigenpairs
 __all__ = ['SPDEMaternKLE', 'spde_matern_kle_from_precision_eigenpairs']

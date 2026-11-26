@@ -19,6 +19,7 @@ datum's, whichever part writes it.
 from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.operators import VectorSpaceProtocol
 from pyapprox.ode.residual_derivatives import (
     CurvatureFn,
     DerivativeOperator,
@@ -34,7 +35,6 @@ from pyapprox.pde.parameterizations.derivatives import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import VectorSpaceProtocol
 
 
 class InitialValueData(Generic[Array]):

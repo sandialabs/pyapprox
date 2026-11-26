@@ -51,6 +51,7 @@ pytest.importorskip("torch")
 
 import torch
 
+from pyapprox.linalg.inner_product import DiagonalInnerProduct
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
@@ -78,7 +79,6 @@ from pyapprox.surrogates.operatorlearning.latent_maps.torch_optimizers import (
     torch_adam_then_lbfgs,
 )
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.inner_product import DiagonalInnerProduct
 from tests._helpers.markers import slow_test, slowest_test
 
 NINPUT_MODES = 4

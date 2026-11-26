@@ -35,6 +35,13 @@ from typing import Generic, Optional, Protocol, Sequence, Union
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendRowSet,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.assembly.backend_dense_sink import BackendDenseMatrixAssembly
 from pyapprox.pde.collocation.basis.chebyshev.basis_2d import ChebyshevBasis2D
 from pyapprox.pde.collocation.basis.chebyshev.basis_3d import ChebyshevBasis3D
@@ -118,13 +125,6 @@ from pyapprox.pde.verification.domains import Box as VerificationBox
 from pyapprox.pde.verification.problem import ManufacturedProblem
 from pyapprox.pde.verification.terms import Divergence, Source, TermProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendRowSet,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.physics_test_utils import solve_steady_dirichlet
 
 STEADY = TimeWindow.steady()

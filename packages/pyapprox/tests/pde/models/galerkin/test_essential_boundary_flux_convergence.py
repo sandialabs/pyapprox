@@ -35,6 +35,9 @@ from skfem import Functional, asm
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.operators import InnerProductSpaceProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.galerkin.basis import LagrangeBasis
 from pyapprox.pde.galerkin.boundary import NormalFluxLawProtocol
 from pyapprox.pde.galerkin.compose import compose_galerkin_system
@@ -52,9 +55,6 @@ from pyapprox.pde.models.galerkin.essential_boundary_flux import (
 )
 from pyapprox.pde.models.galerkin.steady_residual import galerkin_steady_residual
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import InnerProductSpaceProtocol
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.adjoint_checks import NumpyArray
 
 _SOL = "sin(1.3*x)*cos(0.7*y) + 0.5*x*y"

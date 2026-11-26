@@ -43,16 +43,13 @@ row sets, the identity on one block, and a solver at size :math:`n`.
 
 from typing import Generic, List, Optional, Protocol, Sequence, Tuple, TypeVar
 
-from pyapprox.ode.residual_derivatives import backend_state_space
-from pyapprox.ode.second_order.reduction import Block, Blocks
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseLU,
     BackendDenseOperator,
     BackendRowPartition,
     DenseFormat,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     BlockAssembled,
     FormatProtocol,
@@ -70,7 +67,10 @@ from pyapprox.util.linalg.operators import (
     Transposed,
     VectorSpaceProtocol,
 )
-from pyapprox.util.linalg.operators.solvers import require_format, require_square
+from pyapprox.linalg.operators.solvers import require_format, require_square
+from pyapprox.ode.residual_derivatives import backend_state_space
+from pyapprox.ode.second_order.reduction import Block, Blocks
+from pyapprox.util.backends.protocols import Array, Backend
 
 V = TypeVar("V")
 A = TypeVar("A")

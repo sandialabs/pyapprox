@@ -17,9 +17,9 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg import extract_submatrix
 from pyapprox.statest.groupacv.utils import get_model_subsets
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
-from pyapprox.util.linalg import extract_submatrix
 
 ExploreResult = Tuple[
     int, Array, Array, Array, Array, Array, Array, Array, Array, Array, Array, Array

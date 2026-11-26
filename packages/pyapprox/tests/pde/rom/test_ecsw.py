@@ -38,6 +38,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.nnls import EarlyStoppingLawsonHanson, NNLSResult
 from pyapprox.pde.elementwise import ElementSet
 from pyapprox.pde.rom import (
     ElementSampledResidual,
@@ -54,7 +55,6 @@ from pyapprox.pde.rom import (
     solve_reduced_steady,
     unit_weight_residual,
 )
-from pyapprox.util.linalg.nnls import EarlyStoppingLawsonHanson, NNLSResult
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.rom_problem import RomProblem
 

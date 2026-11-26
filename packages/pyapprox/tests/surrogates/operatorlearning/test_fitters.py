@@ -10,6 +10,7 @@ from typing import Any, Tuple
 import numpy as np
 import pytest
 
+from pyapprox.linalg.inner_product import DiagonalInnerProduct
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
@@ -33,7 +34,6 @@ from pyapprox.surrogates.operatorlearning import (
     bochner_error,
 )
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.inner_product import DiagonalInnerProduct
 
 
 def _expansion(

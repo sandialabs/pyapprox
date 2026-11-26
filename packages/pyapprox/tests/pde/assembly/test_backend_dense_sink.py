@@ -10,6 +10,8 @@ each element entry's position (1e-14).
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_dense import backend_dtype_name
+from pyapprox.linalg.operators import OperatorProperties, SpaceDescriptor
 from pyapprox.pde.assembly.backend_dense_sink import (
     BackendDenseMatrixAssembly,
     BackendDenseMatrixSink,
@@ -18,8 +20,6 @@ from pyapprox.pde.assembly.protocols import MatrixSinkProtocol
 from pyapprox.pde.coupling.ports import PortAssemblyProtocol
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import backend_dtype_name
-from pyapprox.util.linalg.operators import OperatorProperties, SpaceDescriptor
 
 _ROWS = [[e, e + 1] for e in range(5)]
 # Column DOFs of a 4-wide space, repeated across elements.

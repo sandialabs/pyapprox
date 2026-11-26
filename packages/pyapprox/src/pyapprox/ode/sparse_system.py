@@ -11,16 +11,16 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix
 
-from pyapprox.ode.mass_matrix_system import MassMatrixSystem, mass_properties
-from pyapprox.ode.protocols import ODEResidualProtocol
-from pyapprox.ode.sparse_jacobian_operator import SparseJacobianOperator
-from pyapprox.util.linalg.operators import LinearSolverProtocol, SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import (
+from pyapprox.linalg.operators import LinearSolverProtocol, SpaceDescriptor
+from pyapprox.linalg.scipy_stack import (
     CSRFormat,
     NumpyVectorSpace,
     ScipyCSROperator,
     ScipySparseLU,
 )
+from pyapprox.ode.mass_matrix_system import MassMatrixSystem, mass_properties
+from pyapprox.ode.protocols import ODEResidualProtocol
+from pyapprox.ode.sparse_jacobian_operator import SparseJacobianOperator
 
 # NumPy backend arrays: the dtype varies.
 _Np = NDArray[Any]

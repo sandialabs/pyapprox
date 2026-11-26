@@ -60,6 +60,14 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.operators import (
+    InnerProductSpaceProtocol,
+    LinearizationPoint,
+    RowSetProtocol,
+    VectorSpaceProtocol,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.residual_at_time import RightHandSideAtTime
 from pyapprox.ode.residual_derivatives import STATED_ZERO, dense_operator
 from pyapprox.ode.residual_form import BackendColumnForm
@@ -74,14 +82,6 @@ from pyapprox.pde.models.galerkin.unconstrained_system import (
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.pde.parameterizations.protocol import ParameterizationProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import (
-    InnerProductSpaceProtocol,
-    LinearizationPoint,
-    RowSetProtocol,
-    VectorSpaceProtocol,
-)
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.galerkin_heat import HEAT_PARAM, MovingEndHeat
 from tests._helpers.galerkin_steady import (
     ADR_PARAM,

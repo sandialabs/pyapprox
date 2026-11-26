@@ -32,7 +32,7 @@ from pyapprox.implicitfunction.pinned_rows import (
     RowPin,
 )
 from pyapprox.implicitfunction.residual_derivatives import is_stated_zero
-from pyapprox.util.linalg.operators import LinearizationPoint, SpaceDescriptor
+from pyapprox.linalg.operators import LinearizationPoint, SpaceDescriptor
 from tests._helpers.implicitfunction_stack_cases import (
     QUADRATIC_PARAM,
     STATES,

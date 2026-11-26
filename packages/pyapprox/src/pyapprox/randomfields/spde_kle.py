@@ -69,9 +69,9 @@ from typing import Generic, Union
 
 import numpy as np
 
+from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
 from pyapprox.randomfields.utils import sort_eigenpairs
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.eigenvector_signs import adjust_sign_eig
 
 
 class SPDEMaternKLE(Generic[Array]):
@@ -279,7 +279,7 @@ def spde_matern_kle_from_precision_eigenpairs(
     -------
     SPDEMaternKLE
         Eigenpairs sorted by descending :math:`\lambda_k`, signs fixed by
-        :func:`~pyapprox.util.linalg.eigenvector_signs.adjust_sign_eig`.
+        :func:`~pyapprox.linalg.eigenvector_signs.adjust_sign_eig`.
 
     Raises
     ------

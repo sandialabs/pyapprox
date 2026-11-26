@@ -13,6 +13,12 @@ import numpy as np
 import pytest
 from scipy.sparse import diags
 
+from pyapprox.linalg.inner_product import (
+    DiagonalInnerProduct,
+    EuclideanInnerProduct,
+    MassInnerProduct,
+    m_orthonormality_drift,
+)
 from pyapprox.surrogates.kerneloperator.protocols import (
     FunctionEncoderProtocol,
     StdDecodingEncoderProtocol,
@@ -30,12 +36,6 @@ from pyapprox.surrogates.kle.snapshot_eigensolvers import (
 )
 from pyapprox.surrogates.operatorlearning.protocols import (
     FieldEncoderProtocol,
-)
-from pyapprox.util.linalg.inner_product import (
-    DiagonalInnerProduct,
-    EuclideanInnerProduct,
-    MassInnerProduct,
-    m_orthonormality_drift,
 )
 
 

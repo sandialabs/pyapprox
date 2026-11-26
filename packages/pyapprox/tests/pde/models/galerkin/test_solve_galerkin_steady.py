@@ -16,6 +16,8 @@ from typing import Generic
 import pytest
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.boundary import DirichletConstraintSet
 from pyapprox.pde.galerkin.system import GalerkinSteadySystem
 from pyapprox.pde.galerkin.time_integration.dense_discretization import (
@@ -24,8 +26,6 @@ from pyapprox.pde.galerkin.time_integration.dense_discretization import (
 from pyapprox.pde.models.galerkin.steady_residual import solve_galerkin_steady
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.mock_elementwise import (
     MockP1Operator,
     ModalCoefficientParameterization,

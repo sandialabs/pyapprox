@@ -20,6 +20,18 @@ from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendRowPartition,
+    BackendRowSet,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import RowSetProtocol, SpaceDescriptor
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import (
+    NumpyRowPartition,
+    NumpyRowSet,
+    NumpyVectorSpace,
+)
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.mass_form_system import MassFormSystem
 from pyapprox.ode.observation_terms import EndpointTerm
@@ -54,18 +66,6 @@ from pyapprox.ode.transient_implicit_map import (
     TransientPoint,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendRowPartition,
-    BackendRowSet,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import RowSetProtocol, SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import (
-    NumpyRowPartition,
-    NumpyRowSet,
-    NumpyVectorSpace,
-)
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.ode.second_order_cases import (
     G,
     N,

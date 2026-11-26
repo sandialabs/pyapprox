@@ -13,6 +13,8 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.pde.coupling.basis import lobatto_lagrange_basis
 from pyapprox.pde.coupling.closure_numbering import VertexWeightNumbering
 from pyapprox.pde.coupling.ports import (
@@ -33,8 +35,6 @@ from pyapprox.pde.coupling.topology import TensorBoxPartition
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import SpaceDescriptor
 from tests._helpers.coupling import MockPortRows
 from tests._helpers.linalg.mock_stack import MockFormat, MockVector
 from tests._helpers.linalg.stack_case import A, F, TypedStackCase, V

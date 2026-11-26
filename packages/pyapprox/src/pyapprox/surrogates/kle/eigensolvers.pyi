@@ -10,20 +10,20 @@ from typing import Protocol
 from typing import Tuple
 from typing import runtime_checkable
 import numpy as np
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.linalg.eigenvector_signs import eigenvector_signs
+from pyapprox.linalg.kernel_operators import KernelMatVecOperator
+from pyapprox.linalg.pivoted_cholesky import ColumnOperatorProtocol
+from pyapprox.linalg.pivoted_cholesky import KernelColumnOperator
+from pyapprox.linalg.pivoted_cholesky import PivotedCholeskyFactorizer
+from pyapprox.linalg.randomized import randomized_symmetric_eigendecomposition
+from pyapprox.linalg.row_blocking import NoBlocking
+from pyapprox.linalg.row_blocking import RowBlockingProtocol
 from pyapprox.randomfields.truncation import by_numerical_rank
 from pyapprox.randomfields.utils import eigendecomposition_unweighted
 from pyapprox.randomfields.utils import sort_eigenpairs
+from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.eigenvector_signs import eigenvector_signs
-from pyapprox.util.linalg.kernel_operators import KernelMatVecOperator
-from pyapprox.util.linalg.pivoted_cholesky import ColumnOperatorProtocol
-from pyapprox.util.linalg.pivoted_cholesky import KernelColumnOperator
-from pyapprox.util.linalg.pivoted_cholesky import PivotedCholeskyFactorizer
-from pyapprox.util.linalg.randomized import randomized_symmetric_eigendecomposition
-from pyapprox.util.linalg.row_blocking import NoBlocking
-from pyapprox.util.linalg.row_blocking import RowBlockingProtocol
 from pyapprox.randomfields.eigensolvers import _MACHINE_EPS as _MACHINE_EPS
 from pyapprox.randomfields.eigensolvers import _DENSE_WARN_BYTES as _DENSE_WARN_BYTES
 from pyapprox.randomfields.eigensolvers import KLEEigenSolverProtocol as KLEEigenSolverProtocol

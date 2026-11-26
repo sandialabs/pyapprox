@@ -4,17 +4,17 @@ import numpy as np
 import pytest
 from scipy.sparse import csr_matrix, diags
 
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import (
+from pyapprox.linalg.inner_product import (
     DiagonalInnerProduct,
     EuclideanInnerProduct,
 )
-from pyapprox.util.linalg.symmetric_weight import (
+from pyapprox.linalg.symmetric_weight import (
     DenseMatrixWeight,
     ScipySparseWeight,
     SymmetricWeightProtocol,
     TorchSparseWeight,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 _N = 7
 

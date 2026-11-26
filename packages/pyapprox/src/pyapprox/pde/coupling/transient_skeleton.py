@@ -22,6 +22,13 @@ from typing import Generic, Optional, Sequence, TypeVar
 
 from pyapprox.implicitfunction.setups import SetupStrategyProtocol, SteadyRequest
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.operators import (
+    BlockVector,
+    FormatProtocol,
+    InnerProductSpaceProtocol,
+)
+from pyapprox.linalg.operators.solvers import SolveFailedError
+from pyapprox.linalg.rootfinding.nonlinear import NonlinearSolverProtocol
 from pyapprox.ode.step_span import StepSpan
 from pyapprox.ode.stepper_derivatives import StepWindow
 from pyapprox.ode.trajectory_store import TrajectorySinkProtocol
@@ -37,13 +44,6 @@ from pyapprox.pde.coupling.skeleton import (
 )
 from pyapprox.pde.coupling.transient import WindowedResponseProtocol
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
-    BlockVector,
-    FormatProtocol,
-    InnerProductSpaceProtocol,
-)
-from pyapprox.util.linalg.operators.solvers import SolveFailedError
-from pyapprox.util.rootfinding.nonlinear import NonlinearSolverProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

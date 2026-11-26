@@ -31,6 +31,8 @@ form (``closure_form``) and the initial velocity's parameter dependence.
 from dataclasses import dataclass
 from typing import Callable, Generic, Optional, Protocol, TypeVar, runtime_checkable
 
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import FormatProtocol, RowSetProtocol
 from pyapprox.ode.affine_rows import AffineRowPinning, AffineRowsProtocol
 from pyapprox.ode.differentiated_rows import (
     RowRatesTreatmentProtocol,
@@ -66,8 +68,6 @@ from pyapprox.pde.models.collocation.closure_pinning import ClosureRelation
 from pyapprox.pde.models.collocation.unconstrained_system import _weighted_system
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import FormatProtocol, RowSetProtocol
 
 G = TypeVar("G", bound=FormatProtocol)
 

@@ -12,6 +12,7 @@ from typing import Generic
 
 import pytest
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.implicit_steppers.backward_euler import BackwardEulerStepper
 from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
 from pyapprox.ode.protocols import StateConstraintProtocol
@@ -21,7 +22,6 @@ from pyapprox.ode.state_constraint import (
     StateConstraintDerivatives,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from tests._helpers.ode_models import LotkaVolterra
 
 _DELTAT = 0.1

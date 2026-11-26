@@ -39,6 +39,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.stepping_methods import RungeKutta
 from pyapprox.ode.tableau import ButcherTableau, alexander_sdirk3
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
@@ -63,13 +70,6 @@ from pyapprox.pde.coupling.transient_skeleton import TransientSkeletonSolver
 from pyapprox.pde.galerkin.protocols.basis import ComponentDofsBasisProtocol
 from pyapprox.pde.models.galerkin.verification import SkfemPoints, exact_dof_values
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.coupling_collocation import Coefficients
 from tests._helpers.coupling_mixed import skfem_adr_system
 from tests._helpers.coupling_stokes_darcy import (

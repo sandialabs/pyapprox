@@ -23,6 +23,14 @@ from typing import Generic, TypeVar
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    FormatProtocol,
+    InnerProductSpaceProtocol,
+    RowSetProtocol,
+    SpaceDescriptor,
+    VectorSpaceProtocol,
+)
 from pyapprox.pde.assembly.protocols import (
     AssemblyStackProtocol,
     JacobianAssemblerProtocol,
@@ -36,14 +44,6 @@ from pyapprox.pde.galerkin.time_integration.jacobian_operator import (
     essential_rows,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    FormatProtocol,
-    InnerProductSpaceProtocol,
-    RowSetProtocol,
-    SpaceDescriptor,
-    VectorSpaceProtocol,
-)
 
 V = TypeVar("V")
 F = TypeVar("F", bound=FormatProtocol)

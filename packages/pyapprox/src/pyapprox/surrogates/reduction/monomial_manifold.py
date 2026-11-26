@@ -89,6 +89,7 @@ from __future__ import annotations
 import warnings
 from typing import Generic, List, Optional, Sequence, Tuple
 
+from pyapprox.linalg.inner_product import InnerProductProtocol
 from pyapprox.surrogates.kle.basis_operator import (
     BasisOperatorProtocol,
     as_basis_operator,
@@ -115,7 +116,6 @@ from pyapprox.surrogates.reduction.manifold_streaming import (
     select_gamma_from_source,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import InnerProductProtocol
 
 
 class MonomialManifoldEncoder(Generic[Array]):

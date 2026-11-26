@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pyapprox.util.linalg.cholesky_factor import CholeskyFactor
+from pyapprox.linalg.cholesky_factor import CholeskyFactor
 
 
 class TestCholeskyFactor:

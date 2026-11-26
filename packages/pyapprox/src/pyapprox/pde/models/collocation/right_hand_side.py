@@ -10,6 +10,8 @@ its parameter fields are the parameterization's own, read at a shared
 
 from typing import Generic, Optional, Union
 
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import LinearizationPoint, SpaceDescriptor
 from pyapprox.ode.dense_jacobian_operator import (
     DenseJacobianOperator,
     DenseJacobianSnapshot,
@@ -30,8 +32,6 @@ from pyapprox.pde.parameterizations.binding import require_owned_targets
 from pyapprox.pde.parameterizations.derivatives import ParamDerivatives
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import LinearizationPoint, SpaceDescriptor
 
 
 class _InteriorJacobianMatrix(Generic[Array]):

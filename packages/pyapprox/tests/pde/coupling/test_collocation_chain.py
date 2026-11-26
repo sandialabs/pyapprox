@@ -27,6 +27,15 @@ import pytest
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendRowSet,
+    BackendVectorSpace,
+    DenseFormat,
+    backend_dtype_name,
+)
+from pyapprox.linalg.operators import SpaceDescriptor
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D
 from pyapprox.pde.collocation.boundary.essential_rows import (
@@ -74,15 +83,6 @@ from pyapprox.pde.verification.domains import Box
 from pyapprox.pde.verification.problem import ManufacturedProblem
 from pyapprox.polynomials.univariate.lagrange import univariate_lagrange_polynomial
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendRowSet,
-    BackendVectorSpace,
-    DenseFormat,
-    backend_dtype_name,
-)
-from pyapprox.util.linalg.operators import SpaceDescriptor
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.coupling_collocation import (
     Coefficients,
     adr_problem,

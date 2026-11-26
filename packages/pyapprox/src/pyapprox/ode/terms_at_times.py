@@ -28,6 +28,7 @@ from pyapprox.implicitfunction.functional_terms import (
     StateTermDerivatives,
     StateTermProtocol,
 )
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.continuous_extension import (
     ContinuousExtensionDerivatives,
     ContinuousExtensionProtocol,
@@ -40,7 +41,6 @@ from pyapprox.ode.trajectory_terms import (
     StoredStateTermProtocol,
 )
 from pyapprox.util.backends.protocols import ArrayProtocol, Backend
-from pyapprox.util.linalg.operators import BlockVector
 
 V = TypeVar("V")
 X = TypeVar("X")

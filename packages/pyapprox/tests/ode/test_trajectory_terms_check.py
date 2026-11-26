@@ -48,6 +48,7 @@ from pyapprox.implicitfunction.functional_terms import (
     StateTermDerivatives,
     StateTermProtocol,
 )
+from pyapprox.linalg.operators.protocols import InnerProductSpaceProtocol
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.mass_form_system import dense_mass_form_system
 from pyapprox.ode.multistep_methods import bdf2
@@ -70,7 +71,6 @@ from pyapprox.ode.trajectory_terms import (
 from pyapprox.ode.trajectory_terms_check import TrajectoryTermChecker
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators.protocols import InnerProductSpaceProtocol
 from tests._helpers.linalg.mock_stack import MockVector
 from tests._helpers.ode.runge_kutta_cases import (
     LV_PARAM,

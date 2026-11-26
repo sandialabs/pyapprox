@@ -40,13 +40,7 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualJacobian,
 )
 from pyapprox.implicitfunction.setups import SetupStrategyProtocol, SteadyRequest
-from pyapprox.pde.coupling.pinned_ports import PortPinnedData
-from pyapprox.pde.coupling.pinned_response import (
-    PinnedReactionFlux,
-    SteadyPinnedResponse,
-)
-from pyapprox.util.backends.protocols import ArrayProtocol, Backend
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     FormatProtocol,
     InnerProductSpaceProtocol,
     LinearizationPoint,
@@ -54,8 +48,14 @@ from pyapprox.util.linalg.operators import (
     RowSetProtocol,
     VectorSpaceProtocol,
 )
-from pyapprox.util.linalg.operators.algebra import ScaledSum
-from pyapprox.util.rootfinding.nonlinear import NonlinearSolverProtocol
+from pyapprox.linalg.operators.algebra import ScaledSum
+from pyapprox.linalg.rootfinding.nonlinear import NonlinearSolverProtocol
+from pyapprox.pde.coupling.pinned_ports import PortPinnedData
+from pyapprox.pde.coupling.pinned_response import (
+    PinnedReactionFlux,
+    SteadyPinnedResponse,
+)
+from pyapprox.util.backends.protocols import ArrayProtocol, Backend
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

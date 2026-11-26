@@ -56,6 +56,8 @@ from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.mass_form_system import MassFormSystem, dense_mass_form_system
 from pyapprox.ode.multistep_methods import bdf2
 from pyapprox.ode.observation_terms import EndpointTerm
@@ -85,8 +87,6 @@ from pyapprox.ode.transient_implicit_map import (
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.ode.runge_kutta_cases import LV_PARAM, lotka_volterra_with_mass
 from tests._helpers.ode.trajectory_cases import (
     START,

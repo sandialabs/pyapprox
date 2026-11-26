@@ -73,6 +73,14 @@ step.
 
 from typing import Generic, Optional, Sequence
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendDenseOperator,
+    BackendVectorSpace,
+    backend_dtype_name,
+)
+from pyapprox.linalg.operators import SolverHandleProtocol, SpaceDescriptor
+from pyapprox.linalg.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 from pyapprox.pde.coupling.responses import (
     Flux,
     ResponseDerivatives,
@@ -80,14 +88,6 @@ from pyapprox.pde.coupling.responses import (
     Trace,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendDenseOperator,
-    BackendVectorSpace,
-    backend_dtype_name,
-)
-from pyapprox.util.linalg.operators import SolverHandleProtocol, SpaceDescriptor
-from pyapprox.util.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 
 
 class KirchhoffResponse1D(Generic[Array]):
@@ -278,7 +278,7 @@ class KirchhoffPoint1D(Generic[Array]):
 
 class _InverseKirchhoff(Generic[Array]):
     r""":math:`K(u) - c = 0` for one target :math:`c`, a nonlinear system
-    for :class:`~pyapprox.util.rootfinding.nonlinear.Newton`; its
+    for :class:`~pyapprox.linalg.rootfinding.nonlinear.Newton`; its
     Jacobian is the diagonal :math:`k(u)`."""
 
     def __init__(

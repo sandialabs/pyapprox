@@ -24,6 +24,10 @@ from pyapprox.interface.functions.fromcallable.hessian import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    BackendVectorSpace,
+)
 from pyapprox.ode.constrained_initial_state import (
     ConstrainedInitialState,
     FixedInitialValue,
@@ -36,10 +40,6 @@ from pyapprox.ode.state_constraint import (
 )
 from pyapprox.ode.trajectory_derivatives import InitialStateDerivatives
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    BackendVectorSpace,
-)
 
 _NSTATES, _NPARAMS = 3, 2
 _TIME = 0.3

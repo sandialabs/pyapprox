@@ -28,6 +28,14 @@ from typing import Any, Callable, Optional, Sequence, Union
 import numpy as np
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.operators.linearization import LinearizationPoint
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.accumulating_sink import MultiSink
 from pyapprox.ode.npz_trajectory_store import NpzTrajectoryStore
 from pyapprox.ode.pinned_rows import AtEveryBlock, PinPlacementProtocol
@@ -93,14 +101,6 @@ from pyapprox.pde.models.galerkin.transient_system import (
     solve_galerkin_transient,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators.linearization import LinearizationPoint
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.coupling_skfem import (
     CoupledProblem,
     Np,

@@ -27,7 +27,7 @@ are 1-D, as in :mod:`pyapprox.ode.residual_derivatives`.
 A term known to be identically zero is declared with
 :data:`~pyapprox.ode.residual_derivatives.STATED_ZERO`, never by leaving it
 out: absence means "not available", and a stated zero is a
-:class:`~pyapprox.util.linalg.operators.ZeroOperator` a consumer may skip.
+:class:`~pyapprox.linalg.operators.ZeroOperator` a consumer may skip.
 Every affine constraint (fixed values on some entries) has zero second
 derivatives.
 """
@@ -35,6 +35,11 @@ derivatives.
 from dataclasses import dataclass
 from typing import Callable, Generic, Optional, TypeVar, Union
 
+from pyapprox.linalg.operators import (
+    IdentityOperator,
+    VectorSpaceProtocol,
+    ZeroOperator,
+)
 from pyapprox.ode.residual_derivatives import (
     STATED_ZERO,
     DerivativeOperator,
@@ -44,11 +49,6 @@ from pyapprox.ode.residual_derivatives import (
     second_derivative_or_zero,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import (
-    IdentityOperator,
-    VectorSpaceProtocol,
-    ZeroOperator,
-)
 
 V = TypeVar("V")
 W = TypeVar("W")
@@ -220,7 +220,7 @@ class IdentityConstraint(Generic[Array]):
 
     ``constrain`` returns its input unchanged, so a time integrator given
     it produces exactly what it produces unconstrained. The tangent is an
-    :class:`~pyapprox.util.linalg.operators.IdentityOperator`, declaring
+    :class:`~pyapprox.linalg.operators.IdentityOperator`, declaring
     ``identity`` so a consumer may skip it; with a parameter space every
     other derivative is a stated zero, without one the bundle is state
     only.

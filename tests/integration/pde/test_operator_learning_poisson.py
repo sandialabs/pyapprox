@@ -22,6 +22,8 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.linalg.inner_product import DiagonalInnerProduct
+from pyapprox.linalg.operators import LinearizationPoint
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D
 from pyapprox.pde.collocation.boundary.essential_rows import (
     DirichletPart,
@@ -58,8 +60,6 @@ from pyapprox.surrogates.operatorlearning import (
 )
 from pyapprox.surrogates.operatorlearning.fitters import OperatorFitResult
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import DiagonalInnerProduct
-from pyapprox.util.linalg.operators import LinearizationPoint
 
 NMODES = 5
 # Clenshaw-Curtis needs 2^l + 1 points, and its nodes then coincide

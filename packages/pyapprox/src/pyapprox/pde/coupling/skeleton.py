@@ -58,17 +58,8 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualDerivatives,
     ResidualJacobian,
 )
-from pyapprox.pde.coupling.ports import PortRowsProtocol, PortTransferProtocol
-from pyapprox.pde.coupling.responses import (
-    LocalResponseProtocol,
-    ResponsePointProtocol,
-    TimeWindow,
-    TraceJVP,
-    TraceVJP,
-)
-from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.backend_dense import BackendDenseOperator
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     InnerProductSpaceProtocol,
@@ -79,6 +70,15 @@ from pyapprox.util.linalg.operators import (
     SpaceDescriptor,
     VectorSpaceProtocol,
 )
+from pyapprox.pde.coupling.ports import PortRowsProtocol, PortTransferProtocol
+from pyapprox.pde.coupling.responses import (
+    LocalResponseProtocol,
+    ResponsePointProtocol,
+    TimeWindow,
+    TraceJVP,
+    TraceVJP,
+)
+from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

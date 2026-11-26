@@ -192,12 +192,12 @@ class AdvectionDiffusionOEDProblem(PredictionOEDProblem[_Np]):
         source: Optional[KLESourceProtocol] = None,
         method: Optional["SteppingMethodProtocol[_Np, _Np]"] = None,
     ) -> None:
+        from pyapprox.linalg.rootfinding.nonlinear import Newton
         from pyapprox.ode.stepping_methods import (
             RungeKutta,
             SteppingMethodProtocol,
         )
         from pyapprox.ode.tableau import crank_nicolson
-        from pyapprox.util.rootfinding.nonlinear import Newton
 
         if source is None:
             source = KLEForcing()
@@ -438,6 +438,7 @@ class AdvectionDiffusionOEDProblem(PredictionOEDProblem[_Np]):
         their times, shape ``(nsteps + 1,)``.
         """
         from pyapprox.implicitfunction.setups import KeepStateFree
+        from pyapprox.linalg.scipy_stack import ScipySparseLU
         from pyapprox.ode.step_plan import FixedStep
         from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
         from pyapprox.pde.constitutive.coefficient_functions import (
@@ -455,7 +456,6 @@ class AdvectionDiffusionOEDProblem(PredictionOEDProblem[_Np]):
             galerkin_transient_system,
             solve_galerkin_transient,
         )
-        from pyapprox.util.linalg.scipy_stack import ScipySparseLU
 
         bkd = self._bkd
         sol, stokes, vel_basis, pres_basis = stokes_result

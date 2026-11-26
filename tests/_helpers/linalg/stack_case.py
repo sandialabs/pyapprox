@@ -15,8 +15,7 @@ from typing import Callable, Generic, Optional, Protocol, Sequence, TypeVar
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.util.backends.protocols import ArrayProtocol, Backend
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     DiagonalCapableProtocol,
     FormatProtocol,
     InnerProductSpaceProtocol,
@@ -26,6 +25,7 @@ from pyapprox.util.linalg.operators import (
     RowSetProtocol,
     SpaceDescriptor,
 )
+from pyapprox.util.backends.protocols import ArrayProtocol, Backend
 
 
 def random_matrix(nrows: int, ncols: int, seed: int) -> NDArray[np.float64]:

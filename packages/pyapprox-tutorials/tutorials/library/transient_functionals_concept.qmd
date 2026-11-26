@@ -181,8 +181,8 @@ from pyapprox.ode.time_quadrature import (
     right_rectangle_quadrature,
     trapezoidal_quadrature,
 )
-from pyapprox.util.linalg.symmetric_weight import DenseMatrixWeight
-from pyapprox.util.rootfinding.newton import NewtonSolver
+from pyapprox.linalg.symmetric_weight import DenseMatrixWeight
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 
 WEIGHT = np.array([[1.0, 0.0], [0.0, 0.5]])
 INITIAL = np.array([1.0, 0.5])

@@ -34,6 +34,8 @@ from numpy.typing import NDArray
 from scipy.linalg import expm
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.operators import BlockVector
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.linear_multistep import LinearMultistepStepper
 from pyapprox.ode.mass_form_system import dense_mass_form_system
@@ -50,8 +52,6 @@ from pyapprox.ode.stepper_derivatives_check import StepperBundleChecker
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import BlockVector
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.linalg.mock_stack import MockFormat, MockVector, wrap
 from tests._helpers.ode.multistep_cases import METHOD_IDS, METHODS, lm_stepper
 from tests._helpers.ode.runge_kutta_cases import (

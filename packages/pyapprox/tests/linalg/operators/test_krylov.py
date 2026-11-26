@@ -9,13 +9,13 @@ into ``converged=False``.
 import numpy as np
 import pytest
 
-from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     GMRES,
     ConjugateGradient,
     SpaceDescriptor,
 )
-from pyapprox.util.linalg.scipy_stack import NumpyVectorSpace, ScipyCSROperator
+from pyapprox.linalg.scipy_stack import NumpyVectorSpace, ScipyCSROperator
+from pyapprox.util.backends.numpy import NumpyBkd
 from tests._helpers.linalg.operator_suites.krylov import (
     ConjugateGradientSuite,
     GMRESSuite,

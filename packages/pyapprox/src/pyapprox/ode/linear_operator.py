@@ -12,10 +12,10 @@ from typing import Generic, Optional, Protocol, runtime_checkable
 from scipy.sparse import csc_matrix, issparse, spmatrix
 from scipy.sparse.linalg import SuperLU, splu
 
+from pyapprox.linalg.sparse_dispatch import solve_maybe_sparse
 from pyapprox.ode.mass_matrix import MassMatrixProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.sparse_dispatch import solve_maybe_sparse
 
 
 @runtime_checkable

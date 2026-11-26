@@ -38,19 +38,19 @@ from typing import Callable, Generic, Optional, Protocol, TypeVar, Union
 import numpy as np
 from scipy.sparse import spmatrix
 
-from pyapprox.ode.mass_matrix import DiagonalMassMatrix, create_mass_matrix
-from pyapprox.pde.boundary import ConstraintSetProtocol
-from pyapprox.pde.galerkin.time_integration.constrained_mass import (
-    ConstrainedMassMatrix,
-)
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     RowReplacedOperator,
     RowSetProtocol,
     SymmetricEliminatedOperator,
 )
+from pyapprox.ode.mass_matrix import DiagonalMassMatrix, create_mass_matrix
+from pyapprox.pde.boundary import ConstraintSetProtocol
+from pyapprox.pde.galerkin.time_integration.constrained_mass import (
+    ConstrainedMassMatrix,
+)
+from pyapprox.util.backends.protocols import Array, Backend
 
 F = TypeVar("F", bound=FormatProtocol)
 

@@ -16,6 +16,8 @@ nothing here enumerates them.
 
 from typing import Generic, Optional, Protocol, TypeVar, runtime_checkable
 
+from pyapprox.linalg.operators import FormatProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 from pyapprox.ode.linear_multistep import LinearMultistepStepper
 from pyapprox.ode.mass_form_system import MassFormSystem
 from pyapprox.ode.multistep_methods import MultistepFormulaProtocol
@@ -25,8 +27,6 @@ from pyapprox.ode.runge_kutta import RungeKuttaStepper
 from pyapprox.ode.setups import MassShiftBuilderProtocol, MassShiftStrategy
 from pyapprox.ode.tableau import ButcherTableau
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import FormatProtocol
-from pyapprox.util.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

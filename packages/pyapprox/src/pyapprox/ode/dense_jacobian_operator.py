@@ -12,9 +12,9 @@ backend the gradient flows through the operator's action.
 
 from typing import Generic, Protocol, runtime_checkable
 
+from pyapprox.linalg.backend_dense import BackendDenseOperator
+from pyapprox.linalg.operators import LinearizationPoint, SpaceDescriptor
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator
-from pyapprox.util.linalg.operators import LinearizationPoint, SpaceDescriptor
 
 
 @runtime_checkable
@@ -30,7 +30,7 @@ class DenseJacobianSnapshot(BackendDenseOperator[Array]):
     """A dense Jacobian operator that records where it was taken.
 
     Satisfies
-    :class:`~pyapprox.util.linalg.operators.JacobianSnapshotProtocol`.
+    :class:`~pyapprox.linalg.operators.JacobianSnapshotProtocol`.
 
     Parameters
     ----------

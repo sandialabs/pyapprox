@@ -16,9 +16,9 @@ from pyapprox.implicitfunction.functional_terms import (
     LinearizationProtocol,
     StateTermDerivatives,
 )
+from pyapprox.linalg.backend_dense import backend_dtype_name
+from pyapprox.linalg.operators import RowSetProtocol, SpaceDescriptor
 from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
-from pyapprox.util.linalg.backend_dense import backend_dtype_name
-from pyapprox.util.linalg.operators import RowSetProtocol, SpaceDescriptor
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

@@ -15,17 +15,17 @@ from typing import Callable, Generic, Optional, Tuple, Union
 
 import numpy as np
 
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
-from pyapprox.randomfields.eigensolvers import (
-    PivotedCholeskyEigenSolver,
-    finalize_eigenpairs,
-)
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.row_blocking import (
+from pyapprox.linalg.row_blocking import (
     NoBlocking,
     RowBlockingProtocol,
     row_block_ranges,
 )
+from pyapprox.randomfields.eigensolvers import (
+    PivotedCholeskyEigenSolver,
+    finalize_eigenpairs,
+)
+from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.util.backends.protocols import Array, Backend
 
 MeanFieldFn = Callable[[Array], Array]
 

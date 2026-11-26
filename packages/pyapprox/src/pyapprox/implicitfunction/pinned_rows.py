@@ -43,7 +43,7 @@ from pyapprox.implicitfunction.residual_derivatives import (
     DerivativeOperator,
     StatedZero,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     MatrixFree,

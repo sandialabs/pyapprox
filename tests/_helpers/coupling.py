@@ -5,7 +5,7 @@ from typing import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.util.linalg.operators import SpaceDescriptor
+from pyapprox.linalg.operators import SpaceDescriptor
 from tests._helpers.linalg.mock_stack import MockVector, peek, wrap
 
 

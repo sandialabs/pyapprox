@@ -31,8 +31,8 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.operators import LinearizationPoint
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import LinearizationPoint
 from tests._helpers.coupling_collocation import (
     CUBIC,
     CUBIC_3D,

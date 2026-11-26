@@ -23,14 +23,14 @@ from typing import Callable, Generic, Optional, Union
 
 from scipy.sparse import spmatrix
 
-from pyapprox.ode.mass_matrix import MassMatrixProtocol
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import backend_dtype_name
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.backend_dense import backend_dtype_name
+from pyapprox.linalg.operators import (
     MatrixFree,
     OperatorProperties,
     SpaceDescriptor,
 )
+from pyapprox.ode.mass_matrix import MassMatrixProtocol
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class _MatrixAction(Generic[Array]):

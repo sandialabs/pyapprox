@@ -13,6 +13,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import issparse
 
+from pyapprox.linalg.backend_dense import BackendDenseOperator
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.ode.protocols.ode_residual import ODEResidualProtocol
 from pyapprox.ode.protocols.time_stepping import (
     SensitivityStepperProtocol,
@@ -44,8 +46,6 @@ from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
     skfem_ode_residual,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 
 def _setup_adr(

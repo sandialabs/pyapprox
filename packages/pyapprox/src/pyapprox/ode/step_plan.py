@@ -34,9 +34,9 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.protocols import StepTakerProtocol
 from pyapprox.ode.step_span import StepSpan
-from pyapprox.util.linalg.operators import BlockVector
 
 V = TypeVar("V")
 W = TypeVar("W")

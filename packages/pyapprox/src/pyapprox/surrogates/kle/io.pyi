@@ -8,14 +8,14 @@ from typing import Any
 from typing import Union
 import numpy as np
 from numpy.typing import NDArray
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.linalg.row_blocking import NoBlocking
+from pyapprox.linalg.row_blocking import RowBlockingProtocol
 from pyapprox.randomfields.nystrom_kle import NystromKLE
 from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
 from pyapprox.randomfields.protocols import KLEProtocol
+from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.row_blocking import NoBlocking
-from pyapprox.util.linalg.row_blocking import RowBlockingProtocol
 from pyapprox.randomfields.io import SCHEMA_VERSION as SCHEMA_VERSION
 from pyapprox.randomfields.io import NYSTROM_SCHEMA_VERSION as NYSTROM_SCHEMA_VERSION
 from pyapprox.randomfields.io import PathLike as PathLike

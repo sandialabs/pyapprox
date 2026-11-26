@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from pyapprox.linalg.randomized import DenseMatVecOperator
 from pyapprox.surrogates.kle.snapshot_sources import (
     ArraySnapshotSource,
     SnapshotSourceOperator,
@@ -21,7 +22,6 @@ from pyapprox.surrogates.kle.snapshot_sources import (
     rows_per_block,
 )
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.randomized import DenseMatVecOperator
 
 
 def _snapshots(bkd: Backend, nstates: int = 97, nsamples: int = 12) -> Any:

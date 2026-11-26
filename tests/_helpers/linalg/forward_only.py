@@ -7,7 +7,7 @@ stack.
 
 from typing import Generic, Optional, TypeVar
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     LinearMapProtocol,
     MatrixFree,
     OperatorProperties,

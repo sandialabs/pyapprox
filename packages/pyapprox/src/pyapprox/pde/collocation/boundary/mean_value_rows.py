@@ -15,6 +15,7 @@ not depend on the time or on any parameter.
 
 from typing import Generic, Optional
 
+from pyapprox.linalg.backend_dense import BackendRowSet
 from pyapprox.ode.residual_derivatives import STATED_ZERO, backend_state_space
 from pyapprox.pde.collocation.boundary.closure_rows import (
     ClosureRowsDerivatives,
@@ -25,7 +26,6 @@ from pyapprox.pde.collocation.boundary.essential_rows import (
     check_state_layout,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet
 
 
 class MeanValueRows(Generic[Array]):

@@ -2,7 +2,7 @@ r"""Matrix assembly into dense backend arrays.
 
 The matrix sink accumulates element blocks into a dense backend array
 and assembles a
-:class:`~pyapprox.util.linalg.backend_dense.BackendDenseOperator`. Each
+:class:`~pyapprox.linalg.backend_dense.BackendDenseOperator`. Each
 add is a backend expression (the blocks are placed by products with
 constant 0/1 arrays, never written in place), so a torch graph through
 the element values survives assembly. Its pattern is every entry, so it
@@ -11,13 +11,13 @@ suits small operators: interface ports, verification oracles.
 
 from typing import Generic, Optional
 
-from pyapprox.pde.assembly.protocols import BulkMatrixSinkProtocol
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseOperator,
     require_backend_dtype,
 )
-from pyapprox.util.linalg.operators import OperatorProperties, SpaceDescriptor
+from pyapprox.linalg.operators import OperatorProperties, SpaceDescriptor
+from pyapprox.pde.assembly.protocols import BulkMatrixSinkProtocol
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 def _check_dofs(dofs: Array, size: int, name: str, bkd: Backend[Array]) -> int:

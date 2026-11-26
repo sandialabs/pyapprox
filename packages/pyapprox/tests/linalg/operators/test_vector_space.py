@@ -9,11 +9,11 @@ NumPy and Torch (ignores ``out``) and the opaque mock (writes into
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_dense import BackendVectorSpace
+from pyapprox.linalg.operators import SpaceDescriptor
+from pyapprox.linalg.scipy_stack import NumpyVectorSpace
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendVectorSpace
-from pyapprox.util.linalg.operators import SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import NumpyVectorSpace
 from tests._helpers.linalg.operator_suites.vector_space import (
     VectorSpaceConformanceSuite,
 )

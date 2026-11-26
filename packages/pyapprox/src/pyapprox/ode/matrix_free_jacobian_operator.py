@@ -4,7 +4,7 @@
 :class:`~pyapprox.ode.protocols.JacobianOperatorProtocol` for a model
 that supplies the actions :math:`J v` and :math:`J^T w` instead of
 the matrix. Each result is a :class:`MatrixFreeJacobianSnapshot` in the
-:class:`~pyapprox.util.linalg.operators.MatrixFree` format, so it pairs
+:class:`~pyapprox.linalg.operators.MatrixFree` format, so it pairs
 with an iterative solver, never a direct one. It is worth it when the
 Jacobian is expensive to form or store and its actions are cheap; for a
 small system the matrix and a dense solve are faster.
@@ -17,13 +17,13 @@ from their assembler rather than from model code.
 
 from typing import Generic, Optional, Protocol, runtime_checkable
 
-from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     LinearizationPoint,
     MatrixFree,
     OperatorProperties,
     SpaceDescriptor,
 )
+from pyapprox.util.backends.protocols import Array
 
 
 @runtime_checkable
@@ -48,7 +48,7 @@ class MatrixFreeJacobianSnapshot(Generic[Array]):
     """The Jacobian at one point, applied through the model.
 
     Satisfies
-    :class:`~pyapprox.util.linalg.operators.JacobianSnapshotProtocol`
+    :class:`~pyapprox.linalg.operators.JacobianSnapshotProtocol`
     with backend arrays as vectors. It refers to ``state`` rather than
     copying it, so it is valid while the caller leaves ``state``
     unmodified. ``out`` is ignored: the model returns new arrays.

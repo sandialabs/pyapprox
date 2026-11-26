@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Callable, Generic
 
+from pyapprox.linalg.operators import ActionOperatorProtocol, FormatProtocol
 from pyapprox.ode.linear_operator import LinearOperatorProtocol
 from pyapprox.ode.mass_matrix import MassMatrixProtocol
 from pyapprox.ode.protocols.ode_residual import (
@@ -13,7 +14,6 @@ from pyapprox.ode.protocols.ode_residual import (
 )
 from pyapprox.ode.step_context import StepContext
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import ActionOperatorProtocol, FormatProtocol
 
 
 class AdjointMixin(ABC, Generic[Array]):

@@ -3,11 +3,11 @@
 import numpy as np
 import pytest
 
+from pyapprox.linalg.operators import MatrixFree
 from pyapprox.ode.residual_derivatives import backend_spaces
 from pyapprox.pde.models.galerkin.parameter_fields import _ParamJacobianOperator
 from pyapprox.pde.parameterizations.derivatives import DenseParamJacobian
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import MatrixFree
 
 _NSTATES, _NPARAMS = 5, 3
 

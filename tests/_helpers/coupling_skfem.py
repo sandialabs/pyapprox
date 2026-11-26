@@ -29,6 +29,20 @@ from skfem import MeshQuad
 from pyapprox.implicitfunction.residual import ResidualProtocol
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendRowSet,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    MatrixFree,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.operators.krylov import GMRES
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.constitutive.coefficient_functions import (
     CallableReaction,
     ConstantDiffusion,
@@ -76,20 +90,6 @@ from pyapprox.pde.models.galerkin.steady_residual import (
     solve_galerkin_steady,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendRowSet,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    MatrixFree,
-    SpaceDescriptor,
-)
-from pyapprox.util.linalg.operators.krylov import GMRES
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 Np = NDArray[Any]
 NPOINTS = 5

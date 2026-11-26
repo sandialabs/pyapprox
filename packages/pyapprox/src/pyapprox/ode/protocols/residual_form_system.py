@@ -19,12 +19,12 @@ protocol, so neither needs a stepper of its own.
 
 from typing import Protocol, TypeVar, runtime_checkable
 
-from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     JacobianSnapshotProtocol,
     LinearizationPoint,
     LinearSolverProtocol,
 )
+from pyapprox.util.backends.protocols import Array
 
 V = TypeVar("V")
 F = TypeVar("F")

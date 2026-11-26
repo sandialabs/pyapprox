@@ -58,6 +58,14 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.operators import (
+    BlockVector,
+    FormatProtocol,
+    RowSetProtocol,
+    SolverHandleProtocol,
+    VectorSpaceProtocol,
+)
+from pyapprox.linalg.operators.linearization import LinearizationPoint
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.mass_form_system import (
     MassFormSystem,
@@ -91,14 +99,6 @@ from pyapprox.pde.coupling.responses import (
     TraceVJP,
 )
 from pyapprox.util.backends.protocols import ArrayProtocol, Backend
-from pyapprox.util.linalg.operators import (
-    BlockVector,
-    FormatProtocol,
-    RowSetProtocol,
-    SolverHandleProtocol,
-    VectorSpaceProtocol,
-)
-from pyapprox.util.linalg.operators.linearization import LinearizationPoint
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

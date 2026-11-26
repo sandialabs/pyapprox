@@ -16,15 +16,13 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualDerivatives,
     ResidualJacobian,
 )
-from pyapprox.pde.coupling.pinning import PinnedSkeletonResidual
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseOperator,
     BackendRowSet,
     BackendVectorSpace,
     DenseFormat,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     LinearizationPoint,
@@ -33,6 +31,8 @@ from pyapprox.util.linalg.operators import (
     OperatorProperties,
     SpaceDescriptor,
 )
+from pyapprox.pde.coupling.pinning import PinnedSkeletonResidual
+from pyapprox.util.backends.protocols import Array, Backend
 
 F = TypeVar("F", bound=FormatProtocol)
 

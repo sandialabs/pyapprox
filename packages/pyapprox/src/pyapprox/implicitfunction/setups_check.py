@@ -24,13 +24,13 @@ from pyapprox.implicitfunction.setups import (
     SetupRequestProtocol,
     SetupStrategyProtocol,
 )
-from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     FormatProtocol,
     InnerProductSpaceProtocol,
     LinearSolverProtocol,
     SolverHandleProtocol,
 )
+from pyapprox.util.backends.protocols import ArrayProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

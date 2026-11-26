@@ -17,6 +17,10 @@ the parameterization's derivatives; it treats no row.
 
 from typing import Generic, Optional, TypeVar, Union
 
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    LinearSolverProtocol,
+)
 from pyapprox.ode.mass_form_system import MassFormSystem
 from pyapprox.ode.residual_derivatives import ODEResidualDerivatives, StatedZero
 from pyapprox.ode.residual_form import BackendColumnForm
@@ -35,10 +39,6 @@ from pyapprox.pde.parameterizations.binding import require_owned_targets
 from pyapprox.pde.parameterizations.derivatives import ParamDerivatives
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    LinearSolverProtocol,
-)
 
 F = TypeVar("F", bound=FormatProtocol)
 

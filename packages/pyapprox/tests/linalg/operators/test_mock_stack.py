@@ -10,8 +10,7 @@ import pytest
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix
 
-from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     DiagonalCapableProtocol,
     DiagonalSolver,
@@ -27,7 +26,8 @@ from pyapprox.util.linalg.operators import (
     SpaceMismatchError,
     Transposed,
 )
-from pyapprox.util.linalg.scipy_stack import ScipyCSROperator, ScipySparseLU
+from pyapprox.linalg.scipy_stack import ScipyCSROperator, ScipySparseLU
+from pyapprox.util.backends.numpy import NumpyBkd
 from tests._helpers.linalg.mock_stack import (
     MockLU,
     MockOperator,

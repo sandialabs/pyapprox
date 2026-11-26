@@ -11,6 +11,8 @@ import math
 
 import pytest
 
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import LinearizationPoint, SpaceDescriptor
 from pyapprox.ode.dense_jacobian_operator import (
     DenseJacobianOperator,
     JacobianMatrixProtocol,
@@ -27,8 +29,6 @@ from pyapprox.pde.collocation.time_integration import (
     CollocationPhysicsToODEResidualAdapter,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import LinearizationPoint, SpaceDescriptor
 
 _NPTS = 12
 

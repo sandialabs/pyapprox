@@ -20,9 +20,9 @@ A term the constraint states zero is skipped, never applied.
 from typing import Generic, Optional, Tuple, TypeVar
 
 from pyapprox.implicitfunction.functional_terms import accumulate
+from pyapprox.linalg.operators import VectorSpaceProtocol
 from pyapprox.ode.residual_derivatives import DerivativeOperator
 from pyapprox.ode.state_constraint import StateConstraintDerivatives
-from pyapprox.util.linalg.operators import VectorSpaceProtocol
 
 V = TypeVar("V")
 

@@ -17,6 +17,10 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.symmetric_weight import (
+    DenseMatrixWeight,
+    ScipySparseWeight,
+)
 from pyapprox.ode.functionals.protocols import (
     TransientFunctionalProtocol,
 )
@@ -29,10 +33,6 @@ from pyapprox.ode.time_quadrature import (
     trapezoidal_quadrature,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.symmetric_weight import (
-    DenseMatrixWeight,
-    ScipySparseWeight,
-)
 
 _NSTATES = 4
 _NTIMES = 6

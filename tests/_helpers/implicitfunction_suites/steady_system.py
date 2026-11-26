@@ -26,8 +26,8 @@ import pytest
 from pyapprox.implicitfunction.residual_derivatives import ResidualDerivatives
 from pyapprox.implicitfunction.setups import KeepAll, RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
-from pyapprox.util.linalg.operators import LinearizationPoint
-from pyapprox.util.rootfinding.nonlinear import Newton
+from pyapprox.linalg.operators import LinearizationPoint
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from tests._helpers.implicitfunction_stack_cases import (
     QUADRATIC_PARAM,
     STATES,

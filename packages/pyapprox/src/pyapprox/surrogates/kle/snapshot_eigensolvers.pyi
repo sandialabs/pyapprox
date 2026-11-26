@@ -6,6 +6,11 @@ from typing import Optional
 from typing import Protocol
 from typing import Tuple
 from typing import runtime_checkable
+from pyapprox.linalg.inner_product import InnerProductProtocol
+from pyapprox.linalg.orthonormalize import OrthonormalizerProtocol
+from pyapprox.linalg.randomized import DenseMatVecOperator
+from pyapprox.linalg.randomized import MatVecOperator
+from pyapprox.linalg.randomized import TwoPassRandomizedSVD
 from pyapprox.randomfields.basis_lift import lift_basis
 from pyapprox.randomfields.basis_lift import pivot_signs
 from pyapprox.randomfields.basis_operator import BasisOperatorProtocol
@@ -19,11 +24,6 @@ from pyapprox.randomfields.snapshot_sources import as_snapshot_source
 from pyapprox.randomfields.truncation import by_numerical_rank
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.inner_product import InnerProductProtocol
-from pyapprox.util.linalg.orthonormalize import OrthonormalizerProtocol
-from pyapprox.util.linalg.randomized import DenseMatVecOperator
-from pyapprox.util.linalg.randomized import MatVecOperator
-from pyapprox.util.linalg.randomized import TwoPassRandomizedSVD
 from pyapprox.randomfields.snapshot_eigensolvers import SnapshotDecomposition as SnapshotDecomposition
 from pyapprox.randomfields.snapshot_eigensolvers import SnapshotBasisDecomposition as SnapshotBasisDecomposition
 from pyapprox.randomfields.snapshot_eigensolvers import SnapshotEigenSolverProtocol as SnapshotEigenSolverProtocol

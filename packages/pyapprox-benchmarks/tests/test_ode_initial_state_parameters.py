@@ -20,6 +20,7 @@ from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.interface.functions.marginalize import ActiveSetFunction
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.functionals.all_states_endpoint import (
     AllStatesEndpointFunctional,
 )
@@ -32,7 +33,6 @@ from pyapprox.ode.stepper_table import create_stepper
 from pyapprox.ode.stepping_methods import RungeKutta
 from pyapprox.ode.tableau import crank_nicolson
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from pyapprox_benchmarks.functions.ode import ODEBenchmarkResidualProtocol
 from pyapprox_benchmarks.functions.ode.ode_qoi import (
     ODEResidualWithInitialStateProtocol,

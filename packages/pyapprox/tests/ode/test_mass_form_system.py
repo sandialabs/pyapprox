@@ -15,6 +15,8 @@ from typing import Generic
 
 import pytest
 
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import LinearizationPoint
 from pyapprox.ode.mass_form_system import MassFormSystem, dense_mass_form_system
 from pyapprox.ode.mass_matrix import ConstantDenseMassMatrix
 from pyapprox.ode.residual_derivatives import (
@@ -23,8 +25,6 @@ from pyapprox.ode.residual_derivatives import (
     dense_jacobian,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import LinearizationPoint
 from tests._helpers.ode.runge_kutta_cases import LINEAR_K, LINEAR_MASS
 
 _Bundle = ODEResidualDerivatives[Array, DenseFormat[Array]]

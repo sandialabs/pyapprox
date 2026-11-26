@@ -16,6 +16,12 @@ forms a matrix, from a function the stepper passes.
 
 from typing import Callable, Generic, Optional, Protocol, TypeVar, runtime_checkable
 
+from pyapprox.linalg.operators import (
+    JacobianSnapshotProtocol,
+    LinearizationPoint,
+    SolveFailedError,
+    SolverHandleProtocol,
+)
 from pyapprox.ode.linear_operator import LinearOperatorProtocol
 from pyapprox.ode.mass_matrix_system import dense_system
 from pyapprox.ode.protocols import (
@@ -24,12 +30,6 @@ from pyapprox.ode.protocols import (
     ResidualFormSystemProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import (
-    JacobianSnapshotProtocol,
-    LinearizationPoint,
-    SolveFailedError,
-    SolverHandleProtocol,
-)
 
 F = TypeVar("F")
 

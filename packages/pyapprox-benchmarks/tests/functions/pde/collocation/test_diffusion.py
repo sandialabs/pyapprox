@@ -35,6 +35,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.observation_terms import EndpointTerm
 from pyapprox.ode.pinned_rows import AtStepEnd
 from pyapprox.ode.step_plan import FixedStep
@@ -63,7 +64,6 @@ from pyapprox.pde.models.collocation.transient_system import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.nonlinear import Newton
 from pyapprox_benchmarks.functions.pde.collocation.boundaries import (
     BoundarySpecProtocol,
     Dirichlet,

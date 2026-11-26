@@ -26,6 +26,12 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    BackendRowSet,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import RowSetProtocol
 from pyapprox.ode.pinned_rows import PinnedRowsParamDerivatives, PinnedRowsProtocol
 from pyapprox.ode.residual_derivatives import (
     STATED_ZERO,
@@ -54,12 +60,6 @@ from pyapprox.pde.parameterizations.derivatives import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    BackendRowSet,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import RowSetProtocol
 
 
 @runtime_checkable

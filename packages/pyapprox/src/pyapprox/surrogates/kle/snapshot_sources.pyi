@@ -6,9 +6,9 @@ from typing import Optional
 from typing import Protocol
 from typing import Tuple
 from typing import runtime_checkable
+from pyapprox.linalg.randomized import MatVecOperator
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.randomized import MatVecOperator
 from pyapprox.randomfields.snapshot_sources import DEFAULT_BLOCK_BYTES as DEFAULT_BLOCK_BYTES
 from pyapprox.randomfields.snapshot_sources import SnapshotSourceProtocol as SnapshotSourceProtocol
 from pyapprox.randomfields.snapshot_sources import ArraySnapshotSource as ArraySnapshotSource

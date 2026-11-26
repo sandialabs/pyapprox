@@ -15,6 +15,8 @@ or ``MisfitTerm`` of a trajectory.
 from typing import Optional, Sequence, Tuple
 
 from pyapprox.implicitfunction.observation_terms import RowWeights
+from pyapprox.linalg.backend_dense import BackendRowSet, backend_dtype_name
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.pde.collocation.basis.chebyshev.basis_1d import (
     ChebyshevBasis1D,
 )
@@ -25,8 +27,6 @@ from pyapprox.surrogates.affine.univariate.lagrange import (
     univariate_lagrange_polynomial,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet, backend_dtype_name
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 
 def point_interpolation_weights(

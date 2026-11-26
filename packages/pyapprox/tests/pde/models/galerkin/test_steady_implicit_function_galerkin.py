@@ -39,6 +39,9 @@ from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.operators import InnerProductSpaceProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.galerkin.system import GalerkinSystem
 from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
     skfem_discretization,
@@ -50,9 +53,6 @@ from pyapprox.pde.models.galerkin.steady_residual import (
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.pde.parameterizations.protocol import ParameterizationProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import InnerProductSpaceProtocol
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.galerkin_heat import HEAT_PARAM, MovingEndHeat
 from tests._helpers.galerkin_steady import (
     ADR_PARAM,

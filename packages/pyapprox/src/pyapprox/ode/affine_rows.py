@@ -30,14 +30,7 @@ rows and the essential rows must be disjoint.
 
 from typing import Generic, Optional, Protocol, TypeVar, runtime_checkable
 
-from pyapprox.ode.pinned_rows import (
-    PinnedRowsProtocol,
-    PinPlacementProtocol,
-    RowPin,
-    StepBlock,
-)
-from pyapprox.ode.residual_derivatives import DerivativeOperator
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     RowSetProtocol,
@@ -45,6 +38,13 @@ from pyapprox.util.linalg.operators import (
     ScaledSum,
     VectorSpaceProtocol,
 )
+from pyapprox.ode.pinned_rows import (
+    PinnedRowsProtocol,
+    PinPlacementProtocol,
+    RowPin,
+    StepBlock,
+)
+from pyapprox.ode.residual_derivatives import DerivativeOperator
 
 V = TypeVar("V")
 F = TypeVar("F", bound=FormatProtocol)

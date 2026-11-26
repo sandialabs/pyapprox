@@ -16,12 +16,12 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     FDCurve,
     predicted_rounding,
 )
-from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     BlockInnerProductSpace,
     BlockVector,
     SpaceDescriptor,
 )
+from pyapprox.util.backends.protocols import ArrayProtocol
 
 V = TypeVar("V")
 W = TypeVar("W")

@@ -51,6 +51,20 @@ from typing import (
 )
 
 from pyapprox.implicitfunction.pinned_rows import require_data_derivative
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    FormatProtocol,
+    InnerProductSpaceProtocol,
+    JacobianSnapshotProtocol,
+    LinearizedOperator,
+    Product,
+    RowReplacedOperator,
+    RowSetProtocol,
+    RowsZeroedOperator,
+    ScaledSum,
+    SymmetricEliminatedOperator,
+    VectorSpaceProtocol,
+)
 from pyapprox.ode.mass_form_system import (
     MassFormSystem,
     RightHandSideProtocol,
@@ -71,20 +85,6 @@ from pyapprox.ode.residual_derivatives import (
 )
 from pyapprox.ode.residual_form import ResidualFormProtocol
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    FormatProtocol,
-    InnerProductSpaceProtocol,
-    JacobianSnapshotProtocol,
-    LinearizedOperator,
-    Product,
-    RowReplacedOperator,
-    RowSetProtocol,
-    RowsZeroedOperator,
-    ScaledSum,
-    SymmetricEliminatedOperator,
-    VectorSpaceProtocol,
-)
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

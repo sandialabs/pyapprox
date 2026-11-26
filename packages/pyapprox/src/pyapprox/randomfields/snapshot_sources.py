@@ -42,8 +42,8 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.randomized import MatVecOperator
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.randomized import MatVecOperator
 
 #: Default working size for one row block. Large enough that a read is
 #: sequential on any storage worth using, small enough to sit alongside

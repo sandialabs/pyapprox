@@ -30,9 +30,9 @@ from pyapprox.implicitfunction.setups import SetupStrategyProtocol, SteadyReques
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_derivatives import SteadyDerivatives
 from pyapprox.implicitfunction.steady_system import SteadyPoint, SteadySystem
+from pyapprox.linalg.operators import FormatProtocol, InnerProductSpaceProtocol
+from pyapprox.linalg.rootfinding.nonlinear import NonlinearSolverProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import FormatProtocol, InnerProductSpaceProtocol
-from pyapprox.util.rootfinding.nonlinear import NonlinearSolverProtocol
 
 F = TypeVar("F", bound=FormatProtocol)
 Array_contra = TypeVar("Array_contra", contravariant=True)

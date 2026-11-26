@@ -31,6 +31,15 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendRowSet,
+    BackendVectorSpace,
+    DenseFormat,
+    backend_dtype_name,
+)
+from pyapprox.linalg.operators import SpaceDescriptor
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D
 from pyapprox.pde.collocation.boundary.essential_rows import (
@@ -60,15 +69,6 @@ from pyapprox.pde.models.collocation.steady_residual import (
     collocation_steady_residual,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendRowSet,
-    BackendVectorSpace,
-    DenseFormat,
-    backend_dtype_name,
-)
-from pyapprox.util.linalg.operators import SpaceDescriptor
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _N = 8
 _D = 2.0

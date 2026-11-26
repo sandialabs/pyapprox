@@ -5,9 +5,9 @@ from typing import Tuple
 import numpy as np
 from scipy.linalg import eigh as scipy_eigh
 from scipy.sparse.linalg import eigsh
+from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.eigenvector_signs import adjust_sign_eig
 from pyapprox.randomfields.utils import sort_eigenpairs as sort_eigenpairs
 from pyapprox.randomfields.utils import _partial_eigsh as _partial_eigsh
 from pyapprox.randomfields.utils import eigendecomposition_unweighted as eigendecomposition_unweighted

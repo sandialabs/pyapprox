@@ -9,8 +9,8 @@ Provides utilities for:
 
 from typing import Dict, List
 
+from pyapprox.linalg.cholesky_factor import CholeskyFactor
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.cholesky_factor import CholeskyFactor
 
 
 def precision_bandwidth(

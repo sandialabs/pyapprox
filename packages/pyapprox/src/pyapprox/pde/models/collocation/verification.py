@@ -81,6 +81,8 @@ import sympy as sp
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.backend_dense import BackendDenseLU
+from pyapprox.linalg.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.pde.collocation.basis import ChebyshevBasis, ChebyshevGauss1D
 from pyapprox.pde.collocation.boundary.closure_rows import (
@@ -155,8 +157,6 @@ from pyapprox.polynomials.univariate.globalpoly.quadrature import GaussQuadratur
 from pyapprox.polynomials.univariate.lagrange import univariate_lagrange_polynomial
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.expressions.parsing import Value, parse
-from pyapprox.util.linalg.backend_dense import BackendDenseLU
-from pyapprox.util.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 
 
 class LevelMapProtocol(Protocol[Array]):

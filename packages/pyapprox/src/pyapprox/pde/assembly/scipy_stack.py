@@ -1,7 +1,7 @@
 r"""The single-process NumPy/SciPy assembly stack.
 
 Vectors are NumPy blocks of shape ``(n, ncols)``, operators are
-:class:`~pyapprox.util.linalg.scipy_stack.ScipyCSROperator`, element DOF
+:class:`~pyapprox.linalg.scipy_stack.ScipyCSROperator`, element DOF
 maps are int64 arrays and element values arrays of the stack's scalar
 type ``S``, its configured precision. A sink's pattern is a sorted array
 of ``row * ncols + col`` keys built once from the element DOF maps; each
@@ -15,12 +15,12 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix, issparse, spmatrix
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     OperatorProperties,
     SpaceDescriptor,
 )
-from pyapprox.util.linalg.scipy_stack import (
+from pyapprox.linalg.scipy_stack import (
     CSRFormat,
     NumpyRowSet,
     NumpyVectorSpace,
@@ -243,7 +243,7 @@ class ScipyAssemblyStack(Generic[S]):
     Satisfies
     :class:`~pyapprox.pde.assembly.protocols.AssemblyStackProtocol` with
     ``NDArray[S]`` as vectors and element values, int64 arrays as DOF
-    maps, and :class:`~pyapprox.util.linalg.scipy_stack.CSRFormat`
+    maps, and :class:`~pyapprox.linalg.scipy_stack.CSRFormat`
     operators.
 
     Parameters

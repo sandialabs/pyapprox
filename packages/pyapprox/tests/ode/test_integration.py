@@ -20,6 +20,7 @@ from typing import Callable, Generic, List, Optional
 
 import pytest
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.accumulating_sink import PerStateSink
 from pyapprox.ode.explicit_steppers import ForwardEulerHVP, HeunHVP
 from pyapprox.ode.implicit_steppers import (
@@ -54,7 +55,6 @@ from pyapprox.ode.trajectory_store import (
     trajectory_array,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from tests._helpers.ode.runge_kutta_cases import (
     lotka_volterra_with_mass,
     rk_stepper,

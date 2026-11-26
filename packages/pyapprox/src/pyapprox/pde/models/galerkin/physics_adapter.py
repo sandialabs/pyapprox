@@ -26,6 +26,10 @@ for the fourth. Parameters live in a space of the discretization's stack.
 
 from typing import Optional, TypeVar, overload
 
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    LinearSolverProtocol,
+)
 from pyapprox.ode.residual_derivatives import ODEResidualDerivatives
 from pyapprox.ode.state_derivatives import StateStateHVPFn
 from pyapprox.pde.galerkin.time_integration.neutralized_rows import (
@@ -56,10 +60,6 @@ from pyapprox.pde.parameterizations.protocol import (
     ParameterizationProtocol,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    LinearSolverProtocol,
-)
 
 F = TypeVar("F", bound=FormatProtocol)
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from pyapprox.util.linalg.operators import SpaceDescriptor, SpaceMismatchError
+from pyapprox.linalg.operators import SpaceDescriptor, SpaceMismatchError
 
 
 class TestLayout:

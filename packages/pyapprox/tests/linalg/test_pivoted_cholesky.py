@@ -11,6 +11,16 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.linalg.pivoted_cholesky import (
+    KernelColumnOperator,
+    PivotedCholeskyFactorizer,
+)
+from pyapprox.linalg.row_blocking import (
+    ByteBudgetBlocking,
+    FixedRowBlocking,
+    NoBlocking,
+    RowBlockingProtocol,
+)
 from pyapprox.surrogates.kernels.matern import (
     Matern32Kernel,
     SquaredExponentialKernel,
@@ -18,16 +28,6 @@ from pyapprox.surrogates.kernels.matern import (
 from pyapprox.surrogates.kle.eigensolvers import PivotedCholeskyEigenSolver
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.pivoted_cholesky import (
-    KernelColumnOperator,
-    PivotedCholeskyFactorizer,
-)
-from pyapprox.util.linalg.row_blocking import (
-    ByteBudgetBlocking,
-    FixedRowBlocking,
-    NoBlocking,
-    RowBlockingProtocol,
-)
 from pyapprox.util.optional_deps import package_available
 
 _HAS_NUMBA = package_available("numba")

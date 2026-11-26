@@ -17,12 +17,12 @@ if TYPE_CHECKING:
         ExactGaussianProcess,
     )
 
+from pyapprox.linalg.cholesky_factor import CholeskyFactor
 from pyapprox.surrogates.gaussianprocess.data import GPTrainingData
 from pyapprox.surrogates.gaussianprocess.fitters.results import (
     GPFitResult,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.cholesky_factor import CholeskyFactor
 
 
 class GPIncrementalFitter(Generic[Array]):

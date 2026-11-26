@@ -32,6 +32,19 @@ from typing import Callable, Generic, List, Optional
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    BackendRowSet,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import (
+    BlockVector,
+    JacobianSnapshotProtocol,
+    LinearizationPoint,
+    LinearizedOperator,
+    ScaledSum,
+    VectorSpaceProtocol,
+)
 from pyapprox.ode.differentiated_rows import (
     CoupledRows,
     RowRatesTreatmentProtocol,
@@ -56,19 +69,6 @@ from pyapprox.ode.stepper_derivatives_check import StepperBundleChecker
 from pyapprox.ode.tableau import alexander_sdirk3, backward_euler, heun
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    BackendRowSet,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import (
-    BlockVector,
-    JacobianSnapshotProtocol,
-    LinearizationPoint,
-    LinearizedOperator,
-    ScaledSum,
-    VectorSpaceProtocol,
-)
 from tests._helpers.ode.runge_kutta_cases import (
     LV_PARAM,
     backend_sample,

@@ -123,6 +123,14 @@ from pyapprox.implicitfunction.functional_terms import (
     parameter_first_derivatives,
     parameter_second_derivatives,
 )
+from pyapprox.linalg.operators import (
+    BlockInnerProductSpace,
+    BlockVector,
+    FormatProtocol,
+    InnerProductSpaceProtocol,
+    SolveFailedError,
+    SolverHandleProtocol,
+)
 from pyapprox.ode.constraint_chain import LinearizedConstraint
 from pyapprox.ode.integration import DifferentiableStackConstraintProtocol
 from pyapprox.ode.mass_form_system import RightHandSideProtocol
@@ -152,14 +160,6 @@ from pyapprox.ode.trajectory_terms import (
     TrajectoryFunctional,
 )
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
-    BlockInnerProductSpace,
-    BlockVector,
-    FormatProtocol,
-    InnerProductSpaceProtocol,
-    SolveFailedError,
-    SolverHandleProtocol,
-)
 
 V = TypeVar("V")
 W = TypeVar("W")

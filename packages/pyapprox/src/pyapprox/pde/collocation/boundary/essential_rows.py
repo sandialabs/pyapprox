@@ -26,6 +26,8 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.backend_dense import BackendDenseOperator, BackendRowSet
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.ode.pinned_rows import PinnedRowsParamDerivatives
 from pyapprox.ode.residual_derivatives import (
     STATED_ZERO,
@@ -45,8 +47,6 @@ from pyapprox.pde.field_maps.protocol import (
     field_map_has_hvp,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator, BackendRowSet
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 
 @dataclass(frozen=True)

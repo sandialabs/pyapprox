@@ -17,6 +17,8 @@ for a batch of initial conditions.
 
 from typing import Callable, Generic, Optional
 
+from pyapprox.linalg.operators import MatrixFree
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.explicit_steppers.forward_euler import (
     ForwardEulerStepper,
 )
@@ -31,8 +33,6 @@ from pyapprox.ode.protocols.time_stepping import (
 )
 from pyapprox.ode.residual_derivatives import ODEResidualDerivatives
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import MatrixFree
-from pyapprox.util.rootfinding.newton import NewtonSolver
 
 
 class FlowODEResidual(Generic[Array]):

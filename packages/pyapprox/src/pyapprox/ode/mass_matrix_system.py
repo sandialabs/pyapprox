@@ -24,19 +24,14 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.ode.dense_jacobian_operator import DenseJacobianOperator
-from pyapprox.ode.mass_matrix import MassMatrixProtocol
-from pyapprox.ode.matrix_free_jacobian_operator import MatrixFreeJacobianOperator
-from pyapprox.ode.protocols import JacobianOperatorProtocol, ODEResidualProtocol
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseLU,
     BackendDenseOperator,
     BackendVectorSpace,
     DenseFormat,
     backend_dtype_name,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     GMRES,
     ActionOperatorProtocol,
     FormatProtocol,
@@ -49,6 +44,11 @@ from pyapprox.util.linalg.operators import (
     SpaceDescriptor,
     VectorSpaceProtocol,
 )
+from pyapprox.ode.dense_jacobian_operator import DenseJacobianOperator
+from pyapprox.ode.mass_matrix import MassMatrixProtocol
+from pyapprox.ode.matrix_free_jacobian_operator import MatrixFreeJacobianOperator
+from pyapprox.ode.protocols import JacobianOperatorProtocol, ODEResidualProtocol
+from pyapprox.util.backends.protocols import Array, Backend
 
 F = TypeVar("F", bound=FormatProtocol)
 

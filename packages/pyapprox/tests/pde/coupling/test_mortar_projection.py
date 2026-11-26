@@ -21,6 +21,10 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.operators import LinearSolverProtocol
+from pyapprox.linalg.operators.algebra import Product
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.pde.assembly.backend_dense_sink import BackendDenseMatrixAssembly
 from pyapprox.pde.assembly.scipy_stack import ScipyAssemblyStack
 from pyapprox.pde.coupling.basis import lobatto_lagrange_basis
@@ -46,10 +50,6 @@ from pyapprox.pde.coupling.traces import (
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.linalg.operators import LinearSolverProtocol
-from pyapprox.util.linalg.operators.algebra import Product
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
 
 Np = NDArray[Any]
 P = TypeVar("P")

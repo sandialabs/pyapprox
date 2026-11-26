@@ -13,17 +13,17 @@ vector, which keeps the flux sum conservative.
 
 from typing import Generic, Optional, Protocol, Sequence, TypeVar, runtime_checkable
 
-from pyapprox.pde.coupling.geometry import FacePoint
-from pyapprox.pde.coupling.spaces import FaceValues
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import backend_dtype_name
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.backend_dense import backend_dtype_name
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     LinearSolverProtocol,
     OperatorProperties,
     SpaceDescriptor,
 )
-from pyapprox.util.linalg.operators.algebra import Product
+from pyapprox.linalg.operators.algebra import Product
+from pyapprox.pde.coupling.geometry import FacePoint
+from pyapprox.pde.coupling.spaces import FaceValues
+from pyapprox.util.backends.protocols import Array, Backend
 
 V = TypeVar("V")
 P = TypeVar("P")

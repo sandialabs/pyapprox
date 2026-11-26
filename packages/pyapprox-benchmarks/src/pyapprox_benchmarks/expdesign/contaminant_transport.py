@@ -56,6 +56,8 @@ from pyapprox.implicitfunction.implicit_map import (
     ImplicitMapFunction,
 )
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import RungeKutta
 from pyapprox.ode.tableau import crank_nicolson
@@ -100,8 +102,6 @@ from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from pyapprox_benchmarks.problems.inverse import BayesianInferenceProblem
 from pyapprox_benchmarks.problems.oed import PredictionOEDProblem
 

@@ -27,14 +27,14 @@ from typing import Generic, Optional, Protocol, TypeVar, runtime_checkable
 
 from scipy.sparse import spmatrix
 
-from pyapprox.util.backends.protocols import Array_contra
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     InnerProductSpaceProtocol,
     OperatorProperties,
     RowSetProtocol,
     SpaceDescriptor,
 )
+from pyapprox.util.backends.protocols import Array_contra
 
 V = TypeVar("V")
 F = TypeVar("F")

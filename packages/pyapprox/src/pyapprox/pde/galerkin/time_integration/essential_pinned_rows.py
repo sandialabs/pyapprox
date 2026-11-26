@@ -12,12 +12,12 @@ stepper) or the integrator pinning them after each step
 
 from typing import Callable, Generic, Optional, TypeVar
 
+from pyapprox.linalg.operators import FormatProtocol, RowSetProtocol
 from pyapprox.ode.pinned_rows import PinnedRowsParamDerivatives
 from pyapprox.pde.galerkin.protocols.discretization import (
     SteadyDiscretizationProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import FormatProtocol, RowSetProtocol
 
 F = TypeVar("F", bound=FormatProtocol)
 

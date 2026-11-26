@@ -14,6 +14,10 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import spmatrix
 
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    SpaceDescriptor,
+)
 from pyapprox.pde.assembly.protocols import (
     BulkCapableAssemblyStackProtocol,
     BulkCapableMatrixSinkProtocol,
@@ -27,10 +31,6 @@ from pyapprox.pde.galerkin.time_integration.jacobian_operator import (
     check_state_space,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    SpaceDescriptor,
-)
 
 V = TypeVar("V")
 # The stack's reduction type; unused here but in the stack's type.

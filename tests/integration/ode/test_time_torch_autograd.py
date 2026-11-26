@@ -23,6 +23,7 @@ pytest.importorskip("torch")
 
 import torch
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.explicit_steppers.forward_euler import (
     ForwardEulerHVP,
 )
@@ -38,7 +39,6 @@ from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
 from pyapprox.ode.operator.time_adjoint_hvp import (
     TimeAdjointOperatorWithHVP,
 )
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from pyapprox_benchmarks.functions.ode.linear_ode import (
     QuadraticODEResidual,
 )

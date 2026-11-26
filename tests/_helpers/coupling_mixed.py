@@ -44,6 +44,15 @@ from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendRowSet,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.operators.algebra import Product
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.pde.assembly.backend_dense_sink import BackendDenseMatrixAssembly
 from pyapprox.pde.assembly.scipy_stack import ScipyAssemblyStack
 from pyapprox.pde.collocation.quadrature.boundary_quadrature import (
@@ -110,15 +119,6 @@ from pyapprox.pde.verification.terms import (
     TimeDerivative,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendRowSet,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators.algebra import Product
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.coupling_collocation import (
     Adr,
     Box,

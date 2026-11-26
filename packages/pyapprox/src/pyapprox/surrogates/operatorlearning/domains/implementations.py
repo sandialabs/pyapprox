@@ -18,11 +18,11 @@ from typing import Generic, Optional, Sequence
 
 import numpy as np
 
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import (
+from pyapprox.linalg.inner_product import (
     DiagonalInnerProduct,
     InnerProductProtocol,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class UniformGridDomain(Generic[Array]):

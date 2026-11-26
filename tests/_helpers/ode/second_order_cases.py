@@ -10,6 +10,14 @@ import numpy as np
 from pyapprox.implicitfunction.implicit_map import ArrayParameters, ImplicitMapFunction
 from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendDenseOperator,
+    BackendRowSet,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import FormatProtocol, OperatorProperties
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.mass_form_system import MassFormSystem
 from pyapprox.ode.observation_terms import EndpointTerm
 from pyapprox.ode.pinned_rows import PinnedRowsParamDerivatives, RowPinningProtocol
@@ -41,14 +49,6 @@ from pyapprox.ode.transient_implicit_map import (
     TransientPoint,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendDenseOperator,
-    BackendRowSet,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import FormatProtocol, OperatorProperties
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 N = 3
 Dense = MassFormSystem[Array, Array, DenseFormat[Array]]

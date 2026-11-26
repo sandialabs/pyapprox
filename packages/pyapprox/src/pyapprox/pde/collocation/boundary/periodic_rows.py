@@ -10,6 +10,7 @@ parameters.
 from dataclasses import dataclass
 from typing import Generic, List, Optional, Sequence, Set, Tuple
 
+from pyapprox.linalg.backend_dense import BackendRowSet
 from pyapprox.ode.residual_derivatives import STATED_ZERO, backend_state_space
 from pyapprox.pde.collocation.boundary.closure_rows import (
     ClosureRowsDerivatives,
@@ -21,7 +22,6 @@ from pyapprox.pde.collocation.boundary.essential_rows import (
     component_state_rows,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet
 
 # Paired nodes of a tensor mesh share their other reference coordinates
 # exactly; a larger difference means the lists are misaligned

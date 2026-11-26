@@ -33,6 +33,19 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendVectorSpace,
+    DenseFormat,
+    backend_dtype_name,
+)
+from pyapprox.linalg.operators import (
+    LinearizationPoint,
+    MatrixFree,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.operators.krylov import GMRES
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.coupling.analytic import (
     KirchhoffNtDResponse1D,
     KirchhoffResponse1D,
@@ -55,19 +68,6 @@ from pyapprox.pde.coupling.skeleton import (
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendVectorSpace,
-    DenseFormat,
-    backend_dtype_name,
-)
-from pyapprox.util.linalg.operators import (
-    LinearizationPoint,
-    MatrixFree,
-    SpaceDescriptor,
-)
-from pyapprox.util.linalg.operators.krylov import GMRES
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.coupling import MockPortRows
 from tests._helpers.linalg.mock_stack import MockVector
 from tests._helpers.linalg.stacks import mock_case

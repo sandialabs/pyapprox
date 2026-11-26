@@ -16,6 +16,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.backend_dense import BackendDenseOperator
 from pyapprox.ode.pinned_rows import RowPin
 from pyapprox.ode.residual_derivatives import (
     STATED_ZERO,
@@ -42,7 +43,6 @@ from pyapprox.pde.constitutive.coefficient_functions import (
 from pyapprox.pde.field_maps.basis_expansion import BasisExpansion
 from pyapprox.pde.field_maps.transformed import TransformedFieldMap
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator
 
 _N1D = 5
 _NPTS = _N1D * _N1D

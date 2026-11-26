@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from pyapprox.util.linalg.indexing import extract_submatrix
+from pyapprox.linalg.indexing import extract_submatrix
 
 
 class TestExtractSubmatrix:

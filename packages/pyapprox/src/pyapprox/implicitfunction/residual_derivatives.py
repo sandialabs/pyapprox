@@ -5,7 +5,7 @@ The residual of an implicit function :math:`R(u; p) = 0` always evaluates
 returned by ``derivatives()``. Absence of a capability is ``None``, never
 a missing attribute; a term known to be identically zero is declared with
 :data:`STATED_ZERO`, never by leaving it out, and becomes a
-:class:`~pyapprox.util.linalg.operators.ZeroOperator` between the right
+:class:`~pyapprox.linalg.operators.ZeroOperator` between the right
 spaces.
 
 Every field is a callable returning an **operator** between spaces of the
@@ -38,7 +38,7 @@ ODEResidualDerivatives.at_time` gives the bundle of one member.
 from dataclasses import dataclass, replace
 from typing import Callable, Generic, Optional, TypeVar, Union
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     JacobianSnapshotProtocol,

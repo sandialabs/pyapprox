@@ -28,19 +28,19 @@ linearized at :math:`\hat y_0`.
 from typing import Generic, Optional, Protocol, TypeVar, runtime_checkable
 
 from pyapprox.implicitfunction.functional_terms import accumulate
+from pyapprox.linalg.operators import (
+    MatrixFree,
+    OperatorProperties,
+    SpaceDescriptor,
+    VectorSpaceProtocol,
+    ZeroOperator,
+)
 from pyapprox.ode.constraint_chain import LinearizedConstraint
 from pyapprox.ode.integration import DifferentiableStackConstraintProtocol
 from pyapprox.ode.residual_derivatives import DerivativeOperator
 from pyapprox.ode.trajectory_derivatives import (
     InitialStateDerivativeProtocol,
     InitialStateDerivatives,
-)
-from pyapprox.util.linalg.operators import (
-    MatrixFree,
-    OperatorProperties,
-    SpaceDescriptor,
-    VectorSpaceProtocol,
-    ZeroOperator,
 )
 
 V = TypeVar("V")

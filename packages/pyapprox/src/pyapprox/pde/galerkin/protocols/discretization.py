@@ -13,15 +13,15 @@ and dense backend arrays
 
 from typing import Generic, Protocol, TypeVar, runtime_checkable
 
-from pyapprox.pde.galerkin.protocols.system import GalerkinSteadySystemProtocol
-from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     InnerProductSpaceProtocol,
     RowSetProtocol,
     VectorSpaceProtocol,
 )
+from pyapprox.pde.galerkin.protocols.system import GalerkinSteadySystemProtocol
+from pyapprox.util.backends.protocols import Array
 
 V = TypeVar("V")
 F_co = TypeVar("F_co", bound=FormatProtocol, covariant=True)

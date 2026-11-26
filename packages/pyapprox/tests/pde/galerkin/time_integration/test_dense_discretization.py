@@ -30,6 +30,9 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.operators import LinearizationPoint
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.boundary import DirichletConstraintSet
 from pyapprox.pde.galerkin.system import GalerkinSteadySystem
 from pyapprox.pde.galerkin.time_integration.dense_discretization import (
@@ -39,9 +42,6 @@ from pyapprox.pde.models.galerkin.steady_residual import galerkin_steady_residua
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.linalg.operators import LinearizationPoint
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.galerkin_discretization_suites import (
     SteadyDiscretizationCase,

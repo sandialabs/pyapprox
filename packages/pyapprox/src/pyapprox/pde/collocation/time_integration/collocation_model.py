@@ -13,6 +13,7 @@ and ``SteadySystem`` (``pyapprox.pde.models.collocation``).
 
 from typing import Generic, Optional, Tuple
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.config import TimeIntegrationConfig
 from pyapprox.ode.implicit_steppers.integrator import (
     TimeIntegrator,
@@ -31,7 +32,6 @@ from pyapprox.pde.collocation.time_integration.physics_adapter import (
 from pyapprox.pde.ownership import owns
 from pyapprox.pde.time_order import refuse_second_order_in_time
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.newton import NewtonSolver
 
 
 class CollocationModel(Generic[Array]):

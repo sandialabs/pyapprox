@@ -13,7 +13,7 @@ from numpy.typing import NDArray
 from scipy.sparse import csr_matrix, spmatrix
 
 # Re-export for backward compatibility
-from pyapprox.util.linalg.sparse_dispatch import (  # noqa: F401
+from pyapprox.linalg.sparse_dispatch import (  # noqa: F401
     solve_maybe_sparse,
     sparse_or_dense_solve,
 )

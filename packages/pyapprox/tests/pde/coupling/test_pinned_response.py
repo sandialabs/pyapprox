@@ -89,6 +89,15 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendRowSet,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import MatrixFree, SpaceDescriptor
+from pyapprox.linalg.operators.krylov import GMRES
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.boundary import DirichletConstraintSet
 from pyapprox.pde.coupling.analytic import KirchhoffResponse1D
 from pyapprox.pde.coupling.basis import lobatto_lagrange_basis
@@ -130,15 +139,6 @@ from pyapprox.pde.galerkin.time_integration.dense_discretization import (
 from pyapprox.pde.models.galerkin.steady_residual import galerkin_steady_residual
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendRowSet,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import MatrixFree, SpaceDescriptor
-from pyapprox.util.linalg.operators.krylov import GMRES
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.mock_elementwise import (
     MockP1Operator,
     ModalCoefficientParameterization,

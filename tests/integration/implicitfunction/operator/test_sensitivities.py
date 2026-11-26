@@ -7,7 +7,7 @@ from pyapprox.implicitfunction.operator.check_derivatives import (
 from pyapprox.implicitfunction.operator.sensitivities import (
     ForwardSensitivityOperator,
 )
-from pyapprox.util.rootfinding.newton import NewtonSolverOptions
+from pyapprox.linalg.rootfinding.newton import NewtonSolverOptions
 from pyapprox_benchmarks.functions.algebraic.wildeys_nonlinear_state_equation import (  # noqa: E501
     NonLinearCoupledStateEquations,
 )

@@ -13,15 +13,15 @@ backend, and a Torch graph through the Jacobian's entries survives.
 
 from typing import Generic
 
-from pyapprox.ode.residual_derivatives import backend_spaces, backend_state_space
-from pyapprox.pde.galerkin.protocols.system import GalerkinSteadySystemProtocol
-from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseOperator,
     BackendRowSet,
     BackendVectorSpace,
 )
-from pyapprox.util.linalg.operators import SpaceDescriptor
+from pyapprox.linalg.operators import SpaceDescriptor
+from pyapprox.ode.residual_derivatives import backend_spaces, backend_state_space
+from pyapprox.pde.galerkin.protocols.system import GalerkinSteadySystemProtocol
+from pyapprox.util.backends.protocols import Array
 
 
 class DenseSteadyDiscretization(Generic[Array]):

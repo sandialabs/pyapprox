@@ -46,6 +46,14 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendRowSet,
+    BackendVectorSpace,
+)
+from pyapprox.linalg.operators import SpaceDescriptor
+from pyapprox.linalg.operators.krylov import GMRES
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.boundary import ExceptDofs
 from pyapprox.pde.constitutive.coefficient_functions import (
     CallableReaction,
@@ -80,14 +88,6 @@ from pyapprox.pde.galerkin.boundary.implementations import DirichletBC
 from pyapprox.pde.galerkin.compose import compose_galerkin_system
 from pyapprox.pde.galerkin.physics import AdvectionDiffusionReaction
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendRowSet,
-    BackendVectorSpace,
-)
-from pyapprox.util.linalg.operators import SpaceDescriptor
-from pyapprox.util.linalg.operators.krylov import GMRES
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.coupling_skfem import (
     STEADY,
     CoupledProblem,

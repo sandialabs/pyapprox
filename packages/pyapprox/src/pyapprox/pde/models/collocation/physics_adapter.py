@@ -31,6 +31,7 @@ capability discovery (the ode stepper stack) sees real methods.
 
 from typing import Optional, overload
 
+from pyapprox.linalg.backend_dense import BackendVectorSpace, DenseFormat
 from pyapprox.ode.residual_derivatives import (
     InitialStateFn,
     JacobianFn,
@@ -61,7 +62,6 @@ from pyapprox.pde.parameterizations.protocol import (
     ParameterizationProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendVectorSpace, DenseFormat
 
 
 class CollocationPhysicsToODEResidualWithSetParamAdapter(

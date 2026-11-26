@@ -40,6 +40,9 @@ from pyapprox.implicitfunction.implicit_map import (
 )
 from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
+from pyapprox.linalg.symmetric_weight import DenseMatrixWeight
 from pyapprox.ode.config import TimeIntegrationConfig
 from pyapprox.ode.functionals.endpoint import EndpointFunctional
 from pyapprox.ode.functionals.protocols import TransientFunctionalProtocol
@@ -105,9 +108,6 @@ from pyapprox.pde.models.galerkin.transient_system import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.linalg.symmetric_weight import DenseMatrixWeight
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.galerkin_heat import HEAT_NPARAMS, HEAT_PARAM, MovingEndHeat
 
 _Np = NDArray[Any]

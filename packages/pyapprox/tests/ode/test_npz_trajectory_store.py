@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.integration import ResidualFormConstraint
 from pyapprox.ode.npz_trajectory_store import NpzTrajectoryStore
 from pyapprox.ode.residual_form import BackendColumnForm
@@ -28,7 +29,6 @@ from pyapprox.ode.trajectory_store import (
     TrajectoryStoreProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import BlockVector
 from tests._helpers.ode.runge_kutta_cases import LV_PARAM
 from tests._helpers.ode.trajectory_cases import (
     CurvedPin,

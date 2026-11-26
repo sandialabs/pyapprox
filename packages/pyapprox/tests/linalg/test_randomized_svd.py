@@ -10,7 +10,7 @@ constraint.
 import numpy as np
 import pytest
 
-from pyapprox.util.linalg import (
+from pyapprox.linalg import (
     DenseMatVecOperator,
     DenseSymmetricMatVecOperator,
     SymmetricRandomizedSVD,

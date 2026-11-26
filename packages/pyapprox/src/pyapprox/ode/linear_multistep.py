@@ -48,6 +48,23 @@ from typing import (
     TypeVar,
 )
 
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    BlockInnerProductSpace,
+    BlockLowerTriangularHandle,
+    BlockOperator,
+    BlockVector,
+    FormatProtocol,
+    IdentityOperator,
+    InnerProductSpaceProtocol,
+    LinearizationPoint,
+    LinearMapProtocol,
+    Product,
+    ScaledSum,
+    SolveFailedError,
+    SolverHandleProtocol,
+)
+from pyapprox.linalg.rootfinding.nonlinear import NonlinearSolverProtocol
 from pyapprox.ode.continuous_extension import (
     ContinuousExtensionDerivatives,
     fraction_of_step,
@@ -82,23 +99,6 @@ from pyapprox.ode.stepper_derivatives import (
     check_step_span,
 )
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    BlockInnerProductSpace,
-    BlockLowerTriangularHandle,
-    BlockOperator,
-    BlockVector,
-    FormatProtocol,
-    IdentityOperator,
-    InnerProductSpaceProtocol,
-    LinearizationPoint,
-    LinearMapProtocol,
-    Product,
-    ScaledSum,
-    SolveFailedError,
-    SolverHandleProtocol,
-)
-from pyapprox.util.rootfinding.nonlinear import NonlinearSolverProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

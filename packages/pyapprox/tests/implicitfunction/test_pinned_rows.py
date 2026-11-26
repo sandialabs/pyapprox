@@ -30,10 +30,10 @@ from pyapprox.implicitfunction.pinned_rows import (
     require_data_derivative,
 )
 from pyapprox.implicitfunction.residual_derivatives import DerivativeOperator
+from pyapprox.linalg.backend_dense import BackendDenseOperator, BackendRowSet
+from pyapprox.linalg.operators import RowSetProtocol
 from pyapprox.ode.residual_derivatives import backend_spaces
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator, BackendRowSet
-from pyapprox.util.linalg.operators import RowSetProtocol
 
 
 class _Declaration(Generic[Array]):

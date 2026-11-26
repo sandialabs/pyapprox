@@ -17,9 +17,9 @@ import pytest
 import scipy.linalg
 from numpy.typing import NDArray
 
+from pyapprox.linalg import TruncatedPivotedQRFactorizer
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg import TruncatedPivotedQRFactorizer
 
 _PATHS = ["numpy-generic", "numpy-numba", "torch-generic"]
 

@@ -3,6 +3,17 @@
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_block_diagonal import (
+    BackendBlockDiagonalOperator,
+    BlockDiagonalFormat,
+    BlockDiagonalLU,
+)
+from pyapprox.linalg.backend_dense import BackendVectorSpace
+from pyapprox.linalg.operators import (
+    JacobianSnapshotProtocol,
+    LinearizationPoint,
+    ScaledSum,
+)
 from pyapprox.ode.linear_operator import (
     BlockDiagonalLinearOperator,
     LinearOperatorProtocol,
@@ -23,17 +34,6 @@ from pyapprox.surrogates.dynamical_systems.protocols import (
     LearnedFunctionProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_block_diagonal import (
-    BackendBlockDiagonalOperator,
-    BlockDiagonalFormat,
-    BlockDiagonalLU,
-)
-from pyapprox.util.linalg.backend_dense import BackendVectorSpace
-from pyapprox.util.linalg.operators import (
-    JacobianSnapshotProtocol,
-    LinearizationPoint,
-    ScaledSum,
-)
 
 
 def _make_expansion(

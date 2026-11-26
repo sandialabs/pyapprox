@@ -13,6 +13,7 @@ steppers consume the bundle.
 
 from typing import Generic, Optional
 
+from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.ode.mass_matrix import (
     ConstantDenseMassMatrix,
     IdentityMassMatrix,
@@ -26,7 +27,6 @@ from pyapprox.ode.residual_derivatives import (
     dense_operator,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
 
 
 class LotkaVolterra(Generic[Array]):

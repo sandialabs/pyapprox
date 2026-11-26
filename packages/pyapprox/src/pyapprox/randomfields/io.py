@@ -24,12 +24,12 @@ from typing import Any, Union
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.linalg.row_blocking import NoBlocking, RowBlockingProtocol
 from pyapprox.randomfields.nystrom_kle import NystromKLE
 from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
 from pyapprox.randomfields.protocols import KLEProtocol
+from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.row_blocking import NoBlocking, RowBlockingProtocol
 
 # Bump when the set of stored arrays or their meaning changes. Stored
 # from the first release so that a later change can be detected and
@@ -368,7 +368,7 @@ def load_nystrom_kle(
         Passed to the returned basis for
         :meth:`~pyapprox.randomfields.nystrom_kle.NystromKLE.eigenvectors_at`.
         It is an evaluation setting, not part of the basis, so it is not
-        stored; pass a :class:`~pyapprox.util.linalg.ByteBudgetBlocking`
+        stored; pass a :class:`~pyapprox.linalg.ByteBudgetBlocking`
         to evaluate on a large point set within a memory bound.
 
     Returns

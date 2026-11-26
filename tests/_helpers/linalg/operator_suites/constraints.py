@@ -11,8 +11,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.pde.sparse_utils import apply_dirichlet_rows
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     OperatorProperties,
     RowReplacedOperator,
     RowSetProtocol,
@@ -22,6 +21,7 @@ from pyapprox.util.linalg.operators import (
     SymmetricEliminatedOperator,
     Transposed,
 )
+from pyapprox.pde.sparse_utils import apply_dirichlet_rows
 from tests._helpers.linalg.stack_case import (
     A,
     F,

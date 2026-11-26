@@ -64,13 +64,13 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualSecondDerivativeFn,
 )
 from pyapprox.implicitfunction.state_functional import StateFunctional
-from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     FormatProtocol,
     InnerProductSpaceProtocol,
     SolverHandleProtocol,
     VectorSpaceProtocol,
 )
+from pyapprox.util.backends.protocols import ArrayProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

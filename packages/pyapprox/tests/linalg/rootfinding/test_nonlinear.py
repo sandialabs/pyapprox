@@ -20,24 +20,24 @@ from typing import Any, Generic
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseLU,
     BackendDenseOperator,
     BackendVectorSpace,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     InnerProductSpaceProtocol,
     SolveInfo,
     SolverHandleBase,
     SolverHandleProtocol,
     SpaceDescriptor,
 )
-from pyapprox.util.rootfinding.nonlinear import (
+from pyapprox.linalg.rootfinding.nonlinear import (
     Newton,
     NonlinearSolverProtocol,
     NonlinearSystemProtocol,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.linalg.mock_stack import (
     MockLU,
     MockOperator,

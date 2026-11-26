@@ -24,6 +24,7 @@ from typing import Generic, List, Optional
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_dense import BackendDenseOperator, BackendRowSet
 from pyapprox.ode.pinned_rows import AtEveryBlock, StepBlock
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.pde.collocation.basis import ChebyshevBasis2D
@@ -61,7 +62,6 @@ from pyapprox.pde.parameterizations.collocation_advection_diffusion import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator, BackendRowSet
 
 _N1D = 5
 _NPTS = _N1D * _N1D

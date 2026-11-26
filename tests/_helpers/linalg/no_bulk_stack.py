@@ -11,6 +11,18 @@ from typing import Generic, Optional
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    OperatorProperties,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.scipy_stack import (
+    CSRFormat,
+    NumpyRowSet,
+    NumpyVectorSpace,
+    S,
+    ScipyCSROperator,
+)
 from pyapprox.pde.assembly.protocols import (
     BulkMatrixSinkProtocol,
     BulkVectorSinkProtocol,
@@ -19,18 +31,6 @@ from pyapprox.pde.assembly.scipy_stack import (
     ScipyAssemblyStack,
     ScipyMatrixSink,
     ScipyVectorSink,
-)
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    OperatorProperties,
-    SpaceDescriptor,
-)
-from pyapprox.util.linalg.scipy_stack import (
-    CSRFormat,
-    NumpyRowSet,
-    NumpyVectorSpace,
-    S,
-    ScipyCSROperator,
 )
 
 _Dofs = NDArray[np.int64]

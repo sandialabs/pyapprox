@@ -17,8 +17,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.eigenvector_signs import adjust_sign_eig
 
 
 def _orthonormal(

@@ -84,6 +84,7 @@ class TestLotkaVolterraWithTimeAdjoint:
 
     def _create_operator_with_endpoint(self):
         """Create TimeAdjointOperatorWithHVP with EndpointFunctional."""
+        from pyapprox.linalg.rootfinding.newton import NewtonSolver
         from pyapprox.ode.functionals.endpoint import EndpointFunctional
         from pyapprox.ode.implicit_steppers.backward_euler import (
             BackwardEulerHVP,
@@ -92,7 +93,6 @@ class TestLotkaVolterraWithTimeAdjoint:
             TimeIntegrator,
         )
         from pyapprox.ode.operator import TimeAdjointOperatorWithHVP
-        from pyapprox.util.rootfinding.newton import NewtonSolver
 
         residual = LotkaVolterraResidual(self._nspecies, self._bkd)
         residual.set_param(self._params)
@@ -115,6 +115,7 @@ class TestLotkaVolterraWithTimeAdjoint:
 
     def _create_operator_with_mse(self):
         """Create TimeAdjointOperatorWithHVP with TransientMSEFunctional."""
+        from pyapprox.linalg.rootfinding.newton import NewtonSolver
         from pyapprox.ode.functionals.mse import TransientMSEFunctional
         from pyapprox.ode.implicit_steppers.backward_euler import (
             BackwardEulerHVP,
@@ -123,7 +124,6 @@ class TestLotkaVolterraWithTimeAdjoint:
             TimeIntegrator,
         )
         from pyapprox.ode.operator import TimeAdjointOperatorWithHVP
-        from pyapprox.util.rootfinding.newton import NewtonSolver
 
         residual = LotkaVolterraResidual(self._nspecies, self._bkd)
         residual.set_param(self._params)

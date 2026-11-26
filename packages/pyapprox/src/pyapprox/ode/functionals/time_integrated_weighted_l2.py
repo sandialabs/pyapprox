@@ -8,13 +8,13 @@ scheme-consistent quadrature approximation of
 
 from typing import Generic, Literal, Optional
 
+from pyapprox.linalg.symmetric_weight import SymmetricWeightProtocol
 from pyapprox.ode.functionals.protocols import (
     TransientFunctionalDerivatives,
 )
 from pyapprox.ode.time_quadrature import TrajectoryQuadratureProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.backends.validation import validate_backend
-from pyapprox.util.linalg.symmetric_weight import SymmetricWeightProtocol
 
 
 class TimeIntegratedWeightedL2Functional(Generic[Array]):

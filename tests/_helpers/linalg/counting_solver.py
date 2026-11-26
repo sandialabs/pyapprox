@@ -2,7 +2,7 @@
 
 from typing import Generic, TypeVar
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     LinearSolverProtocol,
     SolverHandleProtocol,

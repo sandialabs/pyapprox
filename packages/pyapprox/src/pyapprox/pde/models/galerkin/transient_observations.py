@@ -17,6 +17,8 @@ from pyapprox.implicitfunction.observation_terms import (
     ObservedValue,
     WeightedEntries,
 )
+from pyapprox.linalg.operators import FormatProtocol
+from pyapprox.linalg.symmetric_weight import SymmetricWeightProtocol
 from pyapprox.ode.integrands import WeightedSquaredNorm
 from pyapprox.ode.setups import MassShiftStrategy
 from pyapprox.ode.stepping_methods import SteppingMethodProtocol
@@ -29,8 +31,6 @@ from pyapprox.ode.trajectory_terms import (
 from pyapprox.pde.galerkin.basis.lagrange import LagrangeBasis
 from pyapprox.pde.models.galerkin.transient_system import GalerkinTransientSystem
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import FormatProtocol
-from pyapprox.util.linalg.symmetric_weight import SymmetricWeightProtocol
 
 F = TypeVar("F", bound=FormatProtocol)
 

@@ -8,13 +8,10 @@ import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
 
-from pyapprox.pde.sparse_utils import apply_dirichlet_rows
-from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendRowSet,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     OperatorProperties,
     RowReplacedOperator,
     SpaceDescriptor,
@@ -22,7 +19,10 @@ from pyapprox.util.linalg.operators import (
     rows_zeroed_properties,
     symmetric_eliminated_properties,
 )
-from pyapprox.util.linalg.scipy_stack import NumpyRowSet, ScipyCSROperator
+from pyapprox.linalg.scipy_stack import NumpyRowSet, ScipyCSROperator
+from pyapprox.pde.sparse_utils import apply_dirichlet_rows
+from pyapprox.util.backends.numpy import NumpyBkd
+from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.linalg.operator_suites.constraints import (
     RowReplacedOperatorSuite,
     RowSetSuite,

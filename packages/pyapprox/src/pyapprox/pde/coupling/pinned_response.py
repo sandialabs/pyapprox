@@ -59,6 +59,13 @@ from pyapprox.implicitfunction.residual_derivatives import (
 from pyapprox.implicitfunction.setups import SetupStrategyProtocol, SteadyRequest
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_system import SteadyPoint, SteadySystem
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    InnerProductSpaceProtocol,
+    LinearizationPoint,
+    VectorSpaceProtocol,
+)
+from pyapprox.linalg.rootfinding.nonlinear import NonlinearSolverProtocol
 from pyapprox.pde.coupling.pinned_ports import (
     PortPinnedData,
     PortPlacement,
@@ -72,13 +79,6 @@ from pyapprox.pde.coupling.responses import (
     Trace,
 )
 from pyapprox.util.backends.protocols import ArrayProtocol, Backend
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    InnerProductSpaceProtocol,
-    LinearizationPoint,
-    VectorSpaceProtocol,
-)
-from pyapprox.util.rootfinding.nonlinear import NonlinearSolverProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

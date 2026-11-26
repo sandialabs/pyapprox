@@ -239,6 +239,8 @@ def solve_obstructed_stokes(
         If either solve does not converge.
     """
     from pyapprox.implicitfunction.setups import RecomputeAlways
+    from pyapprox.linalg.rootfinding.nonlinear import Newton
+    from pyapprox.linalg.scipy_stack import ScipySparseLU
     from pyapprox.pde.galerkin.basis.lagrange import LagrangeBasis
     from pyapprox.pde.galerkin.basis.mixed import MixedBasis
     from pyapprox.pde.galerkin.basis.vector_lagrange import (
@@ -254,8 +256,6 @@ def solve_obstructed_stokes(
     from pyapprox.pde.models.galerkin.steady_residual import (
         solve_galerkin_steady,
     )
-    from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-    from pyapprox.util.rootfinding.nonlinear import Newton
 
     def solve(system: GalerkinSystem[_Np], initial_guess: Optional[_Np]) -> _Np:
         newton: Newton[_Np, _Np] = Newton(

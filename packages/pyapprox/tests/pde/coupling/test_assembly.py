@@ -10,6 +10,7 @@ from typing import Generic, Sequence
 
 import pytest
 
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.pde.coupling.assembly import DenseMassAssembler, MassBlocksProtocol
 from pyapprox.pde.coupling.basis import lobatto_lagrange_basis
 from pyapprox.pde.coupling.closure_numbering import VertexWeightNumbering
@@ -20,7 +21,6 @@ from pyapprox.pde.coupling.spaces import (
 )
 from pyapprox.pde.coupling.topology import TensorBoxPartition
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 
 class _Blocks(Generic[Array]):

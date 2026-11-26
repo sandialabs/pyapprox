@@ -15,9 +15,9 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix
 
+from pyapprox.linalg.operators import LinearizationPoint, SpaceDescriptor
+from pyapprox.linalg.scipy_stack import ScipyCSROperator
 from pyapprox.ode.dense_jacobian_operator import JacobianMatrixProtocol
-from pyapprox.util.linalg.operators import LinearizationPoint, SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import ScipyCSROperator
 
 # NumPy backend arrays: the dtype varies with the model.
 _Np = NDArray[Any]
@@ -27,7 +27,7 @@ class SparseJacobianSnapshot(ScipyCSROperator[np.float64]):
     """A CSR Jacobian operator that records where it was taken.
 
     Satisfies
-    :class:`~pyapprox.util.linalg.operators.JacobianSnapshotProtocol`.
+    :class:`~pyapprox.linalg.operators.JacobianSnapshotProtocol`.
 
     Parameters
     ----------

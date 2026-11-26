@@ -17,6 +17,7 @@ of the stepper a solve used.
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
+from pyapprox.linalg.operators import FormatProtocol, LinearSolverProtocol
 from pyapprox.ode.differentiated_rows import CoupledRows, differentiated_rows
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.mass_form_system import MassFormSystem
@@ -42,7 +43,6 @@ from pyapprox.pde.models.galerkin.unconstrained_system import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import FormatProtocol, LinearSolverProtocol
 
 F = TypeVar("F", bound=FormatProtocol)
 

@@ -29,6 +29,7 @@ from scipy.linalg import eigh
 from scipy.sparse import csc_matrix, issparse
 from scipy.sparse.linalg import eigsh, splu
 
+from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
 from pyapprox.pde.boundary import BoundaryConditionRole
 from pyapprox.pde.galerkin.boundary.implementations import RobinBC
 from pyapprox.pde.galerkin.compose import compose_galerkin_system
@@ -44,7 +45,6 @@ from pyapprox.pde.galerkin.protocols.system import (
     GalerkinSteadySystemProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.eigenvector_signs import adjust_sign_eig
 
 
 def bilaplacian_stationary_variance(

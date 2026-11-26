@@ -180,13 +180,13 @@ def measure_gradient_cost(nparams_list, nstates=2, deltat=0.1, final_time=1.0):
     """
     import time
 
+    from pyapprox.linalg.rootfinding.newton import NewtonSolver
     from pyapprox.ode.functionals.endpoint import EndpointFunctional
     from pyapprox.ode.implicit_steppers.backward_euler import (
         BackwardEulerAdjoint,
     )
     from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
     from pyapprox.util.backends.numpy import NumpyBkd
-    from pyapprox.util.rootfinding.newton import NewtonSolver
     from pyapprox_benchmarks.functions.ode.linear_ode import LinearODEResidual
 
     bkd = NumpyBkd()

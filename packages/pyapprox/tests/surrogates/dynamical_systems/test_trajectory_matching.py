@@ -27,6 +27,9 @@ from pyapprox.implicitfunction.setups import KeepAll
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.backend_block_diagonal import BlockDiagonalFormat
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.explicit_steppers.forward_euler import ForwardEulerAdjoint
 from pyapprox.ode.functionals.mse import TransientMSEFunctional
 from pyapprox.ode.implicit_steppers.backward_euler import BackwardEulerAdjoint
@@ -58,9 +61,6 @@ from pyapprox.surrogates.dynamical_systems.losses.trajectory_matching import (
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_block_diagonal import BlockDiagonalFormat
-from pyapprox.util.rootfinding.newton import NewtonSolver
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.surrogates.dynamical_systems import solve_batched, step_times
 from tests._helpers.surrogates.least_squares import least_squares_fit
 

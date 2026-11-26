@@ -53,6 +53,15 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.inner_product import InnerProductProtocol
+from pyapprox.linalg.orthonormalize import (
+    OrthonormalizerProtocol,
+)
+from pyapprox.linalg.randomized import (
+    DenseMatVecOperator,
+    MatVecOperator,
+    TwoPassRandomizedSVD,
+)
 from pyapprox.randomfields.basis_lift import lift_basis, pivot_signs
 from pyapprox.randomfields.basis_operator import (
     BasisOperatorProtocol,
@@ -72,15 +81,6 @@ from pyapprox.randomfields.snapshot_sources import (
 )
 from pyapprox.randomfields.truncation import by_numerical_rank
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import InnerProductProtocol
-from pyapprox.util.linalg.orthonormalize import (
-    OrthonormalizerProtocol,
-)
-from pyapprox.util.linalg.randomized import (
-    DenseMatVecOperator,
-    MatVecOperator,
-    TwoPassRandomizedSVD,
-)
 
 
 @dataclass(frozen=True)
@@ -670,7 +670,7 @@ class RandomizedSnapshotSolver(Generic[Array]):
         Removing the sketch as well needs an orthonormalization that
         reads row blocks, which is injected into the decomposition
         rather than written here --
-        :class:`~pyapprox.util.linalg.orthonormalize.OrthonormalizerProtocol`.
+        :class:`~pyapprox.linalg.orthonormalize.OrthonormalizerProtocol`.
 
         Returns
         -------

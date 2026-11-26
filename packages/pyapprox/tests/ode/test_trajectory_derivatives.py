@@ -49,6 +49,16 @@ from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    LinearizationPoint,
+    LinearizedOperator,
+    OperatorProperties,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.explicit_steppers.forward_euler import ForwardEulerHVP
 from pyapprox.ode.explicit_steppers.heun import HeunHVP
 from pyapprox.ode.implicit_steppers.backward_euler import BackwardEulerHVP
@@ -94,16 +104,6 @@ from pyapprox.ode.trajectory_terms import (
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    LinearizationPoint,
-    LinearizedOperator,
-    OperatorProperties,
-    SpaceDescriptor,
-)
-from pyapprox.util.rootfinding.newton import NewtonSolver
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.linalg.mock_stack import (
     MockFormat,
     MockLU,

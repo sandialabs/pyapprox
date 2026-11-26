@@ -12,9 +12,9 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.protocols import (
     FunctionProtocol,
 )
+from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.pde.collocation.functionals.observations import point_observation
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
 from pyapprox_benchmarks.pde.elastic_bar import (
     AverageDisplacement,
     AverageStress,

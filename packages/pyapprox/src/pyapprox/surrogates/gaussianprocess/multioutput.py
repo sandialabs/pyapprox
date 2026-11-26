@@ -12,6 +12,7 @@ import math
 from typing import Generic, List, Optional, Sequence, Tuple, Union
 
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.cholesky_factor import CholeskyFactor
 from pyapprox.surrogates.gaussianprocess.mean_functions import MeanFunction
 from pyapprox.surrogates.gaussianprocess.multioutput_data import (
     MultiOutputGPTrainingData,
@@ -21,7 +22,6 @@ from pyapprox.surrogates.kernels.multioutput.protocols import (
 )
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
-from pyapprox.util.linalg.cholesky_factor import CholeskyFactor
 
 
 class MultiOutputGP(Generic[Array]):

@@ -27,14 +27,14 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualSecondDerivativeFn,
     is_stated_zero,
 )
-from pyapprox.ode.residual_derivatives import backend_spaces
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator, DenseFormat
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.backend_dense import BackendDenseOperator, DenseFormat
+from pyapprox.linalg.operators import (
     LinearizationPoint,
     LinearizedOperator,
     VectorSpaceProtocol,
 )
+from pyapprox.ode.residual_derivatives import backend_spaces
+from pyapprox.util.backends.protocols import Array, Backend
 
 _POINT = LinearizationPoint(0, ("test",))
 

@@ -8,10 +8,10 @@ declaration at different points of a step:
   replaces rows of its own equations, block by block. In a pinned block
   the rows :math:`R` read :math:`Y_R - g_R(t)` at the block's time, its
   own diagonal block is :math:`P A + (I - P)` (identity rows,
-  :class:`~pyapprox.util.linalg.operators.RowReplacedOperator`), its
+  :class:`~pyapprox.linalg.operators.RowReplacedOperator`), its
   couplings to other unknowns, to the stored states and to the
   parameters lose those rows (:math:`P A`,
-  :class:`~pyapprox.util.linalg.operators.RowsZeroedOperator`), and the
+  :class:`~pyapprox.linalg.operators.RowsZeroedOperator`), and the
   step adjoint's rows :math:`R` there carry no curvature. The other rows
   are solved with the data, so for implicit methods this is a different
   scheme from pinning after the solve. :class:`RowPinning` pins the
@@ -56,16 +56,7 @@ from pyapprox.implicitfunction.pinned_rows import (
     undeclared_data_derivative,
 )
 from pyapprox.implicitfunction.pinned_rows import RowPin as CorePin
-from pyapprox.ode.residual_derivatives import (
-    STATED_ZERO,
-    DerivativeOperator,
-    StatedZero,
-)
-from pyapprox.ode.state_constraint import (
-    ConstantDerivative,
-    StateConstraintDerivatives,
-)
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     IdentityOperator,
@@ -74,6 +65,15 @@ from pyapprox.util.linalg.operators import (
     RowsZeroedOperator,
     VectorSpaceProtocol,
     ZeroOperator,
+)
+from pyapprox.ode.residual_derivatives import (
+    STATED_ZERO,
+    DerivativeOperator,
+    StatedZero,
+)
+from pyapprox.ode.state_constraint import (
+    ConstantDerivative,
+    StateConstraintDerivatives,
 )
 
 V = TypeVar("V")

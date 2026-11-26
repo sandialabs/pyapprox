@@ -33,6 +33,7 @@ from typing import (
 
 if TYPE_CHECKING:
     from pyapprox.implicitfunction.implicit_map import ImplicitMapFunction
+    from pyapprox.linalg.scipy_stack import CSRFormat
     from pyapprox.ode.stepping_methods import SteppingMethodProtocol
     from pyapprox.pde.boundary import BoundaryConditionRole
     from pyapprox.pde.galerkin.basis.lagrange import LagrangeBasis
@@ -40,7 +41,6 @@ if TYPE_CHECKING:
     from pyapprox.pde.models.galerkin.transient_system import (
         GalerkinTransientSystem,
     )
-    from pyapprox.util.linalg.scipy_stack import CSRFormat
 
 import numpy as np
 from numpy.typing import NDArray
@@ -238,12 +238,12 @@ class ObstructedFlowControlProblem:
         inlet: Optional[InletConditionProtocol] = None,
         method: Optional["SteppingMethodProtocol[_Np, _Np]"] = None,
     ) -> None:
+        from pyapprox.linalg.rootfinding.nonlinear import Newton
         from pyapprox.ode.stepping_methods import (
             RungeKutta,
             SteppingMethodProtocol,
         )
         from pyapprox.ode.tableau import crank_nicolson
-        from pyapprox.util.rootfinding.nonlinear import Newton
 
         self._bkd = bkd
         if not isinstance(bkd, NumpyBkd):
@@ -337,6 +337,7 @@ class ObstructedFlowControlProblem:
         )
         from pyapprox.implicitfunction.setups import RecomputeAlways
         from pyapprox.implicitfunction.tikhonov_term import TikhonovTerm
+        from pyapprox.linalg.scipy_stack import ScipySparseLU
         from pyapprox.ode.step_plan import FixedStep
         from pyapprox.ode.trajectory_terms import TrajectoryFunctional
         from pyapprox.ode.transient_implicit_map import (
@@ -377,7 +378,6 @@ class ObstructedFlowControlProblem:
             extract_velocity_callable,
             solve_obstructed_stokes,
         )
-        from pyapprox.util.linalg.scipy_stack import ScipySparseLU
 
         bkd = self._bkd
 

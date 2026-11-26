@@ -18,6 +18,7 @@ import pytest
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.functionals.endpoint import EndpointFunctional
 from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
 from pyapprox.ode.operator.time_adjoint_hvp import (
@@ -50,7 +51,6 @@ from pyapprox.pde.parameterizations.diffusion import (
     create_diffusion_parameterization,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from tests._helpers.adjoint_checks import HVPOperatorFunction, NumpyArray
 
 _NPARAMS = 3

@@ -23,6 +23,7 @@ from numpy.typing import NDArray
 from scipy.sparse import block_diag as sp_block_diag
 from scipy.sparse import csr_matrix
 
+from pyapprox.linalg.sparse_dispatch import solve_maybe_sparse
 from pyapprox.ode.state_derivatives import StateDerivatives
 from pyapprox.pde.constitutive.coefficient_functions import as_time_aware
 from pyapprox.pde.galerkin.basis.lagrange import LagrangeBasis
@@ -31,7 +32,6 @@ from pyapprox.pde.galerkin.basis.vector_lagrange import (
     VectorLagrangeBasis,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.sparse_dispatch import solve_maybe_sparse
 
 try:
     from skfem import Basis, BilinearForm, LinearForm, asm, bmat

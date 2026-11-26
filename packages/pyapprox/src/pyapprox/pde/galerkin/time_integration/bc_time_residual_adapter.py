@@ -26,6 +26,9 @@ from typing import Generic, List, Optional, Union, overload
 import numpy as np
 from scipy.sparse import issparse, spmatrix
 
+from pyapprox.linalg.backend_dense import BackendRowSet
+from pyapprox.linalg.operators import FormatProtocol, RowsZeroedOperator
+from pyapprox.linalg.sparse_dispatch import solve_maybe_sparse
 from pyapprox.ode.linear_operator import (
     LinearOperatorProtocol,
     MatrixOperator,
@@ -44,9 +47,6 @@ from pyapprox.ode.time_quadrature import TrajectoryQuadratureProtocol
 from pyapprox.pde.boundary import ConstraintSetProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet
-from pyapprox.util.linalg.operators import FormatProtocol, RowsZeroedOperator
-from pyapprox.util.linalg.sparse_dispatch import solve_maybe_sparse
 
 
 def _with_identity_rows(

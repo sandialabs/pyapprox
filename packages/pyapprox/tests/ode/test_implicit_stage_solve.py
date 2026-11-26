@@ -12,6 +12,15 @@ from typing import Generic, TypeVar, Union
 
 import pytest
 
+from pyapprox.linalg.backend_dense import BackendVectorSpace
+from pyapprox.linalg.operators import (
+    GMRES,
+    JacobianSnapshotProtocol,
+    LinearizationPoint,
+    LinearSolverProtocol,
+    SolveFailedError,
+    SpaceDescriptor,
+)
 from pyapprox.ode.implicit_stage_solve import ImplicitStageSolve, newton_matrix
 from pyapprox.ode.implicit_steppers import (
     BackwardEulerHVP,
@@ -24,15 +33,6 @@ from pyapprox.ode.mass_matrix_system import dense_system, matrix_free_system
 from pyapprox.ode.protocols import ResidualFormSystemProtocol
 from pyapprox.ode.step_context import StepContext
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendVectorSpace
-from pyapprox.util.linalg.operators import (
-    GMRES,
-    JacobianSnapshotProtocol,
-    LinearizationPoint,
-    LinearSolverProtocol,
-    SolveFailedError,
-    SpaceDescriptor,
-)
 from tests._helpers.linalg.no_transpose_solver import NoTransposeSolver
 from tests._helpers.ode_models import LotkaVolterra
 

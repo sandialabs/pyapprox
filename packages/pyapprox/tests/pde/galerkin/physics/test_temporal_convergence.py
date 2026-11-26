@@ -26,6 +26,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import KeepStateFree
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
 from pyapprox.ode.protocols import StateConstraintProtocol
 from pyapprox.ode.step_plan import FixedStep
@@ -73,9 +76,6 @@ from pyapprox.pde.verification.domains import Box
 from pyapprox.pde.verification.problem import ManufacturedProblem
 from pyapprox.pde.verification.terms import Divergence, TermProtocol, TimeDerivative
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.newton import NewtonSolver
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.markers import slow_test
 
 _Np = NDArray[Any]

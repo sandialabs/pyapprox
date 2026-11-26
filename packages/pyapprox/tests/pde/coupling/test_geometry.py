@@ -10,6 +10,7 @@ from typing import Generic, Sequence
 
 import pytest
 
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.pde.coupling.basis import lobatto_lagrange_basis
 from pyapprox.pde.coupling.closure_numbering import VertexWeightNumbering
 from pyapprox.pde.coupling.geometry import (
@@ -20,7 +21,6 @@ from pyapprox.pde.coupling.geometry import (
 from pyapprox.pde.coupling.spaces import ContinuousSkeletonSpace, UniformBases
 from pyapprox.pde.coupling.topology import TensorBoxPartition
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 _BOUNDS = [(0.0, 2.0), (-1.0, 1.0), (1.0, 4.0)]
 

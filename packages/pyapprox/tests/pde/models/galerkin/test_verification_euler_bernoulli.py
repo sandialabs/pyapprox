@@ -55,6 +55,9 @@ from skfem import Basis, Functional
 
 from pyapprox.implicitfunction.setups import KeepAll
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.operators import InnerProductSpaceProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.boundary.protocols import BoundaryConditionRole
 from pyapprox.pde.galerkin.basis import CubicHermiteBasis
 from pyapprox.pde.galerkin.boundary.implementations import DirichletBC, NeumannBC
@@ -83,9 +86,6 @@ from pyapprox.pde.verification.study import (
 )
 from pyapprox.pde.verification.terms import Divergence
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import InnerProductSpaceProtocol
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _Np = NDArray[Any]
 _BKD = NumpyBkd()

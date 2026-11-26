@@ -41,7 +41,7 @@ from pyapprox.implicitfunction.residual_derivatives import (
     is_stated_zero,
     map_jacobian,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     FormatProtocol,
     JacobianSnapshotProtocol,
     LinearizedOperator,

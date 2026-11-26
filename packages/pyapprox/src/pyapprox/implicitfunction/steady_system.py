@@ -4,7 +4,7 @@ A :class:`SteadySystem` is a residual (:class:`~pyapprox.implicitfunction.
 residual.ResidualProtocol`), its state space and a setup strategy
 (:class:`~pyapprox.implicitfunction.setups.SetupStrategyProtocol`), as a
 nonlinear solver reads them
-(:class:`~pyapprox.util.rootfinding.nonlinear.NonlinearSystemProtocol`):
+(:class:`~pyapprox.linalg.rootfinding.nonlinear.NonlinearSystemProtocol`):
 the value is :math:`R`, a Newton step solves with :math:`R_u`.
 
 Every handle for :math:`R_u` is a request to the strategy, which decides
@@ -27,16 +27,16 @@ from pyapprox.implicitfunction.setups import (
     SetupStrategyProtocol,
     SteadyRequest,
 )
-from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     FormatProtocol,
     InnerProductSpaceProtocol,
     SolverHandleProtocol,
 )
-from pyapprox.util.rootfinding.nonlinear import (
+from pyapprox.linalg.rootfinding.nonlinear import (
     NonlinearSolveInfo,
     NonlinearSolverProtocol,
 )
+from pyapprox.util.backends.protocols import ArrayProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)
@@ -121,7 +121,7 @@ class SteadyPoint(Generic[V, A]):
 class SteadySystem(Generic[V, A, F]):
     r""":math:`R(u; p) = 0` as a nonlinear solver reads it.
 
-    Satisfies :class:`~pyapprox.util.rootfinding.nonlinear.
+    Satisfies :class:`~pyapprox.linalg.rootfinding.nonlinear.
     NonlinearSystemProtocol`.
 
     Parameters

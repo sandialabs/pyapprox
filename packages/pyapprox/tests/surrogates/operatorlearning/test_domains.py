@@ -11,16 +11,16 @@ flag.
 import numpy as np
 import pytest
 
+from pyapprox.linalg.inner_product import (
+    DiagonalInnerProduct,
+    EuclideanInnerProduct,
+)
 from pyapprox.surrogates.operatorlearning.domains import (
     MetricSpaceProtocol,
     OffGridEvaluatorProtocol,
     UniformGridDomain,
 )
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.inner_product import (
-    DiagonalInnerProduct,
-    EuclideanInnerProduct,
-)
 
 
 def _axis(bkd: Backend, lo: float, hi: float, npoints: int):

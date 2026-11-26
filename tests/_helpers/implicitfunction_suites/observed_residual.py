@@ -48,7 +48,7 @@ from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_derivatives import SteadyDerivatives
 from pyapprox.implicitfunction.steady_system import SteadyPoint, SteadySystem
-from pyapprox.util.rootfinding.nonlinear import Newton
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from tests._helpers.implicitfunction_stack_cases import (
     QUADRATIC_PARAM,
     QuadraticResidual,

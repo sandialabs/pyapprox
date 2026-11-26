@@ -29,6 +29,7 @@ from typing import (
 if TYPE_CHECKING:
     import skfem
 
+    from pyapprox.linalg.rootfinding.nonlinear import Newton
     from pyapprox.pde.galerkin.basis.vector_lagrange import (
         VectorLagrangeBasis,
     )
@@ -40,7 +41,6 @@ if TYPE_CHECKING:
         CompositeLinearElasticity,
     )
     from pyapprox.pde.galerkin.system import GalerkinSystem
-    from pyapprox.util.rootfinding.nonlinear import Newton
 
 import numpy as np
 from numpy.typing import NDArray
@@ -215,6 +215,8 @@ class SharedFieldBeamModel:
     ) -> None:
         from pyapprox.implicitfunction.setups import RecomputeAlways
         from pyapprox.implicitfunction.steady_system import SteadySystem
+        from pyapprox.linalg.operators import InnerProductSpaceProtocol
+        from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
         from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
             skfem_discretization,
         )
@@ -225,8 +227,6 @@ class SharedFieldBeamModel:
             LameFieldApplyOnlyParameterization,
         )
         from pyapprox.pde.parameterizations.parameter_state import ParameterState
-        from pyapprox.util.linalg.operators import InnerProductSpaceProtocol
-        from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
 
         self._physics = physics
         field_shape = (
@@ -380,6 +380,7 @@ def build_shared_field_beam(
     """
     from skfem import Basis as SkfemBasis
 
+    from pyapprox.linalg.rootfinding.nonlinear import Newton
     from pyapprox.pde.constitutive.coefficient_functions import (
         TimeIndependent,
     )
@@ -391,7 +392,6 @@ def build_shared_field_beam(
     from pyapprox.pde.galerkin.compose import compose_galerkin_system
     from pyapprox.pde.galerkin.mesh import UnstructuredMesh2D
     from pyapprox.pde.galerkin.system import GalerkinSystem
-    from pyapprox.util.rootfinding.nonlinear import Newton
 
     mesh = UnstructuredMesh2D(mesh_path, bkd, rescale_origin=(0.0, 0.0))
     basis = VectorLagrangeBasis(mesh, degree=1)

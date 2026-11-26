@@ -12,17 +12,17 @@ from typing import Any
 import numpy as np
 import pytest
 
-from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.orthonormalize import (
+from pyapprox.linalg.orthonormalize import (
     CholeskyQR,
     HouseholderQR,
     OrthonormalizerProtocol,
 )
-from pyapprox.util.linalg.randomized import (
+from pyapprox.linalg.randomized import (
     DenseMatVecOperator,
     TwoPassRandomizedSVD,
     randomized_symmetric_eigendecomposition,
 )
+from pyapprox.util.backends.protocols import Backend
 
 
 def _tall(bkd: Backend, nrows: int = 60, ncols: int = 8) -> Any:

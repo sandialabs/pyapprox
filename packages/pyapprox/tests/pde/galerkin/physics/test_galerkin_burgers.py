@@ -22,6 +22,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import issparse
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.implicit_steppers import (
     BackwardEulerHVP,
     CrankNicolsonHVP,
@@ -48,7 +49,6 @@ from pyapprox.pde.manufactured.burgers import (
     ManufacturedBurgers1D,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.rootfinding.newton import NewtonSolver
 
 _BOUNDARY_NAMES = ["left", "right"]
 

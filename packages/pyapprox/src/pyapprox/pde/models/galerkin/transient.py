@@ -15,6 +15,7 @@ once; per evaluation only the parameter values are rebound.
 from typing import Generic, Optional, Tuple, TypeVar
 
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.operators import FormatProtocol, LinearSolverProtocol
 from pyapprox.ode.config import TimeIntegrationConfig
 from pyapprox.ode.functionals.all_states_endpoint import (
     AllStatesEndpointFunctional,
@@ -52,7 +53,6 @@ from pyapprox.pde.parameterizations.protocol import (
     ParameterizationProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import FormatProtocol, LinearSolverProtocol
 
 F = TypeVar("F", bound=FormatProtocol)
 

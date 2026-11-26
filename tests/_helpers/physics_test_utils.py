@@ -12,6 +12,8 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.backend_dense import BackendDenseLU
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.pde.collocation.boundary.essential_rows import (
     DirichletPart,
@@ -26,8 +28,6 @@ from pyapprox.pde.models.collocation.steady_residual import (
     collocation_steady_residual,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 
 class PhysicsDerivativeWrapper(Generic[Array]):

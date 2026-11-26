@@ -13,6 +13,17 @@ giving O(k * n^3) solve cost instead of O((kn)^3).
 from typing import Generic, Optional, Tuple
 
 from pyapprox.interface.functions.derivatives import JacobianBatchFn
+from pyapprox.linalg.backend_block_diagonal import (
+    BackendBlockDiagonalOperator,
+    BlockDiagonalFormat,
+    BlockDiagonalLU,
+)
+from pyapprox.linalg.backend_dense import BackendVectorSpace, backend_dtype_name
+from pyapprox.linalg.operators import (
+    LinearizationPoint,
+    OperatorProperties,
+    SpaceDescriptor,
+)
 from pyapprox.ode.linear_operator import BlockDiagonalLinearOperator
 from pyapprox.ode.mass_form_system import MassFormSystem
 from pyapprox.ode.mass_matrix import IdentityMassMatrix, MassMatrixProtocol
@@ -28,26 +39,15 @@ from pyapprox.surrogates.dynamical_systems.protocols import (
     LearnedFunctionProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_block_diagonal import (
-    BackendBlockDiagonalOperator,
-    BlockDiagonalFormat,
-    BlockDiagonalLU,
-)
-from pyapprox.util.linalg.backend_dense import BackendVectorSpace, backend_dtype_name
-from pyapprox.util.linalg.operators import (
-    LinearizationPoint,
-    OperatorProperties,
-    SpaceDescriptor,
-)
 
 
 class BlockDiagonalJacobianSnapshot(BackendBlockDiagonalOperator[Array]):
     """A block-diagonal Jacobian operator that records where it was taken.
 
     Satisfies
-    :class:`~pyapprox.util.linalg.operators.JacobianSnapshotProtocol`; it
+    :class:`~pyapprox.linalg.operators.JacobianSnapshotProtocol`; it
     pairs with
-    :class:`~pyapprox.util.linalg.backend_block_diagonal.BlockDiagonalLU`.
+    :class:`~pyapprox.linalg.backend_block_diagonal.BlockDiagonalLU`.
 
     Parameters
     ----------

@@ -19,12 +19,12 @@ Checks are derivation-free:
 import numpy as np
 import pytest
 
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.nnls import (
+from pyapprox.linalg.nnls import (
     EarlyStoppingLawsonHanson,
     NNLSSolverProtocol,
     ScipyNNLS,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 def _gaussian(bkd: Backend[Array], nrows: int, ncols: int, seed: int) -> Array:

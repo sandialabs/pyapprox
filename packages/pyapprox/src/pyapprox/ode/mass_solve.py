@@ -21,15 +21,15 @@ the mass.
 
 from typing import Callable, Generic, Optional, TypeVar
 
-from pyapprox.ode.mass_matrix import MassMatrixProtocol
-from pyapprox.ode.protocols import MassSystemProtocol, ODEResidualProtocol
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     LinearSolverProtocol,
     SolveFailedError,
     SolverHandleProtocol,
 )
+from pyapprox.ode.mass_matrix import MassMatrixProtocol
+from pyapprox.ode.protocols import MassSystemProtocol, ODEResidualProtocol
+from pyapprox.util.backends.protocols import Array, Backend
 
 F = TypeVar("F")
 

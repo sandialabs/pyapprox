@@ -18,6 +18,13 @@ from typing import Callable, Generic, List, Union
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_dense import BackendDenseOperator, DenseFormat
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    LinearizationPoint,
+    LinearizedOperator,
+    SpaceDescriptor,
+)
 from pyapprox.ode.residual_derivatives import (
     STATED_ZERO,
     Jacobian,
@@ -29,13 +36,6 @@ from pyapprox.ode.residual_derivatives import (
     matrix_free_second_derivative,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator, DenseFormat
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    LinearizationPoint,
-    LinearizedOperator,
-    SpaceDescriptor,
-)
 from tests._helpers.linalg.mock_stack import (
     MockFormat,
     MockOperator,

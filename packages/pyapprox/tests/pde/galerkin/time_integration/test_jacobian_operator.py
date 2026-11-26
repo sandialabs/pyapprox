@@ -23,6 +23,13 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix, spmatrix
 
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    FormatProtocol,
+    LinearizationPoint,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.scipy_stack import CSRFormat
 from pyapprox.ode.protocols import JacobianOperatorProtocol
 from pyapprox.pde.assembly import (
     ElementDofMapProtocol,
@@ -46,13 +53,6 @@ from pyapprox.pde.galerkin.time_integration.skfem_jacobian_assembler import (
     require_sparse,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    FormatProtocol,
-    LinearizationPoint,
-    SpaceDescriptor,
-)
-from pyapprox.util.linalg.scipy_stack import CSRFormat
 from tests._helpers.galerkin_systems import galerkin_system
 from tests._helpers.linalg.mock_stack import (
     MockAssemblyStack,

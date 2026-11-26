@@ -18,6 +18,8 @@ from pyapprox.util.optional_deps import package_available
 if not package_available("skfem"):
     pytest.skip("skfem not installed", allow_module_level=True)
 
+from pyapprox.linalg.operators import LinearizationPoint, SpaceDescriptor
+from pyapprox.linalg.scipy_stack import CSRFormat
 from pyapprox.ode.implicit_stage_solve import newton_matrix
 from pyapprox.ode.protocols import JacobianOperatorProtocol, ResidualFormSystemProtocol
 from pyapprox.ode.sparse_jacobian_operator import (
@@ -36,8 +38,6 @@ from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
     skfem_ode_residual,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import LinearizationPoint, SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import CSRFormat
 
 _Np = NDArray[Any]
 _POINT = LinearizationPoint(0, ("step", 1))

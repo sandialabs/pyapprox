@@ -9,14 +9,14 @@ import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
 
-from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.backend_dense import BackendDenseOperator
+from pyapprox.linalg.operators import (
     OperatorProperties,
     SpaceDescriptor,
 )
-from pyapprox.util.linalg.scipy_stack import ScipyCSROperator
+from pyapprox.linalg.scipy_stack import ScipyCSROperator
+from pyapprox.util.backends.numpy import NumpyBkd
+from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.linalg.operator_suites.stored_operators import (
     StoredOperatorConformanceSuite,
 )

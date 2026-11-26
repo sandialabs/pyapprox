@@ -46,8 +46,7 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualJacobian,
 )
 from pyapprox.implicitfunction.state_functional import StateFunctional
-from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     InnerProductSpaceProtocol,
     LinearizationPoint,
@@ -58,6 +57,7 @@ from pyapprox.util.linalg.operators import (
     ScaledSum,
     SpaceDescriptor,
 )
+from pyapprox.util.backends.protocols import Backend
 from tests._helpers.linalg.stack_case import A, F, TypedStackCase, V
 
 QUADRATIC_PARAM = [0.7, -0.4]

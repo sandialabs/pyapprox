@@ -35,6 +35,8 @@ import numpy as np
 import pytest
 
 from pyapprox.implicitfunction.observation_terms import StateEntries
+from pyapprox.linalg.backend_dense import BackendRowSet, DenseFormat
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.mass_form_system import dense_mass_form_system
 from pyapprox.ode.observation_terms import MisfitTerm
@@ -60,8 +62,6 @@ from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.ode.trajectory_terms import TrajectoryFunctional
 from pyapprox.ode.trajectory_terms_check import TrajectoryTermChecker
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet, DenseFormat
-from pyapprox.util.linalg.operators import BlockVector
 from tests._helpers.ode.runge_kutta_cases import (
     LV_PARAM,
     backend_sample,

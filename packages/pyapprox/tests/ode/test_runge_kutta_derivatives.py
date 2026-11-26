@@ -33,12 +33,12 @@ from typing import Callable
 import numpy as np
 import pytest
 
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.mass_form_system import dense_mass_form_system
 from pyapprox.ode.step_span import StepSpan
 from pyapprox.ode.stepper_derivatives import StepWindow
 from pyapprox.ode.tableau import ButcherTableau, backward_euler, forward_euler
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import BlockVector
 from tests._helpers.ode.runge_kutta_cases import (
     TABLEAU_IDS,
     TABLEAUX,

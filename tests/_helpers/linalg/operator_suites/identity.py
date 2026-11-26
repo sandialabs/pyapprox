@@ -5,7 +5,7 @@ Each runs on the stack its ``case`` fixture supplies
 defines the fixture.
 """
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     IdentityOperator,
     MatrixFree,

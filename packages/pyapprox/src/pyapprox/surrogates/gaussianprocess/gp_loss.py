@@ -20,6 +20,7 @@ from typing import (
 
 from pyapprox.interface.functions.autograd import autograd_derivatives
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.cholesky_factor import CholeskyFactor
 from pyapprox.surrogates.gaussianprocess.mean_functions import MeanFunction
 from pyapprox.surrogates.kernels.multioutput.protocols import (
     MultiOutputKernelProtocol,
@@ -28,7 +29,6 @@ from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
-from pyapprox.util.linalg.cholesky_factor import CholeskyFactor
 
 
 @runtime_checkable

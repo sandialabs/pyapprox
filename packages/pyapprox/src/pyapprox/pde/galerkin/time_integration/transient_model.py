@@ -8,6 +8,7 @@ so nothing is passed twice. Steady solves are
 
 from typing import Generic, Optional, Tuple
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.config import TimeIntegrationConfig
 from pyapprox.ode.functionals.protocols import (
     TransientFunctionalProtocol,
@@ -27,7 +28,6 @@ from pyapprox.pde.galerkin.time_integration.physics_adapter import (
     GalerkinODEResidualProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.newton import NewtonSolver
 
 
 class GalerkinTransientModel(Generic[Array]):

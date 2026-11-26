@@ -9,13 +9,13 @@ import numpy as np
 import pytest
 from scipy.sparse import coo_matrix
 
+from pyapprox.linalg.operators import RowReplacedOperator, SpaceDescriptor
 from pyapprox.pde.assembly import (
     AssemblyStackProtocol,
     MatrixSinkProtocol,
     VectorSinkProtocol,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import RowReplacedOperator, SpaceDescriptor
 from tests._helpers.linalg.mock_stack import (
     MockAssemblyStack,
     MockLU,

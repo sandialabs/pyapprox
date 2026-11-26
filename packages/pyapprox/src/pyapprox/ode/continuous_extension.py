@@ -21,9 +21,9 @@ derivative of the matching :math:`(\partial y(t)/\partial\,\cdot)^\top
 from dataclasses import dataclass
 from typing import Callable, Generic, Optional, Protocol, TypeVar, runtime_checkable
 
+from pyapprox.linalg.operators import BlockInnerProductSpace, BlockVector
 from pyapprox.ode.stepper_derivatives import StepOperator, StepWindow
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import BlockInnerProductSpace, BlockVector
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

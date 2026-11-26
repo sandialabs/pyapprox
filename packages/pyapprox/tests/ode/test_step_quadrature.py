@@ -32,6 +32,7 @@ import pytest
 from scipy.integrate import quad
 from scipy.linalg import expm
 
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.accumulating_sink import MultiSink
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.mass_form_system import dense_mass_form_system
@@ -67,7 +68,6 @@ from pyapprox.ode.time_quadrature import (
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import BlockVector
 from tests._helpers.ode.multistep_cases import METHOD_IDS, METHODS, lm_stepper
 from tests._helpers.ode.runge_kutta_cases import (
     LINEAR_K,

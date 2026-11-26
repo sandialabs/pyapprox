@@ -12,9 +12,9 @@ how skeleton vectors and operators are stored.
 from dataclasses import dataclass
 from typing import Generic, Mapping, Protocol, Sequence, TypeVar, runtime_checkable
 
+from pyapprox.linalg.backend_dense import backend_dtype_name
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import backend_dtype_name
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 B = TypeVar("B")
 

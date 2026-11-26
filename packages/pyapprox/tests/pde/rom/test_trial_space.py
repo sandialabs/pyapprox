@@ -34,6 +34,12 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.inner_product import (
+    DiagonalInnerProduct,
+    InnerProductProtocol,
+    MassInnerProduct,
+)
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.constitutive.coefficient_functions import (
     NodalFieldDiffusion,
     TimeIndependent,
@@ -67,12 +73,6 @@ from pyapprox.pde.rom import (
 from pyapprox.surrogates.kle import as_basis_operator
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import (
-    DiagonalInnerProduct,
-    InnerProductProtocol,
-    MassInnerProduct,
-)
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.rom_problem import SteadyStateAt, steady_snapshots
 

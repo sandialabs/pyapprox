@@ -8,6 +8,7 @@ Hessian-vector products require HVPEnabledTimeSteppingResidualProtocol.
 
 from typing import Generic, Optional, Tuple
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.functionals.protocols import (
     TransientFunctionalProtocol,
     TransientJacobianFn,
@@ -26,7 +27,6 @@ from pyapprox.ode.state_constraint import (
 )
 from pyapprox.ode.step_context import StepContext
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.newton import NewtonSolver
 
 
 class TimeIntegrator(Generic[Array]):

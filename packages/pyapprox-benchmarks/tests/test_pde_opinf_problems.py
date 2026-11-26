@@ -28,6 +28,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import RungeKutta, SteppingMethodProtocol
 from pyapprox.ode.tableau import crank_nicolson, forward_euler
@@ -60,8 +62,6 @@ from pyapprox.pde.verification.terms import (
     TimeDerivative,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from pyapprox_benchmarks.functions.pde.burgers import (
     build_periodic_burgers_physics,
     build_periodic_line_basis,

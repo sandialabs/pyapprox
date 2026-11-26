@@ -30,6 +30,8 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualDerivatives,
     is_stated_zero,
 )
+from pyapprox.linalg.backend_dense import BackendDenseOperator, DenseFormat
+from pyapprox.linalg.operators import LinearizationPoint
 from pyapprox.ode.residual_at_time import RightHandSideAtTime
 from pyapprox.ode.residual_derivatives import (
     STATED_ZERO,
@@ -41,8 +43,6 @@ from pyapprox.ode.residual_derivatives import (
 )
 from pyapprox.ode.residual_form import BackendColumnForm
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator, DenseFormat
-from pyapprox.util.linalg.operators import LinearizationPoint
 from tests._helpers.ode.runge_kutta_cases import LV_PARAM, lotka_volterra_with_mass
 
 _TIME = 0.3

@@ -29,6 +29,7 @@ from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.observation_terms import EndpointTerm
 from pyapprox.ode.pinned_rows import AtEveryBlock, AtStepEnd, PinPlacementProtocol
 from pyapprox.ode.step_plan import FixedStep
@@ -60,7 +61,6 @@ from pyapprox.pde.parameterizations.diffusion import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _NPTS = 15
 

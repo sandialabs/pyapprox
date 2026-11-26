@@ -18,9 +18,9 @@ discretization: nothing here names one.
 
 from typing import Callable, Generic, Optional, Protocol, TypeVar, runtime_checkable
 
+from pyapprox.linalg.operators import RowSetProtocol
 from pyapprox.ode.pinned_rows import PinnedRowsParamDerivatives
 from pyapprox.ode.residual_derivatives import StatedZero
-from pyapprox.util.linalg.operators import RowSetProtocol
 
 V = TypeVar("V")
 

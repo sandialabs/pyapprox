@@ -81,6 +81,7 @@ if not package_available("skfem"):
 
 from numpy.typing import NDArray
 
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.pinned_rows import AtEveryBlock, AtStepEnd, PinPlacementProtocol
 from pyapprox.ode.stepping_methods import RungeKutta
 from pyapprox.ode.tableau import (
@@ -133,7 +134,6 @@ from pyapprox.pde.verification.transient import (
     refine_time,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _Np = NDArray[Any]
 _DIFFUSIVITY = "0.1"

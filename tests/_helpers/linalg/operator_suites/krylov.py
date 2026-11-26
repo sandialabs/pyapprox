@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     GMRES,
     ActionOperatorProtocol,
     ConjugateGradient,

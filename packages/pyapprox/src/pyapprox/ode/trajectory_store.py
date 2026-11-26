@@ -36,10 +36,10 @@ serves a solve that needs no sweep.
 
 from typing import Generic, Optional, Protocol, TypeVar, runtime_checkable
 
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.step_span import StepSpan
 from pyapprox.ode.stepper_derivatives import StepOrigin, StepWindow, TrajectoryId
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import BlockVector
 
 V = TypeVar("V")
 

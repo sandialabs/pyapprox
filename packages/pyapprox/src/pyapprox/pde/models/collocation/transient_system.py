@@ -25,6 +25,8 @@ then does not preserve a steady state.
 from dataclasses import dataclass
 from typing import Generic, Optional
 
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import LinearSolverProtocol
 from pyapprox.ode.differentiated_rows import (
     RowRatesTreatmentProtocol,
     differentiated_rows,
@@ -39,8 +41,6 @@ from pyapprox.pde.models.collocation.unconstrained_system import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import LinearSolverProtocol
 
 _Dense = MassFormSystem[Array, Array, DenseFormat[Array]]
 

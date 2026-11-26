@@ -41,7 +41,7 @@ from pyapprox.implicitfunction.setups import (
     SteadyRequest,
 )
 from pyapprox.implicitfunction.setups_check import check_strategy
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     LinearizationPoint,
     LinearSolverProtocol,
     SolverHandleProtocol,

@@ -9,6 +9,8 @@ r"""Shared cases for testing the linear multistep stepper.
 from typing import Callable, List, Optional
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.linear_multistep import LinearMultistepStepper
 from pyapprox.ode.mass_form_system import MassFormSystem
 from pyapprox.ode.multistep_methods import (
@@ -19,8 +21,6 @@ from pyapprox.ode.multistep_methods import (
 )
 from pyapprox.ode.pinned_rows import RowPinningProtocol
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 METHODS: List[tuple[Callable[[], MultistepFormulaProtocol], int, bool]] = [
     (bdf2, 2, False),

@@ -38,6 +38,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import KeepAll, KeepStateFree, RecomputeAlways
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    LinearSolverProtocol,
+    SolverHandleProtocol,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.ode.differentiated_rows import differentiated_rows
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.pinned_rows import RowPinning
@@ -74,13 +81,6 @@ from pyapprox.pde.models.galerkin.unconstrained_system import (
     galerkin_unconstrained_system,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    LinearSolverProtocol,
-    SolverHandleProtocol,
-)
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _Np = NDArray[Any]
 _DELTAT, _NSTEPS = 0.001, 20

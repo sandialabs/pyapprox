@@ -13,26 +13,26 @@ import pytest
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix
 
-from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseLU,
     BackendDenseOperator,
     BackendRowSet,
     BackendVectorSpace,
     DenseFormat,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     OperatorProperties,
     SpaceDescriptor,
 )
-from pyapprox.util.linalg.scipy_stack import (
+from pyapprox.linalg.scipy_stack import (
     CSRFormat,
     NumpyRowSet,
     NumpyVectorSpace,
     ScipyCSROperator,
     ScipySparseLU,
 )
+from pyapprox.util.backends.numpy import NumpyBkd
+from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
 from tests._helpers.linalg.mock_stack import (
     MockFormat,
     MockLU,

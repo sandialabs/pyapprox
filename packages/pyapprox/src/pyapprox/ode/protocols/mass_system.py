@@ -7,8 +7,8 @@ operator and a solver for it. Every mass-matrix system has both.
 
 from typing import Protocol, TypeVar, runtime_checkable
 
+from pyapprox.linalg.operators import ActionOperatorProtocol, LinearSolverProtocol
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import ActionOperatorProtocol, LinearSolverProtocol
 
 F = TypeVar("F")
 

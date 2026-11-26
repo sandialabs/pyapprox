@@ -17,6 +17,7 @@ parameterization.
 
 from typing import Generic, Optional
 
+from pyapprox.linalg.backend_dense import BackendVectorSpace, DenseFormat
 from pyapprox.ode.mass_matrix import MassMatrixProtocol, create_mass_matrix
 from pyapprox.ode.mixins.default_newton_jacobian import (
     DefaultNewtonJacobianMixin,
@@ -28,7 +29,6 @@ from pyapprox.ode.residual_derivatives import (
 )
 from pyapprox.pde.collocation.protocols import PhysicsProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendVectorSpace, DenseFormat
 
 
 class CollocationPhysicsToODEResidualAdapter(

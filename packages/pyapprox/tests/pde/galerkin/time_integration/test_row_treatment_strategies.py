@@ -51,6 +51,9 @@ from numpy.typing import NDArray
 from scipy.sparse import spmatrix
 
 from pyapprox.implicitfunction.setups import KeepStateFree
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
 from pyapprox.ode.protocols import StateConstraintProtocol
 from pyapprox.ode.step_plan import FixedStep
@@ -89,9 +92,6 @@ from pyapprox.pde.models.galerkin.transient_system import (
     solve_galerkin_transient,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.newton import NewtonSolver
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _Np = NDArray[Any]
 _FINAL_TIME = 0.1

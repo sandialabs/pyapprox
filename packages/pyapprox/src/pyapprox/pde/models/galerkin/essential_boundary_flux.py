@@ -25,6 +25,7 @@ from pyapprox.implicitfunction.observed_residual import (
     pinned_rows_residual,
 )
 from pyapprox.implicitfunction.pinned_residual import PinnedResidual
+from pyapprox.linalg.operators import FormatProtocol, RowSetProtocol
 from pyapprox.ode.functionals.protocols import TransientFunctionalDerivatives
 from pyapprox.ode.mass_matrix import MassMatrixProtocol
 from pyapprox.ode.setups import MassShiftStrategy
@@ -49,7 +50,6 @@ from pyapprox.pde.parameterizations.derivatives import (
     ParamJacobianMatrixFn,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import FormatProtocol, RowSetProtocol
 
 F = TypeVar("F", bound=FormatProtocol)
 

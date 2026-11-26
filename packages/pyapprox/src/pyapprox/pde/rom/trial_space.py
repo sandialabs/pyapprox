@@ -43,6 +43,10 @@ used to choose the truncation.
 
 from typing import Generic, Optional, Protocol, Sequence, runtime_checkable
 
+from pyapprox.linalg.inner_product import (
+    EuclideanInnerProduct,
+    InnerProductProtocol,
+)
 from pyapprox.pde.rom.snapshots import SnapshotSet
 from pyapprox.surrogates.kle import (
     BasisOperatorProtocol,
@@ -52,10 +56,6 @@ from pyapprox.surrogates.kle import (
     fit_kle_encoder,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import (
-    EuclideanInnerProduct,
-    InnerProductProtocol,
-)
 
 
 @runtime_checkable

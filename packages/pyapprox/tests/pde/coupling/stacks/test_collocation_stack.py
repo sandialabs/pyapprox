@@ -42,6 +42,8 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJVPFromCallable,
 )
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D, ChebyshevBasis2D
 from pyapprox.pde.collocation.boundary.essential_rows import (
     DirichletPart,
@@ -81,8 +83,6 @@ from pyapprox.pde.coupling.stacks.collocation import (
 from pyapprox.pde.models.collocation.closed_system import CollocationSystem
 from pyapprox.polynomials.univariate.lagrange import univariate_lagrange_polynomial
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _STEADY = TimeWindow.steady()
 _D = 2.0

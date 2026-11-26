@@ -4,15 +4,15 @@ import numpy as np
 import pytest
 from scipy.sparse import csr_matrix
 
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseLU,
     BackendDenseOperator,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     SpaceDescriptor,
 )
-from pyapprox.util.linalg.scipy_stack import ScipyCSROperator, ScipySparseLU
+from pyapprox.linalg.scipy_stack import ScipyCSROperator, ScipySparseLU
+from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.linalg.operator_suites.solvers import (
     DiagonalSolverSuite,
     DirectSolverSuite,

@@ -24,6 +24,14 @@ from pyapprox.interface.functions.fromcallable.hessian import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.backend_dense import BackendDenseOperator
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    FormatProtocol,
+    IdentityOperator,
+    ZeroOperator,
+)
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.functionals.all_states_endpoint import (
     AllStatesEndpointFunctional,
 )
@@ -41,14 +49,6 @@ from pyapprox.ode.protocols import StateConstraintProtocol
 from pyapprox.ode.residual_derivatives import STATED_ZERO, backend_spaces
 from pyapprox.ode.state_constraint import StateConstraintDerivatives
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    FormatProtocol,
-    IdentityOperator,
-    ZeroOperator,
-)
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from tests._helpers.ode_models import LotkaVolterra
 
 _NSTATES, _NPARAMS = 2, 4

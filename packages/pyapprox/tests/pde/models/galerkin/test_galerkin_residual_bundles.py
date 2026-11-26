@@ -32,6 +32,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.operators import LinearizationPoint, LinearizedOperator
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.ode.residual_derivatives import Jacobian, ODEResidualDerivatives
 from pyapprox.ode.residual_derivatives_check import ODEResidualBundleChecker
 from pyapprox.pde.boundary import BoundarySignal
@@ -76,8 +78,6 @@ from pyapprox.pde.parameterizations.galerkin_advection_diffusion import (
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.operators import LinearizationPoint, LinearizedOperator
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
 
 _Np = NDArray[Any]
 _NPARAMS = 3

@@ -12,6 +12,18 @@ from typing import TypeVar
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendDenseOperator,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    LinearizationPoint,
+    MatrixFree,
+    SpaceDescriptor,
+    SpaceMismatchError,
+)
 from pyapprox.ode.dense_jacobian_operator import DenseJacobianOperator
 from pyapprox.ode.mass_matrix_system import (
     MassMatrixSystem,
@@ -21,18 +33,6 @@ from pyapprox.ode.mass_matrix_system import (
 from pyapprox.ode.matrix_free_jacobian_operator import MatrixFreeJacobianOperator
 from pyapprox.ode.protocols import ResidualFormSystemProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendDenseOperator,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    LinearizationPoint,
-    MatrixFree,
-    SpaceDescriptor,
-    SpaceMismatchError,
-)
 from tests._helpers.ode_models import LotkaVolterra
 
 _POINT = LinearizationPoint(0, ("step", 1))

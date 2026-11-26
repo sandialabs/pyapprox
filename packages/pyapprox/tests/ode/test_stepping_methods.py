@@ -21,6 +21,9 @@ import pytest
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import BackendRowSet, DenseFormat
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.mass_form_system import MassFormSystem, dense_mass_form_system
 from pyapprox.ode.multistep_methods import adams_bashforth2, bdf2
@@ -36,9 +39,6 @@ from pyapprox.ode.tableau import ButcherTableau, backward_euler, heun
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet, DenseFormat
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.ode.multistep_cases import METHOD_IDS, METHODS
 from tests._helpers.ode.runge_kutta_cases import (
     LV_PARAM,

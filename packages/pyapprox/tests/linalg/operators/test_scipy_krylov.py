@@ -10,8 +10,7 @@ import pytest
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix
 
-from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     GMRES,
     ActionOperatorProtocol,
     FormatProtocol,
@@ -22,12 +21,13 @@ from pyapprox.util.linalg.operators import (
     SpaceMismatchError,
     as_matrix_free,
 )
-from pyapprox.util.linalg.scipy_stack import (
+from pyapprox.linalg.scipy_stack import (
     NumpyVectorSpace,
     ScipyCG,
     ScipyCSROperator,
     ScipyGMRES,
 )
+from pyapprox.util.backends.numpy import NumpyBkd
 from tests._helpers.linalg.forward_only import ForwardOnly
 from tests._helpers.linalg.stack_case import random_matrix, spd_matrix
 

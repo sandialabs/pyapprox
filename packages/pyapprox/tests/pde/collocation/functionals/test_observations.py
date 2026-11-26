@@ -39,6 +39,8 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.backend_dense import BackendDenseLU
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.observation_terms import EndpointTerm
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.pde.collocation.basis import ChebyshevBasis1D
@@ -66,8 +68,6 @@ from pyapprox.pde.parameterizations.collocation_advection_diffusion import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _NPTS = 15
 _POINTS = [0.0, 0.7, 1.3, 2.0]

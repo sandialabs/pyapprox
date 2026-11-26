@@ -36,8 +36,8 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.operators import VectorSpaceProtocol
 from pyapprox.util.backends.protocols import ArrayProtocol, Backend
-from pyapprox.util.linalg.operators import VectorSpaceProtocol
 
 V = TypeVar("V")
 X = TypeVar("X")

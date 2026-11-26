@@ -56,8 +56,8 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.interface.functions.protocols.function import FunctionProtocol
-from pyapprox.util.linalg.operators import LinearSolverProtocol, SolverHandleProtocol
-from pyapprox.util.rootfinding.nonlinear import Newton
+from pyapprox.linalg.operators import LinearSolverProtocol, SolverHandleProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from tests._helpers.implicitfunction_stack_cases import (
     QUADRATIC_PARAM,
     pinned_quadratic,

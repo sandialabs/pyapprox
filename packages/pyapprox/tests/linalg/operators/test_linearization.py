@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     LinearizationPoint,
 )
 from tests._helpers.linalg.operator_suites.linearization import LinearizedOperatorSuite

@@ -27,6 +27,8 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.functionals.endpoint import EndpointFunctional
 from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
 from pyapprox.ode.stepper_table import create_stepper
@@ -55,8 +57,6 @@ from pyapprox.pde.parameterizations.derivatives import (
     dense_param_jacobian,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from tests._helpers.adjoint_checks import NumpyArray
 
 _FINAL_TIME, _DELTAT = 0.3, 0.1

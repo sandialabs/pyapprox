@@ -11,6 +11,7 @@ from typing import Generic, Optional
 import numpy as np
 import pytest
 
+from pyapprox.linalg.operators import LinearizationPoint
 from pyapprox.ode.residual_derivatives import STATED_ZERO
 from pyapprox.ode.residual_derivatives_check import ODEResidualBundleChecker
 from pyapprox.ode.state_derivatives import StateDerivatives
@@ -38,7 +39,6 @@ from pyapprox.pde.parameterizations.collocation_advection_diffusion import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import LinearizationPoint
 
 _TIME = 0.3
 _NMODES = 3

@@ -6,8 +6,8 @@ import numpy as np
 from scipy.linalg import eigh as scipy_eigh
 from scipy.sparse.linalg import eigsh
 
+from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.eigenvector_signs import adjust_sign_eig
 
 
 def sort_eigenpairs(
@@ -43,7 +43,7 @@ def sort_eigenpairs(
         The column each sorted position came from, so that a caller
         holding a second factor of the same decomposition can apply the
         identical permutation. Returned for the reason
-        :func:`~pyapprox.util.linalg.eigenvector_signs.eigenvector_signs`
+        :func:`~pyapprox.linalg.eigenvector_signs.eigenvector_signs`
         returns its signs: the alternative is
         a caller re-deriving the rule above, and a tie broken
         differently in two places leaves a pair of factors that no

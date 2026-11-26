@@ -29,6 +29,15 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix, diags, spmatrix
 
+from pyapprox.linalg.backend_dense import BackendRowSet
+from pyapprox.linalg.operators import (
+    IdentityOperator,
+    MatrixFree,
+    OperatorProperties,
+    RowsZeroedOperator,
+    SpaceDescriptor,
+    VectorSpaceProtocol,
+)
 from pyapprox.ode.mass_matrix import create_mass_matrix
 from pyapprox.ode.residual_derivatives import STATED_ZERO, backend_spaces
 from pyapprox.ode.state_constraint import (
@@ -43,15 +52,6 @@ from pyapprox.pde.galerkin.time_integration.physics_adapter import (
     GalerkinODEResidualProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet
-from pyapprox.util.linalg.operators import (
-    IdentityOperator,
-    MatrixFree,
-    OperatorProperties,
-    RowsZeroedOperator,
-    SpaceDescriptor,
-    VectorSpaceProtocol,
-)
 
 
 class EssentialPin(Generic[Array]):

@@ -35,7 +35,7 @@ a weighted and an unweighted basis, and would duplicate a
 responsibility ``InnerProductProtocol`` already owns.
 
 The ``apply``/``apply_transpose``/``nrows``/``ncols`` names are
-:class:`~pyapprox.util.linalg.randomized.MatVecOperator`'s, so a basis
+:class:`~pyapprox.linalg.randomized.MatVecOperator`'s, so a basis
 can feed the randomized machinery there without an adapter. ``nstates``
 and ``nterms`` are the same two integers under the names this package
 uses for them.

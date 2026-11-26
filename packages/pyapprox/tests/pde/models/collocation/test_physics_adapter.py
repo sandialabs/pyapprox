@@ -4,6 +4,7 @@ import math
 
 import pytest
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.functionals.endpoint import EndpointFunctional
 from pyapprox.ode.implicit_steppers.backward_euler import BackwardEulerHVP
 from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
@@ -38,7 +39,6 @@ from pyapprox.pde.parameterizations.derivatives import (
 from pyapprox.pde.parameterizations.diffusion import (
     create_diffusion_parameterization,
 )
-from pyapprox.util.rootfinding.newton import NewtonSolver
 from tests._helpers.adjoint_checks import NoHVPQuadraticFieldMap
 
 

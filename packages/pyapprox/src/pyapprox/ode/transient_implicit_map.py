@@ -39,6 +39,7 @@ from pyapprox.implicitfunction.functional_terms import (
     has_second_derivatives,
 )
 from pyapprox.implicitfunction.implicit_map import ImplicitMapDerivatives
+from pyapprox.linalg.operators import FormatProtocol
 from pyapprox.ode.accumulating_sink import MultiSink
 from pyapprox.ode.functional_sink import FunctionalSink, PlainSum
 from pyapprox.ode.integration import Integrator
@@ -61,7 +62,6 @@ from pyapprox.ode.trajectory_store import (
 )
 from pyapprox.ode.trajectory_terms import TrajectoryFunctional
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import FormatProtocol
 
 V = TypeVar("V")
 V_contra = TypeVar("V_contra", contravariant=True)

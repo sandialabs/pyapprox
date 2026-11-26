@@ -64,6 +64,12 @@ from pyapprox.interface.functions.derivative_checks.space_checks import (
     space_dot_test_error,
     space_fd_check,
 )
+from pyapprox.linalg.backend_dense import BackendVectorSpace, backend_dtype_name
+from pyapprox.linalg.operators import (
+    BlockInnerProductSpace,
+    BlockVector,
+    SpaceDescriptor,
+)
 from pyapprox.ode.protocols import DifferentiableStepperProtocol
 from pyapprox.ode.stepper_derivatives import StepWindow
 from pyapprox.ode.trajectory_store import TrajectoryStoreProtocol
@@ -73,12 +79,6 @@ from pyapprox.ode.trajectory_terms import (
     TrajectoryFunctional,
 )
 from pyapprox.util.backends.protocols import ArrayProtocol, Backend
-from pyapprox.util.linalg.backend_dense import BackendVectorSpace, backend_dtype_name
-from pyapprox.util.linalg.operators import (
-    BlockInnerProductSpace,
-    BlockVector,
-    SpaceDescriptor,
-)
 
 V = TypeVar("V")
 X = TypeVar("X")

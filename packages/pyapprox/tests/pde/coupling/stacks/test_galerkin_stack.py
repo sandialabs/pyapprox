@@ -14,9 +14,9 @@ if not package_available("skfem"):
 import numpy as np
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.coupling.stacks.galerkin import skfem_pinned_response
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
 from tests._helpers.coupling_skfem import TensorQuadMesh, newton, poisson_system
 
 

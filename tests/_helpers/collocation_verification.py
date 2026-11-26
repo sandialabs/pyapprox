@@ -9,6 +9,7 @@ rate and the errors.
 
 from typing import Callable, Dict, Optional, Sequence
 
+from pyapprox.linalg.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 from pyapprox.pde.models.collocation.verification import (
     ChebyshevBox,
     CollocationApproximation,
@@ -34,7 +35,6 @@ from pyapprox.pde.verification.study import (
     verify,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 
 # A level family built from node counts per direction and a backend, as
 # ChebyshevBox, ChebyshevAnnulus and ChebyshevEllipticalAnnulus are.

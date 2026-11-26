@@ -3,9 +3,9 @@
 from abc import ABC, abstractmethod
 from typing import Generic
 
+from pyapprox.linalg.operators import ActionOperatorProtocol, FormatProtocol
 from pyapprox.ode.step_context import StepContext
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import ActionOperatorProtocol, FormatProtocol
 
 
 class SensitivityMixin(ABC, Generic[Array]):

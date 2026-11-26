@@ -18,24 +18,24 @@ from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.linalg.eigenvector_signs import eigenvector_signs
+from pyapprox.linalg.kernel_operators import KernelMatVecOperator
+from pyapprox.linalg.pivoted_cholesky import (
+    ColumnOperatorProtocol,
+    KernelColumnOperator,
+    PivotedCholeskyFactorizer,
+)
+from pyapprox.linalg.randomized import (
+    randomized_symmetric_eigendecomposition,
+)
+from pyapprox.linalg.row_blocking import NoBlocking, RowBlockingProtocol
 from pyapprox.randomfields.truncation import by_numerical_rank
 from pyapprox.randomfields.utils import (
     eigendecomposition_unweighted,
     sort_eigenpairs,
 )
+from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.eigenvector_signs import eigenvector_signs
-from pyapprox.util.linalg.kernel_operators import KernelMatVecOperator
-from pyapprox.util.linalg.pivoted_cholesky import (
-    ColumnOperatorProtocol,
-    KernelColumnOperator,
-    PivotedCholeskyFactorizer,
-)
-from pyapprox.util.linalg.randomized import (
-    randomized_symmetric_eigendecomposition,
-)
-from pyapprox.util.linalg.row_blocking import NoBlocking, RowBlockingProtocol
 
 _MACHINE_EPS = float(np.finfo(float).eps)
 

@@ -26,6 +26,19 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendDenseOperator,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    InnerProductSpaceProtocol,
+    JacobianSnapshotProtocol,
+    LinearizationPoint,
+    LinearSolverProtocol,
+)
 from pyapprox.ode.mass_matrix import MassMatrixProtocol
 from pyapprox.ode.mass_matrix_system import mass_properties
 from pyapprox.ode.residual_derivatives import (
@@ -35,19 +48,6 @@ from pyapprox.ode.residual_derivatives import (
 )
 from pyapprox.ode.residual_form import BackendColumnForm, ResidualFormProtocol
 from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendDenseOperator,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    InnerProductSpaceProtocol,
-    JacobianSnapshotProtocol,
-    LinearizationPoint,
-    LinearSolverProtocol,
-)
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

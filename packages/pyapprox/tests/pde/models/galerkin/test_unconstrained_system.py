@@ -44,6 +44,9 @@ from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.operators import LinearizationPoint
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.config import TimeIntegrationConfig
 from pyapprox.ode.differentiated_rows import differentiated_rows
 from pyapprox.ode.integration import Integrator
@@ -99,9 +102,6 @@ from pyapprox.pde.models.galerkin.unconstrained_system import (
 from pyapprox.pde.parameterizations.derivatives import ParamDerivatives
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import LinearizationPoint
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.galerkin_heat import (
     HEAT_PARAM,
     MovingEndHeat,

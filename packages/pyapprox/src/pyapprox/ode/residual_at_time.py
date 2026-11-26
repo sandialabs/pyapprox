@@ -15,9 +15,9 @@ from pyapprox.implicitfunction.residual_derivatives import (
     ResidualDerivatives,
     precompose_states,
 )
+from pyapprox.linalg.operators import FormatProtocol
 from pyapprox.ode.mass_form_system import VersionedRightHandSideProtocol
 from pyapprox.ode.residual_form import ResidualFormProtocol
-from pyapprox.util.linalg.operators import FormatProtocol
 
 V = TypeVar("V")
 F = TypeVar("F", bound=FormatProtocol)

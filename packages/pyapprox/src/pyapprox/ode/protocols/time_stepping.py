@@ -22,6 +22,7 @@ HVPEnabledTimeSteppingResidualProtocol
 
 from typing import Generic, Protocol, runtime_checkable
 
+from pyapprox.linalg.operators import ActionOperatorProtocol, FormatProtocol
 from pyapprox.ode.linear_operator import LinearOperatorProtocol
 from pyapprox.ode.protocols.ode_residual import (
     ODEResidualProtocol,
@@ -29,7 +30,6 @@ from pyapprox.ode.protocols.ode_residual import (
 from pyapprox.ode.step_context import StepContext
 from pyapprox.ode.time_quadrature import TrajectoryQuadratureProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import ActionOperatorProtocol, FormatProtocol
 
 
 @runtime_checkable

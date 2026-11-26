@@ -41,6 +41,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.differentiated_rows import (
     CoupledRows,
     RowRatesTreatmentProtocol,
@@ -89,7 +90,6 @@ from pyapprox.pde.parameterizations.diffusion import (
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _NPTS = 15
 _SAMPLE = [[0.3], [-0.2]]

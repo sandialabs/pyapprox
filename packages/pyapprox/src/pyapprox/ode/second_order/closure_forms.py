@@ -18,13 +18,13 @@ implementation of the same protocol.
 
 from typing import Generic, Protocol, TypeVar, runtime_checkable
 
-from pyapprox.ode.second_order.reduction import Blocks
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     FormatProtocol,
     RowSetProtocol,
     VectorSpaceProtocol,
 )
+from pyapprox.ode.second_order.reduction import Blocks
 
 V = TypeVar("V")
 F = TypeVar("F", bound=FormatProtocol)

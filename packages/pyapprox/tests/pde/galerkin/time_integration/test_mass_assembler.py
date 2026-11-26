@@ -21,6 +21,12 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix
 
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    RowReplacedOperator,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.pde.assembly import MassAssemblerProtocol, ScipyAssemblyStack
 from pyapprox.pde.assembly.protocols import AssemblyStackProtocol
 from pyapprox.pde.galerkin.system import GalerkinSystem
@@ -38,12 +44,6 @@ from pyapprox.pde.galerkin.time_integration.skfem_mass_assembler import (
     SkfemMassAssembler,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    RowReplacedOperator,
-    SpaceDescriptor,
-)
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from tests._helpers.galerkin_systems import galerkin_system
 from tests._helpers.linalg.mock_stack import MockAssemblyStack, MockFormat
 from tests._helpers.linalg.no_bulk_stack import NoBulkAssemblyStack

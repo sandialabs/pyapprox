@@ -62,8 +62,8 @@ def integrate_ode(stepper_class, residual, ic, deltat, nsteps, newton_tol=1e-12)
     Returns ``(states, times)`` with every state component, unlike the
     two-component convenience wrapper the phase-space figures use.
     """
+    from pyapprox.linalg.rootfinding.newton import NewtonSolver
     from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
-    from pyapprox.util.rootfinding.newton import NewtonSolver
 
     stepper = stepper_class(residual)
     solver = NewtonSolver(stepper)

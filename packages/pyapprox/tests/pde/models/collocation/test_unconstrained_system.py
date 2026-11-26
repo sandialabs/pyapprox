@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.differentiated_rows import CoupledRows, differentiated_rows
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.pinned_rows import RowPinning
@@ -59,7 +60,6 @@ from pyapprox.pde.parameterizations.collocation_advection_diffusion import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _NPTS = 12
 _TIME = 0.3

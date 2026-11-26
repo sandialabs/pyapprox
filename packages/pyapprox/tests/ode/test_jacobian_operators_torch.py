@@ -14,6 +14,12 @@ pytest.importorskip("torch")
 
 import torch
 
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import (
+    LinearizationPoint,
+    MatrixFree,
+    SpaceDescriptor,
+)
 from pyapprox.ode.dense_jacobian_operator import DenseJacobianOperator
 from pyapprox.ode.mass_matrix_system import (
     MassMatrixSystem,
@@ -23,12 +29,6 @@ from pyapprox.ode.mass_matrix_system import (
 from pyapprox.ode.mass_solve import MassSolve
 from pyapprox.ode.matrix_free_jacobian_operator import MatrixFreeJacobianOperator
 from pyapprox.util.backends.torch import TorchBkd
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import (
-    LinearizationPoint,
-    MatrixFree,
-    SpaceDescriptor,
-)
 from tests._helpers.ode_models import LotkaVolterra
 
 _Y = SpaceDescriptor("y", 2)

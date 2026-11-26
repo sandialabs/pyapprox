@@ -41,7 +41,7 @@ shape ``(size, ncols)``; states and adjoints passed to the callables are
 
 A term known to be identically zero is declared with :data:`STATED_ZERO`,
 never by leaving it out: the constructor puts a
-:class:`~pyapprox.util.linalg.operators.ZeroOperator` between the right
+:class:`~pyapprox.linalg.operators.ZeroOperator` between the right
 spaces in its place, whose properties declare ``zero``, so a consumer may
 skip it, and absence keeps meaning "not available". The bundle is
 covariant in the Jacobian's format, so a system builder keeps its static
@@ -80,16 +80,13 @@ from pyapprox.implicitfunction.residual_derivatives import (
 from pyapprox.implicitfunction.residual_derivatives import (
     StatedZero as StatedZero,
 )
-from pyapprox.ode.dense_jacobian_operator import DenseJacobianOperator
-from pyapprox.ode.matrix_free_jacobian_operator import MatrixFreeJacobianOperator
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseOperator,
     BackendVectorSpace,
     DenseFormat,
     backend_dtype_name,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     JacobianSnapshotProtocol,
     LinearizationPoint,
@@ -100,6 +97,9 @@ from pyapprox.util.linalg.operators import (
     VectorSpaceProtocol,
     ZeroOperator,
 )
+from pyapprox.ode.dense_jacobian_operator import DenseJacobianOperator
+from pyapprox.ode.matrix_free_jacobian_operator import MatrixFreeJacobianOperator
+from pyapprox.util.backends.protocols import Array, Backend
 
 V = TypeVar("V")
 """The vector type of states, adjoints and parameters: one stack's."""
@@ -543,7 +543,7 @@ def second_derivative_or_zero(
     range: VectorSpaceProtocol[W],
 ) -> SecondDerivativeFn[W]:
     """``given``, or for :data:`STATED_ZERO` a second derivative returning
-    a :class:`~pyapprox.util.linalg.operators.ZeroOperator` from
+    a :class:`~pyapprox.linalg.operators.ZeroOperator` from
     ``domain`` to ``range``, for any bundle built from such fields."""
     if isinstance(given, StatedZero):
         return _ZeroSecondDerivative(ZeroOperator(domain, range))

@@ -68,6 +68,9 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
     predicted_rounding,
 )
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
+from pyapprox.linalg.symmetric_weight import ScipySparseWeight
 from pyapprox.ode.observation_terms import EndpointTerm
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import RungeKutta
@@ -125,9 +128,6 @@ from pyapprox.pde.parameterizations.galerkin_quasilinear_diffusion import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.linalg.symmetric_weight import ScipySparseWeight
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.spde_fields import (
     spde_lognormal_field_map,

@@ -5,13 +5,13 @@ from typing import Generic
 from pyapprox.interface.functions.protocols.function import (
     FunctionProtocol,
 )
-from pyapprox.surrogates.kernels.nugget import NuggetKernel
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.pivoted_cholesky import (
+from pyapprox.linalg.pivoted_cholesky import (
     KernelColumnOperator,
     PivotedCholeskyFactorizer,
 )
+from pyapprox.surrogates.kernels.nugget import NuggetKernel
+from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class CholeskySampler(Generic[Array]):

@@ -11,6 +11,12 @@ import pytest
 from numpy.typing import NDArray
 from scipy.sparse import coo_matrix, csr_matrix
 
+from pyapprox.linalg.operators import (
+    OperatorProperties,
+    RowSetProtocol,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.assembly import (
     AssemblyStackProtocol,
     MatrixSinkProtocol,
@@ -18,12 +24,6 @@ from pyapprox.pde.assembly import (
     VectorSinkProtocol,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import (
-    OperatorProperties,
-    RowSetProtocol,
-    SpaceDescriptor,
-)
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
 from tests._helpers.linalg.no_bulk_stack import NoBulkAssemblyStack
 
 _BKD = NumpyBkd()

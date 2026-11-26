@@ -40,11 +40,11 @@ if TYPE_CHECKING:
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.symmetric_weight import (
+from pyapprox.linalg.symmetric_weight import (
     ScipySparseWeight,
     SymmetricWeightProtocol,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 @runtime_checkable

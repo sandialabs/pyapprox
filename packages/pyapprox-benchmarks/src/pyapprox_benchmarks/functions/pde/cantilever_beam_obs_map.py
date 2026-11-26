@@ -67,6 +67,8 @@ def build_cantilever_beam_design_matrix(
     from typing import Callable
 
     from pyapprox.implicitfunction.setups import RecomputeAlways
+    from pyapprox.linalg.rootfinding.nonlinear import Newton
+    from pyapprox.linalg.scipy_stack import ScipySparseLU
     from pyapprox.pde.constitutive.coefficient_functions import (
         TimeIndependent,
     )
@@ -85,8 +87,6 @@ def build_cantilever_beam_design_matrix(
         solve_galerkin_steady,
     )
     from pyapprox.util.backends.numpy import NumpyBkd
-    from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-    from pyapprox.util.rootfinding.nonlinear import Newton
 
     # ---- Build FEM (skfem: NumPy whatever bkd is) ----
     np_bkd = NumpyBkd()

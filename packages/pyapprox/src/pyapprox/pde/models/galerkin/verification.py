@@ -76,6 +76,8 @@ from skfem import Basis, MeshTri
 
 from pyapprox.implicitfunction.setups import KeepAll, KeepStateFree
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.pinned_rows import PinPlacementProtocol
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import SteppingMethodProtocol
@@ -144,8 +146,6 @@ from pyapprox.pde.verification.transient import TimeGrid, TransientLevel, refine
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.expressions.names import Names
 from pyapprox.util.expressions.parsing import Value, parse
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton, NonlinearSolverProtocol
 
 _Np = NDArray[Any]
 _BKD = NumpyBkd()

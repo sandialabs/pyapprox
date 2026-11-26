@@ -38,13 +38,13 @@ lift must be time-invariant.
 from dataclasses import dataclass
 from typing import Generic, List, Protocol, Sequence, runtime_checkable
 
+from pyapprox.linalg.nnls import NNLSResult, NNLSSolverProtocol
 from pyapprox.pde.elementwise import ElementSet, ElementwiseOperatorProtocol
 from pyapprox.pde.parameterizations.protocol import ParameterizationProtocol
 from pyapprox.pde.rom.lift import LiftProtocol
 from pyapprox.pde.rom.sampled import ElementSampledResidual
 from pyapprox.pde.rom.trial_space import LinearTrialSpaceProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.nnls import NNLSResult, NNLSSolverProtocol
 
 
 @runtime_checkable

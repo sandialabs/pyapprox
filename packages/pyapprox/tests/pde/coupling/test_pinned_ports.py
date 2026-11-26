@@ -47,6 +47,13 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendRowSet,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import LinearizationPoint, SpaceDescriptor
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.boundary import DirichletConstraintSet
 from pyapprox.pde.coupling.pinned_ports import (
     PortParameterResidual,
@@ -62,13 +69,6 @@ from pyapprox.pde.galerkin.time_integration.dense_discretization import (
 from pyapprox.pde.models.galerkin.steady_residual import galerkin_steady_residual
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendRowSet,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import LinearizationPoint, SpaceDescriptor
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.coupling import MockPortRows
 from tests._helpers.linalg.mock_stack import MockFormat, MockVector
 from tests._helpers.linalg.stack_case import A, F, TypedStackCase, V

@@ -29,6 +29,11 @@ parameterization.
 
 from typing import Generic, Optional, Protocol, TypeVar, runtime_checkable
 
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    FormatProtocol,
+    LinearSolverProtocol,
+)
 from pyapprox.ode.mass_matrix import (
     MassMatrixProtocol,
 )
@@ -54,11 +59,6 @@ from pyapprox.pde.galerkin.time_integration.stack_discretization import (
     GalerkinStackDiscretization,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    FormatProtocol,
-    LinearSolverProtocol,
-)
 
 F = TypeVar("F", bound=FormatProtocol)
 

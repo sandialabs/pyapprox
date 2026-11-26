@@ -16,6 +16,13 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    DenseFormat,
+    backend_dtype_name,
+)
+from pyapprox.linalg.operators import ActionOperatorProtocol, SpaceDescriptor
+from pyapprox.linalg.scipy_stack import CSRFormat
 from pyapprox.pde.assembly.backend_dense_sink import BackendDenseMatrixAssembly
 from pyapprox.pde.assembly.scipy_stack import ScipyAssemblyStack
 from pyapprox.pde.coupling.basis import gauss_lagrange_basis, lobatto_lagrange_basis
@@ -45,13 +52,6 @@ from pyapprox.pde.coupling.topology import TensorBoxPartition
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    DenseFormat,
-    backend_dtype_name,
-)
-from pyapprox.util.linalg.operators import ActionOperatorProtocol, SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import CSRFormat
 from tests._helpers.coupling import MockPortAdapter
 from tests._helpers.linalg.mock_stack import (
     MockAssemblyStack,

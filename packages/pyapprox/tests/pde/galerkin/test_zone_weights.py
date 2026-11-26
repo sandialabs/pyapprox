@@ -9,6 +9,7 @@ if not package_available("skfem"):
 
 import numpy as np
 
+from pyapprox.linalg.symmetric_weight import SymmetricWeightProtocol
 from pyapprox.pde.galerkin.basis import LagrangeBasis
 from pyapprox.pde.galerkin.zone_weights import (
     ElementAlignedRectangleZone,
@@ -18,7 +19,6 @@ from pyapprox.pde.galerkin.zone_weights import (
 from pyapprox.pde.zoo.obstructed_flow import build_obstructed_mesh
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.symmetric_weight import SymmetricWeightProtocol
 
 # The rectangle directly above the uppermost obstruction block: all
 # edges lie on the coarse tensor grid (x in {4/7, 5/7}, y in {3/4, 1}),

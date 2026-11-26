@@ -17,6 +17,7 @@ import numpy as np
 # TODO: Is this only needed for testing that dvine is equivalent
 # to a Gaussian network if so move to testing.
 from pyapprox.inverse.bayesnet.network import GaussianNetwork
+from pyapprox.linalg.cholesky_factor import CholeskyFactor
 from pyapprox.probability.copula.bivariate.gaussian import (
     BivariateGaussianCopula,
 )
@@ -25,7 +26,6 @@ from pyapprox.probability.copula.bivariate.protocols import (
 )
 from pyapprox.probability.copula.vine.dvine import DVineCopula
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.cholesky_factor import CholeskyFactor
 
 
 def _extract_chain_structure(

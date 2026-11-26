@@ -33,6 +33,17 @@ from typing import Callable, Generic, Optional
 
 import pytest
 
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.operators import (
+    BlockInnerProductSpace,
+    BlockVector,
+    FormatProtocol,
+    MatrixFree,
+    OperatorProperties,
+    ScaledSum,
+    SolverHandleProtocol,
+    SpaceDescriptor,
+)
 from pyapprox.ode.runge_kutta import RungeKuttaStepper
 from pyapprox.ode.step_span import StepSpan
 from pyapprox.ode.stepper_derivatives import (
@@ -43,17 +54,6 @@ from pyapprox.ode.stepper_derivatives import (
 from pyapprox.ode.stepper_derivatives_check import StepperBundleChecker
 from pyapprox.ode.tableau import ButcherTableau, backward_euler, forward_euler
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.linalg.operators import (
-    BlockInnerProductSpace,
-    BlockVector,
-    FormatProtocol,
-    MatrixFree,
-    OperatorProperties,
-    ScaledSum,
-    SolverHandleProtocol,
-    SpaceDescriptor,
-)
 from tests._helpers.ode.runge_kutta_cases import (
     StepCase,
     backend_checker,

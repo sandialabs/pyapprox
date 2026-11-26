@@ -20,6 +20,12 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import BackendDenseLU
+from pyapprox.linalg.inner_product import (
+    DiagonalInnerProduct,
+    MassInnerProduct,
+)
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.state_derivatives import StateDerivatives
 from pyapprox.pde.boundary import DirichletConstraintSet
 from pyapprox.pde.constitutive.coefficient_functions import (
@@ -59,12 +65,6 @@ from pyapprox.pde.rom import (
     AlgebraicLift,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.backend_dense import BackendDenseLU
-from pyapprox.util.linalg.inner_product import (
-    DiagonalInnerProduct,
-    MassInnerProduct,
-)
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.rom_problem import FixedValue, RomProblem, SteadyStateAt
 

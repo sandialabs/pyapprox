@@ -16,6 +16,7 @@ from typing import Any, Callable, Optional, Tuple
 
 from numpy.typing import NDArray
 
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import SteppingMethodProtocol
 from pyapprox.pde.galerkin.protocols.basis import GalerkinBasisProtocol
@@ -31,7 +32,6 @@ from pyapprox.pde.models.galerkin.transient_system import (
 )
 from pyapprox.probability.protocols.distribution import DistributionProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox_benchmarks.protocols import DomainProtocol
 
 # Bound to NumPy: the systems assemble with skfem.

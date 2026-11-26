@@ -45,14 +45,14 @@ from pyapprox.implicitfunction.setups import (
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_derivatives import SteadyDerivatives
 from pyapprox.implicitfunction.steady_system import SteadyPoint, SteadySystem
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     LinearSolverProtocol,
     SolveInfo,
     SolverHandleBase,
     SolverHandleProtocol,
 )
-from pyapprox.util.rootfinding.nonlinear import Newton
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from tests._helpers.implicitfunction_stack_cases import (
     QUADRATIC_PARAM,
     QuadraticParameterTerm,

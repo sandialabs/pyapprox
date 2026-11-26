@@ -10,6 +10,7 @@ from scipy.integrate import solve_ivp
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.stepping_methods import RungeKutta, SteppingMethodProtocol
 from pyapprox.ode.tableau import backward_euler
 from pyapprox.probability import UniformMarginal
@@ -24,7 +25,6 @@ from pyapprox.surrogates.dynamical_systems.losses.trajectory_matching import (
     TrajectoryMatchingLoss,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.surrogates.dynamical_systems import solve_batched, step_times
 from tests._helpers.surrogates.least_squares import least_squares_fit
 

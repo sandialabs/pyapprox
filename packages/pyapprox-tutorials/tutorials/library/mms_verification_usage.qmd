@@ -148,8 +148,8 @@ from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
 )
 from pyapprox.pde.models.galerkin.steady_residual import solve_galerkin_steady
 from pyapprox.implicitfunction.setups import RecomputeAlways
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox_tutorials.figures._galerkin import l2_error
 
 

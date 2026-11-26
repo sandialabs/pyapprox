@@ -15,7 +15,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.util.linalg.operators import LinearMapProtocol
+from pyapprox.linalg.operators import LinearMapProtocol
 from tests._helpers.linalg.stack_case import A, F, TypedStackCase, V
 
 FD_TOL = 1e-6

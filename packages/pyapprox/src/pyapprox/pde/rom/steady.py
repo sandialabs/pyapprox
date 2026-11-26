@@ -8,11 +8,11 @@ full state is recovered as :math:`u = g(t) + \phi(z)`.
 
 from typing import Generic
 
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.pde.rom.lift import LiftProtocol
 from pyapprox.pde.rom.projection import ReducedResidualProtocol
 from pyapprox.pde.rom.trial_space import TrialSpaceProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.newton import NewtonSolver
 
 
 class ReducedNewtonResidual(Generic[Array]):

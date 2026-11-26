@@ -21,6 +21,7 @@ from typing import Optional
 
 from pyapprox.implicitfunction.pinned_residual import PinnedResidual
 from pyapprox.implicitfunction.pinned_rows import RowPin
+from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.ode.pinned_rows import PinnedRowsProtocol, values_at_time
 from pyapprox.ode.residual_at_time import RightHandSideAtTime
 from pyapprox.ode.residual_derivatives import STATED_ZERO, backend_state_space
@@ -32,7 +33,6 @@ from pyapprox.pde.models.collocation.closed_system import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.backend_dense import DenseFormat
 
 
 def _refuse_time_dependence(system: CollocationSystem[Array]) -> None:

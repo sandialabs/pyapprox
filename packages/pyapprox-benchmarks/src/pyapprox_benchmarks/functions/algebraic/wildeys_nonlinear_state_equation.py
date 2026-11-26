@@ -9,12 +9,12 @@ from pyapprox.implicitfunction.state_equations.wrappers import (
 from pyapprox.interface.functions.protocols.validation import (
     validate_sample,
 )
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.backends.validation import validate_backend
-from pyapprox.util.rootfinding.newton import (
+from pyapprox.linalg.rootfinding.newton import (
     NewtonSolver,
     NewtonSolverOptions,
 )
+from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.backends.validation import validate_backend
 
 
 class NonLinearCoupledStateEquations(Generic[Array]):

@@ -12,6 +12,10 @@ import numpy as np
 import pytest
 from scipy.sparse import diags
 
+from pyapprox.linalg.inner_product import (
+    DiagonalInnerProduct,
+    MassInnerProduct,
+)
 from pyapprox.surrogates.kerneloperator.protocols import (
     FunctionEncoderProtocol,
     StdDecodingEncoderProtocol,
@@ -35,10 +39,6 @@ from pyapprox.surrogates.reduction.protocols import (
     is_linear_decoder,
     is_manifold_decoder,
     is_self_jacobian_decoder,
-)
-from pyapprox.util.linalg.inner_product import (
-    DiagonalInnerProduct,
-    MassInnerProduct,
 )
 
 

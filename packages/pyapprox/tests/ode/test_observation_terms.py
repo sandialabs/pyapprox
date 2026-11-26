@@ -34,6 +34,8 @@ from pyapprox.implicitfunction.observation_terms import (
     StateObservationProtocol,
 )
 from pyapprox.implicitfunction.tikhonov_term import TikhonovTerm
+from pyapprox.linalg.operators.descriptor import SpaceDescriptor
+from pyapprox.linalg.operators.protocols import InnerProductSpaceProtocol
 from pyapprox.ode.functionals.mse import TransientMSEFunctional
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.observation_terms import EndpointTerm, MisfitTerm
@@ -44,8 +46,6 @@ from pyapprox.ode.trajectory_terms import TrajectoryFunctional
 from pyapprox.ode.trajectory_terms_check import TrajectoryTermChecker
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators.descriptor import SpaceDescriptor
-from pyapprox.util.linalg.operators.protocols import InnerProductSpaceProtocol
 from tests._helpers.linalg.mock_stack import MockVector
 from tests._helpers.ode.runge_kutta_cases import (
     LV_PARAM,

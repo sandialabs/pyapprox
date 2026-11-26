@@ -18,6 +18,7 @@ from typing import Generic, List, Tuple
 
 import pytest
 
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.accumulating_sink import (
     AccumulatingSinkProtocol,
     MultiSink,
@@ -31,7 +32,6 @@ from pyapprox.ode.trajectory_store import (
     TrajectoryStoreProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import BlockVector
 
 
 def _window(

@@ -18,6 +18,8 @@ from typing import List
 import pytest
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import DenseFormat
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.linear_multistep import LinearMultistepStepper
 from pyapprox.ode.mass_form_system import dense_mass_form_system
@@ -28,8 +30,6 @@ from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.tableau import backward_euler, forward_euler, heun
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.ode.runge_kutta_cases import LinearMassModel
 
 

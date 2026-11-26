@@ -15,6 +15,13 @@ import numpy as np
 import pytest
 from scipy.sparse import diags
 
+from pyapprox.linalg.inner_product import (
+    DiagonalInnerProduct,
+    EuclideanInnerProduct,
+    MassInnerProduct,
+    m_orthonormality_drift,
+)
+from pyapprox.linalg.orthonormalize import HouseholderQR
 from pyapprox.surrogates.kle.basis_sinks import (
     ArrayBasisSink,
     MemmapBasisSink,
@@ -27,13 +34,6 @@ from pyapprox.surrogates.kle.snapshot_eigensolvers import (
     default_snapshot_eigensolver,
 )
 from pyapprox.surrogates.kle.snapshot_sources import ArraySnapshotSource
-from pyapprox.util.linalg.inner_product import (
-    DiagonalInnerProduct,
-    EuclideanInnerProduct,
-    MassInnerProduct,
-    m_orthonormality_drift,
-)
-from pyapprox.util.linalg.orthonormalize import HouseholderQR
 
 
 def _snapshots(bkd, nstates=12, nsamples=8, seed=0):

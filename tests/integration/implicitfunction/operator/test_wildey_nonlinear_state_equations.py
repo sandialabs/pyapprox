@@ -10,7 +10,7 @@ from pyapprox.implicitfunction.operator.adjoint_operator import (
 from pyapprox.implicitfunction.operator.check_derivatives import (
     ImplicitFunctionDerivativeChecker,
 )
-from pyapprox.util.rootfinding.newton import NewtonSolverOptions
+from pyapprox.linalg.rootfinding.newton import NewtonSolverOptions
 from pyapprox_benchmarks.functions.algebraic.wildeys_nonlinear_state_equation import (  # noqa: E501
     NonLinearCoupledStateEquations,
 )

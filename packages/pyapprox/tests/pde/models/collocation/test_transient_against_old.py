@@ -32,6 +32,8 @@ import pytest
 from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.backend_dense import BackendDenseLU, DenseFormat
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.differentiated_rows import CoupledRows, differentiated_rows
 from pyapprox.ode.functionals.endpoint import EndpointFunctional
 from pyapprox.ode.integration import Integrator
@@ -98,8 +100,6 @@ from pyapprox.pde.parameterizations.diffusion import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU, DenseFormat
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 _N1D = 12
 _DELTAT = 5e-4

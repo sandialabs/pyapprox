@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from typing import Optional
 
+from pyapprox.linalg.inner_product import InnerProductProtocol
 from pyapprox.surrogates.kerneloperator.protocols import (
     FunctionEncoderProtocol,
 )
@@ -19,7 +20,6 @@ from pyapprox.surrogates.operatorlearning.protocols import (
     require_coefficient_error_is_field_error,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import InnerProductProtocol
 
 
 def weighted_gram(

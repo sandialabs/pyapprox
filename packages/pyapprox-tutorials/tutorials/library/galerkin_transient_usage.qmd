@@ -198,8 +198,8 @@ from pyapprox.pde.zoo.obstructed_flow import (
     extract_velocity_callable,
     solve_obstructed_stokes,
 )
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 
 # The flow is solved once, on its own mesh, and then frozen: it drives
 # the transport but is not affected by it. Without a velocity this would

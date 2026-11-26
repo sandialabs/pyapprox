@@ -32,6 +32,7 @@ from typing import List, Optional, Sequence
 import pytest
 import sympy as sp
 
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.collocation.physics.shallow_ice import (
     ShallowIceFlux,
     ShallowIcePhysics,
@@ -48,7 +49,6 @@ from pyapprox.pde.verification.domains import Box
 from pyapprox.pde.verification.problem import ManufacturedProblem
 from pyapprox.pde.verification.terms import Divergence, TermProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.collocation_verification import coded, decays, recovers, stalls
 
 _GRAVITY = 9.81

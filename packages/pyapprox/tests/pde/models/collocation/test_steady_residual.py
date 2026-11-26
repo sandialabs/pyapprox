@@ -9,6 +9,8 @@ import pytest
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.backend_dense import BackendDenseLU
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.residual_derivatives import backend_state_space
 from pyapprox.pde.collocation.basis import ChebyshevBasis2D
 from pyapprox.pde.collocation.boundary.closure_rows import (
@@ -37,8 +39,6 @@ from pyapprox.pde.models.collocation.steady_residual import (
     collocation_steady_residual,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 
 def _adr_2d(

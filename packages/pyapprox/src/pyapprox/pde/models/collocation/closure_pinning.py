@@ -22,6 +22,12 @@ independent of the parameters; others are refused at construction.
 
 from typing import Generic, Optional
 
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    BackendRowSet,
+    BackendVectorSpace,
+    DenseFormat,
+)
 from pyapprox.ode.affine_rows import AffineRowPinning
 from pyapprox.ode.pinned_rows import (
     AtStepEnd,
@@ -37,12 +43,6 @@ from pyapprox.pde.models.collocation.closed_system import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    BackendRowSet,
-    BackendVectorSpace,
-    DenseFormat,
-)
 
 
 def _refuse_unpinnable(

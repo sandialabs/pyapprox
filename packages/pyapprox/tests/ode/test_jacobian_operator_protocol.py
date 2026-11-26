@@ -7,14 +7,14 @@ conformance is checked statically as well as at runtime.
 
 from typing import Generic
 
-from pyapprox.ode.protocols import JacobianOperatorProtocol
-from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator, DenseFormat
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.backend_dense import BackendDenseOperator, DenseFormat
+from pyapprox.linalg.operators import (
     LinearizationPoint,
     LinearizedOperator,
     SpaceDescriptor,
 )
+from pyapprox.ode.protocols import JacobianOperatorProtocol
+from pyapprox.util.backends.protocols import Array, Backend
 
 _U = SpaceDescriptor("y", 3)
 

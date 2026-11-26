@@ -8,7 +8,7 @@ defines the fixture.
 import numpy as np
 import pytest
 
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     DiagonalCapableProtocol,
     OperatorProperties,

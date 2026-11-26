@@ -24,6 +24,14 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import BackendDenseOperator, DenseFormat
+from pyapprox.linalg.operators import (
+    BlockVector,
+    LinearizationPoint,
+    LinearizedOperator,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.mass_form_system import MassFormSystem, dense_mass_form_system
 from pyapprox.ode.mass_matrix import ConstantDenseMassMatrix
 from pyapprox.ode.pinned_rows import RowPinningProtocol
@@ -49,14 +57,6 @@ from pyapprox.ode.tableau import (
     implicit_midpoint,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator, DenseFormat
-from pyapprox.util.linalg.operators import (
-    BlockVector,
-    LinearizationPoint,
-    LinearizedOperator,
-    SpaceDescriptor,
-)
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.linalg.mock_stack import (
     MockFormat,
     MockLU,

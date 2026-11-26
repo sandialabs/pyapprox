@@ -24,7 +24,7 @@ section is renamed to the version number when a release is tagged (see
   (orthogonal-array) designs, discrepancy optimization, and inverse-CDF
   transformation. Designs are not extensible, so `sample()` is
   single-shot per design (call `reset()` for a new design).
-- `TruncatedPivotedQRFactorizer` in `pyapprox.util.linalg`: matrix-free
+- `TruncatedPivotedQRFactorizer` in `pyapprox.linalg`: matrix-free
   truncated column-pivoted QR (Householder with Businger–Golub pivoting)
   that matches scipy's `geqp3` pivot order but runs only `npivots`
   reflector steps; NumPy and Torch backends plus an optional Numba fast

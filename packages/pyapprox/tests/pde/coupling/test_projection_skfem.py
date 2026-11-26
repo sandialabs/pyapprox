@@ -30,6 +30,7 @@ import numpy as np
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.pde.assembly.scipy_stack import ScipyAssemblyStack
 from pyapprox.pde.coupling.basis import lobatto_lagrange_basis
 from pyapprox.pde.coupling.closure_numbering import VertexWeightNumbering
@@ -54,7 +55,6 @@ from pyapprox.pde.coupling.traces import LinearSegmentTrace
 from pyapprox.pde.galerkin.time_integration import skfem_discretization
 from pyapprox.pde.models.galerkin.steady_residual import galerkin_steady_residual
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from tests._helpers.coupling_skfem import (
     Np,
     Piece,

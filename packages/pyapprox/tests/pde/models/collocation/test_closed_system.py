@@ -10,6 +10,7 @@ from typing import Generic, List, Optional, Tuple
 import numpy as np
 import pytest
 
+from pyapprox.linalg.backend_dense import BackendRowSet
 from pyapprox.ode.residual_derivatives import STATED_ZERO
 from pyapprox.ode.residual_derivatives_check import ODEResidualBundleChecker
 from pyapprox.ode.state_derivatives import StateDerivatives
@@ -57,7 +58,6 @@ from pyapprox.pde.parameterizations.collocation_hyperelasticity import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet
 
 _N1D = 5
 _NPTS = _N1D * _N1D

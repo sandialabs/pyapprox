@@ -13,6 +13,7 @@ from typing import Generic, List, Optional, Sequence, Tuple
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.linalg.backend_block_diagonal import BlockDiagonalFormat
 from pyapprox.ode.functional_sink import FunctionalSink
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.observation_terms import MisfitTerm
@@ -34,7 +35,6 @@ from pyapprox.surrogates.dynamical_systems.batched_ode_residual import (
     BatchedBoundODEResidual,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_block_diagonal import BlockDiagonalFormat
 
 
 class TrajectoryMatchingLoss(Generic[Array]):

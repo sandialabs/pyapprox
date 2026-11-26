@@ -5,6 +5,7 @@ from typing import Sequence, TypeVar
 import numpy as np
 import pytest
 
+from pyapprox.linalg.operators import BlockVector, SpaceDescriptor
 from pyapprox.ode.step_span import StepSpan
 from pyapprox.ode.stepper_derivatives import StepWindow
 from pyapprox.ode.trajectory_store import (
@@ -13,7 +14,6 @@ from pyapprox.ode.trajectory_store import (
     trajectory_array,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import BlockVector, SpaceDescriptor
 from tests._helpers.linalg.mock_stack import MockVector, peek, wrap
 
 _TIMES = (0.0, 0.25, 0.5, 1.0)

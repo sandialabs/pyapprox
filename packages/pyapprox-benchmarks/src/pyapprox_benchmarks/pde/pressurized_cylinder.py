@@ -18,6 +18,7 @@ from pyapprox.implicitfunction.functional_terms import StateTermProtocol
 from pyapprox.implicitfunction.observation_terms import ObservedValue
 from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
+from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.pde.collocation.basis import ChebyshevBasis2D
 from pyapprox.pde.collocation.functionals.density_terms import (
     HoopStressDensity,
@@ -53,7 +54,6 @@ from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
 from pyapprox_benchmarks.functions.pde.collocation.hyperelastic_cylinder_2d import (
     build_hyperelastic_pressurized_cylinder_2d,
 )

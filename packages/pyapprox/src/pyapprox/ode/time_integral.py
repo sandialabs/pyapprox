@@ -38,6 +38,11 @@ from typing import (
 )
 
 from pyapprox.implicitfunction.functional_terms import LinearizationProtocol
+from pyapprox.linalg.operators import (
+    BlockInnerProductSpace,
+    BlockVector,
+    InnerProductSpaceProtocol,
+)
 from pyapprox.ode.functional_sink import (
     FunctionalSink,
     RunningRecursion,
@@ -58,11 +63,6 @@ from pyapprox.ode.trajectory_terms import (
     TrajectoryFunctional,
 )
 from pyapprox.util.backends.protocols import ArrayProtocol, Backend
-from pyapprox.util.linalg.operators import (
-    BlockInnerProductSpace,
-    BlockVector,
-    InnerProductSpaceProtocol,
-)
 
 V = TypeVar("V")
 X = TypeVar("X")

@@ -45,6 +45,8 @@ from pyapprox.implicitfunction.state_functional import StateFunctional
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.observation_terms import EndpointTerm
 from pyapprox.ode.step_plan import FixedStep
 from pyapprox.ode.stepping_methods import RungeKutta
@@ -82,8 +84,6 @@ from pyapprox.pde.parameterizations.galerkin_advection_diffusion import (
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.ode.trajectory_cases import EachTruncated
 from tests._helpers.spde_fields import (
     spde_lognormal_field_map,

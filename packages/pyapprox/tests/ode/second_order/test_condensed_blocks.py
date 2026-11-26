@@ -15,6 +15,24 @@ from numpy.typing import NDArray
 from scipy.sparse import csr_matrix
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import (
+    BackendDenseOperator,
+    BackendRowSet,
+    DenseFormat,
+)
+from pyapprox.linalg.operators import (
+    ActionOperatorProtocol,
+    FormatProtocol,
+    InnerProductSpaceProtocol,
+    LinearSolverProtocol,
+    OperatorProperties,
+    RowReplacedOperator,
+    RowsZeroedOperator,
+    ScaledSum,
+    SpaceDescriptor,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import CSRFormat, NumpyRowSet, ScipyCSROperator
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.second_order.assembled_blocks import backend_dense_state_blocks
 from pyapprox.ode.second_order.condensed_blocks import (
@@ -35,24 +53,6 @@ from pyapprox.ode.tableau import (
 )
 from pyapprox.ode.trajectory_store import InMemoryTrajectoryStore
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseOperator,
-    BackendRowSet,
-    DenseFormat,
-)
-from pyapprox.util.linalg.operators import (
-    ActionOperatorProtocol,
-    FormatProtocol,
-    InnerProductSpaceProtocol,
-    LinearSolverProtocol,
-    OperatorProperties,
-    RowReplacedOperator,
-    RowsZeroedOperator,
-    ScaledSum,
-    SpaceDescriptor,
-)
-from pyapprox.util.linalg.scipy_stack import CSRFormat, NumpyRowSet, ScipyCSROperator
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.ode.second_order_cases import (
     N,
     Spring,

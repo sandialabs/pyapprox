@@ -11,6 +11,7 @@ from typing import Any, Tuple
 
 from numpy.typing import NDArray
 
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.galerkin.basis import LagrangeBasis
 from pyapprox.pde.galerkin.compose import compose_galerkin_system
 from pyapprox.pde.galerkin.mesh import StructuredMesh1D
@@ -31,7 +32,6 @@ from pyapprox.pde.parameterizations.derivatives import (
     dense_param_jacobian,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
 
 _Np = NDArray[Any]
 _Physics = LinearAdvectionDiffusionReaction[_Np]

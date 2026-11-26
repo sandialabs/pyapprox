@@ -2,14 +2,14 @@
 
 from typing import Generic
 
+from pyapprox.linalg.incremental_cholesky import (
+    IncrementalCholeskyFactorization,
+)
 from pyapprox.surrogates.gaussianprocess.statistics.protocols import (
     KernelIntegralCalculatorProtocol,
 )
 from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.incremental_cholesky import (
-    IncrementalCholeskyFactorization,
-)
 
 
 class IVARSampler(Generic[Array]):

@@ -14,6 +14,14 @@ from typing import Generic, Optional, TypeVar
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.operators import (
+    FormatProtocol,
+    LinearizationPoint,
+    LinearizedOperator,
+    RowSetProtocol,
+    RowsZeroedOperator,
+    SpaceDescriptor,
+)
 from pyapprox.ode.residual_derivatives import Jacobian
 from pyapprox.pde.assembly.protocols import (
     AssemblyStackProtocol,
@@ -24,14 +32,6 @@ from pyapprox.pde.galerkin.protocols.system import (
     GalerkinTransientSystemProtocol,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import (
-    FormatProtocol,
-    LinearizationPoint,
-    LinearizedOperator,
-    RowSetProtocol,
-    RowsZeroedOperator,
-    SpaceDescriptor,
-)
 
 V = TypeVar("V")
 # The stack's reduction type; unused here but in the stack's type.
@@ -100,7 +100,7 @@ class GalerkinJacobianOperator(Generic[Array, V, F]):
     stack.
 
     The rows are zeroed by
-    :class:`~pyapprox.util.linalg.operators.RowsZeroedOperator` rather
+    :class:`~pyapprox.linalg.operators.RowsZeroedOperator` rather
     than in storage, so the stored operator is the plain assembled one.
 
     Parameters

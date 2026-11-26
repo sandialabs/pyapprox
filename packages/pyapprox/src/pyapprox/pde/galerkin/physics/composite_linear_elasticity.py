@@ -36,6 +36,7 @@ if TYPE_CHECKING:
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.sparse_dispatch import solve_maybe_sparse
 from pyapprox.ode.state_derivatives import StateDerivatives
 from pyapprox.pde.constitutive.coefficient_functions import as_time_aware
 from pyapprox.pde.galerkin.basis.vector_lagrange import VectorLagrangeBasis
@@ -46,7 +47,6 @@ from pyapprox.pde.galerkin.boundary.flux_law import (
 from pyapprox.pde.galerkin.physics.helpers import PerElementField
 from pyapprox.pde.time_order import second_order_in_time_refusal
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.sparse_dispatch import solve_maybe_sparse
 
 try:
     from skfem import BilinearForm, LinearForm, asm

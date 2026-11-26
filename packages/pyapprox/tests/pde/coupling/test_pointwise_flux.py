@@ -17,6 +17,12 @@ import pytest
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.implicitfunction.steady_system import SteadySystem
+from pyapprox.linalg.backend_dense import (
+    BackendDenseLU,
+    BackendVectorSpace,
+    DenseFormat,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.pde.coupling.analytic import KirchhoffResponse1D
 from pyapprox.pde.coupling.basis import lobatto_lagrange_basis
 from pyapprox.pde.coupling.closure_numbering import VertexWeightNumbering
@@ -47,12 +53,6 @@ from pyapprox.pde.coupling.topology import TensorBoxPartition
 from pyapprox.pde.coupling.traces import LinearSegmentTrace, LumpedNodalTrace
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import (
-    BackendDenseLU,
-    BackendVectorSpace,
-    DenseFormat,
-)
-from pyapprox.util.rootfinding.nonlinear import Newton
 
 # Port order deliberately not the order along the curve.
 _YS = [0.71, 0.0, 0.4, 1.0, 0.13, 0.9, 0.55]

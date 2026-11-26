@@ -31,6 +31,7 @@ from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.ode.residual_derivatives import STATED_ZERO
 from pyapprox.ode.residual_derivatives_check import ODEResidualBundleChecker
 from pyapprox.pde.collocation.basis import ChebyshevBasis2D
@@ -61,7 +62,6 @@ from pyapprox.pde.parameterizations.collocation_elasticity import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
 
 _NMODES = 3
 _NU = 0.3

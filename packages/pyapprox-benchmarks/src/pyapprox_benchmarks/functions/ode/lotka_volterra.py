@@ -10,6 +10,7 @@ for testing adjoint gradient and HVP computations.
 
 from typing import Generic, Optional
 
+from pyapprox.linalg.backend_dense import DenseFormat
 from pyapprox.ode.mass_matrix import IdentityMassMatrix
 from pyapprox.ode.mixins.default_newton_jacobian import (
     DefaultNewtonJacobianMixin,
@@ -24,7 +25,6 @@ from pyapprox.ode.residual_derivatives import (
 )
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.backends.validation import validate_backend
-from pyapprox.util.linalg.backend_dense import DenseFormat
 
 
 class LotkaVolterraResidual(DefaultNewtonJacobianMixin[Array], Generic[Array]):

@@ -28,6 +28,12 @@ from pyapprox.implicitfunction.steady_function import SteadyImplicitFunction
 from pyapprox.interface.functions.derivative_checks.bundle_checks import (
     BundleCheckReport,
 )
+from pyapprox.linalg.operators import (
+    InnerProductSpaceProtocol,
+    LinearizationPoint,
+)
+from pyapprox.linalg.rootfinding.nonlinear import Newton
+from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.ode.residual_derivatives import STATED_ZERO
 from pyapprox.ode.residual_derivatives_check import ODEResidualBundleChecker
 from pyapprox.pde.galerkin.system import GalerkinSystem
@@ -47,12 +53,6 @@ from pyapprox.pde.models.galerkin.unconstrained_system import (
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.pde.parameterizations.protocol import ParameterizationProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import (
-    InnerProductSpaceProtocol,
-    LinearizationPoint,
-)
-from pyapprox.util.linalg.scipy_stack import ScipySparseLU
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.adjoint_checks import NumpyArray
 
 

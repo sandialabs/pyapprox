@@ -2,7 +2,7 @@
 
 import pytest
 
-from pyapprox.util.linalg import (
+from pyapprox.linalg import (
     ByteBudgetBlocking,
     FixedRowBlocking,
     NoBlocking,

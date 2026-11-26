@@ -15,9 +15,9 @@ from pyapprox.implicitfunction.operator.storage import (
 from pyapprox.implicitfunction.state_equations.protocols import (
     SteadyStateEquationProtocol,
 )
+from pyapprox.linalg.sparse_dispatch import solve_maybe_sparse
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.backends.validation import validate_backends
-from pyapprox.util.linalg.sparse_dispatch import solve_maybe_sparse
 
 
 class ForwardSensitivityOperator(Generic[Array]):

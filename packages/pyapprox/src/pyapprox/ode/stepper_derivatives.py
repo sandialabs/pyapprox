@@ -38,13 +38,13 @@ form, where it calls the residual.
 from dataclasses import dataclass
 from typing import Callable, FrozenSet, Generic, Mapping, Optional, Tuple, TypeVar
 
-from pyapprox.ode.step_span import StepSpan
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     ActionOperatorProtocol,
     BlockVector,
     FormatProtocol,
     VectorSpaceProtocol,
 )
+from pyapprox.ode.step_span import StepSpan
 
 V = TypeVar("V")
 """The stack's vector type."""

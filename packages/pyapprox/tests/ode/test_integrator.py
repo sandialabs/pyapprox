@@ -4,6 +4,8 @@ from typing import Any
 
 import pytest
 
+from pyapprox.linalg.inner_product import EuclideanInnerProduct
+from pyapprox.linalg.rootfinding.newton import NewtonSolver
 from pyapprox.ode.explicit_steppers.forward_euler import ForwardEulerAdjoint
 from pyapprox.ode.functionals.time_integrated_weighted_l2 import (
     TimeIntegratedWeightedL2Functional,
@@ -12,8 +14,6 @@ from pyapprox.ode.implicit_steppers.integrator import TimeIntegrator
 from pyapprox.ode.mass_matrix import IdentityMassMatrix
 from pyapprox.ode.time_quadrature import trapezoidal_quadrature
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import EuclideanInnerProduct
-from pyapprox.util.rootfinding.newton import NewtonSolver
 
 
 class _DecayResidual:

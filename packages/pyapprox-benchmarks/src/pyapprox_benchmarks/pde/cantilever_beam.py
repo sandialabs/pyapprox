@@ -30,6 +30,7 @@ from typing import (
 if TYPE_CHECKING:
     import skfem
 
+    from pyapprox.linalg.rootfinding.nonlinear import Newton
     from pyapprox.pde.galerkin.basis.vector_lagrange import (
         VectorLagrangeBasis,
     )
@@ -41,7 +42,6 @@ if TYPE_CHECKING:
     )
     from pyapprox.pde.galerkin.protocols.basis import GalerkinBasisProtocol
     from pyapprox.pde.galerkin.system import GalerkinSystem
-    from pyapprox.util.rootfinding.nonlinear import Newton
 
 import numpy as np
 from numpy.typing import NDArray
@@ -503,6 +503,8 @@ class CantileverBeam2DForwardModel:
     ) -> None:
         from pyapprox.implicitfunction.setups import RecomputeAlways
         from pyapprox.implicitfunction.steady_system import SteadySystem
+        from pyapprox.linalg.operators import InnerProductSpaceProtocol
+        from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
         from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
             skfem_discretization,
         )
@@ -513,8 +515,6 @@ class CantileverBeam2DForwardModel:
             LameFieldApplyOnlyParameterization,
         )
         from pyapprox.pde.parameterizations.parameter_state import ParameterState
-        from pyapprox.util.linalg.operators import InnerProductSpaceProtocol
-        from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
 
         self._physics = physics
         field_shape = (
@@ -661,6 +661,9 @@ class _ClampedBeam:
     ) -> None:
         from pyapprox.implicitfunction.setups import RecomputeAlways
         from pyapprox.implicitfunction.steady_system import SteadySystem
+        from pyapprox.linalg.operators import InnerProductSpaceProtocol
+        from pyapprox.linalg.rootfinding.nonlinear import Newton
+        from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
         from pyapprox.pde.galerkin.basis import CubicHermiteBasis
         from pyapprox.pde.galerkin.boundary.implementations import (
             DirichletBC,
@@ -681,9 +684,6 @@ class _ClampedBeam:
         )
         from pyapprox.pde.parameterizations.parameter_state import ParameterState
         from pyapprox.util.backends.numpy import NumpyBkd
-        from pyapprox.util.linalg.operators import InnerProductSpaceProtocol
-        from pyapprox.util.linalg.scipy_stack import CSRFormat, ScipySparseLU
-        from pyapprox.util.rootfinding.nonlinear import Newton
 
         bkd = NumpyBkd()
         self._bkd = bkd
@@ -1116,6 +1116,7 @@ def build_cantilever_beam_2d_linear(
     """
     from skfem import Basis as SkfemBasis
 
+    from pyapprox.linalg.rootfinding.nonlinear import Newton
     from pyapprox.pde.constitutive.coefficient_functions import (
         TimeIndependent,
     )
@@ -1127,7 +1128,6 @@ def build_cantilever_beam_2d_linear(
     from pyapprox.pde.galerkin.compose import compose_galerkin_system
     from pyapprox.pde.galerkin.mesh import UnstructuredMesh2D
     from pyapprox.pde.galerkin.physics import CompositeLinearElasticity
-    from pyapprox.util.rootfinding.nonlinear import Newton
 
     mesh = UnstructuredMesh2D(mesh_path, bkd, rescale_origin=(0.0, 0.0))
     basis = VectorLagrangeBasis(mesh, degree=1)
@@ -1261,6 +1261,7 @@ def build_cantilever_beam_2d_neohookean(
     """
     from skfem import Basis as SkfemBasis
 
+    from pyapprox.linalg.rootfinding.nonlinear import Newton
     from pyapprox.pde.constitutive.coefficient_functions import (
         TimeIndependent,
     )
@@ -1274,7 +1275,6 @@ def build_cantilever_beam_2d_neohookean(
     from pyapprox.pde.galerkin.physics import (
         CompositeHyperelasticityPhysics,
     )
-    from pyapprox.util.rootfinding.nonlinear import Newton
 
     mesh = UnstructuredMesh2D(mesh_path, bkd, rescale_origin=(0.0, 0.0))
     basis = VectorLagrangeBasis(mesh, degree=1)
@@ -1496,6 +1496,7 @@ def build_cantilever_beam_2d_linear_spde(
     """
     from skfem import Basis as SkfemBasis
 
+    from pyapprox.linalg.rootfinding.nonlinear import Newton
     from pyapprox.pde.constitutive.coefficient_functions import (
         TimeIndependent,
     )
@@ -1507,7 +1508,6 @@ def build_cantilever_beam_2d_linear_spde(
     from pyapprox.pde.galerkin.compose import compose_galerkin_system
     from pyapprox.pde.galerkin.mesh import UnstructuredMesh2D
     from pyapprox.pde.galerkin.physics import CompositeLinearElasticity
-    from pyapprox.util.rootfinding.nonlinear import Newton
 
     mesh = UnstructuredMesh2D(mesh_path, bkd, rescale_origin=(0.0, 0.0))
     basis = VectorLagrangeBasis(mesh, degree=1)
@@ -1637,6 +1637,7 @@ def build_cantilever_beam_2d_neohookean_spde(
     """
     from skfem import Basis as SkfemBasis
 
+    from pyapprox.linalg.rootfinding.nonlinear import Newton
     from pyapprox.pde.constitutive.coefficient_functions import (
         TimeIndependent,
     )
@@ -1650,7 +1651,6 @@ def build_cantilever_beam_2d_neohookean_spde(
     from pyapprox.pde.galerkin.physics import (
         CompositeHyperelasticityPhysics,
     )
-    from pyapprox.util.rootfinding.nonlinear import Newton
 
     mesh = UnstructuredMesh2D(mesh_path, bkd, rescale_origin=(0.0, 0.0))
     basis = VectorLagrangeBasis(mesh, degree=1)

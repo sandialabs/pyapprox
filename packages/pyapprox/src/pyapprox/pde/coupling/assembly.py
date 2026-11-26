@@ -10,10 +10,10 @@ one; a sparse or distributed stack supplies its own.
 
 from typing import Generic, Protocol, Sequence, runtime_checkable
 
+from pyapprox.linalg.backend_dense import BackendDenseOperator
+from pyapprox.linalg.operators import OperatorProperties, SpaceDescriptor
 from pyapprox.pde.coupling.spaces import MassBlock
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendDenseOperator
-from pyapprox.util.linalg.operators import OperatorProperties, SpaceDescriptor
 
 
 @runtime_checkable

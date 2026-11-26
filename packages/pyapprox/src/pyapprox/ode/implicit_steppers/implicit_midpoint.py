@@ -22,6 +22,7 @@ Split into three classes via mixin composition:
 from functools import partial
 from typing import Generic, Optional, TypeVar
 
+from pyapprox.linalg.operators import ActionOperatorProtocol, FormatProtocol
 from pyapprox.ode.implicit_stage_solve import (
     ImplicitStageSolve,
     newton_matrix,
@@ -50,7 +51,6 @@ from pyapprox.ode.time_quadrature import (
     midpoint_quadrature,
 )
 from pyapprox.util.backends.protocols import Array
-from pyapprox.util.linalg.operators import ActionOperatorProtocol, FormatProtocol
 
 F = TypeVar("F")
 

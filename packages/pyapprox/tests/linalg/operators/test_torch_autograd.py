@@ -13,22 +13,22 @@ pytest.importorskip("torch")
 
 import torch
 
-from pyapprox.util.backends.torch import TorchBkd
-from pyapprox.util.linalg.backend_block_diagonal import (
+from pyapprox.linalg.backend_block_diagonal import (
     BackendBlockDiagonalOperator,
     BlockDiagonalLU,
 )
-from pyapprox.util.linalg.backend_dense import (
+from pyapprox.linalg.backend_dense import (
     BackendDenseLU,
     BackendDenseOperator,
     BackendRowSet,
     BackendVectorSpace,
 )
-from pyapprox.util.linalg.operators import (
+from pyapprox.linalg.operators import (
     RowReplacedOperator,
     ScaledSum,
     SpaceDescriptor,
 )
+from pyapprox.util.backends.torch import TorchBkd
 from tests._helpers.linalg.stack_case import random_matrix
 
 _U = SpaceDescriptor("u", 5)

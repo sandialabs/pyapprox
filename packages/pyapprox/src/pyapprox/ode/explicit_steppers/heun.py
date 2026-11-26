@@ -16,6 +16,7 @@ from typing import Generic, Optional, TypeVar, Union
 
 from scipy.sparse import spmatrix
 
+from pyapprox.linalg.operators import ActionOperatorProtocol, FormatProtocol
 from pyapprox.ode.linear_operator import (
     LinearOperatorProtocol,
     MassMatrixTransposeOperator,
@@ -36,7 +37,6 @@ from pyapprox.ode.time_quadrature import (
     trapezoidal_quadrature,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import ActionOperatorProtocol, FormatProtocol
 
 F = TypeVar("F")
 

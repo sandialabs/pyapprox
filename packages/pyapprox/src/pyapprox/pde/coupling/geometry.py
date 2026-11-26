@@ -10,9 +10,9 @@ same topology and space.
 from dataclasses import dataclass
 from typing import Generic, Protocol, Sequence, TypeVar, runtime_checkable
 
+from pyapprox.linalg.operators import SpaceDescriptor
 from pyapprox.pde.coupling.topology import TensorBoxPartition
 from pyapprox.util.backends.protocols import Array, ArrayProtocol, Backend
-from pyapprox.util.linalg.operators import SpaceDescriptor
 
 A_co = TypeVar("A_co", bound=ArrayProtocol, covariant=True)
 

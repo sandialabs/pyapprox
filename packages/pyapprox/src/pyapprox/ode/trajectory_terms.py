@@ -78,9 +78,9 @@ from pyapprox.implicitfunction.mapped_terms import (
     row_blocks,
 )
 from pyapprox.implicitfunction.state_functional import StateFunctional
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.stepper_derivatives import StepOperator, StepWindow
 from pyapprox.util.backends.protocols import ArrayProtocol, Backend
-from pyapprox.util.linalg.operators import BlockVector
 
 V = TypeVar("V")
 X = TypeVar("X")

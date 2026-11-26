@@ -16,6 +16,11 @@ derivative checker) measures and compares step vectors on any stack;
 
 from typing import Optional, Protocol, Sequence, TypeVar, runtime_checkable
 
+from pyapprox.linalg.operators import (
+    BlockInnerProductSpace,
+    BlockVector,
+    SolverHandleProtocol,
+)
 from pyapprox.ode.step_quadrature import StepQuadratureProtocol
 from pyapprox.ode.step_span import StepSpan
 from pyapprox.ode.stepper_derivatives import (
@@ -24,11 +29,6 @@ from pyapprox.ode.stepper_derivatives import (
     StepWindow,
 )
 from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.linalg.operators import (
-    BlockInnerProductSpace,
-    BlockVector,
-    SolverHandleProtocol,
-)
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

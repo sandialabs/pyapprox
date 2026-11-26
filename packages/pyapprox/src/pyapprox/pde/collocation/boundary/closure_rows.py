@@ -26,6 +26,7 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.linalg.backend_dense import BackendRowSet
 from pyapprox.ode.residual_derivatives import (
     STATED_ZERO,
     StatedZero,
@@ -43,7 +44,6 @@ from pyapprox.pde.collocation.physics.coefficients import (
     as_nodal_coefficient,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet
 
 ClosureParamFn = Callable[[Array, float], Array]
 r""":math:`(u, t) \mapsto \partial c/\partial p` with zero rows outside the

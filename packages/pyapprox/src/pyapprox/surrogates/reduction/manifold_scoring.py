@@ -35,6 +35,7 @@ from typing import Any, Dict, Generic, List, Optional, Sequence, Tuple, Union
 import numpy as np
 import numpy.typing as npt
 
+from pyapprox.linalg.inner_product import InnerProductProtocol
 from pyapprox.surrogates.affine.indices import (
     restrict_indices_to_leading_vars,
 )
@@ -45,7 +46,6 @@ from pyapprox.surrogates.kle.snapshot_eigensolvers import (
 )
 from pyapprox.surrogates.reduction.feature_maps import FeatureMap
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import InnerProductProtocol
 
 
 def center_and_decompose(

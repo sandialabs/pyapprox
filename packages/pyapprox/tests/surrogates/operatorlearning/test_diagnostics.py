@@ -4,6 +4,11 @@ from typing import Any
 
 import pytest
 
+from pyapprox.linalg.inner_product import (
+    DiagonalInnerProduct,
+    EuclideanInnerProduct,
+    m_orthonormality_drift,
+)
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
@@ -23,11 +28,6 @@ from pyapprox.surrogates.operatorlearning import (
     weighted_gram,
 )
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.inner_product import (
-    DiagonalInnerProduct,
-    EuclideanInnerProduct,
-    m_orthonormality_drift,
-)
 
 
 def _legendre_basis(bkd: Backend, nvars: int, max_level: int) -> Any:

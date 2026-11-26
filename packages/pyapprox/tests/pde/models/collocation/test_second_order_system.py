@@ -19,6 +19,8 @@ import pytest
 from pyapprox.implicitfunction.implicit_map import ArrayParameters, ImplicitMapFunction
 from pyapprox.implicitfunction.observation_terms import StateEntries
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.linalg.backend_dense import BackendRowSet
+from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.ode.integration import Integrator
 from pyapprox.ode.observation_terms import EndpointTerm
 from pyapprox.ode.pinned_rows import AtEveryBlock, PinnedRowsParamDerivatives
@@ -70,8 +72,6 @@ from pyapprox.pde.parameterizations.collocation_elasticity import (
 )
 from pyapprox.pde.parameterizations.parameter_state import ParameterState
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.backend_dense import BackendRowSet
-from pyapprox.util.rootfinding.nonlinear import Newton
 from tests._helpers.ode.second_order_cases import G, prescribed_g
 
 _N1D = 5

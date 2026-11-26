@@ -7,6 +7,11 @@ from typing import Protocol
 from typing import Sequence
 from typing import Tuple
 from typing import runtime_checkable
+from pyapprox.linalg.inner_product import EuclideanInnerProduct
+from pyapprox.linalg.inner_product import InnerProductProtocol
+from pyapprox.linalg.inner_product import RowSeparableMetric
+from pyapprox.linalg.inner_product import m_orthonormality_drift
+from pyapprox.linalg.inner_product import m_orthonormality_drift_from_blocks
 from pyapprox.randomfields.basis_operator import BasisOperatorProtocol
 from pyapprox.randomfields.basis_operator import as_basis_operator
 from pyapprox.randomfields.basis_sinks import BasisSinkProtocol
@@ -17,11 +22,6 @@ from pyapprox.randomfields.snapshot_sources import rows_per_block
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Array_co
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.linalg.inner_product import EuclideanInnerProduct
-from pyapprox.util.linalg.inner_product import InnerProductProtocol
-from pyapprox.util.linalg.inner_product import RowSeparableMetric
-from pyapprox.util.linalg.inner_product import m_orthonormality_drift
-from pyapprox.util.linalg.inner_product import m_orthonormality_drift_from_blocks
 from pyapprox.randomfields.encoder import _BlockIterableBasis as _BlockIterableBasis
 from pyapprox.randomfields.encoder import _OperatorBackedKLE as _OperatorBackedKLE
 from pyapprox.randomfields.encoder import _ExponentiatingKLE as _ExponentiatingKLE

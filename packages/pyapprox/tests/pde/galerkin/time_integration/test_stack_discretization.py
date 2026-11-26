@@ -27,6 +27,8 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.sparse import csr_matrix
 
+from pyapprox.linalg.operators import LinearizationPoint, SpaceDescriptor
+from pyapprox.linalg.scipy_stack import CSRFormat
 from pyapprox.pde.assembly import ElementDofMapProtocol
 from pyapprox.pde.galerkin.time_integration.constrained_mass import (
     ConstrainedMassMatrixProtocol,
@@ -46,8 +48,6 @@ from pyapprox.pde.galerkin.time_integration.stack_discretization import (
     GalerkinStackDiscretization,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.linalg.operators import LinearizationPoint, SpaceDescriptor
-from pyapprox.util.linalg.scipy_stack import CSRFormat
 from tests._helpers.galerkin_discretization_suites import (
     TransientDiscretizationCase,
     TransientDiscretizationSuite,

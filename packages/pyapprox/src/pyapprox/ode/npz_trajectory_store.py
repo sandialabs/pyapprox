@@ -29,10 +29,10 @@ from typing import Generic, Optional
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.operators import BlockVector
 from pyapprox.ode.step_span import StepSpan
 from pyapprox.ode.stepper_derivatives import StepOrigin, StepWindow, TrajectoryId
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.operators import BlockVector
 
 
 class NpzTrajectoryStore(Generic[Array]):

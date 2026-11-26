@@ -15,14 +15,14 @@ from __future__ import annotations
 
 from typing import Generic, List, Optional, Sequence
 
+from pyapprox.linalg.inner_product import (
+    InnerProductProtocol,
+    m_orthonormality_drift,
+)
 from pyapprox.surrogates.operatorlearning.protocols import (
     FieldEncoderProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.linalg.inner_product import (
-    InnerProductProtocol,
-    m_orthonormality_drift,
-)
 
 
 class IdentityFieldEncoder(Generic[Array]):
