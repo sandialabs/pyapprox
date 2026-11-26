@@ -16,21 +16,21 @@ import time
 
 import pytest
 
-from pyapprox.functions.derivatives import Derivatives
-from pyapprox.interface.evaluation.callable_marshaller import (
+from pyapprox.evaluation.callable_marshaller import (
     CallableMarshaller,
 )
-from pyapprox.interface.evaluation.ensemble import Ensemble
-from pyapprox.interface.evaluation.evaluator import Evaluator
-from pyapprox.interface.evaluation.executor_dispatcher import (
+from pyapprox.evaluation.ensemble import Ensemble
+from pyapprox.evaluation.evaluator import Evaluator
+from pyapprox.evaluation.executor_dispatcher import (
     thread_dispatcher,
 )
-from pyapprox.interface.evaluation.inline_dispatcher import InlineDispatcher
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.inline_dispatcher import InlineDispatcher
+from pyapprox.evaluation.records import (
     ComputeProvenance,
     CostLedger,
     Request,
 )
+from pyapprox.functions.derivatives import Derivatives
 
 #: Simulated work per model, sized so the signal dominates the noise.
 #:

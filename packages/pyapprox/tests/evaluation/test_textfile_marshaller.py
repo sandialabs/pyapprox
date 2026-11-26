@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from pyapprox.interface.evaluation.collection import (
+from pyapprox.evaluation.collection import (
     AnomalyKind,
     EagerCollector,
     OutputSpec,
@@ -33,8 +33,8 @@ from pyapprox.interface.evaluation.collection import (
     gather_run,
     reconcile,
 )
-from pyapprox.interface.evaluation.evaluator import Evaluator
-from pyapprox.interface.evaluation.manifest import (
+from pyapprox.evaluation.evaluator import Evaluator
+from pyapprox.evaluation.manifest import (
     KIND_PREPARED,
     KIND_RELEASED,
     KIND_RUN,
@@ -42,22 +42,22 @@ from pyapprox.interface.evaluation.manifest import (
     RUN_DONE_FILENAME,
     read_records,
 )
-from pyapprox.interface.evaluation.protocols import (
+from pyapprox.evaluation.protocols import (
     MarshalError,
     MarshallerProtocol,
     SubmissionAware,
     TaskProtocol,
 )
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.records import (
     JobStatus,
     Request,
     Resources,
 )
-from pyapprox.interface.evaluation.subprocess_dispatcher import (
+from pyapprox.evaluation.subprocess_dispatcher import (
     ShellTask,
     SubprocessDispatcher,
 )
-from pyapprox.interface.evaluation.textfile_marshaller import (
+from pyapprox.evaluation.textfile_marshaller import (
     OnExisting,
     Retention,
     TextFileMarshaller,
@@ -1442,7 +1442,7 @@ class TestEagerCollectionThroughAMarshaller:
             outputs=self._eager(tmp_path, max_consecutive_failures=99),
         )
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             _explode_copy,
         )
         ev.submit(_columns(numpy_bkd, 2)).collect()
@@ -1462,7 +1462,7 @@ class TestEagerCollectionThroughAMarshaller:
             outputs=self._eager(tmp_path, max_consecutive_failures=99),
         )
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             _explode_copy,
         )
         batch = ev.submit(_columns(numpy_bkd, 2))
@@ -1495,7 +1495,7 @@ class TestEagerCollectionThroughAMarshaller:
             outputs=self._eager(tmp_path, max_consecutive_failures=2),
         )
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             _explode_copy,
         )
         ev.submit(_columns(numpy_bkd, 6)).collect()

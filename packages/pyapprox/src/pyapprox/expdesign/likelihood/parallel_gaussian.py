@@ -14,10 +14,10 @@ from typing import Any, Generic, List, Optional
 
 import numpy as np
 
+from pyapprox.evaluation.parallel import ParallelConfig
 from pyapprox.expdesign.likelihood.gaussian import (
     GaussianOEDOuterLoopLikelihood,
 )
-from pyapprox.interface.parallel import ParallelConfig
 from pyapprox.util.backends.protocols import Array, Backend
 
 

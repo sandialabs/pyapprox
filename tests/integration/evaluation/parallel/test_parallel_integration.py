@@ -29,7 +29,7 @@ class TestIntegration:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_factory_jacobian_matches_sequential(self, bkd):
         """Test factory wrapper jacobians match sequential evaluation."""
-        from pyapprox.interface.parallel import make_parallel
+        from pyapprox.evaluation.parallel import make_parallel
 
         func = QuadraticFunction(bkd, nvars=3)
         seq_func = make_parallel(func, backend="sequential")
@@ -52,7 +52,7 @@ class TestIntegration:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_factory_hessian_matches_sequential(self, bkd):
         """Test factory wrapper hessians match sequential evaluation."""
-        from pyapprox.interface.parallel import make_parallel
+        from pyapprox.evaluation.parallel import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         seq_func = make_parallel(func, backend="sequential")
@@ -69,7 +69,7 @@ class TestIntegration:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_factory_hvp_matches_sequential(self, bkd):
         """Test factory wrapper HVPs match sequential evaluation."""
-        from pyapprox.interface.parallel import make_parallel
+        from pyapprox.evaluation.parallel import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         seq_func = make_parallel(func, backend="sequential")
@@ -87,7 +87,7 @@ class TestIntegration:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_rosenbrock_jacobian_correctness(self, bkd):
         """Test jacobian correctness using numerical finite differences."""
-        from pyapprox.interface.parallel import make_parallel
+        from pyapprox.evaluation.parallel import make_parallel
 
         func = RosenbrockFunction(bkd)
         parallel_func = make_parallel(func, backend="joblib_processes", n_jobs=2)
@@ -119,7 +119,7 @@ class TestIntegration:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_backend_switching(self, bkd):
         """Test that different backends produce same results."""
-        from pyapprox.interface.parallel import make_parallel
+        from pyapprox.evaluation.parallel import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
 
@@ -142,7 +142,7 @@ class TestIntegration:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_parallel_config_from_module(self, bkd):
         """Test ParallelConfig can be imported and used."""
-        from pyapprox.interface.parallel import (
+        from pyapprox.evaluation.parallel import (
             ParallelConfig,
             ParallelFunctionWrapper,
         )
@@ -158,7 +158,7 @@ class TestIntegration:
 
     def test_batch_splitter_round_trip(self, bkd):
         """Test BatchSplitter correctly splits and recombines."""
-        from pyapprox.interface.parallel import BatchSplitter
+        from pyapprox.evaluation.parallel import BatchSplitter
 
         splitter = BatchSplitter(bkd)
         original = bkd.asarray([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]])
@@ -172,7 +172,7 @@ class TestIntegration:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_parallel_call_matches_unwrapped(self, bkd):
         """Test parallel __call__ matches unwrapped function."""
-        from pyapprox.interface.parallel import make_parallel
+        from pyapprox.evaluation.parallel import make_parallel
 
         func = QuadraticFunction(bkd, nvars=3)
         par_func = make_parallel(func, backend="joblib_processes", n_jobs=2)
@@ -194,7 +194,7 @@ class TestIntegration:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_parallel_call_rosenbrock(self, bkd):
         """Test parallel __call__ for Rosenbrock function."""
-        from pyapprox.interface.parallel import make_parallel
+        from pyapprox.evaluation.parallel import make_parallel
 
         func = RosenbrockFunction(bkd)
         par_func = make_parallel(func, backend="joblib_processes", n_jobs=2)

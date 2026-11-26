@@ -20,13 +20,13 @@ from dataclasses import fields
 
 import pytest
 
-from pyapprox.functions.derivatives import Derivatives
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.records import (
     BUNDLE_FIELD_CARRIERS,
     Decoded,
     EvalResult,
     Request,
 )
+from pyapprox.functions.derivatives import Derivatives
 
 BUNDLE_FIELDS = {f.name for f in fields(Derivatives)}
 

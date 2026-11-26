@@ -17,16 +17,16 @@ import time
 
 import pytest
 
-from pyapprox.interface.evaluation.callable_marshaller import (
+from pyapprox.evaluation.callable_marshaller import (
     CallableMarshaller,
 )
-from pyapprox.interface.evaluation.evaluator import Evaluator
-from pyapprox.interface.evaluation.inline_dispatcher import InlineDispatcher
-from pyapprox.interface.evaluation.protocols import (
+from pyapprox.evaluation.evaluator import Evaluator
+from pyapprox.evaluation.inline_dispatcher import InlineDispatcher
+from pyapprox.evaluation.protocols import (
     BatchProtocol,
     EvaluatorProtocol,
 )
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.records import (
     CostLedger,
     Decoded,
     JobStatus,
@@ -631,7 +631,7 @@ class TestCollaboratorFailuresDoNotEndTheBatch:
             on_complete=explodes,
         )
         with caplog.at_level(
-            logging.ERROR, logger="pyapprox.interface.evaluation.evaluator"
+            logging.ERROR, logger="pyapprox.evaluation.evaluator"
         ):
             ev.submit(_columns(bkd, 2)).collect()
         assert "completion hook failed" in caplog.text

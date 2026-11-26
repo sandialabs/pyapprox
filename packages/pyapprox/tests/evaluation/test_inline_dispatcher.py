@@ -14,13 +14,13 @@ from typing import Sequence
 
 import pytest
 
-from pyapprox.interface.evaluation.inline_dispatcher import InlineDispatcher
-from pyapprox.interface.evaluation.protocols import (
+from pyapprox.evaluation.inline_dispatcher import InlineDispatcher
+from pyapprox.evaluation.protocols import (
     DispatcherProtocol,
     JobHandle,
     TaskProtocol,
 )
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.records import (
     ComputeProvenance,
     JobStatus,
 )

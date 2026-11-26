@@ -17,12 +17,12 @@ from typing import Any, Callable, List, Optional, Sequence, Set, Type
 
 import pytest
 
-from pyapprox.interface.evaluation.callable_marshaller import (
+from pyapprox.evaluation.callable_marshaller import (
     CallableMarshaller,
 )
-from pyapprox.interface.evaluation.evaluator import Evaluator
-from pyapprox.interface.evaluation.inline_dispatcher import InlineDispatcher
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.evaluator import Evaluator
+from pyapprox.evaluation.inline_dispatcher import InlineDispatcher
+from pyapprox.evaluation.records import (
     ComputeProvenance,
     JobStatus,
     Outcome,

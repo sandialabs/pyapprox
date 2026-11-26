@@ -19,17 +19,17 @@ from typing import Optional, Sequence
 
 import pytest
 
-from pyapprox.functions.derivatives import Derivatives
-from pyapprox.interface.evaluation.callable_marshaller import (
+from pyapprox.evaluation.callable_marshaller import (
     CallableMarshaller,
 )
-from pyapprox.interface.evaluation.evaluator import Evaluator
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.evaluator import Evaluator
+from pyapprox.evaluation.records import (
     ComputeProvenance,
     JobStatus,
     Outcome,
     Request,
 )
+from pyapprox.functions.derivatives import Derivatives
 
 
 class _ScrambledHandle:

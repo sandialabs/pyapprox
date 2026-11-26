@@ -21,8 +21,8 @@ import time
 
 import pytest
 
-from pyapprox.interface.evaluation.records import JobStatus, Resources
-from pyapprox.interface.evaluation.subprocess_dispatcher import (
+from pyapprox.evaluation.records import JobStatus, Resources
+from pyapprox.evaluation.subprocess_dispatcher import (
     DETAIL_TAIL_BYTES,
     ShellPayload,
     ShellTask,

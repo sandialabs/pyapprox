@@ -22,27 +22,27 @@ usable by someone outside it.
 
 import pytest
 
-from pyapprox.functions.derivatives import Derivatives
-from pyapprox.interface.evaluation.adapters import (
+from pyapprox.evaluation.adapters import (
     EvaluationFailure,
     blocking,
 )
-from pyapprox.interface.evaluation.caching import (
+from pyapprox.evaluation.caching import (
     CachedObjective,
     RoundedHashLookup,
 )
-from pyapprox.interface.evaluation.callable_marshaller import (
+from pyapprox.evaluation.callable_marshaller import (
     CallableMarshaller,
 )
-from pyapprox.interface.evaluation.evaluator import Evaluator
-from pyapprox.interface.evaluation.inline_dispatcher import InlineDispatcher
-from pyapprox.interface.evaluation.protocols import SampleLookup
-from pyapprox.interface.evaluation.records import Request
-from pyapprox.interface.evaluation.stores import (
+from pyapprox.evaluation.evaluator import Evaluator
+from pyapprox.evaluation.inline_dispatcher import InlineDispatcher
+from pyapprox.evaluation.protocols import SampleLookup
+from pyapprox.evaluation.records import Request
+from pyapprox.evaluation.stores import (
     InMemoryResultStore,
     NpzResultStore,
     StoreWriter,
 )
+from pyapprox.functions.derivatives import Derivatives
 
 
 class _CountingModel:

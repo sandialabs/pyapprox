@@ -95,8 +95,8 @@ class CantileverBeamEnsembleProblem(Generic[Array]):
         wind_scale: float = 2.5,
         n_jobs: int = -1,
     ) -> None:
+        from pyapprox.evaluation.parallel import make_parallel
         from pyapprox.functions.timing import timed
-        from pyapprox.interface.parallel import make_parallel
 
         self._bkd = bkd
         self._num_kle_terms = num_kle_terms

@@ -57,7 +57,7 @@ class ParallelDiagonalGaussianLogLikelihood(
         self._parallel_backend = None
 
         if nprocs > 1:
-            from pyapprox.interface.parallel.config import (
+            from pyapprox.evaluation.parallel.config import (
                 ParallelConfig,
             )
 
@@ -123,7 +123,7 @@ class ParallelDiagonalGaussianLogLikelihood(
         self, model_outputs: Array, observations: Array
     ) -> Array:
         """Parallel implementation of vectorized log-likelihood."""
-        from pyapprox.interface.parallel.tensor_utils import (
+        from pyapprox.evaluation.parallel.tensor_utils import (
             TensorTransfer,
         )
 

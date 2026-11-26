@@ -15,7 +15,7 @@ def _hide_joblib(monkeypatch: pytest.MonkeyPatch):
 
     _cached = _package_cache.pop("joblib", None)
 
-    import pyapprox.interface.parallel.joblib_backend as jmod
+    import pyapprox.evaluation.parallel.joblib_backend as jmod
 
     importlib.reload(jmod)
 
@@ -35,7 +35,7 @@ def _hide_mpire(monkeypatch: pytest.MonkeyPatch):
 
     _cached = _package_cache.pop("mpire", None)
 
-    import pyapprox.interface.parallel.mpire_backend as mmod
+    import pyapprox.evaluation.parallel.mpire_backend as mmod
 
     importlib.reload(mmod)
 

@@ -17,7 +17,7 @@ def _hide_umbridge(monkeypatch: pytest.MonkeyPatch):
 
     _cached = _package_cache.pop("umbridge", None)
 
-    import pyapprox.interface.umbridge.client as cmod
+    import pyapprox.evaluation.umbridge.client as cmod
 
     importlib.reload(cmod)
 

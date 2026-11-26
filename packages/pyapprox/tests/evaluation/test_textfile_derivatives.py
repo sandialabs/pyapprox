@@ -45,38 +45,38 @@ from typing import Sequence
 
 import pytest
 
-from pyapprox.functions.derivatives import Derivatives
-from pyapprox.interface.evaluation.collection import (
+from pyapprox.evaluation.collection import (
     AnomalyKind,
     OutputSpec,
     SpecCollector,
     gather_run,
     reconcile,
 )
-from pyapprox.interface.evaluation.evaluator import Evaluator
-from pyapprox.interface.evaluation.manifest import (
+from pyapprox.evaluation.evaluator import Evaluator
+from pyapprox.evaluation.manifest import (
     KIND_PREPARED,
     KIND_RELEASED,
     prepared_record,
     read_records,
 )
-from pyapprox.interface.evaluation.protocols import MarshalError
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.protocols import MarshalError
+from pyapprox.evaluation.records import (
     Decoded,
     Outcome,
     Request,
 )
-from pyapprox.interface.evaluation.subprocess_dispatcher import (
+from pyapprox.evaluation.subprocess_dispatcher import (
     ShellPayload,
     ShellTask,
     SubprocessDispatcher,
 )
-from pyapprox.interface.evaluation.textfile_marshaller import (
+from pyapprox.evaluation.textfile_marshaller import (
     QUANTITY_LAYOUT,
     Retention,
     TextFileMarshaller,
     _Layout,
 )
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 
 #: A solver over f(x) = sum(x_i^2). Its jacobian is 2x and its Hessian

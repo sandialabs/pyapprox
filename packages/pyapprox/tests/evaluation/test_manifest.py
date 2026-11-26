@@ -11,7 +11,7 @@ No backend fixture: nothing here touches an array.
 import json
 import os
 
-from pyapprox.interface.evaluation.manifest import (
+from pyapprox.evaluation.manifest import (
     KIND_PREPARED,
     KIND_RELEASED,
     KIND_RUN,

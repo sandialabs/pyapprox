@@ -266,9 +266,9 @@ by `FunctionTimer`/`TimedFunction` in
 algorithms should satisfy the protocols in
 `pyapprox.functions.protocols` (`FunctionProtocol`, etc.);
 `FunctionFromCallable` adapts a plain Python callable. UM-Bridge support
-sits behind the `umbridge` extra (`pyapprox.interface.umbridge`,
+sits behind the `umbridge` extra (`pyapprox.evaluation.umbridge`,
 `UMBridgeModel`), and parallel evaluation lives in
-`pyapprox.interface.parallel`.
+`pyapprox.evaluation.parallel`.
 
 ### 5.6 Sensitivity analysis and inference
 

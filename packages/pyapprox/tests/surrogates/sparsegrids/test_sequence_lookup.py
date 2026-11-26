@@ -12,11 +12,11 @@ from typing import Generic, Set
 
 import pytest
 
+from pyapprox.evaluation.caching import CachedObjective
+from pyapprox.evaluation.protocols import ResultStore, SampleLookup
+from pyapprox.evaluation.records import ComputeProvenance, Cost, Decoded
+from pyapprox.evaluation.stores import InMemoryResultStore, NpzResultStore
 from pyapprox.functions.fromcallable.function import FunctionFromCallable
-from pyapprox.interface.evaluation.caching import CachedObjective
-from pyapprox.interface.evaluation.protocols import ResultStore, SampleLookup
-from pyapprox.interface.evaluation.records import ComputeProvenance, Cost, Decoded
-from pyapprox.interface.evaluation.stores import InMemoryResultStore, NpzResultStore
 from pyapprox.multiindex import LinearGrowthRule, MaxLevelCriteria
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (

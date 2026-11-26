@@ -22,7 +22,7 @@ import shutil
 
 import pytest
 
-from pyapprox.interface.evaluation.collection import (
+from pyapprox.evaluation.collection import (
     DEFAULT_SKIP,
     AnomalyKind,
     CollectionError,
@@ -35,7 +35,7 @@ from pyapprox.interface.evaluation.collection import (
     gather_run,
     reconcile,
 )
-from pyapprox.interface.evaluation.manifest import (
+from pyapprox.evaluation.manifest import (
     RUN_DONE_FILENAME,
     ManifestWriter,
     prepared_record,
@@ -44,7 +44,7 @@ from pyapprox.interface.evaluation.manifest import (
     stream_records,
     task_record,
 )
-from pyapprox.interface.evaluation.records import JobStatus
+from pyapprox.evaluation.records import JobStatus
 
 
 @pytest.fixture
@@ -242,7 +242,7 @@ class TestAtomicity:
             raise OSError("disk full")
 
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             explode,
         )
         result = _gather(workdir, dest, ["out.fld"])
@@ -269,7 +269,7 @@ class TestWhatArrivedIsChecked:
                 handle.write(b"tr")
 
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             truncating_copy,
         )
         result = _gather(workdir, tmp_path / "dest", ["out.fld"])
@@ -287,7 +287,7 @@ class TestWhatArrivedIsChecked:
                 handle.write(b"tr")
 
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             truncating_copy,
         )
         _gather(workdir, dest, ["out.fld"])
@@ -312,7 +312,7 @@ class TestWhatArrivedIsChecked:
                 handle.write("more data arriving")
 
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             growing_copy,
         )
         result = _gather(workdir, tmp_path / "dest", ["out.fld"])
@@ -1063,7 +1063,7 @@ class TestEagerCollection:
     ) -> None:
         """This runs inside release, where raising strands the batch."""
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             _explode,
         )
         eager = self._collector(tmp_path)
@@ -1094,7 +1094,7 @@ class TestEagerCollection:
         trying to stay inside.
         """
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             _explode,
         )
         eager = self._collector(tmp_path, max_consecutive_failures=3)
@@ -1107,7 +1107,7 @@ class TestEagerCollection:
         self, workdir, tmp_path, monkeypatch
     ) -> None:
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             _explode,
         )
         eager = self._collector(tmp_path, max_consecutive_failures=1)
@@ -1130,14 +1130,14 @@ class TestEagerCollection:
         """
         eager = self._collector(tmp_path, max_consecutive_failures=2)
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             _explode,
         )
         eager.gather(str(workdir), "a")
         monkeypatch.undo()
         eager.gather(str(workdir), "b")
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             _explode,
         )
         eager.gather(str(workdir), "c")
@@ -1148,13 +1148,13 @@ class TestEagerCollection:
     ) -> None:
         """Silence would leave a half-gathered run undiscovered."""
         monkeypatch.setattr(
-            "pyapprox.interface.evaluation.collection.shutil.copy2",
+            "pyapprox.evaluation.collection.shutil.copy2",
             _explode,
         )
         eager = self._collector(tmp_path, max_consecutive_failures=1)
         with caplog.at_level(
             logging.ERROR,
-            logger="pyapprox.interface.evaluation.collection",
+            logger="pyapprox.evaluation.collection",
         ):
             eager.gather(str(workdir), "sub-000/sample-000000")
         assert "giving up" in caplog.text

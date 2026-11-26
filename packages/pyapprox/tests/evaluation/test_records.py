@@ -15,7 +15,7 @@ distinguishable from evidence about a parameter point.
 
 import pytest
 
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.records import (
     ComputeProvenance,
     Cost,
     CostLedger,

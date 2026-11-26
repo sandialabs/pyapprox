@@ -13,12 +13,12 @@ models).
 import numpy as np
 import pytest
 
+from pyapprox.evaluation.parallel import make_parallel
 from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.functions.marginalize import ActiveSetFunction
 from pyapprox.functions.timing import timed
-from pyapprox.interface.parallel import make_parallel
 
 BUNDLE_FIELDS = (
     "jacobian",

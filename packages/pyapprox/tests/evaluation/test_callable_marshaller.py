@@ -13,22 +13,22 @@ and no parallelism.
 
 import pytest
 
-from pyapprox.functions.derivatives import Derivatives
-from pyapprox.interface.evaluation.callable_marshaller import (
+from pyapprox.evaluation.callable_marshaller import (
     UNBOUNDED_SAMPLES_PER_TASK,
     CallableMarshaller,
     CallablePayload,
 )
-from pyapprox.interface.evaluation.protocols import (
+from pyapprox.evaluation.protocols import (
     MarshalError,
     MarshallerProtocol,
     TaskProtocol,
 )
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.records import (
     JobStatus,
     Outcome,
     Request,
 )
+from pyapprox.functions.derivatives import Derivatives
 
 
 def _sumsq(bkd):

@@ -13,12 +13,12 @@ the specification of how much bookkeeping that actually is.
 
 import pytest
 
-from pyapprox.interface.evaluation.callable_marshaller import (
+from pyapprox.evaluation.callable_marshaller import (
     CallableMarshaller,
 )
-from pyapprox.interface.evaluation.evaluator import Evaluator
-from pyapprox.interface.evaluation.inline_dispatcher import InlineDispatcher
-from pyapprox.interface.evaluation.stores import (
+from pyapprox.evaluation.evaluator import Evaluator
+from pyapprox.evaluation.inline_dispatcher import InlineDispatcher
+from pyapprox.evaluation.stores import (
     InMemoryResultStore,
     NpzResultStore,
     StoreWriter,

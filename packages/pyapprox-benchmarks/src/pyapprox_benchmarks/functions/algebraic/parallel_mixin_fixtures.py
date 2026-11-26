@@ -47,8 +47,8 @@ class JacobianMixinFunction(Generic[Array]):
         self._parallel_backend = config.get_parallel_backend()
 
     def jacobian_batch(self, samples: Array) -> Array:
-        from pyapprox.interface.parallel.batch_utils import BatchSplitter
-        from pyapprox.interface.parallel.tensor_utils import TensorTransfer
+        from pyapprox.evaluation.parallel.batch_utils import BatchSplitter
+        from pyapprox.evaluation.parallel.tensor_utils import TensorTransfer
 
         bkd = self.bkd()
         splitter = BatchSplitter(bkd)
@@ -103,8 +103,8 @@ class HVPMixinFunction(Generic[Array]):
         self._parallel_backend = config.get_parallel_backend()
 
     def hvp_batch(self, samples: Array, vecs: Array) -> Array:
-        from pyapprox.interface.parallel.batch_utils import BatchSplitter
-        from pyapprox.interface.parallel.tensor_utils import TensorTransfer
+        from pyapprox.evaluation.parallel.batch_utils import BatchSplitter
+        from pyapprox.evaluation.parallel.tensor_utils import TensorTransfer
 
         if self.nqoi() != 1:
             raise ValueError("hvp_batch only valid for nqoi == 1")

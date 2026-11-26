@@ -15,7 +15,7 @@ class TestJoblibBackend:
 
     def test_map_basic(self):
         """Test basic map functionality."""
-        from pyapprox.interface.parallel.joblib_backend import (
+        from pyapprox.evaluation.parallel.joblib_backend import (
             JoblibBackend,
         )
 
@@ -26,7 +26,7 @@ class TestJoblibBackend:
 
     def test_map_empty(self):
         """Test map with empty input."""
-        from pyapprox.interface.parallel.joblib_backend import (
+        from pyapprox.evaluation.parallel.joblib_backend import (
             JoblibBackend,
         )
 
@@ -36,7 +36,7 @@ class TestJoblibBackend:
 
     def test_starmap_basic(self):
         """Test basic starmap functionality."""
-        from pyapprox.interface.parallel.joblib_backend import (
+        from pyapprox.evaluation.parallel.joblib_backend import (
             JoblibBackend,
         )
 
@@ -47,7 +47,7 @@ class TestJoblibBackend:
 
     def test_backend_name(self):
         """Test backend name string."""
-        from pyapprox.interface.parallel.joblib_backend import (
+        from pyapprox.evaluation.parallel.joblib_backend import (
             JoblibBackend,
         )
 
@@ -59,7 +59,7 @@ class TestJoblibBackend:
 
     def test_override_n_jobs(self):
         """Test overriding n_jobs in method call."""
-        from pyapprox.interface.parallel.joblib_backend import (
+        from pyapprox.evaluation.parallel.joblib_backend import (
             JoblibBackend,
         )
 
@@ -76,7 +76,7 @@ class TestMpireBackend:
 
     def test_map_basic(self):
         """Test basic map functionality."""
-        from pyapprox.interface.parallel.mpire_backend import (
+        from pyapprox.evaluation.parallel.mpire_backend import (
             MpireBackend,
         )
 
@@ -87,7 +87,7 @@ class TestMpireBackend:
 
     def test_map_empty(self):
         """Test map with empty input."""
-        from pyapprox.interface.parallel.mpire_backend import (
+        from pyapprox.evaluation.parallel.mpire_backend import (
             MpireBackend,
         )
 
@@ -97,7 +97,7 @@ class TestMpireBackend:
 
     def test_starmap_basic(self):
         """Test basic starmap functionality."""
-        from pyapprox.interface.parallel.mpire_backend import (
+        from pyapprox.evaluation.parallel.mpire_backend import (
             MpireBackend,
         )
 
@@ -108,7 +108,7 @@ class TestMpireBackend:
 
     def test_backend_name(self):
         """Test backend name string."""
-        from pyapprox.interface.parallel.mpire_backend import (
+        from pyapprox.evaluation.parallel.mpire_backend import (
             MpireBackend,
         )
 
@@ -119,7 +119,7 @@ class TestMpireBackend:
 
     def test_override_n_jobs(self):
         """Test overriding n_jobs in method call."""
-        from pyapprox.interface.parallel.mpire_backend import (
+        from pyapprox.evaluation.parallel.mpire_backend import (
             MpireBackend,
         )
 
@@ -136,7 +136,7 @@ class TestFuturesBackend:
 
     def test_map_basic(self):
         """Test basic map functionality."""
-        from pyapprox.interface.parallel.futures_backend import (
+        from pyapprox.evaluation.parallel.futures_backend import (
             FuturesBackend,
         )
 
@@ -147,7 +147,7 @@ class TestFuturesBackend:
 
     def test_map_empty(self):
         """Test map with empty input."""
-        from pyapprox.interface.parallel.futures_backend import (
+        from pyapprox.evaluation.parallel.futures_backend import (
             FuturesBackend,
         )
 
@@ -157,7 +157,7 @@ class TestFuturesBackend:
 
     def test_starmap_basic(self):
         """Test basic starmap functionality."""
-        from pyapprox.interface.parallel.futures_backend import (
+        from pyapprox.evaluation.parallel.futures_backend import (
             FuturesBackend,
         )
 
@@ -168,7 +168,7 @@ class TestFuturesBackend:
 
     def test_backend_name(self):
         """Test backend name string."""
-        from pyapprox.interface.parallel.futures_backend import (
+        from pyapprox.evaluation.parallel.futures_backend import (
             FuturesBackend,
         )
 
@@ -179,7 +179,7 @@ class TestFuturesBackend:
 
     def test_override_n_jobs(self):
         """Test overriding n_jobs in method call."""
-        from pyapprox.interface.parallel.futures_backend import (
+        from pyapprox.evaluation.parallel.futures_backend import (
             FuturesBackend,
         )
 
@@ -196,10 +196,10 @@ class TestProtocolCompliance:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_joblib_protocol(self):
         """Test JoblibBackend implements protocol."""
-        from pyapprox.interface.parallel.joblib_backend import (
+        from pyapprox.evaluation.parallel.joblib_backend import (
             JoblibBackend,
         )
-        from pyapprox.interface.parallel.protocols import (
+        from pyapprox.evaluation.parallel.protocols import (
             ParallelBackendProtocol,
         )
 
@@ -209,10 +209,10 @@ class TestProtocolCompliance:
     @pytest.mark.skipif(not HAS_MPIRE, reason="mpire not installed")
     def test_mpire_protocol(self):
         """Test MpireBackend implements protocol."""
-        from pyapprox.interface.parallel.mpire_backend import (
+        from pyapprox.evaluation.parallel.mpire_backend import (
             MpireBackend,
         )
-        from pyapprox.interface.parallel.protocols import (
+        from pyapprox.evaluation.parallel.protocols import (
             ParallelBackendProtocol,
         )
 
@@ -222,10 +222,10 @@ class TestProtocolCompliance:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_futures_protocol(self):
         """Test FuturesBackend implements protocol."""
-        from pyapprox.interface.parallel.futures_backend import (
+        from pyapprox.evaluation.parallel.futures_backend import (
             FuturesBackend,
         )
-        from pyapprox.interface.parallel.protocols import (
+        from pyapprox.evaluation.parallel.protocols import (
             ParallelBackendProtocol,
         )
 

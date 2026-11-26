@@ -44,10 +44,10 @@ def __getattr__(name: str) -> object:
     imported eagerly.
     """
     if name in ("UMBridgeModel", "UMBRIDGE_AVAILABLE"):
-        from pyapprox.interface.umbridge import (
+        from pyapprox.evaluation.umbridge import (
             UMBRIDGE_AVAILABLE as _UMBRIDGE_AVAILABLE,
         )
-        from pyapprox.interface.umbridge import (
+        from pyapprox.evaluation.umbridge import (
             UMBridgeModel as _UMBridgeModel,
         )
 

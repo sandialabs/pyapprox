@@ -17,13 +17,13 @@ from typing import Tuple, Union
 
 import pytest
 
-from pyapprox.interface.evaluation.protocols import ResultStore
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.protocols import ResultStore
+from pyapprox.evaluation.records import (
     ComputeProvenance,
     Cost,
     Decoded,
 )
-from pyapprox.interface.evaluation.stores import (
+from pyapprox.evaluation.stores import (
     InMemoryResultStore,
     NpzResultStore,
     PickleResultStore,

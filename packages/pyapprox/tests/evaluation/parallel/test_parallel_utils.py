@@ -8,7 +8,7 @@ class TestBatchSplitter:
 
     def test_split_samples_basic(self, bkd):
         """Test basic sample splitting."""
-        from pyapprox.interface.parallel.batch_utils import (
+        from pyapprox.evaluation.parallel.batch_utils import (
             BatchSplitter,
         )
 
@@ -22,7 +22,7 @@ class TestBatchSplitter:
 
     def test_split_samples_uneven(self, bkd):
         """Test splitting when samples don't divide evenly."""
-        from pyapprox.interface.parallel.batch_utils import (
+        from pyapprox.evaluation.parallel.batch_utils import (
             BatchSplitter,
         )
 
@@ -38,7 +38,7 @@ class TestBatchSplitter:
 
     def test_split_to_singles(self, bkd):
         """Test splitting to single samples."""
-        from pyapprox.interface.parallel.batch_utils import (
+        from pyapprox.evaluation.parallel.batch_utils import (
             BatchSplitter,
         )
 
@@ -52,7 +52,7 @@ class TestBatchSplitter:
 
     def test_combine_outputs(self, bkd):
         """Test combining outputs."""
-        from pyapprox.interface.parallel.batch_utils import (
+        from pyapprox.evaluation.parallel.batch_utils import (
             BatchSplitter,
         )
 
@@ -67,7 +67,7 @@ class TestBatchSplitter:
 
     def test_combine_jacobians(self, bkd):
         """Test combining jacobians into batch format."""
-        from pyapprox.interface.parallel.batch_utils import (
+        from pyapprox.evaluation.parallel.batch_utils import (
             BatchSplitter,
         )
 
@@ -85,7 +85,7 @@ class TestBatchSplitter:
 
     def test_combine_hessians(self, bkd):
         """Test combining hessians into batch format."""
-        from pyapprox.interface.parallel.batch_utils import (
+        from pyapprox.evaluation.parallel.batch_utils import (
             BatchSplitter,
         )
 
@@ -99,7 +99,7 @@ class TestBatchSplitter:
 
     def test_combine_hvps(self, bkd):
         """Test combining HVP results into batch format."""
-        from pyapprox.interface.parallel.batch_utils import (
+        from pyapprox.evaluation.parallel.batch_utils import (
             BatchSplitter,
         )
 
@@ -116,7 +116,7 @@ class TestBatchSplitter:
 
     def test_split_more_chunks_than_samples(self, bkd):
         """Test when n_chunks > nsamples."""
-        from pyapprox.interface.parallel.batch_utils import (
+        from pyapprox.evaluation.parallel.batch_utils import (
             BatchSplitter,
         )
 
@@ -129,7 +129,7 @@ class TestBatchSplitter:
 
     def test_empty_list_errors(self, bkd):
         """Test that empty lists raise errors."""
-        from pyapprox.interface.parallel.batch_utils import (
+        from pyapprox.evaluation.parallel.batch_utils import (
             BatchSplitter,
         )
 
@@ -150,7 +150,7 @@ class TestTensorTransfer:
 
     def test_to_numpy_from_numpy(self, bkd):
         """Test round-trip conversion."""
-        from pyapprox.interface.parallel.tensor_utils import (
+        from pyapprox.evaluation.parallel.tensor_utils import (
             TensorTransfer,
         )
 
@@ -163,7 +163,7 @@ class TestTensorTransfer:
 
     def test_wrap_function(self, bkd):
         """Test function wrapping."""
-        from pyapprox.interface.parallel.tensor_utils import (
+        from pyapprox.evaluation.parallel.tensor_utils import (
             TensorTransfer,
         )
 
@@ -185,7 +185,7 @@ class TestTensorTransfer:
 
     def test_wrap_starmap_function(self, bkd):
         """Test starmap function wrapping."""
-        from pyapprox.interface.parallel.tensor_utils import (
+        from pyapprox.evaluation.parallel.tensor_utils import (
             TensorTransfer,
         )
 

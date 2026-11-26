@@ -6,7 +6,7 @@ unique samples. It can be interrupted while the model evaluates, and
 called again to carry on.
 
 The model may raise between the two calls: an
-:class:`~pyapprox.interface.evaluation.external_batch.ExternalBatchModel`
+:class:`~pyapprox.evaluation.external_batch.ExternalBatchModel`
 behind a ``CachedObjective`` raises ``PendingEvaluations`` whenever a
 batch must be evaluated outside pyapprox. The fitter is then waiting
 for that batch's values, the same idle point it holds between the two

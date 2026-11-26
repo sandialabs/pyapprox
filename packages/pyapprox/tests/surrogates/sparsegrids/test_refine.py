@@ -20,13 +20,13 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.functions.fromcallable.function import FunctionFromCallable
-from pyapprox.interface.evaluation.caching import CachedObjective
-from pyapprox.interface.evaluation.external_batch import (
+from pyapprox.evaluation.caching import CachedObjective
+from pyapprox.evaluation.external_batch import (
     ExternalBatchModel,
     PendingEvaluations,
 )
-from pyapprox.interface.evaluation.stores import NpzResultStore
+from pyapprox.evaluation.stores import NpzResultStore
+from pyapprox.functions.fromcallable.function import FunctionFromCallable
 from pyapprox.multiindex import LinearGrowthRule, MaxLevelCriteria
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
@@ -210,12 +210,12 @@ _SCRIPT = textwrap.dedent(
 
     import numpy as np
 
-    from pyapprox.interface.evaluation.caching import CachedObjective
-    from pyapprox.interface.evaluation.external_batch import (
+    from pyapprox.evaluation.caching import CachedObjective
+    from pyapprox.evaluation.external_batch import (
         ExternalBatchModel,
         PendingEvaluations,
     )
-    from pyapprox.interface.evaluation.stores import NpzResultStore
+    from pyapprox.evaluation.stores import NpzResultStore
     from pyapprox.probability import UniformMarginal
     from pyapprox.multiindex import (
         LinearGrowthRule,

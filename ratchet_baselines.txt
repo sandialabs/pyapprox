@@ -26,9 +26,9 @@ moved:pyapprox.optimization.bayesian=0
 moved:pyapprox.surrogates.dynamical_systems=0
 moved:pyapprox.interface.functions=0
 moved:pyapprox.interface.wrappers=0
-moved:pyapprox.interface.evaluation=108
-moved:pyapprox.interface.parallel=74
-moved:pyapprox.interface.umbridge=5
+moved:pyapprox.interface.evaluation=0
+moved:pyapprox.interface.parallel=0
+moved:pyapprox.interface.umbridge=0
 superseded:pyapprox.pde.manufactured=29
 superseded:pyapprox.pde.galerkin.manufactured=11
 # Calls to superseded backend methods (pyapprox._superseded_ratchet).

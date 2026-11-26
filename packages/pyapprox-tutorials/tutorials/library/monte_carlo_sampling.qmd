@@ -124,7 +124,7 @@ plt.show()
 Each call to the beam model solves a separate FEM problem. When $M$ is large, these independent solves can run in parallel across CPU cores. PyApprox's `make_parallel` wraps any model satisfying `FunctionProtocol` with a parallel backend:
 
 ```{python}
-from pyapprox.interface.parallel import make_parallel
+from pyapprox.evaluation.parallel import make_parallel
 
 model = make_parallel(model, backend="joblib_processes", n_jobs=-1)
 

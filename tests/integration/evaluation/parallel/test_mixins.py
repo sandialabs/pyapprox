@@ -33,7 +33,7 @@ class TestParallelMixins:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_jacobian_mixin_parallel(self, bkd):
         """Test jacobian mixin with parallel config."""
-        from pyapprox.interface.parallel.config import ParallelConfig
+        from pyapprox.evaluation.parallel.config import ParallelConfig
 
         func = JacobianMixinFunction(bkd)
         func.set_parallel_config(ParallelConfig(backend="joblib_processes", n_jobs=2))
@@ -66,7 +66,7 @@ class TestParallelMixins:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_hvp_mixin_parallel(self, bkd):
         """Test HVP mixin with parallel config."""
-        from pyapprox.interface.parallel.config import ParallelConfig
+        from pyapprox.evaluation.parallel.config import ParallelConfig
 
         func = HVPMixinFunction(bkd)
         func.set_parallel_config(ParallelConfig(backend="joblib_processes", n_jobs=2))
@@ -85,7 +85,7 @@ class TestParallelMixins:
     def test_jacobian_mixin_with_mpire(self, bkd):
         """Test jacobian mixin with mpire backend."""
 
-        from pyapprox.interface.parallel.config import ParallelConfig
+        from pyapprox.evaluation.parallel.config import ParallelConfig
 
         func = JacobianMixinFunction(bkd)
         func.set_parallel_config(ParallelConfig(backend="mpire", n_jobs=2))

@@ -18,15 +18,15 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from pyapprox.interface.evaluation.callable_marshaller import (
+from pyapprox.evaluation.callable_marshaller import (
     CallableMarshaller,
 )
-from pyapprox.interface.evaluation.evaluator import Evaluator
-from pyapprox.interface.evaluation.executor_dispatcher import (
+from pyapprox.evaluation.evaluator import Evaluator
+from pyapprox.evaluation.executor_dispatcher import (
     ExecutorDispatcher,
 )
-from pyapprox.interface.evaluation.inline_dispatcher import InlineDispatcher
-from pyapprox.interface.evaluation.records import CostLedger
+from pyapprox.evaluation.inline_dispatcher import InlineDispatcher
+from pyapprox.evaluation.records import CostLedger
 
 # Long enough that scheduling jitter cannot reorder the result, short
 # enough to keep the suite quick. The assertions compare against the
@@ -204,6 +204,6 @@ class TestLedgerSeesConcurrency:
 
 
 def _values_request():
-    from pyapprox.interface.evaluation.records import Request
+    from pyapprox.evaluation.records import Request
 
     return Request(values=True)

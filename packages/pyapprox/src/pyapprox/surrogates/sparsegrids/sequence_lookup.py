@@ -19,7 +19,7 @@ an exact float key would then miss, and a rounded one can match the
 wrong point. Matching against a short list of known distinct points at
 a tolerance is unambiguous.
 
-Pair it with :class:`~pyapprox.interface.evaluation.caching.CachedObjective`
+Pair it with :class:`~pyapprox.evaluation.caching.CachedObjective`
 to evaluate only the samples a store lacks::
 
     lookup = SequencePositionLookup(bkd, subspace_factory, store, max_level)
@@ -31,7 +31,7 @@ stored value is reused as what the model would return now.
 
 from typing import Dict, Generic, List, Optional
 
-from pyapprox.interface.evaluation.protocols import ResultStore
+from pyapprox.evaluation.protocols import ResultStore
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     SubspaceFactoryProtocol,
 )
@@ -43,7 +43,7 @@ _SEQUENCE_ENTRY = "sequence_{}"
 class SequencePositionLookup(Generic[Array]):
     """Key a sample by its position in each dimension's point sequence.
 
-    Satisfies :class:`~pyapprox.interface.evaluation.protocols.SampleLookup`.
+    Satisfies :class:`~pyapprox.evaluation.protocols.SampleLookup`.
 
     Parameters
     ----------

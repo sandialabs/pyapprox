@@ -28,7 +28,7 @@ class TestParallelFunctionWrapper:
 
     def test_basic_call(self, bkd):
         """Test that wrapped function still evaluates correctly."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="sequential")
@@ -41,7 +41,7 @@ class TestParallelFunctionWrapper:
 
     def test_jacobian_batch(self, bkd):
         """Test parallel jacobian batch computation."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="sequential")
@@ -60,7 +60,7 @@ class TestParallelFunctionWrapper:
 
     def test_hessian_batch(self, bkd):
         """Test parallel hessian batch computation."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="sequential")
@@ -78,7 +78,7 @@ class TestParallelFunctionWrapper:
 
     def test_hvp_batch(self, bkd):
         """Test parallel HVP batch computation."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="sequential")
@@ -96,7 +96,7 @@ class TestParallelFunctionWrapper:
 
     def test_whvp_batch(self, bkd):
         """Test parallel weighted HVP batch computation."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="sequential")
@@ -116,7 +116,7 @@ class TestParallelFunctionWrapper:
 
     def test_multi_output_jacobian_batch(self, bkd):
         """Test jacobian batch for multi-output function."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = DiagonalQuadraticFunction(bkd)
         parallel_func = make_parallel(func, backend="sequential")
@@ -129,7 +129,7 @@ class TestParallelFunctionWrapper:
 
     def test_bundle_capability_detection(self, bkd):
         """Only fields the wrapped function provides gain batch forms."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         # Create function without hvp
         class FuncWithoutHVP(Generic[Array]):
@@ -164,7 +164,7 @@ class TestParallelFunctionWrapper:
 
     def test_backend_info(self, bkd):
         """Test backend information methods."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
 
@@ -179,7 +179,7 @@ class TestParallelFunctionWrapper:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_parallel_execution_joblib(self, bkd):
         """Test actual parallel execution with joblib."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="joblib_processes", n_jobs=2)
@@ -197,7 +197,7 @@ class TestParallelFunctionWrapper:
     def test_parallel_execution_mpire(self, bkd):
         """Test actual parallel execution with mpire."""
 
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="mpire", n_jobs=2)
@@ -214,7 +214,7 @@ class TestParallelFunctionWrapper:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_parallel_call_matches_sequential(self, bkd):
         """Test that parallel __call__ matches sequential __call__."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="joblib_processes", n_jobs=2)
@@ -235,7 +235,7 @@ class TestParallelFunctionWrapper:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_parallel_call_single_sample(self, bkd):
         """Test that single-sample call skips parallelism."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="joblib_processes", n_jobs=4)
@@ -248,7 +248,7 @@ class TestParallelFunctionWrapper:
 
     def test_parallel_call_sequential_backend(self, bkd):
         """Test __call__ with sequential backend delegates directly."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = QuadraticFunction(bkd, nvars=2)
         parallel_func = make_parallel(func, backend="sequential")
@@ -262,7 +262,7 @@ class TestParallelFunctionWrapper:
     @pytest.mark.skipif(not HAS_JOBLIB, reason="joblib not installed")
     def test_parallel_call_multi_output(self, bkd):
         """Test parallel __call__ with multi-output function."""
-        from pyapprox.interface.parallel.factory import make_parallel
+        from pyapprox.evaluation.parallel.factory import make_parallel
 
         func = DiagonalQuadraticFunction(bkd)
         parallel_func = make_parallel(func, backend="joblib_processes", n_jobs=2)

@@ -25,8 +25,7 @@ from typing import Optional, Sequence
 import numpy as np
 import pytest
 
-from pyapprox.functions.derivatives import Derivatives
-from pyapprox.interface.evaluation.protocols import (
+from pyapprox.evaluation.protocols import (
     BatchProtocol,
     DispatcherProtocol,
     EvaluatorProtocol,
@@ -34,7 +33,7 @@ from pyapprox.interface.evaluation.protocols import (
     MarshalError,
     MarshallerProtocol,
 )
-from pyapprox.interface.evaluation.records import (
+from pyapprox.evaluation.records import (
     ComputeProvenance,
     Cost,
     Decoded,
@@ -44,6 +43,7 @@ from pyapprox.interface.evaluation.records import (
     Outcome,
     Request,
 )
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

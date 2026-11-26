@@ -20,7 +20,7 @@ from pyapprox.util.optional_deps import package_available
 if not package_available("umbridge"):
     pytest.skip("umbridge not installed", allow_module_level=True)
 
-from pyapprox.interface.umbridge.client import UMBridgeModel
+from pyapprox.evaluation.umbridge.client import UMBridgeModel
 from pyapprox.util.backends.numpy import NumpyBkd
 
 
