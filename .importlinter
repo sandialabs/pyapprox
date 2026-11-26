@@ -67,6 +67,7 @@ name = interface must not import domain modules
 type = forbidden
 source_modules =
     pyapprox.interface
+    pyapprox.functions
 forbidden_modules =
     pyapprox.probability
     pyapprox.optimization
