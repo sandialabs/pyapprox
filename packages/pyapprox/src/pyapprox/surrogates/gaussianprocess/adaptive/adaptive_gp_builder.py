@@ -2,6 +2,7 @@
 
 from typing import Callable, Generic, Optional
 
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.surrogates.gaussianprocess.adaptive.protocols import (
     AdaptiveSamplerProtocol,
     SamplingScheduleProtocol,
@@ -18,7 +19,6 @@ from pyapprox.surrogates.gaussianprocess.input_transform import (
 from pyapprox.surrogates.gaussianprocess.output_transform import (
     OutputAffineTransformProtocol,
 )
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 

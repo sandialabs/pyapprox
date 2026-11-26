@@ -13,6 +13,8 @@ from typing import Tuple
 import numpy as np
 from scipy.stats import qmc
 
+from pyapprox.kernels.general_matern import GeneralMaternKernel
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess.exact import (
     ExactGaussianProcess,
 )
@@ -25,8 +27,6 @@ from pyapprox.surrogates.gaussianprocess.likelihoods import GaussianLikelihood
 from pyapprox.surrogates.gaussianprocess.variational import (
     VariationalGaussianProcess,
 )
-from pyapprox.surrogates.kernels.general_matern import GeneralMaternKernel
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 

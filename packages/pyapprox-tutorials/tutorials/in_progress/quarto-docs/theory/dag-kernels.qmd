@@ -139,7 +139,7 @@ $$ {#eq-sequential-cov02}
 ```{python}
 #| eval: false
 import networkx as nx
-from pyapprox.surrogates.kernels.multioutput import DAGMultiOutputKernel
+from pyapprox.kernels.multioutput import DAGMultiOutputKernel
 
 # Define sequential DAG
 dag = nx.DiGraph()
@@ -277,7 +277,7 @@ Simplest case: ρ_{ij}(***x***) = c_{ij} (constant).
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels import PolynomialScaling
+from pyapprox.kernels import PolynomialScaling
 
 # Constant scaling
 rho = PolynomialScaling([0.9], (0.5, 1.5), bkd, nvars=1)

@@ -248,7 +248,7 @@ Protocols enable static type checking with mypy:
 
 ```python
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.surrogates.kernels.protocols import Kernel
+from pyapprox.kernels.protocols import Kernel
 
 def compute_kernel_matrix(
     X: Array,

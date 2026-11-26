@@ -142,7 +142,7 @@ def my_function(bkd: TorchBkd) -> torch.Tensor:
 Code written using the backend protocol works with any backend:
 
 ```python
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 
 def create_kernel(bkd):
     """Works with any backend."""

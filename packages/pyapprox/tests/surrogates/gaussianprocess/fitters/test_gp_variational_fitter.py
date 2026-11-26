@@ -3,6 +3,7 @@
 import numpy as np
 from scipy.stats import qmc
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess.fitters import (
     GPFitResult,
     GPOptimizedFitResult,
@@ -14,7 +15,6 @@ from pyapprox.surrogates.gaussianprocess.likelihoods import GaussianLikelihood
 from pyapprox.surrogates.gaussianprocess.variational import (
     VariationalGaussianProcess,
 )
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 def _sobol_samples(nvars: int, nsamples: int, lb: float, ub: float):

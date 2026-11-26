@@ -5,18 +5,18 @@ Tests for MultiLevelKernel with new scaling functions.
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import Matern52Kernel
+from pyapprox.kernels.multioutput import (
+    MultiLevelKernel,
+)
+from pyapprox.kernels.scalings import (
+    PolynomialScalingFunction,
+)
 from pyapprox.surrogates.gaussianprocess.fitters import (
     MultiOutputGPMaximumLikelihoodFitter,
 )
 from pyapprox.surrogates.gaussianprocess.multioutput import (
     MultiOutputGP,
-)
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
-from pyapprox.surrogates.kernels.multioutput import (
-    MultiLevelKernel,
-)
-from pyapprox.surrogates.kernels.scalings import (
-    PolynomialScalingFunction,
 )
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array

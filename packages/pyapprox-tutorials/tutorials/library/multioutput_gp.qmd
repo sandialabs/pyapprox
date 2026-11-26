@@ -131,9 +131,9 @@ $f_h = 2\, f_l + \text{offset}$, so the optimal scaling is $\rho \approx 2$.
 ## Building the MultiLevelKernel
 
 ```{python}
-from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
-from pyapprox.surrogates.kernels.multioutput.multilevel import MultiLevelKernel
-from pyapprox.surrogates.kernels.scalings import PolynomialScalingFunction
+from pyapprox.kernels.matern import SquaredExponentialKernel
+from pyapprox.kernels.multioutput.multilevel import MultiLevelKernel
+from pyapprox.kernels.scalings import PolynomialScalingFunction
 from pyapprox.surrogates.gaussianprocess.multioutput import MultiOutputGP
 
 # One SE kernel per fidelity level (the k_k terms in the KO model)

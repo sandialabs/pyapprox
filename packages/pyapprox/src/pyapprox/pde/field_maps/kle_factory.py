@@ -42,6 +42,10 @@ if TYPE_CHECKING:
 
 import numpy as np
 
+from pyapprox.kernels.matern import (
+    SquaredExponentialKernel,
+)
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.pde.field_maps.mesh_kle_field_map import (
     MeshKLEFieldMap,
 )
@@ -51,10 +55,6 @@ from pyapprox.pde.field_maps.transformed import (
 )
 from pyapprox.randomfields.galerkin_kle import GalerkinKLE
 from pyapprox.randomfields.mesh_kle import MeshKLE
-from pyapprox.surrogates.kernels.matern import (
-    SquaredExponentialKernel,
-)
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 

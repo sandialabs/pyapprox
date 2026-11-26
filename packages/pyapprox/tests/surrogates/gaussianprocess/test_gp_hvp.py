@@ -11,17 +11,17 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.hessian import (
     FunctionWithJacobianAndHVPFromCallable,
 )
-from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
-from pyapprox.surrogates.gaussianprocess.fitters import (
-    GPMaximumLikelihoodFitter,
-)
-from pyapprox.surrogates.kernels import (
+from pyapprox.kernels import (
     Matern32Kernel,
     Matern52Kernel,
     SquaredExponentialKernel,
 )
-from pyapprox.surrogates.kernels.iid_gaussian_noise import IIDGaussianNoise
-from pyapprox.surrogates.kernels.scalings import PolynomialScalingKernel
+from pyapprox.kernels.iid_gaussian_noise import IIDGaussianNoise
+from pyapprox.kernels.scalings import PolynomialScalingKernel
+from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
+from pyapprox.surrogates.gaussianprocess.fitters import (
+    GPMaximumLikelihoodFitter,
+)
 
 
 def _gp_hvp(gp):

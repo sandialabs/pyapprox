@@ -12,10 +12,10 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.surrogates.kernels.multioutput.protocols import (
+from pyapprox.kernels.multioutput.protocols import (
     MultiOutputKernelProtocol,
 )
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter.hyperparameter_list import (
     HyperParameterList,

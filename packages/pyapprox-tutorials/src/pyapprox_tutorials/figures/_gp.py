@@ -65,7 +65,7 @@ def plot_kernel_comparison(axes, bkd_preview, n_samples=5):
 
     Prior sample paths for SE, Matern 5/2, and Matern 3/2 kernels.
     """
-    from pyapprox.surrogates.kernels.matern import (
+    from pyapprox.kernels.matern import (
         Matern32Kernel,
         Matern52Kernel,
         SquaredExponentialKernel,
@@ -112,11 +112,11 @@ def plot_nlml_landscape(ax, bkd, nvars, samples_train, values_train_tip):
     """
     import matplotlib.pyplot as plt
 
+    from pyapprox.kernels.matern import Matern52Kernel
     from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
     from pyapprox.surrogates.gaussianprocess.fitters import (
         GPFixedHyperparameterFitter,
     )
-    from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
     n_grid = 25
     ell_vals = np.logspace(-1, 1, n_grid)
@@ -289,13 +289,13 @@ def plot_gp_convergence_n(
 
     Relative L2 error vs training set size for Matern 5/2 and SE kernels.
     """
+    from pyapprox.kernels.matern import (
+        Matern52Kernel,
+        SquaredExponentialKernel,
+    )
     from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
     from pyapprox.surrogates.gaussianprocess.fitters import (
         GPMaximumLikelihoodFitter,
-    )
-    from pyapprox.surrogates.kernels.matern import (
-        Matern52Kernel,
-        SquaredExponentialKernel,
     )
 
 

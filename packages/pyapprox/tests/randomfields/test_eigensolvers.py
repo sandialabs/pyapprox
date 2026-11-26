@@ -11,6 +11,7 @@ import warnings
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import ExponentialKernel
 from pyapprox.randomfields.eigensolvers import (
     _DENSE_WARN_BYTES,
     DenseEigenSolver,
@@ -23,7 +24,6 @@ from pyapprox.randomfields.utils import (
     eigendecomposition_unweighted,
     eigendecomposition_weighted,
 )
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
 
 
 def _setup(bkd, npoints=40, lenscale=0.3):
@@ -414,7 +414,7 @@ class TestSeeding:
     """
 
     def _kernel_and_coords(self, bkd):
-        from pyapprox.surrogates.kernels.matern import (
+        from pyapprox.kernels.matern import (
             SquaredExponentialKernel,
         )
 

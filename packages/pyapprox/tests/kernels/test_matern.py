@@ -8,13 +8,13 @@ from pyapprox.interface.functions.fromcallable.hessian import (
     FunctionWithJacobianAndHVPFromCallable,
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.surrogates.kernels.matern import (
+from pyapprox.kernels.matern import (
     ExponentialKernel,
     Matern32Kernel,
     Matern52Kernel,
     SquaredExponentialKernel,
 )
-from pyapprox.surrogates.kernels.protocols import NumbaScalarKernelProtocol
+from pyapprox.kernels.protocols import NumbaScalarKernelProtocol
 from pyapprox.util.optional_deps import package_available
 
 _HAS_NUMBA = package_available("numba")

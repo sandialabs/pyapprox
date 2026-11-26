@@ -399,7 +399,7 @@ def process(arr: Array) -> None:
 #| eval: false
 from typing import Generic, Optional
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.surrogates.kernels.protocols import KernelWithJacobianProtocol
+from pyapprox.kernels.protocols import KernelWithJacobianProtocol
 from pyapprox.util.hyperparameter import HyperParameterList
 
 class MyKernel(

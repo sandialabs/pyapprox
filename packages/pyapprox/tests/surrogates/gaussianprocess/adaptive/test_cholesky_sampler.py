@@ -6,16 +6,16 @@ import pytest
 from pyapprox.interface.functions.fromcallable.function import (
     FunctionFromCallable,
 )
+from pyapprox.kernels.matern import (
+    SquaredExponentialKernel,
+)
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.surrogates.gaussianprocess.adaptive.cholesky_sampler import (
     CholeskySampler,
 )
 from pyapprox.surrogates.gaussianprocess.adaptive.protocols import (
     AdaptiveSamplerProtocol,
 )
-from pyapprox.surrogates.kernels.matern import (
-    SquaredExponentialKernel,
-)
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 
 
 class TestCholeskySampler:

@@ -5,6 +5,7 @@ from typing import Callable, Dict, Hashable, List, Optional, Tuple, Union
 import networkx as nx
 import numpy as np
 
+from pyapprox.kernels.base import Kernel
 from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
     DeepGaussianProcess,
 )
@@ -30,7 +31,6 @@ from pyapprox.surrogates.gaussianprocess.mean_functions import (
     ParentPassthroughMean,
     ZeroMean,
 )
-from pyapprox.surrogates.kernels.base import Kernel
 from pyapprox.util.backends.protocols import Array, Backend
 
 KernelFactory = Callable[[int, Backend[Array]], Kernel[Array]]

@@ -15,19 +15,19 @@ from typing import List
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import (
+    SquaredExponentialKernel,
+)
+from pyapprox.kernels.multioutput.multilevel import (
+    MultiLevelKernel,
+)
+from pyapprox.kernels.scalings import PolynomialScalingFunction
 from pyapprox.surrogates.gaussianprocess.adaptive.multioutput_ivar_sampler import (
     MultiOutputIVARSampler,
 )
 from pyapprox.surrogates.gaussianprocess.multioutput import (
     MultiOutputGP,
 )
-from pyapprox.surrogates.kernels.matern import (
-    SquaredExponentialKernel,
-)
-from pyapprox.surrogates.kernels.multioutput.multilevel import (
-    MultiLevelKernel,
-)
-from pyapprox.surrogates.kernels.scalings import PolynomialScalingFunction
 from tests._helpers.markers import slow_test
 
 

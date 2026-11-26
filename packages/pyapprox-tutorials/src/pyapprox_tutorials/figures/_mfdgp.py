@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyapprox.surrogates.kernels.base import Kernel
+from pyapprox.kernels.base import Kernel
 from pyapprox.util.hyperparameter import HyperParameterList
 
 try:
@@ -85,7 +85,7 @@ def _se_kernel_factory(nvars, bkd):
     The SE kernel is the correct choice for these infinitely-differentiable
     benchmark functions, and matches Cutajar 2019 which uses RBF throughout.
     """
-    from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
+    from pyapprox.kernels.matern import SquaredExponentialKernel
     return SquaredExponentialKernel(
         lenscale=[0.1] * nvars,
         lenscale_bounds=(0.01, 5.0),
@@ -140,16 +140,16 @@ def _fit_ar1():
 
     import networkx as nx
 
+    from pyapprox.kernels.multioutput import (
+        DAGMultiOutputKernel,
+    )
+    from pyapprox.kernels.scalings import PolynomialScalingFunction
     from pyapprox.surrogates.gaussianprocess.fitters.multioutput_fitter import (
         MultiOutputGPMaximumLikelihoodFitter,
     )
     from pyapprox.surrogates.gaussianprocess.multioutput import (
         MultiOutputGP,
     )
-    from pyapprox.surrogates.kernels.multioutput import (
-        DAGMultiOutputKernel,
-    )
-    from pyapprox.surrogates.kernels.scalings import PolynomialScalingFunction
     from pyapprox.util.backends.torch import TorchBkd
 
     bkd = TorchBkd()
@@ -202,8 +202,8 @@ def _cutajar_kernel_factory(nvars, bkd):
     that NARGP and MF-DGP use the same kernel structure for a fair
     comparison.
     """
-    from pyapprox.surrogates.kernels.linear import LinearKernel
-    from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
+    from pyapprox.kernels.linear import LinearKernel
+    from pyapprox.kernels.matern import SquaredExponentialKernel
 
     nvars_x = nvars - 1
     if nvars_x < 1:
@@ -303,6 +303,8 @@ def _fit_mfdgp_random_inducing():
 
     import networkx as nx
 
+    from pyapprox.kernels.linear import LinearKernel
+    from pyapprox.kernels.matern import SquaredExponentialKernel
     from pyapprox.optimization.minimize.adam.adam_optimizer import (
         AdamOptimizer,
     )
@@ -339,8 +341,6 @@ def _fit_mfdgp_random_inducing():
         ParentPassthroughMean,
         ZeroMean,
     )
-    from pyapprox.surrogates.kernels.linear import LinearKernel
-    from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
     from pyapprox.util.backends.torch import TorchBkd
 
     bkd = TorchBkd()
@@ -579,6 +579,8 @@ def _fit_mfdgp_cutajar_kernel():
 
     import networkx as nx
 
+    from pyapprox.kernels.linear import LinearKernel
+    from pyapprox.kernels.matern import SquaredExponentialKernel
     from pyapprox.optimization.minimize.adam.adam_optimizer import (
         AdamOptimizer,
     )
@@ -612,8 +614,6 @@ def _fit_mfdgp_cutajar_kernel():
         ParentPassthroughMean,
         ZeroMean,
     )
-    from pyapprox.surrogates.kernels.linear import LinearKernel
-    from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
     from pyapprox.util.backends.torch import TorchBkd
 
     bkd = TorchBkd()

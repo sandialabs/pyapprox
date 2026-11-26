@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from scipy.sparse import diags
 
+from pyapprox.kernels.matern import ExponentialKernel
 from pyapprox.linalg.inner_product import (
     DiagonalInnerProduct,
     MassInnerProduct,
@@ -21,7 +22,6 @@ from pyapprox.surrogates.affine.univariate.globalpoly import (
 from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
     GaussQuadratureRule,
 )
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
 from tests._helpers.markers import slow_test
 
 

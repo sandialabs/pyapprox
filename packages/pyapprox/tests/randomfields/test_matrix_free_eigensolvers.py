@@ -12,6 +12,10 @@ to the code.
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import (
+    ExponentialKernel,
+    SquaredExponentialKernel,
+)
 from pyapprox.randomfields.eigensolvers import (
     DenseEigenSolver,
     KLEEigenSolverProtocol,
@@ -19,10 +23,6 @@ from pyapprox.randomfields.eigensolvers import (
     RandomizedEigenSolver,
 )
 from pyapprox.randomfields.mesh_kle import MeshKLE
-from pyapprox.surrogates.kernels.matern import (
-    ExponentialKernel,
-    SquaredExponentialKernel,
-)
 
 
 def _coords(bkd, npoints=120):

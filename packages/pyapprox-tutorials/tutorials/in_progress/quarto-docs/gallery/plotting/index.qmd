@@ -28,7 +28,7 @@ All plotting examples follow similar patterns:
 ```{python}
 #| eval: false
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 import matplotlib.pyplot as plt
 
 # Initialize backend

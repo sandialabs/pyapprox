@@ -88,7 +88,7 @@ class MarginalizedGP(Generic[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
+    >>> from pyapprox.kernels.matern import SquaredExponentialKernel
     >>> from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
     >>> from pyapprox.surrogates.gaussianprocess.statistics import (
     ...     SeparableKernelIntegralCalculator,

@@ -18,6 +18,7 @@ from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.eigenvector_signs import eigenvector_signs
 from pyapprox.linalg.kernel_operators import KernelMatVecOperator
 from pyapprox.linalg.pivoted_cholesky import (
@@ -34,7 +35,6 @@ from pyapprox.randomfields.utils import (
     eigendecomposition_unweighted,
     sort_eigenpairs,
 )
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 _MACHINE_EPS = float(np.finfo(float).eps)

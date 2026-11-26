@@ -460,7 +460,7 @@ X = bkd.reshape(bkd.array([1.0, 2.0, 3.0]), (1, 3))
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 from pyapprox.util.backends.numpy import NumpyBkd
 
 bkd = NumpyBkd()

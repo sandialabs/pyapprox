@@ -8,6 +8,9 @@ plus additional tests from the plan.
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import (
+    SquaredExponentialKernel,
+)
 from pyapprox.surrogates.gaussianprocess.adaptive.adaptive_gp_builder import (
     AdaptiveGPBuilder,
 )
@@ -23,9 +26,6 @@ from pyapprox.surrogates.gaussianprocess.adaptive.sobol_sampler import (
 )
 from pyapprox.surrogates.gaussianprocess.exact import (
     ExactGaussianProcess,
-)
-from pyapprox.surrogates.kernels.matern import (
-    SquaredExponentialKernel,
 )
 from tests._helpers.markers import slow_test
 

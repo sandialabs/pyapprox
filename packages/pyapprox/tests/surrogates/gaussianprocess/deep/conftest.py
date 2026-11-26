@@ -4,9 +4,9 @@ from typing import List, Tuple
 
 import numpy as np
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess.inducing import InducingPoints
 from pyapprox.surrogates.gaussianprocess.likelihoods import GaussianLikelihood
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 from pyapprox.util.backends.protocols import Array, Backend
 
 

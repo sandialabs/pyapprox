@@ -3,6 +3,7 @@
 import networkx as nx
 import numpy as np
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess.deep.layer import DGPLayer
 from pyapprox.surrogates.gaussianprocess.deep.propagator import (
     LayerPropagator,
@@ -17,7 +18,6 @@ from pyapprox.surrogates.gaussianprocess.likelihoods.gaussian import (
     GaussianLikelihood,
 )
 from pyapprox.surrogates.gaussianprocess.mean_functions import ZeroMean
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 def _make_layer(bkd, nvars=1, num_inducing=5, noise_std=0.1,

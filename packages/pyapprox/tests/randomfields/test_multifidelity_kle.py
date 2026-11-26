@@ -18,6 +18,7 @@ rather than rounding.
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import ExponentialKernel
 from pyapprox.randomfields.multifidelity import (
     nystrom_kle_on_mesh,
     nystrom_kles_on_meshes,
@@ -25,7 +26,6 @@ from pyapprox.randomfields.multifidelity import (
 from pyapprox.randomfields.nystrom_kle import create_nystrom_kle
 from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
 from pyapprox.randomfields.protocols import KLEProtocol
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
 
 
 def _kernel(bkd, lenscale=0.3):

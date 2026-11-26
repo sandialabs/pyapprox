@@ -11,6 +11,10 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.kernels.matern import (
+    Matern32Kernel,
+    SquaredExponentialKernel,
+)
 from pyapprox.linalg.pivoted_cholesky import (
     KernelColumnOperator,
     PivotedCholeskyFactorizer,
@@ -22,10 +26,6 @@ from pyapprox.linalg.row_blocking import (
     RowBlockingProtocol,
 )
 from pyapprox.randomfields.eigensolvers import PivotedCholeskyEigenSolver
-from pyapprox.surrogates.kernels.matern import (
-    Matern32Kernel,
-    SquaredExponentialKernel,
-)
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import package_available

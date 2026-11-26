@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess.exact import (
     ExactGaussianProcess,
 )
@@ -11,7 +12,6 @@ from pyapprox.surrogates.gaussianprocess.fitters import (
     GPFixedHyperparameterFitter,
     GPIncrementalFitter,
 )
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 class TestGPIncrementalFitter:

@@ -4,6 +4,7 @@ import networkx as nx
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
 from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
     DeepGaussianProcess,
@@ -28,7 +29,6 @@ from pyapprox.surrogates.gaussianprocess.likelihoods.gaussian import (
     GaussianLikelihood,
 )
 from pyapprox.surrogates.gaussianprocess.mean_functions import ZeroMean
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 def _make_layer(bkd, nvars=1, num_inducing=5, noise_std=0.1,
@@ -390,6 +390,7 @@ class TestDGPFitterConvergence:
         EXERCISES: 2-layer propagation with GH, ChainedOptimizer
         (Adam -> L-BFGS-B), Titsias closed-form comparison at layer 1.
         """
+        from pyapprox.kernels.linear import LinearKernel
         from pyapprox.optimization.minimize.chained.chained_optimizer import (
             ChainedOptimizer,
         )
@@ -405,7 +406,6 @@ class TestDGPFitterConvergence:
         from pyapprox.surrogates.gaussianprocess.inducing.titsias import (
             titsias_optimal_whitened_q_u,
         )
-        from pyapprox.surrogates.kernels.linear import LinearKernel
 
         bkd = torch_bkd
         rng = np.random.RandomState(42)

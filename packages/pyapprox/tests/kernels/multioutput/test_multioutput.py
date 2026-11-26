@@ -2,16 +2,16 @@ import numpy as np
 import pytest
 
 from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.surrogates.kernels.matern import (
+from pyapprox.kernels.matern import (
     Matern32Kernel,
     Matern52Kernel,
 )
 
-# from pyapprox.surrogates.kernels.constant import ConstantKernel  # Not yet implemented
-from pyapprox.surrogates.kernels.multioutput.independent import (
+# from pyapprox.kernels.constant import ConstantKernel  # Not yet implemented
+from pyapprox.kernels.multioutput.independent import (
     IndependentMultiOutputKernel,
 )
-from pyapprox.surrogates.kernels.multioutput.linear_coregionalization import (
+from pyapprox.kernels.multioutput.linear_coregionalization import (
     LinearCoregionalizationKernel,
 )
 from pyapprox.util.backends.numpy import NumpyBkd

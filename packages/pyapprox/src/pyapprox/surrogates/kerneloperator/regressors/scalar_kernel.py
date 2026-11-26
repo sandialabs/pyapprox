@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING, Generic, Optional, Tuple
 
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.surrogates.gaussianprocess.exact import (
     ExactGaussianProcess,
 )
@@ -12,7 +13,6 @@ from pyapprox.surrogates.gaussianprocess.fitters import (
     GPMaximumLikelihoodFitter,
 )
 from pyapprox.surrogates.gaussianprocess.mean_functions import MeanFunction
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter.hyperparameter_list import (
     HyperParameterList,

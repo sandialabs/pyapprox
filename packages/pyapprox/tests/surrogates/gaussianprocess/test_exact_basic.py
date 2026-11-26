@@ -16,6 +16,10 @@ from pyapprox.interface.functions.plot.plot1d import Plotter1D
 from pyapprox.interface.functions.plot.plot2d_rectangular import (
     Plotter2DRectangularDomain,
 )
+from pyapprox.kernels.matern import (
+    Matern52Kernel,
+    MaternKernel,
+)
 from pyapprox.surrogates.gaussianprocess import (
     ConstantMean,
     ExactGaussianProcess,
@@ -23,10 +27,6 @@ from pyapprox.surrogates.gaussianprocess import (
 )
 from pyapprox.surrogates.gaussianprocess.fitters import (
     GPMaximumLikelihoodFitter,
-)
-from pyapprox.surrogates.kernels.matern import (
-    Matern52Kernel,
-    MaternKernel,
 )
 
 

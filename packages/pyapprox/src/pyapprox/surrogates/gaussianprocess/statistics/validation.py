@@ -5,22 +5,22 @@ These functions validate that the GP and kernel satisfy the requirements
 for computing statistics using the separable kernel approach.
 """
 
+from pyapprox.kernels.base import (
+    ProductKernel,
+    SumKernel,
+)
+from pyapprox.kernels.iid_gaussian_noise import (
+    IIDGaussianNoise,
+)
+from pyapprox.kernels.protocols import (
+    KernelProtocol,
+    SeparableKernelProtocol,
+)
+from pyapprox.kernels.scalings import PolynomialScalingKernel
 from pyapprox.surrogates.gaussianprocess.mean_functions import ZeroMean
 from pyapprox.surrogates.gaussianprocess.protocols import (
     GaussianProcessProtocol,
 )
-from pyapprox.surrogates.kernels.base import (
-    ProductKernel,
-    SumKernel,
-)
-from pyapprox.surrogates.kernels.iid_gaussian_noise import (
-    IIDGaussianNoise,
-)
-from pyapprox.surrogates.kernels.protocols import (
-    KernelProtocol,
-    SeparableKernelProtocol,
-)
-from pyapprox.surrogates.kernels.scalings import PolynomialScalingKernel
 from pyapprox.util.backends.protocols import Array
 
 
@@ -60,7 +60,7 @@ def validate_separable_kernel(kernel: KernelProtocol[Array]) -> None:
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
+    >>> from pyapprox.kernels.matern import SquaredExponentialKernel
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
     >>> kernel = SquaredExponentialKernel([1.0, 2.0], (0.1, 10.0), 2, bkd)

@@ -5,19 +5,19 @@ Tests for DAGMultiOutputKernel.
 import networkx as nx
 import numpy as np
 
-from pyapprox.surrogates.kernels import (
+from pyapprox.kernels import (
     Matern52Kernel,
     SquaredExponentialKernel,
 )
-from pyapprox.surrogates.kernels.multioutput import (
+from pyapprox.kernels.multioutput import (
     DAGMultiOutputKernel,
 )
-from pyapprox.surrogates.kernels.scalings import PolynomialScalingFunction
+from pyapprox.kernels.scalings import PolynomialScalingFunction
 
 
 def create_matern_kernel(nu, lenscale, lenscale_bounds, nvars, bkd):
     """Create a Matern kernel with the specified nu value."""
-    from pyapprox.surrogates.kernels import Matern32Kernel
+    from pyapprox.kernels import Matern32Kernel
 
     if nu == 1.5:
         return Matern32Kernel(lenscale, lenscale_bounds, nvars, bkd)

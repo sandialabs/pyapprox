@@ -95,10 +95,10 @@ class TestCustomInitializer:
 class TestBuildersWithInitializer:
     def test_custom_initializer_used(self, bkd):
         """Builder should use the provided initializer."""
+        from pyapprox.kernels.matern import Matern52Kernel
         from pyapprox.surrogates.gaussianprocess.deep.builders import (
             build_single_fidelity_dgp,
         )
-        from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
         def mf(nvars, bkd):
             return Matern52Kernel(

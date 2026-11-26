@@ -65,7 +65,7 @@ _FIT_CACHE = {}
 
 
 def _matern_factory(nvars, bkd):
-    from pyapprox.surrogates.kernels.matern import Matern52Kernel
+    from pyapprox.kernels.matern import Matern52Kernel
     return Matern52Kernel(
         lenscale=[1.0] * nvars,
         lenscale_bounds=(0.05, 10.0),

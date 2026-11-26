@@ -82,7 +82,7 @@ $$ {#eq-rbf}
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 
 # RBF is Matern with nu = infinity
 kernel_rbf = MaternKernel(nu=np.inf, length_scale=[1.0], ...)
@@ -119,7 +119,7 @@ $$ {#eq-matern-special}
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 from pyapprox.util.backends.numpy import NumpyBkd
 
 bkd = NumpyBkd()
@@ -210,7 +210,7 @@ $$ {#eq-sum}
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels.base import SumKernel
+from pyapprox.kernels.base import SumKernel
 
 # Periodic component + smooth trend
 k_periodic = PeriodicKernel(...)
@@ -232,7 +232,7 @@ $$ {#eq-product}
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels.base import ProductKernel
+from pyapprox.kernels.base import ProductKernel
 
 k1 = MaternKernel(...)
 k2 = LinearKernel(...)  # Varying amplitude

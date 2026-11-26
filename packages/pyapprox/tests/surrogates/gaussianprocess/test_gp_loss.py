@@ -10,6 +10,7 @@ import numpy as np
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess import (
     ConstantMean,
     ExactGaussianProcess,
@@ -18,7 +19,6 @@ from pyapprox.surrogates.gaussianprocess import (
 from pyapprox.surrogates.gaussianprocess.gp_loss import (
     GPNegativeLogMarginalLikelihoodLoss,
 )
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 def _loss_jacobian(loss):

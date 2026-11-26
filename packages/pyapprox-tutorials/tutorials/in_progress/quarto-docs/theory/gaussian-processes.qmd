@@ -112,7 +112,7 @@ The matrix inverse (***K*** + σ²_n***I***)^{-1} costs O(n³) via Cholesky fact
 ```{python}
 #| eval: false
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 
 # Create kernel and GP
 kernel = MaternKernel(2.5, [1.0], (0.1, 10.0), nvars=1, bkd=bkd)
@@ -269,7 +269,7 @@ For multiple outputs, use multi-output kernels:
 ```{python}
 #| eval: false
 from pyapprox.surrogates.gaussianprocess.multioutput import MultiOutputGP
-from pyapprox.surrogates.kernels.multioutput import MultiLevelKernel
+from pyapprox.kernels.multioutput import MultiLevelKernel
 
 # Create multi-level kernel
 ml_kernel = MultiLevelKernel([k0, k1], [rho_0])

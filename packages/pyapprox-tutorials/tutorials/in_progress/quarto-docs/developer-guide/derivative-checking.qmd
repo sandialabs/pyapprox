@@ -195,7 +195,7 @@ The checker tries multiple step sizes (default: 10⁰ to 10⁻¹³) and finds th
 ```{python}
 #| eval: false
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 
 # Create a Gaussian Process
 bkd = NumpyBkd()

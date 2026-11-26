@@ -47,10 +47,10 @@ where ***K***_j = k_j(***X***_j, ***X***_j) is the kernel matrix for output j.
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels.multioutput import (
+from pyapprox.kernels.multioutput import (
     IndependentMultiOutputKernel
 )
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 
 bkd = NumpyBkd()
 
@@ -186,8 +186,8 @@ $$ {#eq-spatially-varying-cov}
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels.multioutput import MultiLevelKernel
-from pyapprox.surrogates.kernels import PolynomialScaling
+from pyapprox.kernels.multioutput import MultiLevelKernel
+from pyapprox.kernels import PolynomialScaling
 
 # Create kernels for each level
 k0 = MaternKernel(2.5, [1.0], (0.1, 10.0), 1, bkd)

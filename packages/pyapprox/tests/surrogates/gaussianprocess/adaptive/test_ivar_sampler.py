@@ -3,16 +3,16 @@
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import (
+    SquaredExponentialKernel,
+)
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.surrogates.gaussianprocess.adaptive.ivar_sampler import (
     IVARSampler,
 )
 from pyapprox.surrogates.gaussianprocess.adaptive.protocols import (
     AdaptiveSamplerProtocol,
 )
-from pyapprox.surrogates.kernels.matern import (
-    SquaredExponentialKernel,
-)
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 
 
 def _compute_P_monte_carlo(kernel, candidates, bkd, nquad=200):

@@ -21,6 +21,7 @@ import matplotlib.patches as patches
 import numpy as np
 
 from pyapprox.implicitfunction.setups import RecomputeAlways
+from pyapprox.kernels import SquaredExponentialKernel
 from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.constitutive.coefficient_functions import TimeIndependent
@@ -36,7 +37,6 @@ from pyapprox.pde.galerkin.time_integration.skfem_discretization import (
 )
 from pyapprox.pde.models.galerkin.steady_residual import solve_galerkin_steady
 from pyapprox.randomfields import MeshKLE
-from pyapprox.surrogates.kernels import SquaredExponentialKernel
 from pyapprox.util.backends.numpy import NumpyBkd
 
 # ---------------------------------------------------------------------------

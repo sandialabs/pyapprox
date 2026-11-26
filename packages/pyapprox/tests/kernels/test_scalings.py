@@ -5,7 +5,7 @@ Tests for scaling functions.
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.kernels.scalings import (
+from pyapprox.kernels.scalings import (
     PolynomialScalingFunction,
     PolynomialScalingKernel,
 )

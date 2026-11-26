@@ -3,6 +3,12 @@
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import (
+    ExponentialKernel,
+    Matern32Kernel,
+    Matern52Kernel,
+    SquaredExponentialKernel,
+)
 from pyapprox.randomfields.analytical import (
     AnalyticalExponentialKLE1D,
 )
@@ -12,12 +18,6 @@ from pyapprox.surrogates.affine.univariate.globalpoly import (
 )
 from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
     GaussQuadratureRule,
-)
-from pyapprox.surrogates.kernels.matern import (
-    ExponentialKernel,
-    Matern32Kernel,
-    Matern52Kernel,
-    SquaredExponentialKernel,
 )
 
 

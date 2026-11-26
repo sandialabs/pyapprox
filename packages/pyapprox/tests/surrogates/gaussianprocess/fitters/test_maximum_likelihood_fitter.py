@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess.exact import (
     ExactGaussianProcess,
 )
@@ -9,7 +10,6 @@ from pyapprox.surrogates.gaussianprocess.fitters import (
     GPMaximumLikelihoodFitter,
     GPOptimizedFitResult,
 )
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 class TestGPMaximumLikelihoodFitter:

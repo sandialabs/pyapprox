@@ -6,7 +6,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.hessian import (
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.surrogates.kernels.iid_gaussian_noise import IIDGaussianNoise
+from pyapprox.kernels.iid_gaussian_noise import IIDGaussianNoise
 
 
 class TestIIDGaussianNoise:
@@ -221,7 +221,7 @@ class TestIIDGaussianNoise:
 
         This is the typical use case: signal kernel + noise kernel
         """
-        from pyapprox.surrogates.kernels.matern import Matern52Kernel
+        from pyapprox.kernels.matern import Matern52Kernel
 
         self._setup_data(bkd)
         # Create a Matern kernel
@@ -242,7 +242,7 @@ class TestIIDGaussianNoise:
 
         When computing K(X1, X2) with X1 != X2, the noise term should be zero.
         """
-        from pyapprox.surrogates.kernels.matern import Matern52Kernel
+        from pyapprox.kernels.matern import Matern52Kernel
 
         self._setup_data(bkd)
         matern = Matern52Kernel([1.0, 1.0], (0.1, 10.0), self.nvars, bkd)

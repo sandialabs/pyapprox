@@ -3,6 +3,7 @@
 import networkx as nx
 import numpy as np
 
+from pyapprox.kernels.matern import SquaredExponentialKernel
 from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.exact_nargp import (
     ExactNARGPModel,
@@ -16,7 +17,6 @@ from pyapprox.surrogates.gaussianprocess.mean_functions import (
     ParentPassthroughMean,
     ZeroMean,
 )
-from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
 
 
 def _se_factory(nvars, bkd):

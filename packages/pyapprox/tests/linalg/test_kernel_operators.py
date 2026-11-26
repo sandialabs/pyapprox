@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import ExponentialKernel
 from pyapprox.linalg.kernel_operators import KernelMatVecOperator
 from pyapprox.linalg.randomized import SymmetricMatVecOperator
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
 
 
 def _setup(bkd, npoints=37, nvars_in=2, lenscale=0.4):

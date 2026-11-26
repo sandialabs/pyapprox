@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.kernels.base import ProductKernel
-from pyapprox.surrogates.kernels.kernel_on_dimensions import (
+from pyapprox.kernels.base import ProductKernel
+from pyapprox.kernels.kernel_on_dimensions import (
     KernelOnDimensions,
 )
-from pyapprox.surrogates.kernels.matern import (
+from pyapprox.kernels.matern import (
     Matern52Kernel,
 )
 

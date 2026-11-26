@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from pyapprox.surrogates.kernels.linear import LinearKernel
+from pyapprox.kernels.linear import LinearKernel
 
 
 class TestLinearKernel:

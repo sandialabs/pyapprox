@@ -11,11 +11,11 @@ defect rather than rounding.
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import ExponentialKernel
 from pyapprox.randomfields.mesh_kle import MeshKLE
 from pyapprox.randomfields.nystrom_kle import create_nystrom_kle
 from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
 from pyapprox.randomfields.protocols import KLEProtocol
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
 
 
 def _coords(bkd, npoints=60):

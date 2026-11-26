@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.affine.basis.kernel_basis import KernelBasis
-from pyapprox.surrogates.kernels.matern import (
+from pyapprox.kernels.matern import (
     SquaredExponentialKernel,
 )
+from pyapprox.surrogates.affine.basis.kernel_basis import KernelBasis
 
 
 class TestKernelBasis:

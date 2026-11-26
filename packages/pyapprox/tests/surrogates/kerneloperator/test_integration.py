@@ -9,6 +9,11 @@ import numpy as np
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.kernels.linear import LinearKernel
+from pyapprox.kernels.matern import Matern52Kernel
+from pyapprox.kernels.multioutput.independent import (
+    IndependentMultiOutputKernel,
+)
 from pyapprox.randomfields.encoder import fit_kle_encoder
 from pyapprox.surrogates.gaussianprocess.gp_loss import (
     GPNegativeLogMarginalLikelihoodLoss,
@@ -21,11 +26,6 @@ from pyapprox.surrogates.kerneloperator.fitters.maximum_likelihood_fitter import
 )
 from pyapprox.surrogates.kerneloperator.regressors.scalar_kernel import (
     ScalarKernelLatentRegressor,
-)
-from pyapprox.surrogates.kernels.linear import LinearKernel
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
-from pyapprox.surrogates.kernels.multioutput.independent import (
-    IndependentMultiOutputKernel,
 )
 
 

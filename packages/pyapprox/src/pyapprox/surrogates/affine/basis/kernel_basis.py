@@ -7,7 +7,7 @@ interpolation, regression, and density estimation.
 
 from typing import Generic
 
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter.hyperparameter_list import (
     HyperParameterList,

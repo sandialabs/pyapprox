@@ -2,13 +2,13 @@
 
 from typing import Generic
 
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.incremental_cholesky import (
     IncrementalCholeskyFactorization,
 )
 from pyapprox.surrogates.gaussianprocess.statistics.protocols import (
     KernelIntegralCalculatorProtocol,
 )
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 

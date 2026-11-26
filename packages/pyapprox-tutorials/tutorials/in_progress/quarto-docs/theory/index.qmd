@@ -157,7 +157,7 @@ The theory directly corresponds to the implementation:
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 
 # Matern kernel: k(x, x') = σ² * M_ν(r/ℓ)
 # See theory/kernel-theory.qmd for mathematical details

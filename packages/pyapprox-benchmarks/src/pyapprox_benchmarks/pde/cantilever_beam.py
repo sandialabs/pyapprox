@@ -75,6 +75,9 @@ MESH_PATHS = {
 
 from pyapprox.interface.functions.derivatives import Derivatives
 from pyapprox.interface.functions.protocols import FunctionProtocol
+from pyapprox.kernels.matern import (
+    SquaredExponentialKernel,
+)
 from pyapprox.pde.field_maps.kle_factory import (
     create_lognormal_kle_field_map,
 )
@@ -83,9 +86,6 @@ from pyapprox.pde.field_maps.transformed import TransformedFieldMap
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.randomfields.mesh_kle import MeshKLE
-from pyapprox.surrogates.kernels.matern import (
-    SquaredExponentialKernel,
-)
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox_benchmarks.problems.forward_uq import ForwardUQProblem

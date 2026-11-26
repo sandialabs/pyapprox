@@ -7,21 +7,21 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.hessian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.kernels.base import (
+    ProductKernel,
+    SeparableProductKernel,
+    SumKernel,
+)
+from pyapprox.kernels.matern import (
+    Matern32Kernel,
+    Matern52Kernel,
+    SquaredExponentialKernel,
+)
 from pyapprox.surrogates.gaussianprocess.exact import (
     ExactGaussianProcess,
 )
 from pyapprox.surrogates.gaussianprocess.fitters import (
     GPMaximumLikelihoodFitter,
-)
-from pyapprox.surrogates.kernels.base import (
-    ProductKernel,
-    SeparableProductKernel,
-    SumKernel,
-)
-from pyapprox.surrogates.kernels.matern import (
-    Matern32Kernel,
-    Matern52Kernel,
-    SquaredExponentialKernel,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from tests._helpers.markers import slow_test
@@ -713,7 +713,7 @@ class TestSeparableKernelProtocol:
 
     def test_separable_product_kernel_satisfies_protocol(self, bkd) -> None:
         """SeparableProductKernel should satisfy SeparableKernelProtocol."""
-        from pyapprox.surrogates.kernels.protocols import (
+        from pyapprox.kernels.protocols import (
             SeparableKernelProtocol,
         )
 
@@ -726,7 +726,7 @@ class TestSeparableKernelProtocol:
 
     def test_ard_se_kernel_satisfies_protocol(self, bkd) -> None:
         """SquaredExponentialKernel with ARD should satisfy SeparableKernelProtocol."""
-        from pyapprox.surrogates.kernels.protocols import (
+        from pyapprox.kernels.protocols import (
             SeparableKernelProtocol,
         )
 
@@ -737,7 +737,7 @@ class TestSeparableKernelProtocol:
 
     def test_matern52_does_not_satisfy_protocol(self, bkd) -> None:
         """Matern52Kernel should NOT satisfy SeparableKernelProtocol."""
-        from pyapprox.surrogates.kernels.protocols import (
+        from pyapprox.kernels.protocols import (
             SeparableKernelProtocol,
         )
 
@@ -748,7 +748,7 @@ class TestSeparableKernelProtocol:
 
     def test_matern32_does_not_satisfy_protocol(self, bkd) -> None:
         """Matern32Kernel should NOT satisfy SeparableKernelProtocol."""
-        from pyapprox.surrogates.kernels.protocols import (
+        from pyapprox.kernels.protocols import (
             SeparableKernelProtocol,
         )
 

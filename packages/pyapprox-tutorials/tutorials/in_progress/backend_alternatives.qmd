@@ -174,7 +174,7 @@ if TORCH_AVAILABLE:
     # Set default dtype to float64 for numerical stability
     torch.set_default_dtype(torch.float64)
 
-    from pyapprox.surrogates.kernels import Matern52Kernel
+    from pyapprox.kernels import Matern52Kernel
     from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 
     # Create kernel with PyTorch backend

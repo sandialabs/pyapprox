@@ -109,7 +109,7 @@ function after conditioning on the training observations.
 
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters import GPMaximumLikelihoodFitter
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox_tutorials.figures._gp import plot_prior_posterior_samples
 
 bkd_preview = NumpyBkd()
@@ -205,7 +205,7 @@ good default for twice-differentiable engineering responses.
 
 ```{python}
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
+from pyapprox.kernels.matern import Matern52Kernel
 
 # Matérn 5/2 kernel with one length scale per input dimension
 # Initial length scales: 1.0 for each variable

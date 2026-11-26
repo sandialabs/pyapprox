@@ -9,11 +9,11 @@ from typing import Generic, List, Sequence
 
 import numpy as np
 
+from pyapprox.kernels.multioutput.protocols import (
+    MultiOutputKernelProtocol,
+)
 from pyapprox.surrogates.gaussianprocess.adaptive.ivar_sampler import (
     IVARSampler,
-)
-from pyapprox.surrogates.kernels.multioutput.protocols import (
-    MultiOutputKernelProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 

@@ -12,13 +12,13 @@ import math
 from typing import Generic, List, Optional, Sequence, Tuple, Union
 
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.kernels.multioutput.protocols import (
+    MultiOutputKernelProtocol,
+)
 from pyapprox.linalg.cholesky_factor import CholeskyFactor
 from pyapprox.surrogates.gaussianprocess.mean_functions import MeanFunction
 from pyapprox.surrogates.gaussianprocess.multioutput_data import (
     MultiOutputGPTrainingData,
-)
-from pyapprox.surrogates.kernels.multioutput.protocols import (
-    MultiOutputKernelProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
@@ -72,8 +72,8 @@ class MultiOutputGP(Generic[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels import MaternKernel
-    >>> from pyapprox.surrogates.kernels.multioutput import IndependentMultiOutputKernel
+    >>> from pyapprox.kernels import MaternKernel
+    >>> from pyapprox.kernels.multioutput import IndependentMultiOutputKernel
     >>> from pyapprox.surrogates.gaussianprocess.multioutput import MultiOutputGP
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> import numpy as np

@@ -8,6 +8,14 @@ analytical comparisons, and error handling.
 import numpy as np
 import pytest
 
+from pyapprox.kernels.base import (
+    ProductKernel,
+    SeparableProductKernel,
+)
+from pyapprox.kernels.matern import (
+    Matern52Kernel,
+    SquaredExponentialKernel,
+)
 from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters import (
@@ -33,14 +41,6 @@ from pyapprox.surrogates.gaussianprocess.statistics.integrals_1d import (
 from pyapprox.surrogates.gaussianprocess.statistics.validation import (
     validate_separable_kernel,
     validate_zero_mean,
-)
-from pyapprox.surrogates.kernels.base import (
-    ProductKernel,
-    SeparableProductKernel,
-)
-from pyapprox.surrogates.kernels.matern import (
-    Matern52Kernel,
-    SquaredExponentialKernel,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     create_basis_factories,

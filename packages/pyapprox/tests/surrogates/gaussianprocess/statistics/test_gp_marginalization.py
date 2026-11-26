@@ -10,6 +10,8 @@ import math
 import numpy as np
 import pytest
 
+from pyapprox.kernels.base import SeparableProductKernel
+from pyapprox.kernels.matern import SquaredExponentialKernel
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters import (
@@ -21,8 +23,6 @@ from pyapprox.surrogates.gaussianprocess.statistics import (
 from pyapprox.surrogates.gaussianprocess.statistics.marginalization import (
     MarginalizedGP,
 )
-from pyapprox.surrogates.kernels.base import SeparableProductKernel
-from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     create_basis_factories,
 )

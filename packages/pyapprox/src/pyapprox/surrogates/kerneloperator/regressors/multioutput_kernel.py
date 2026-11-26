@@ -5,14 +5,14 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING, Generic, List, Optional, Tuple
 
+from pyapprox.kernels.multioutput.protocols import (
+    MultiOutputKernelProtocol,
+)
 from pyapprox.surrogates.gaussianprocess.fitters import (
     MultiOutputGPMaximumLikelihoodFitter,
 )
 from pyapprox.surrogates.gaussianprocess.multioutput import (
     MultiOutputGP,
-)
-from pyapprox.surrogates.kernels.multioutput.protocols import (
-    MultiOutputKernelProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter.hyperparameter_list import (

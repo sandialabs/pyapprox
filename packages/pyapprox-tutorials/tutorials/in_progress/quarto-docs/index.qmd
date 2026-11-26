@@ -63,7 +63,7 @@ Here's a simple Gaussian Process regression example:
 
 ```{python}
 #| eval: false
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 from pyapprox.util.backends.numpy import NumpyBkd
 import numpy as np

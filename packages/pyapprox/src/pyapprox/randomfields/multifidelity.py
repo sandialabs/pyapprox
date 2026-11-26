@@ -139,7 +139,7 @@ def nystrom_kles_on_meshes(
     Examples
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.surrogates.kernels.matern import ExponentialKernel
+    >>> from pyapprox.kernels.matern import ExponentialKernel
     >>> from pyapprox.randomfields import (
     ...     create_nystrom_kle, nystrom_kles_on_meshes)
     >>> bkd = NumpyBkd()

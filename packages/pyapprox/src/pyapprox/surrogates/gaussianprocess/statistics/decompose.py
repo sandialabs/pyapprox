@@ -7,18 +7,18 @@ base separable kernel and variance scaling factor.
 
 from typing import Tuple, cast
 
-from pyapprox.surrogates.kernels.base import (
+from pyapprox.kernels.base import (
     ProductKernel,
     SumKernel,
 )
-from pyapprox.surrogates.kernels.iid_gaussian_noise import (
+from pyapprox.kernels.iid_gaussian_noise import (
     IIDGaussianNoise,
 )
-from pyapprox.surrogates.kernels.protocols import (
+from pyapprox.kernels.protocols import (
     KernelProtocol,
     SeparableKernelProtocol,
 )
-from pyapprox.surrogates.kernels.scalings import PolynomialScalingKernel
+from pyapprox.kernels.scalings import PolynomialScalingKernel
 from pyapprox.util.backends.protocols import Array, Backend
 
 

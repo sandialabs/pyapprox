@@ -55,7 +55,7 @@ import matplotlib.pyplot as plt
 from scipy.special import gamma as gamma_fn
 
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.surrogates.kernels import Matern32Kernel, ExponentialKernel
+from pyapprox.kernels import Matern32Kernel, ExponentialKernel
 from pyapprox.randomfields import MeshKLE
 from pyapprox.pde.galerkin.mesh.structured import StructuredMesh1D
 from pyapprox.pde.galerkin.basis.lagrange import LagrangeBasis

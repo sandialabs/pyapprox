@@ -20,6 +20,7 @@ import numpy as np
 from skfem import Basis, ElementLineP1, MeshLine, asm
 from skfem.models.poisson import mass
 
+from pyapprox.kernels.matern import ExponentialKernel
 from pyapprox.pde.field_maps.kle_factory import (
     create_fem_galerkin_kle,
     create_fem_nystrom_nodes_kle,
@@ -28,7 +29,6 @@ from pyapprox.pde.field_maps.kle_factory import (
 from pyapprox.randomfields.analytical import (
     AnalyticalExponentialKLE1D,
 )
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
 from pyapprox.util.backends.numpy import NumpyBkd
 
 

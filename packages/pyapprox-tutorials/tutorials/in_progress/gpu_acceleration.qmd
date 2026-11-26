@@ -200,7 +200,7 @@ that decision stays encapsulated in the backend.
 ### Run Benchmarks
 
 ```{python}
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 
 nvars = 5

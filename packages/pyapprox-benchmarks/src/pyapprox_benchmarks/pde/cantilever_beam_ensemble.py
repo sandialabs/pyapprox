@@ -46,10 +46,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.interface.functions.derivatives import Derivatives
+from pyapprox.kernels.matern import SquaredExponentialKernel
 from pyapprox.pde.field_maps.mesh_kle_field_map import MeshKLEFieldMap
 from pyapprox.pde.field_maps.transformed import TransformedFieldMap
 from pyapprox.randomfields.mesh_kle import MeshKLE
-from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 

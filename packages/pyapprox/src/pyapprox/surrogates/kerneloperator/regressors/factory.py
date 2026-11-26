@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from pyapprox.kernels.multioutput.protocols import (
+    MultiOutputKernelProtocol,
+)
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.surrogates.kerneloperator.protocols import (
     KernelLike,
     LatentRegressorProtocol,
@@ -12,10 +16,6 @@ from pyapprox.surrogates.kerneloperator.regressors.multioutput_kernel import (
 from pyapprox.surrogates.kerneloperator.regressors.scalar_kernel import (
     ScalarKernelLatentRegressor,
 )
-from pyapprox.surrogates.kernels.multioutput.protocols import (
-    MultiOutputKernelProtocol,
-)
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 

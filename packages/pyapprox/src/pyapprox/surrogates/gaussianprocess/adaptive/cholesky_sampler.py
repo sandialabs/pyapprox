@@ -5,12 +5,12 @@ from typing import Generic
 from pyapprox.interface.functions.protocols.function import (
     FunctionProtocol,
 )
+from pyapprox.kernels.nugget import NuggetKernel
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.pivoted_cholesky import (
     KernelColumnOperator,
     PivotedCholeskyFactorizer,
 )
-from pyapprox.surrogates.kernels.nugget import NuggetKernel
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 

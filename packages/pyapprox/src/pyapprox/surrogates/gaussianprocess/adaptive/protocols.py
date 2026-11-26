@@ -2,7 +2,7 @@
 
 from typing import Generic, Protocol, runtime_checkable
 
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 

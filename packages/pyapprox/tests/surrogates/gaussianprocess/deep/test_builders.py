@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
 from pyapprox.surrogates.gaussianprocess.deep.builders import (
     build_multilevel_dgp,
@@ -11,7 +12,6 @@ from pyapprox.surrogates.gaussianprocess.deep.builders import (
 from pyapprox.surrogates.gaussianprocess.fitters.deep_gp_fitter import (
     DGPMaximumLikelihoodFitter,
 )
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 def _matern_factory(nvars, bkd):

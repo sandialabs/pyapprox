@@ -9,6 +9,7 @@ optimizer updates directly — required for doubly-stochastic VI in Deep GPs.
 import copy
 from typing import Generic, List, Optional, Tuple
 
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.surrogates.gaussianprocess.deep.input_builder import (
     InputBuilder,
     SkipConnectedBuilder,
@@ -25,7 +26,6 @@ from pyapprox.surrogates.gaussianprocess.likelihoods.gaussian import (
 from pyapprox.surrogates.gaussianprocess.mean_functions import (
     MeanFunction,
 )
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameter, HyperParameterList
 

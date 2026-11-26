@@ -10,6 +10,7 @@ from typing import Protocol
 from typing import Tuple
 from typing import runtime_checkable
 import numpy as np
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.eigenvector_signs import eigenvector_signs
 from pyapprox.linalg.kernel_operators import KernelMatVecOperator
 from pyapprox.linalg.pivoted_cholesky import ColumnOperatorProtocol
@@ -21,7 +22,6 @@ from pyapprox.linalg.row_blocking import RowBlockingProtocol
 from pyapprox.randomfields.truncation import by_numerical_rank
 from pyapprox.randomfields.utils import eigendecomposition_unweighted
 from pyapprox.randomfields.utils import sort_eigenpairs
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.randomfields.eigensolvers import _MACHINE_EPS as _MACHINE_EPS

@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess.deep.layer import DGPLayer
 from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.inducing.inducing_points import (
@@ -21,7 +22,6 @@ from pyapprox.surrogates.gaussianprocess.mean_functions import ZeroMean
 from pyapprox.surrogates.gaussianprocess.variational import (
     VariationalGaussianProcess,
 )
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 def _make_layer(

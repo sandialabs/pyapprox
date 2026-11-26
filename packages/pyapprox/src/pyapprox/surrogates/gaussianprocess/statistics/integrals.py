@@ -37,6 +37,9 @@ Users should create quadrature rules using the sparse grid infrastructure:
 
 from typing import Callable, Generic, List, Optional
 
+from pyapprox.kernels.protocols import (
+    KernelProtocol,
+)
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.surrogates.affine.protocols.quadrature import (
     QuadratureRuleStatefulProtocol,
@@ -61,9 +64,6 @@ from pyapprox.surrogates.gaussianprocess.statistics.integrals_1d import (
 from pyapprox.surrogates.gaussianprocess.statistics.validation import (
     validate_separable_kernel,
     validate_zero_mean,
-)
-from pyapprox.surrogates.kernels.protocols import (
-    KernelProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -155,7 +155,7 @@ class SeparableKernelIntegralCalculator(Generic[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
+    >>> from pyapprox.kernels.matern import SquaredExponentialKernel
     >>> from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
     >>> from pyapprox.surrogates.sparsegrids.basis_factory import (
     ...     create_basis_factories,

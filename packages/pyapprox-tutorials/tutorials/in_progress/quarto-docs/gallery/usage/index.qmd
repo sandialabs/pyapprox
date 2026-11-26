@@ -28,7 +28,7 @@ Most examples follow this general workflow:
 ```{python}
 #| eval: false
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 
 # Initialize backend

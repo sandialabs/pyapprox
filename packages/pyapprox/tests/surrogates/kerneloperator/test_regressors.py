@@ -1,6 +1,10 @@
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import Matern52Kernel
+from pyapprox.kernels.multioutput.independent import (
+    IndependentMultiOutputKernel,
+)
 from pyapprox.surrogates.kerneloperator.protocols import (
     LatentRegressorProtocol,
 )
@@ -12,10 +16,6 @@ from pyapprox.surrogates.kerneloperator.regressors.multioutput_kernel import (
 )
 from pyapprox.surrogates.kerneloperator.regressors.scalar_kernel import (
     ScalarKernelLatentRegressor,
-)
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
-from pyapprox.surrogates.kernels.multioutput.independent import (
-    IndependentMultiOutputKernel,
 )
 
 

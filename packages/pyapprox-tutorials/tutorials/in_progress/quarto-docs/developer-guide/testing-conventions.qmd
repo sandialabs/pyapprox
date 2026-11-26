@@ -247,7 +247,7 @@ from numpy.typing import NDArray
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.torch import TorchBkd
 from pyapprox.util.backends.protocols import Array
-from pyapprox.surrogates.kernels.my_kernel import MyKernel
+from pyapprox.kernels.my_kernel import MyKernel
 from pyapprox.util.test_utils import load_tests  # Shared loader
 
 
@@ -329,10 +329,10 @@ if __name__ == "__main__":
 
 ```bash
 # Run all tests in a module
-python -m unittest pyapprox.surrogates.kernels.tests.test_my_kernel
+python -m unittest pyapprox.kernels.tests.test_my_kernel
 
 # Run specific test class (both backends)
-python -m unittest pyapprox.surrogates.kernels.tests.test_my_kernel.TestMyKernelNumpy
+python -m unittest pyapprox.kernels.tests.test_my_kernel.TestMyKernelNumpy
 
 # Run from file directly
 python pyapprox/typing/surrogates/kernels/tests/test_my_kernel.py
@@ -358,7 +358,7 @@ The `conftest.py` in `pyapprox/typing/` ensures that pytest correctly handles `_
 ### Expected Output
 
 ```bash
-$ python -m unittest pyapprox.surrogates.kernels.tests.test_my_kernel
+$ python -m unittest pyapprox.kernels.tests.test_my_kernel
 ......................................................................
 ----------------------------------------------------------------------
 Ran 66 tests in 0.549s

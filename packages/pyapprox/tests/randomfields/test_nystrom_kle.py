@@ -24,6 +24,11 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from pyapprox.kernels.matern import (
+    Matern32Kernel,
+    SquaredExponentialKernel,
+)
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg import (
     ByteBudgetBlocking,
     FixedRowBlocking,
@@ -38,11 +43,6 @@ from pyapprox.randomfields.nystrom_kle import (
     create_nystrom_kle,
 )
 from pyapprox.randomfields.protocols import KLEProtocol
-from pyapprox.surrogates.kernels.matern import (
-    Matern32Kernel,
-    SquaredExponentialKernel,
-)
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 

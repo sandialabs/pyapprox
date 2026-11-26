@@ -592,7 +592,7 @@ class TestSPDEMaternKLE:
         produce the same eigenvalues on a 1D mesh.
         """
         bkd = numpy_bkd
-        from pyapprox.surrogates.kernels.matern import Matern32Kernel
+        from pyapprox.kernels.matern import Matern32Kernel
 
         n_modes = 5
         gamma, delta = 4.0, 1.0
@@ -720,7 +720,7 @@ class TestSPDEMaternKLE:
         L increases from 10 to 80.
         """
         bkd = numpy_bkd
-        from pyapprox.surrogates.kernels.matern import Matern32Kernel
+        from pyapprox.kernels.matern import Matern32Kernel
 
         gamma, delta, sigma = 1.0, 1.0, 1.0
         kappa = np.sqrt(delta / gamma)

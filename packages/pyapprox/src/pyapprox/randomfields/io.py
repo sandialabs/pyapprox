@@ -24,11 +24,11 @@ from typing import Any, Union
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.row_blocking import NoBlocking, RowBlockingProtocol
 from pyapprox.randomfields.nystrom_kle import NystromKLE
 from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
 from pyapprox.randomfields.protocols import KLEProtocol
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 # Bump when the set of stored arrays or their meaning changes. Stored

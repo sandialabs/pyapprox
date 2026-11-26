@@ -1,12 +1,12 @@
 import numpy as np
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.kerneloperator.encoders.identity import (
     IdentityFunctionEncoder,
 )
 from pyapprox.surrogates.kerneloperator.fitters.maximum_likelihood_fitter import (
     KernelOperatorMaximumLikelihoodFitter,
 )
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 def _identity_factory(ngrid):

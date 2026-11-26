@@ -20,6 +20,13 @@ from typing import Any, List
 import numpy as np
 import pytest
 
+from pyapprox.kernels.base import (
+    SeparableProductKernel,
+)
+from pyapprox.kernels.matern import (
+    SquaredExponentialKernel,
+)
+from pyapprox.kernels.scalings import PolynomialScalingKernel
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters import (
@@ -37,13 +44,6 @@ from pyapprox.surrogates.gaussianprocess.statistics import (
     GaussianProcessStatistics,
     SeparableKernelIntegralCalculator,
 )
-from pyapprox.surrogates.kernels.base import (
-    SeparableProductKernel,
-)
-from pyapprox.surrogates.kernels.matern import (
-    SquaredExponentialKernel,
-)
-from pyapprox.surrogates.kernels.scalings import PolynomialScalingKernel
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     create_basis_factories,
 )

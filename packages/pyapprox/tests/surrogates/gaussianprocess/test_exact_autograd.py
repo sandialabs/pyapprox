@@ -12,12 +12,12 @@ import pytest
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.kernels import Matern52Kernel
+from pyapprox.kernels.general_matern import GeneralMaternKernel
 from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters import (
     GPMaximumLikelihoodFitter,
 )
-from pyapprox.surrogates.kernels import Matern52Kernel
-from pyapprox.surrogates.kernels.general_matern import GeneralMaternKernel
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend

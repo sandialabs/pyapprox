@@ -6,6 +6,8 @@ produces accurate predictions on known test functions.
 
 import numpy as np
 
+from pyapprox.kernels.iid_gaussian_noise import IIDGaussianNoise
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
 from pyapprox.optimization.minimize.chained.chained_optimizer import (
     ChainedOptimizer,
@@ -28,8 +30,6 @@ from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters.deep_gp_fitter import (
     DGPMaximumLikelihoodFitter,
 )
-from pyapprox.surrogates.kernels.iid_gaussian_noise import IIDGaussianNoise
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 from tests._helpers.markers import slow_test
 
 _TRAIN_NPROP = 1

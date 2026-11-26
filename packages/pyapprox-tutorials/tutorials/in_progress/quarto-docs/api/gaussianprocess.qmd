@@ -21,7 +21,7 @@ Exact GP regression using Cholesky factorization.
 
 ```python
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 from pyapprox.util.backends.numpy import NumpyBkd
 import numpy as np
 
@@ -90,7 +90,7 @@ Multi-output GP with structured kernels.
 
 ```python
 from pyapprox.surrogates.gaussianprocess.multioutput import MultiOutputGP
-from pyapprox.surrogates.kernels.multioutput import MultiLevelKernel
+from pyapprox.kernels.multioutput import MultiLevelKernel
 
 # Create multi-level kernel
 k0 = MaternKernel(2.5, [1.0], (0.1, 10.0), 1, bkd)

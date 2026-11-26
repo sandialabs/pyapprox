@@ -21,7 +21,7 @@ The Matern kernel with configurable smoothness parameter.
 
 **Example:**
 ```python
-from pyapprox.surrogates.kernels import MaternKernel
+from pyapprox.kernels import MaternKernel
 from pyapprox.util.backends.numpy import NumpyBkd
 
 bkd = NumpyBkd()
@@ -58,7 +58,7 @@ Product of multiple kernels.
 
 **Example:**
 ```python
-from pyapprox.surrogates.kernels.base import ProductKernel
+from pyapprox.kernels.base import ProductKernel
 
 k1 = MaternKernel(2.5, [1.0], (0.1, 10.0), 1, bkd)
 k2 = MaternKernel(1.5, [0.5], (0.1, 10.0), 1, bkd)
@@ -75,7 +75,7 @@ Sum of multiple kernels.
 
 **Example:**
 ```python
-from pyapprox.surrogates.kernels.base import SumKernel
+from pyapprox.kernels.base import SumKernel
 
 k_sum = SumKernel([k1, k2], bkd)
 
@@ -91,7 +91,7 @@ Independent kernels for each output (block-diagonal covariance).
 
 **Example:**
 ```python
-from pyapprox.surrogates.kernels.multioutput import IndependentMultiOutputKernel
+from pyapprox.kernels.multioutput import IndependentMultiOutputKernel
 
 k0 = MaternKernel(2.5, [1.0], (0.1, 10.0), 1, bkd)
 k1 = MaternKernel(1.5, [0.5], (0.1, 10.0), 1, bkd)
@@ -112,7 +112,7 @@ Sequential multi-fidelity dependencies (autoregressive structure).
 
 **Example:**
 ```python
-from pyapprox.surrogates.kernels.multioutput import MultiLevelKernel
+from pyapprox.kernels.multioutput import MultiLevelKernel
 from pyapprox.surrogates.scalings import ConstantScaling
 
 k0 = MaternKernel(2.5, [1.0], (0.1, 10.0), 1, bkd)
@@ -135,7 +135,7 @@ Arbitrary DAG-structured dependencies.
 
 **Example:**
 ```python
-from pyapprox.surrogates.kernels.multioutput import DAGMultiOutputKernel
+from pyapprox.kernels.multioutput import DAGMultiOutputKernel
 
 # Define DAG structure
 # Level 2 depends on both Level 0 and Level 1
@@ -168,7 +168,7 @@ Linear Model of Coregionalization (LMC) for flexible cross-output correlations.
 
 **Example:**
 ```python
-from pyapprox.surrogates.kernels.multioutput import LinearCoregionalizationKernel
+from pyapprox.kernels.multioutput import LinearCoregionalizationKernel
 
 # B: (noutputs, nlatent) coregionalization matrix
 # One kernel per latent component

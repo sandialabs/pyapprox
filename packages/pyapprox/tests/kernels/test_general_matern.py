@@ -13,8 +13,8 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.surrogates.kernels import Matern32Kernel, Matern52Kernel
-from pyapprox.surrogates.kernels.general_matern import GeneralMaternKernel
+from pyapprox.kernels import Matern32Kernel, Matern52Kernel
+from pyapprox.kernels.general_matern import GeneralMaternKernel
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 

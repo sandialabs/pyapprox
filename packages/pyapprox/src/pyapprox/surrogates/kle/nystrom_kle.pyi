@@ -7,12 +7,12 @@ from typing import Optional
 from typing import Tuple
 from typing import Union
 import numpy as np
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.row_blocking import NoBlocking
 from pyapprox.linalg.row_blocking import RowBlockingProtocol
 from pyapprox.linalg.row_blocking import row_block_ranges
 from pyapprox.randomfields.eigensolvers import PivotedCholeskyEigenSolver
 from pyapprox.randomfields.eigensolvers import finalize_eigenpairs
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.randomfields.nystrom_kle import MeanFieldFn as MeanFieldFn

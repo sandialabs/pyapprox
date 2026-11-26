@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.optimization.bayesian.acquisition.analytic import (
     ExpectedImprovement,
 )
@@ -21,7 +22,6 @@ from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import (
     GPMaximumLikelihoodFitter,
 )
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 def _make_bo(bkd, convergence=None, budget_hint=20):

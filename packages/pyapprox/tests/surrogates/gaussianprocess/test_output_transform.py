@@ -14,6 +14,12 @@ import math
 
 import numpy as np
 
+from pyapprox.kernels.base import (
+    SeparableProductKernel,
+)
+from pyapprox.kernels.matern import (
+    SquaredExponentialKernel,
+)
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters import (
     GPMaximumLikelihoodFitter,
@@ -21,12 +27,6 @@ from pyapprox.surrogates.gaussianprocess.fitters import (
 from pyapprox.surrogates.gaussianprocess.output_transform import (
     IdentityOutputTransform,
     OutputStandardScaler,
-)
-from pyapprox.surrogates.kernels.base import (
-    SeparableProductKernel,
-)
-from pyapprox.surrogates.kernels.matern import (
-    SquaredExponentialKernel,
 )
 from pyapprox.util.backends.protocols import Backend
 

@@ -19,6 +19,7 @@ from typing import (
 
 import networkx as nx
 
+from pyapprox.kernels.base import Kernel
 from pyapprox.optimization.minimize.protocols import BindableOptimizerProtocol
 from pyapprox.surrogates.gaussianprocess.deep.input_builder import (
     InputBuilder,
@@ -35,7 +36,6 @@ from pyapprox.surrogates.gaussianprocess.mean_functions import (
     ParentPassthroughMean,
     ZeroMean,
 )
-from pyapprox.surrogates.kernels.base import Kernel
 from pyapprox.util.backends.protocols import Array, Backend
 
 

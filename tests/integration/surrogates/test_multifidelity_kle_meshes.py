@@ -23,6 +23,7 @@ exercise arithmetic the nested ones would skip.
 import numpy as np
 import pytest
 
+from pyapprox.kernels.matern import ExponentialKernel
 from pyapprox.randomfields import (
     create_nystrom_kle,
     load_nystrom_kle,
@@ -30,7 +31,6 @@ from pyapprox.randomfields import (
     save_nystrom_kle,
 )
 from pyapprox.randomfields.protocols import KLEProtocol
-from pyapprox.surrogates.kernels.matern import ExponentialKernel
 from pyapprox.util.optional_deps import package_available
 
 if not package_available("skfem"):

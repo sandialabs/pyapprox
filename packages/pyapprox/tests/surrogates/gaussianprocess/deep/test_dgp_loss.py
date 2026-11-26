@@ -12,6 +12,7 @@ from pyapprox.interface.functions.derivative_checks.derivative_checker import (
 from pyapprox.interface.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
     DeepGaussianProcess,
 )
@@ -39,7 +40,6 @@ from pyapprox.surrogates.gaussianprocess.mean_functions import ZeroMean
 from pyapprox.surrogates.gaussianprocess.variational import (
     VariationalGaussianProcess,
 )
-from pyapprox.surrogates.kernels.matern import Matern52Kernel
 
 
 def _make_layer(
