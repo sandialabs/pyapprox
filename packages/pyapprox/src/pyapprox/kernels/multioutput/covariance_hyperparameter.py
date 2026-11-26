@@ -74,7 +74,7 @@ class CovarianceHyperParameter(Generic[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels.multioutput.covariance_hyperparameter import
+    >>> from pyapprox.kernels.multioutput.covariance_hyperparameter import
     CovarianceHyperParameter
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()

@@ -17,12 +17,12 @@ from typing import Tuple, cast
 import numpy as np
 
 from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.surrogates.kernels.base import (
+from pyapprox.kernels.base import (
     Kernel,
     KernelInputHVP,
     KernelInputJacobian,
 )
-from pyapprox.surrogates.kernels.protocols import NumbaScalarKernelFn
+from pyapprox.kernels.protocols import NumbaScalarKernelFn
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList, LogHyperParameter
 
@@ -244,7 +244,7 @@ class SquaredExponentialKernel(MaternKernel[Array]):
 
     def numba_eval(self) -> NumbaScalarKernelFn:
         """Return numba-compiled scalar squared-exponential evaluator."""
-        from pyapprox.surrogates.kernels.matern_numba import sqexp_eval
+        from pyapprox.kernels.matern_numba import sqexp_eval
         return cast(NumbaScalarKernelFn, sqexp_eval)
 
     def jacobian(self, X1: Array, X2: Array) -> Array:
@@ -384,7 +384,7 @@ class Matern52Kernel(MaternKernel[Array]):
 
     def numba_eval(self) -> NumbaScalarKernelFn:
         """Return numba-compiled scalar Matern-5/2 evaluator."""
-        from pyapprox.surrogates.kernels.matern_numba import matern52_eval
+        from pyapprox.kernels.matern_numba import matern52_eval
         return cast(NumbaScalarKernelFn, matern52_eval)
 
     def jacobian(self, X1: Array, X2: Array) -> Array:
@@ -513,7 +513,7 @@ class Matern32Kernel(MaternKernel[Array]):
 
     def numba_eval(self) -> NumbaScalarKernelFn:
         """Return numba-compiled scalar Matern-3/2 evaluator."""
-        from pyapprox.surrogates.kernels.matern_numba import matern32_eval
+        from pyapprox.kernels.matern_numba import matern32_eval
         return cast(NumbaScalarKernelFn, matern32_eval)
 
     def jacobian(self, X1: Array, X2: Array) -> Array:
@@ -637,7 +637,7 @@ class ExponentialKernel(MaternKernel[Array]):
 
     def numba_eval(self) -> NumbaScalarKernelFn:
         """Return numba-compiled scalar exponential evaluator."""
-        from pyapprox.surrogates.kernels.matern_numba import exponential_eval
+        from pyapprox.kernels.matern_numba import exponential_eval
         return cast(NumbaScalarKernelFn, exponential_eval)
 
     def jacobian(self, X1: Array, X2: Array) -> Array:

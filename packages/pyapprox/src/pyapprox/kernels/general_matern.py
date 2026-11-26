@@ -15,7 +15,7 @@ the GP/loss layer supplies autograd derivatives automatically.
 import math
 from typing import Any, Tuple
 
-from pyapprox.surrogates.kernels.base import Kernel
+from pyapprox.kernels.base import Kernel
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList, LogHyperParameter
 

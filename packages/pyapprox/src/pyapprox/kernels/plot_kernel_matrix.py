@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, List, Optional, Tuple, Union, cast
 import matplotlib
 import numpy as np
 
-from pyapprox.surrogates.kernels.multioutput.protocols import (
+from pyapprox.kernels.multioutput.protocols import (
     MultiOutputKernelProtocol,
 )
 from pyapprox.util.backends.protocols import Array
@@ -20,7 +20,7 @@ from pyapprox.util.backends.protocols import Array
 if TYPE_CHECKING:
     from matplotlib.image import AxesImage
 
-    from pyapprox.surrogates.kernels.protocols import KernelProtocol
+    from pyapprox.kernels.protocols import KernelProtocol
 
 
 def plot_kernel_matrix_heatmap(

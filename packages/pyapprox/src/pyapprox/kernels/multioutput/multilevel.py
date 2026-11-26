@@ -9,11 +9,11 @@ from typing import Callable, Dict, Generic, List, Optional, Sequence, Tuple, Uni
 
 import networkx as nx
 
-from pyapprox.surrogates.kernels.base import Kernel
-from pyapprox.surrogates.kernels.multioutput.dag_kernel import (
+from pyapprox.kernels.base import Kernel
+from pyapprox.kernels.multioutput.dag_kernel import (
     DAGMultiOutputKernel,
 )
-from pyapprox.surrogates.kernels.scalings import (
+from pyapprox.kernels.scalings import (
     ScalingFunctionProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
@@ -65,8 +65,8 @@ class MultiLevelKernel(Generic[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels import MaternKernel
-    >>> from pyapprox.surrogates.kernels.multioutput import (
+    >>> from pyapprox.kernels import MaternKernel
+    >>> from pyapprox.kernels.multioutput import (
     ...     MultiLevelKernel, LinearScaling
     ... )
     >>> from pyapprox.util.backends.numpy import NumpyBkd

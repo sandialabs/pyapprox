@@ -8,7 +8,7 @@ and identically distributed Gaussian noise in Gaussian process regression.
 from typing import Tuple
 
 from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.surrogates.kernels.base import (
+from pyapprox.kernels.base import (
     Kernel,
     KernelInputHVP,
     KernelInputJacobian,
@@ -41,7 +41,7 @@ class IIDGaussianNoise(Kernel[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels import MaternKernel, IIDGaussianNoise
+    >>> from pyapprox.kernels import MaternKernel, IIDGaussianNoise
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
     >>> matern = MaternKernel(2.5, [1.0, 1.0], (0.1, 10.0), 2, bkd)

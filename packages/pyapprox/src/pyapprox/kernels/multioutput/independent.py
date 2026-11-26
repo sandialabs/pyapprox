@@ -8,7 +8,7 @@ a block-diagonal structure.
 
 from typing import Callable, Generic, List, Optional, Union
 
-from pyapprox.surrogates.kernels.base import Kernel
+from pyapprox.kernels.base import Kernel
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
 
@@ -45,8 +45,8 @@ class IndependentMultiOutputKernel(Generic[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels import MaternKernel
-    >>> from pyapprox.surrogates.kernels.multioutput import IndependentMultiOutputKernel
+    >>> from pyapprox.kernels import MaternKernel
+    >>> from pyapprox.kernels.multioutput import IndependentMultiOutputKernel
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> import numpy as np
     >>> bkd = NumpyBkd()

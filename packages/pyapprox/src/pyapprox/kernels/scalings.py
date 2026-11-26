@@ -17,7 +17,7 @@ from typing import (
 )
 
 from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.surrogates.kernels.base import (
+from pyapprox.kernels.base import (
     Kernel,
     KernelInputHVP,
     KernelInputJacobian,
@@ -146,7 +146,7 @@ class PolynomialScalingFunction(Generic[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels.scalings import PolynomialScalingFunction
+    >>> from pyapprox.kernels.scalings import PolynomialScalingFunction
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> import numpy as np
     >>> bkd = NumpyBkd()
@@ -345,7 +345,7 @@ class PolynomialScalingKernel(Kernel[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels.scalings import PolynomialScalingKernel
+    >>> from pyapprox.kernels.scalings import PolynomialScalingKernel
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
     >>> kernel = PolynomialScalingKernel([0.8], (0.1, 2.0), bkd, nvars=2)

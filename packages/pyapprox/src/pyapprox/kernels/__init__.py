@@ -41,7 +41,7 @@ Examples
 --------
 Single-output kernel composition:
 
->>> from pyapprox.surrogates.kernels import MaternKernel, IIDGaussianNoise
+>>> from pyapprox.kernels import MaternKernel, IIDGaussianNoise
 >>> from pyapprox.util.backends.numpy import NumpyBkd
 >>> bkd = NumpyBkd()
 >>> # Create individual kernels
@@ -52,7 +52,7 @@ Single-output kernel composition:
 
 Multi-output kernel:
 
->>> from pyapprox.surrogates.kernels.multioutput import IndependentMultiOutputKernel
+>>> from pyapprox.kernels.multioutput import IndependentMultiOutputKernel
 >>> import numpy as np
 >>> # Create independent kernels for each output
 >>> kernel1 = MaternKernel(2.5, [1.0, 1.0], (0.1, 10.0), 2, bkd)

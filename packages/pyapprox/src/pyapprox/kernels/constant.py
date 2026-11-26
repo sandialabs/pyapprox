@@ -7,7 +7,7 @@ via ProductKernel, e.g. ConstantKernel * Matern52Kernel.
 from typing import Optional, Tuple
 
 from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.surrogates.kernels.base import (
+from pyapprox.kernels.base import (
     Kernel,
     KernelInputHVP,
     KernelInputJacobian,

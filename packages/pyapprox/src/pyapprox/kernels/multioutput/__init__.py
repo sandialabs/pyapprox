@@ -27,8 +27,8 @@ Examples
 --------
 Basic multi-output kernel:
 
->>> from pyapprox.surrogates.kernels import MaternKernel
->>> from pyapprox.surrogates.kernels.multioutput import IndependentMultiOutputKernel
+>>> from pyapprox.kernels import MaternKernel
+>>> from pyapprox.kernels.multioutput import IndependentMultiOutputKernel
 >>> from pyapprox.util.backends.numpy import NumpyBkd
 >>> import numpy as np
 >>> bkd = NumpyBkd()
@@ -40,8 +40,8 @@ Basic multi-output kernel:
 DAG-based autoregressive kernel:
 
 >>> import networkx as nx
->>> from pyapprox.surrogates.kernels import PolynomialScalingFunction
->>> from pyapprox.surrogates.kernels.multioutput import DAGMultiOutputKernel
+>>> from pyapprox.kernels import PolynomialScalingFunction
+>>> from pyapprox.kernels.multioutput import DAGMultiOutputKernel
 >>> # Define structure: 0 -> 1 -> 2 <- 3 (diamond)
 >>> dag = nx.DiGraph()
 >>> dag.add_nodes_from([0, 1, 2, 3])

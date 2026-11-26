@@ -7,8 +7,8 @@ from typing import Generic
 import numpy as np
 
 from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.surrogates.kernels.base import Kernel, KernelInputJacobian
-from pyapprox.surrogates.kernels.protocols import (
+from pyapprox.kernels.base import Kernel, KernelInputJacobian
+from pyapprox.kernels.protocols import (
     KernelProtocol,
     NumbaScalarKernelFn,
     NumbaScalarKernelProtocol,
@@ -79,7 +79,7 @@ class NuggetKernel(Kernel[Array], Generic[Array]):
             raise TypeError(
                 "Inner kernel does not satisfy NumbaScalarKernelProtocol"
             )
-        from pyapprox.surrogates.kernels.matern_numba import make_nugget_eval
+        from pyapprox.kernels.matern_numba import make_nugget_eval
 
         inner_eval = self._inner.numba_eval()
         return make_nugget_eval(inner_eval)

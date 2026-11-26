@@ -18,6 +18,7 @@ moved:pyapprox.surrogates.affine.induced=2
 moved:pyapprox.util.linalg=0
 moved:pyapprox.util.rootfinding=0
 moved:pyapprox.surrogates.kle=0
+moved:pyapprox.surrogates.kernels=254
 superseded:pyapprox.pde.manufactured=29
 superseded:pyapprox.pde.galerkin.manufactured=11
 # Calls to superseded backend methods (pyapprox._superseded_ratchet).

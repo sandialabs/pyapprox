@@ -17,10 +17,6 @@ ignore_imports =
     # kernel protocol) and builds Fourier modes from a surrogates expansion
     # (fix: supply them inline), while surrogates.reduction and
     # kerneloperator use KLEs.
-    pyapprox.randomfields.io -> pyapprox.surrogates.kernels.protocols
-    pyapprox.randomfields.nystrom_kle -> pyapprox.surrogates.kernels.protocols
-    pyapprox.randomfields.eigensolvers -> pyapprox.surrogates.kernels.protocols
-    pyapprox.randomfields.mesh_kle -> pyapprox.surrogates.kernels.protocols
     pyapprox.randomfields.periodic_random_field -> pyapprox.surrogates.affine.expansions.trigonometric
 
 # ── Contract 2: Foundation modules must not import domain modules ────────
@@ -162,8 +158,6 @@ forbidden_modules =
     pyapprox.probability
     pyapprox.randomfields
 ignore_imports =
-    pyapprox.pde.field_maps.kle_factory -> pyapprox.surrogates.kernels.matern
-    pyapprox.pde.field_maps.kle_factory -> pyapprox.surrogates.kernels.protocols
     pyapprox.pde.field_maps.kle_factory -> pyapprox.randomfields.galerkin_kle
     pyapprox.pde.field_maps.kle_factory -> pyapprox.randomfields.mesh_kle
     pyapprox.pde.rom.trial_space -> pyapprox.randomfields

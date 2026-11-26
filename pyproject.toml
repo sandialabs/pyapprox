@@ -31,6 +31,7 @@ filterwarnings = [
     "ignore:pyapprox.surrogates.affine.univariate moved to:DeprecationWarning",  # moved: allow
     "ignore:pyapprox.surrogates.affine.leja moved to:DeprecationWarning",  # moved: allow
     "ignore:pyapprox.surrogates.affine.induced moved to:DeprecationWarning",  # moved: allow
+    "ignore:pyapprox.surrogates.kernels moved to:DeprecationWarning",  # moved: allow
 ]
 markers = [
     "slow_on: marks tests as slow (>5s). Args: backend or stack-case ids, or '*' for all.",
@@ -103,7 +104,7 @@ follow_imports = "normal"
 
 [[tool.mypy.overrides]]
 module = [
-    "pyapprox.surrogates.kernels.matern_numba",
+    "pyapprox.kernels.matern_numba",
     "pyapprox.linalg.pivoted_cholesky_numba",
     "pyapprox.linalg.truncated_pivoted_qr_numba",
 ]

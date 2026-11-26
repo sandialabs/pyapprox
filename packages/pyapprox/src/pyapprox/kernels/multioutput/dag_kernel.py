@@ -10,8 +10,8 @@ from typing import Callable, Dict, Generic, List, Optional, Sequence, Tuple, Uni
 
 import networkx as nx
 
-from pyapprox.surrogates.kernels.base import Kernel
-from pyapprox.surrogates.kernels.scalings import (
+from pyapprox.kernels.base import Kernel
+from pyapprox.kernels.scalings import (
     PolynomialScalingFunction,
     ScalingFunctionProtocol,
 )
@@ -78,8 +78,8 @@ class DAGMultiOutputKernel(Generic[Array]):
     Examples
     --------
     >>> import networkx as nx
-    >>> from pyapprox.surrogates.kernels import MaternKernel, PolynomialScalingFunction
-    >>> from pyapprox.surrogates.kernels.multioutput import DAGMultiOutputKernel
+    >>> from pyapprox.kernels import MaternKernel, PolynomialScalingFunction
+    >>> from pyapprox.kernels.multioutput import DAGMultiOutputKernel
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
     >>>

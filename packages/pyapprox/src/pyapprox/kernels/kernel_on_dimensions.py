@@ -5,12 +5,12 @@ from __future__ import annotations
 from typing import Generic, List
 
 from pyapprox.interface.functions.derivatives import Derivatives
-from pyapprox.surrogates.kernels.base import (
+from pyapprox.kernels.base import (
     Kernel,
     KernelInputHVP,
     KernelInputJacobian,
 )
-from pyapprox.surrogates.kernels.protocols import KernelProtocol
+from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.hyperparameter.hyperparameter_list import (
     HyperParameterList,

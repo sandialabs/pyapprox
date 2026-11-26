@@ -378,7 +378,7 @@ class ProductKernel(CompositionKernel[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels import MaternKernel, ConstantKernel
+    >>> from pyapprox.kernels import MaternKernel, ConstantKernel
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
     >>> matern = MaternKernel(2.5, [1.0, 1.0], (0.1, 10.0), 2, bkd)
@@ -686,7 +686,7 @@ class SumKernel(CompositionKernel[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels import MaternKernel, WhiteKernel
+    >>> from pyapprox.kernels import MaternKernel, WhiteKernel
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
     >>> matern = MaternKernel(2.5, [1.0, 1.0], (0.1, 10.0), 2, bkd)
@@ -911,7 +911,7 @@ class SeparableProductKernel(Kernel[Array], Generic[Array]):
 
     Examples
     --------
-    >>> from pyapprox.surrogates.kernels.matern import SquaredExponentialKernel
+    >>> from pyapprox.kernels.matern import SquaredExponentialKernel
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
     >>> k1 = SquaredExponentialKernel([1.0], (0.01, 100.0), nvars=1, bkd=bkd)
