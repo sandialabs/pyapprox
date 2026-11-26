@@ -9,11 +9,11 @@ class TestTensorProductQuadrature:
     def test_1d_gauss_legendre(self):
         """Test 1D Gauss-Legendre quadrature."""
         bkd = NumpyBkd()
+        from pyapprox.quadrature import (
+            TensorProductQuadratureRule,
+        )
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,
-        )
-        from pyapprox.surrogates.quadrature import (
-            TensorProductQuadratureRule,
         )
 
         basis = LegendrePolynomial1D(bkd)
@@ -39,11 +39,11 @@ class TestTensorProductQuadrature:
     def test_2d_tensor_product(self):
         """Test 2D tensor product quadrature."""
         bkd = NumpyBkd()
+        from pyapprox.quadrature import (
+            TensorProductQuadratureRule,
+        )
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,
-        )
-        from pyapprox.surrogates.quadrature import (
-            TensorProductQuadratureRule,
         )
 
         basis = LegendrePolynomial1D(bkd)
@@ -72,11 +72,11 @@ class TestTensorProductQuadrature:
     def test_integrate_polynomial(self):
         """Test integrating a polynomial exactly."""
         bkd = NumpyBkd()
+        from pyapprox.quadrature import (
+            TensorProductQuadratureRule,
+        )
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,
-        )
-        from pyapprox.surrogates.quadrature import (
-            TensorProductQuadratureRule,
         )
 
         basis = LegendrePolynomial1D(bkd)
@@ -115,7 +115,7 @@ class TestStroudCubature:
     def test_cd2_nsamples(self):
         """Test CdD2 has correct number of samples."""
         bkd = NumpyBkd()
-        from pyapprox.surrogates.quadrature import StroudCdD2
+        from pyapprox.quadrature import StroudCdD2
 
         for d in [2, 3, 5]:
             rule = StroudCdD2(bkd, nvars=d)
@@ -124,7 +124,7 @@ class TestStroudCubature:
     def test_cd3_nsamples(self):
         """Test CdD3 has correct number of samples."""
         bkd = NumpyBkd()
-        from pyapprox.surrogates.quadrature import StroudCdD3
+        from pyapprox.quadrature import StroudCdD3
 
         for d in [2, 3, 4]:
             rule = StroudCdD3(bkd, nvars=d)
@@ -133,7 +133,7 @@ class TestStroudCubature:
     def test_cd5_nsamples(self):
         """Test CdD5 has correct number of samples."""
         bkd = NumpyBkd()
-        from pyapprox.surrogates.quadrature import StroudCdD5
+        from pyapprox.quadrature import StroudCdD5
 
         for d in [2, 3, 4]:
             rule = StroudCdD5(bkd, nvars=d)
@@ -142,7 +142,7 @@ class TestStroudCubature:
     def test_cd2_integrate_constant(self):
         """Test CdD2 integrates constant exactly."""
         bkd = NumpyBkd()
-        from pyapprox.surrogates.quadrature import StroudCdD2
+        from pyapprox.quadrature import StroudCdD2
 
         rule = StroudCdD2(bkd, nvars=3)
 
@@ -160,7 +160,7 @@ class TestStroudCubature:
     def test_cd2_integrate_linear(self):
         """Test CdD2 integrates linear function exactly."""
         bkd = NumpyBkd()
-        from pyapprox.surrogates.quadrature import StroudCdD2
+        from pyapprox.quadrature import StroudCdD2
 
         rule = StroudCdD2(bkd, nvars=3)
 
@@ -178,7 +178,7 @@ class TestStroudCubature:
     def test_cd3_integrate_quadratic(self):
         """Test CdD3 integrates quadratic exactly."""
         bkd = NumpyBkd()
-        from pyapprox.surrogates.quadrature import StroudCdD3
+        from pyapprox.quadrature import StroudCdD3
 
         rule = StroudCdD3(bkd, nvars=2)
 
@@ -197,7 +197,7 @@ class TestStroudCubature:
     def test_cd5_integrate_quartic(self):
         """Test CdD5 integrates quartic exactly."""
         bkd = NumpyBkd()
-        from pyapprox.surrogates.quadrature import StroudCdD5
+        from pyapprox.quadrature import StroudCdD5
 
         rule = StroudCdD5(bkd, nvars=2)
 
@@ -222,14 +222,14 @@ class TestParameterizedQuadrature:
     def test_levels(self):
         """Test that different levels produce different sample counts."""
         bkd = NumpyBkd()
+        from pyapprox.quadrature import (
+            ParameterizedTensorProductQuadratureRule,
+        )
         from pyapprox.surrogates.affine.indices import (
             LinearGrowthRule,
         )
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,
-        )
-        from pyapprox.surrogates.quadrature import (
-            ParameterizedTensorProductQuadratureRule,
         )
 
         basis = LegendrePolynomial1D(bkd)

@@ -13,14 +13,14 @@ from pyapprox.interface.functions.marginalize import (
     CrossSectionReducer,
     FunctionMarginalizer,
 )
+from pyapprox.quadrature.tensor_product import (
+    TensorProductQuadratureRule,
+)
 from pyapprox.surrogates.affine.univariate.globalpoly.jacobi import (
     JacobiPolynomial1D,
 )
 from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
     GaussQuadratureRule,
-)
-from pyapprox.surrogates.quadrature.tensor_product import (
-    TensorProductQuadratureRule,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.protocols.quadrature import (

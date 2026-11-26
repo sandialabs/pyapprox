@@ -283,7 +283,7 @@ print(np.round(np.corrcoef(bkd.to_numpy(samples_3d)), 2))
 To visualize a 3D distribution, we plot all pairwise 2D marginals on the lower triangle and the 1D marginals on the diagonal. The `PairPlotter` automates this using a **dimension reducer** --- here we use `FunctionMarginalizer` with Gauss-Legendre quadrature to integrate out variables from the joint PDF.
 
 ```{python}
-from pyapprox.surrogates.quadrature.tensor_product_factory import (
+from pyapprox.quadrature.tensor_product_factory import (
     TensorProductQuadratureFactory,
 )
 

@@ -84,7 +84,7 @@ We also compute a high-accuracy reference mean via quadrature, so we can measure
 
 ```{python}
 #| echo: false
-from pyapprox.surrogates.quadrature import (
+from pyapprox.quadrature import (
     TensorProductQuadratureRule,
     gauss_quadrature_rule,
 )

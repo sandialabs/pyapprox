@@ -117,7 +117,7 @@ class TestGPMeanDimensionReducer:
 
     def test_equivalence_with_quadrature(self, bkd) -> None:
         """Reducer matches quadrature-based marginalization."""
-        from pyapprox.surrogates.quadrature.probability_measure_factory import (
+        from pyapprox.quadrature.probability_measure_factory import (
             ProbabilityMeasureQuadratureFactory,
         )
 

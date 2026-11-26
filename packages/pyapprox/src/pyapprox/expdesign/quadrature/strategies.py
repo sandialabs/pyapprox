@@ -131,14 +131,14 @@ class GaussStrategy(Generic[Array]):
         npoints_1d = max(1, int(n_approx ** (1.0 / nvars)))
 
         # Import quadrature infrastructure
+        from pyapprox.quadrature.tensor_product import (
+            TensorProductQuadratureRule,
+        )
         from pyapprox.surrogates.affine.univariate.globalpoly.hermite import (
             HermitePolynomial1D,
         )
         from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
             GaussQuadratureRule,
-        )
-        from pyapprox.surrogates.quadrature.tensor_product import (
-            TensorProductQuadratureRule,
         )
 
         # Create Hermite polynomial for standard normal
@@ -247,7 +247,7 @@ class HaltonStrategy(Generic[Array]):
         weights : Array
             Uniform weights (1/nsamples). Shape: (nsamples,)
         """
-        from pyapprox.util.sampling.halton import HaltonSampler
+        from pyapprox.quadrature.sampling.halton import HaltonSampler
 
         sampler = HaltonSampler(
             distribution.nvars(),
@@ -292,7 +292,7 @@ class SobolStrategy(Generic[Array]):
         weights : Array
             Uniform weights (1/nsamples). Shape: (nsamples,)
         """
-        from pyapprox.util.sampling.sobol import SobolSampler
+        from pyapprox.quadrature.sampling.sobol import SobolSampler
 
         sampler = SobolSampler(
             distribution.nvars(),

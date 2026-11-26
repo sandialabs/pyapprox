@@ -31,7 +31,7 @@ class TestPCEDimensionReducer:
         pce = create_pce_from_marginals(marginals, 3, bkd, nqoi=nqoi)
 
         # Build quadrature for projection
-        from pyapprox.surrogates.quadrature import (
+        from pyapprox.quadrature import (
             TensorProductQuadratureRule,
             gauss_quadrature_rule,
         )
@@ -138,7 +138,7 @@ class TestPCEDimensionReducer:
 
     def test_equivalence_with_quadrature(self, bkd) -> None:
         """PCE analytical marginalization matches quadrature-based."""
-        from pyapprox.surrogates.quadrature.probability_measure_factory import (
+        from pyapprox.quadrature.probability_measure_factory import (
             ProbabilityMeasureQuadratureFactory,
         )
 

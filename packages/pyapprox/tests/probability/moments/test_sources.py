@@ -28,12 +28,12 @@ from pyapprox.probability.moments import (
     WeightedRuleProtocol,
 )
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
-from pyapprox.surrogates.quadrature import (
+from pyapprox.quadrature import (
     ParameterizedTensorProductQuadratureRule,
     TensorProductQuadratureRule,
     gauss_quadrature_rule,
 )
+from pyapprox.surrogates.affine.indices import LinearGrowthRule
 from pyapprox.util.backends.protocols import Array, Backend
 
 

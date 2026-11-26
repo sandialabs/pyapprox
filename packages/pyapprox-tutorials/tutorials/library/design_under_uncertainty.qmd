@@ -265,7 +265,7 @@ where the expectation and standard deviation are over the random variables $(X, 
 We compute the expectation using Gauss quadrature over the random variables. The `SampleAverageConstraint` class combines the model, quadrature rule, and statistical measure into a single constraint object.
 
 ```{python}
-from pyapprox.surrogates.quadrature.probability_measure_factory import (
+from pyapprox.quadrature.probability_measure_factory import (
     ProbabilityMeasureQuadratureFactory,
 )
 

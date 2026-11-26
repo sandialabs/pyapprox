@@ -474,6 +474,10 @@ def plot_ft_vs_mc(model, prior, marginals, bkd, axes):
 
     FT vs MC efficiency: relative error in mean and variance vs budget.
     """
+    from pyapprox.quadrature import (
+        TensorProductQuadratureRule,
+        gauss_quadrature_rule,
+    )
     from pyapprox.surrogates.functiontrain import (
         ALSFitter,
         PCEFunctionTrain,
@@ -481,10 +485,6 @@ def plot_ft_vs_mc(model, prior, marginals, bkd, axes):
     )
     from pyapprox.surrogates.functiontrain.statistics.moments import (
         FunctionTrainMoments,
-    )
-    from pyapprox.surrogates.quadrature import (
-        TensorProductQuadratureRule,
-        gauss_quadrature_rule,
     )
 
     nvars = len(marginals)

@@ -46,6 +46,7 @@ from typing import (
 )
 
 from pyapprox.probability.protocols.distribution import MarginalProtocol
+from pyapprox.quadrature import gauss_quadrature_rule
 from pyapprox.surrogates.affine.leja.protocols import (
     LejaSequence1DProtocol,
     LejaWeightingProtocol,
@@ -85,7 +86,6 @@ from pyapprox.surrogates.affine.univariate.registry import (
 from pyapprox.surrogates.affine.univariate.transforms import (
     Univariate1DTransformProtocol,
 )
-from pyapprox.surrogates.quadrature import gauss_quadrature_rule
 from pyapprox.surrogates.sparsegrids.basis_setup import get_quadrature_rule
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -189,7 +189,7 @@ class BasisFactoryProtocol(Protocol, Generic[Array]):
 class GaussLagrangeFactory(Generic[Array]):
     """Factory that creates Lagrange basis with Gauss quadrature from marginal.
 
-    Uses :func:`~pyapprox.surrogates.quadrature.gauss_quadrature_rule`
+    Uses :func:`~pyapprox.quadrature.gauss_quadrature_rule`
     to compute distribution-specific Gauss quadrature points in the
     marginal's physical domain with probability-measure weights.
 

@@ -164,10 +164,10 @@ class TestParameterizedSparseGridRule:
 
     def test_fewer_samples_than_tensor_product(self, bkd) -> None:
         """Sparse grid has fewer points than tensor product at higher dimension."""
-        from pyapprox.surrogates.quadrature import (
+        from pyapprox.quadrature import (
             gauss_quadrature_rule,
         )
-        from pyapprox.surrogates.quadrature.tensor_product import (
+        from pyapprox.quadrature.tensor_product import (
             ParameterizedTensorProductQuadratureRule,
         )
 

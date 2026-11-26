@@ -18,7 +18,7 @@ from pyapprox.probability.copula.distribution import (
 from pyapprox.probability.copula.gaussian import GaussianCopula
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.beta import BetaMarginal
-from pyapprox.surrogates.quadrature.tensor_product_factory import (
+from pyapprox.quadrature.tensor_product_factory import (
     TensorProductQuadratureFactory,
 )
 from tests._helpers.markers import slow_test

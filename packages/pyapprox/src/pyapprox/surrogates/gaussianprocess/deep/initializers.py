@@ -4,8 +4,8 @@ from typing import Generic, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 
+from pyapprox.quadrature.sampling.sobol import SobolSampler
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.sampling.sobol import SobolSampler
 
 
 @runtime_checkable

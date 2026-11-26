@@ -23,7 +23,7 @@ from pyapprox.expdesign.solver import (
     RelaxedOEDSolver,
     solve_prediction_oed,
 )
-from pyapprox.util.sampling.halton import HaltonSampler
+from pyapprox.quadrature.sampling.halton import HaltonSampler
 from pyapprox_benchmarks.expdesign.nonlinear_gaussian import (
     build_nonlinear_gaussian_pred_benchmark,
 )

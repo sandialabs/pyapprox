@@ -269,7 +269,7 @@ The **evidence** $p(y_{\text{obs}}) = \int \mathcal{L}(E)\, p(E)\, dE$ is a norm
 The intuition is simple: **the posterior is high where both the prior and the likelihood are high**. Where the prior thinks $E$ is plausible *and* the data agrees, we have high posterior probability.
 
 ```{python}
-from pyapprox.surrogates.quadrature import gauss_quadrature_rule
+from pyapprox.quadrature import gauss_quadrature_rule
 
 # Gauss quadrature rule for the prior: points and probability-measure weights
 nquad = 50

@@ -397,14 +397,14 @@ def plot_pce_vs_mc(model, prior, marginals, ls_fitter, bkd,
 
     PCE vs MC efficiency: relative error in mean and variance vs budget.
     """
+    from pyapprox.quadrature import (
+        TensorProductQuadratureRule,
+        gauss_quadrature_rule,
+    )
     from pyapprox.surrogates.affine.expansions.pce import (
         create_pce_from_marginals,
     )
     from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
-    from pyapprox.surrogates.quadrature import (
-        TensorProductQuadratureRule,
-        gauss_quadrature_rule,
-    )
 
     # True moments via tensor-product Gauss quadrature
     nquad = 20

@@ -171,7 +171,7 @@ To judge the accuracy of Monte Carlo, we need a reference answer. We compute the
 
 ```{python}
 #| echo: false
-from pyapprox.surrogates.quadrature import (
+from pyapprox.quadrature import (
     TensorProductQuadratureRule,
     gauss_quadrature_rule,
 )

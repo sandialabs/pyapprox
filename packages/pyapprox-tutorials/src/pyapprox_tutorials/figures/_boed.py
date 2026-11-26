@@ -650,8 +650,8 @@ def plot_points_comparison(axes: Sequence[Axes]) -> None:
     """
     from pyapprox.probability.joint import IndependentJoint
     from pyapprox.probability.univariate import GaussianMarginal
+    from pyapprox.quadrature.sampling.halton import HaltonSampler
     from pyapprox.util.backends.numpy import NumpyBkd
-    from pyapprox.util.sampling.halton import HaltonSampler
 
     bkd = NumpyBkd()
 

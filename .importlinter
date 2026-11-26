@@ -18,6 +18,9 @@ ignore_imports =
     # (fix: supply them inline), while surrogates.reduction and
     # kerneloperator use KLEs.
     pyapprox.randomfields.periodic_random_field -> pyapprox.surrogates.affine.expansions.trigonometric
+    # TECH DEBT: quadrature names surrogates' basis protocol for its tensor
+    # product rule (fix: quadrature owns the protocol it consumes).
+    pyapprox.quadrature.tensor_product -> pyapprox.surrogates.affine.protocols
 
 # ── Contract 2: Foundation modules must not import domain modules ────────
 [importlinter:contract:util-isolation]

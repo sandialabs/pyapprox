@@ -17,7 +17,7 @@ from pyapprox.probability.moments import (
     SampledRule,
 )
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
-from pyapprox.surrogates.quadrature import (
+from pyapprox.quadrature import (
     TensorProductQuadratureRule,
     gauss_quadrature_rule,
 )

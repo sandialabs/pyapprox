@@ -523,7 +523,7 @@ class TestIshigamiBenchmark:
         from pyapprox.probability.joint.independent import (
             IndependentJoint,
         )
-        from pyapprox.util.sampling.sobol import SobolSampler
+        from pyapprox.quadrature.sampling.sobol import SobolSampler
         from pyapprox_benchmarks.functions.algebraic.ishigami import (
             IshigamiFunction,
             IshigamiSensitivityIndices,
@@ -946,7 +946,7 @@ class TestSobolIndicesOfPosteriorMean:
         from pyapprox.probability.joint.independent import (
             IndependentJoint,
         )
-        from pyapprox.util.sampling.sobol import SobolSampler
+        from pyapprox.quadrature.sampling.sobol import SobolSampler
         from pyapprox_benchmarks.functions.algebraic.ishigami import (
             IshigamiFunction,
             IshigamiSensitivityIndices,

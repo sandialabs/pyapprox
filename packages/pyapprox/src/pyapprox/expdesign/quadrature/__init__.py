@@ -6,8 +6,8 @@ used in computing expectations over prior and data distributions.
 Supports Monte Carlo, quasi-Monte Carlo (Halton/Sobol), and Gaussian quadrature.
 """
 
-from pyapprox.util.sampling.halton import HaltonSampler
-from pyapprox.util.sampling.sobol import SobolSampler
+from pyapprox.quadrature.sampling.halton import HaltonSampler
+from pyapprox.quadrature.sampling.sobol import SobolSampler
 
 from .gaussian import GaussianQuadratureSampler
 from .monte_carlo import MonteCarloSampler

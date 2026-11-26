@@ -5,7 +5,7 @@ import numpy as np
 from pyapprox.interface.functions.marginalize import (
     QuadratureFactoryProtocol,
 )
-from pyapprox.surrogates.quadrature.probability_measure_factory import (
+from pyapprox.quadrature.probability_measure_factory import (
     ProbabilityMeasureQuadratureFactory,
 )
 

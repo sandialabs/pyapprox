@@ -10,7 +10,7 @@ from pyapprox.interface.functions.marginalize import (
     ReducedFunction,
 )
 from pyapprox.interface.functions.plot.pair_plot import PairPlotter
-from pyapprox.surrogates.quadrature.tensor_product_factory import (
+from pyapprox.quadrature.tensor_product_factory import (
     TensorProductQuadratureFactory,
 )
 from pyapprox.util.backends.protocols import Array, Backend

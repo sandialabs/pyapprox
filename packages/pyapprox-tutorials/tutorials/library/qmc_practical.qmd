@@ -69,7 +69,7 @@ variable = problem.prior()
 
 ```{python}
 #| echo: false
-from pyapprox.surrogates.quadrature import (
+from pyapprox.quadrature import (
     TensorProductQuadratureRule,
     gauss_quadrature_rule,
 )

@@ -242,7 +242,7 @@ tensor product Gauss-Hermite rule (5 points per dimension = 125 model
 evaluations). These serve as ground truth for the GP-based estimates.
 
 ```{python}
-from pyapprox.surrogates.quadrature import (
+from pyapprox.quadrature import (
     TensorProductQuadratureRule,
     gauss_quadrature_rule,
 )

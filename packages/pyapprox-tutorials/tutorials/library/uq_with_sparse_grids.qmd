@@ -269,7 +269,7 @@ We compare moment estimation efficiency by increasing the sparse grid level with
 #| fig-cap: "SG vs. Monte Carlo efficiency. Relative error in the mean (left) and variance (right) of tip deflection as a function of the number of model evaluations. For SG, the level increases with the budget. Lines show median over 20 repetitions; bands show 10th--90th percentiles."
 #| label: fig-sg-vs-mc
 
-from pyapprox.surrogates.quadrature import (
+from pyapprox.quadrature import (
     TensorProductQuadratureRule,
     gauss_quadrature_rule,
 )

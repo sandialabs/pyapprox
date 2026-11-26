@@ -76,7 +76,7 @@ class SobolThresholdSelector(Generic[Array]):
         from pyapprox.probability.joint.independent import (
             IndependentJoint,
         )
-        from pyapprox.util.sampling.sobol import SobolSampler
+        from pyapprox.quadrature.sampling.sobol import SobolSampler
 
         bkd = self._bkd
         nvars = len(self._marginals)

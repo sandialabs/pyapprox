@@ -397,7 +397,7 @@ class TestIndependentQuadrature:
         from pyapprox.generative.flowmatching.density import (
             compute_kl_divergence,
         )
-        from pyapprox.surrogates.quadrature import gauss_quadrature_rule
+        from pyapprox.quadrature import gauss_quadrature_rule
 
         mu_np, L_np = _gaussian_params(d)
         mu = bkd.array(mu_np.tolist())

@@ -19,7 +19,7 @@ section is renamed to the version number when a release is tagged (see
   `stress_from_strain`, `von_mises_stress`, `integrate`) with an explicit
   plane-stress/plane-strain/3d assumption, replacing the 2D-only `*_2d`
   functions.
-- `LatinHypercubeSampler` in `pyapprox.util.sampling`: Latin hypercube
+- `LatinHypercubeSampler` in `pyapprox.quadrature.sampling`: Latin hypercube
   designs via `scipy.stats.qmc` with optional scrambling, strength-2
   (orthogonal-array) designs, discrepancy optimization, and inverse-CDF
   transformation. Designs are not extensible, so `sample()` is

@@ -353,7 +353,7 @@ We define "failure" as tip deflection exceeding a threshold $c$. We choose $c$ s
 
 ```{python}
 #| echo: false
-from pyapprox.surrogates.quadrature import (
+from pyapprox.quadrature import (
     TensorProductQuadratureRule,
     gauss_quadrature_rule,
 )

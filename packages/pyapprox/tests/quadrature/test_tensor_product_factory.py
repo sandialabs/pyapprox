@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from pyapprox.surrogates.quadrature.tensor_product_factory import (
+from pyapprox.quadrature.tensor_product_factory import (
     TensorProductQuadratureFactory,
 )
 

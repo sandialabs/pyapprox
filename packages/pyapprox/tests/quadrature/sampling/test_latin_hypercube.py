@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
+from pyapprox.quadrature.sampling.latin_hypercube import LatinHypercubeSampler
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.sampling.latin_hypercube import LatinHypercubeSampler
 
 
 class _UniformOnIntervalDistribution:

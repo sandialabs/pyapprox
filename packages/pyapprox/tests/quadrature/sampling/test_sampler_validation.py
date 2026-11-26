@@ -1,11 +1,11 @@
 import pytest
 
-from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.sampling import (
+from pyapprox.quadrature.sampling import (
     HaltonSampler,
     LatinHypercubeSampler,
     SobolSampler,
 )
+from pyapprox.util.backends.protocols import Backend
 
 SAMPLER_CLASSES = [HaltonSampler, LatinHypercubeSampler, SobolSampler]
 
