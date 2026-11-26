@@ -10,8 +10,8 @@ import pytest
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
     GaussLagrangeFactory,
@@ -185,7 +185,7 @@ class TestSparseGridDerivatives:
         subspaces', so a subspace that over-declares would produce a
         surrogate field that raises on first use.
         """
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
         from pyapprox.surrogates.sparsegrids import create_basis_factories
@@ -224,7 +224,7 @@ class TestSparseGridDerivatives:
 
     def test_piecewise_subspace_declares_no_derivatives(self, bkd) -> None:
         """Absence is the honest answer when the basis has none."""
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
         from pyapprox.surrogates.sparsegrids import create_basis_factories
@@ -447,7 +447,7 @@ class TestSparseGridBatchDerivatives:
         self, bkd
     ) -> None:
         """Absence propagates to the batch fields unchanged."""
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
         from pyapprox.surrogates.sparsegrids import create_basis_factories

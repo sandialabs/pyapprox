@@ -2,6 +2,9 @@
 # ruff: noqa
 from abc import ABC
 from abc import abstractmethod
+from typing import Protocol
+from typing import runtime_checkable
+from pyapprox.multiindex.growth_rules import IndexGrowthRuleProtocol as IndexGrowthRuleProtocol
 from pyapprox.multiindex.growth_rules import IndexGrowthRule as IndexGrowthRule
 from pyapprox.multiindex.growth_rules import LinearGrowthRule as LinearGrowthRule
 from pyapprox.multiindex.growth_rules import ClenshawCurtisGrowthRule as ClenshawCurtisGrowthRule
@@ -10,4 +13,4 @@ from pyapprox.multiindex.growth_rules import ExponentialGrowthRule as Exponentia
 from pyapprox.multiindex.growth_rules import CubicNestedGrowthRule as CubicNestedGrowthRule
 from pyapprox.multiindex.growth_rules import inverse_growth_rule as inverse_growth_rule
 from pyapprox.multiindex.growth_rules import max_level_for_univariate_npoints as max_level_for_univariate_npoints
-__all__ = ['IndexGrowthRule', 'LinearGrowthRule', 'ClenshawCurtisGrowthRule', 'ConstantGrowthRule', 'ExponentialGrowthRule', 'CubicNestedGrowthRule', 'inverse_growth_rule', 'max_level_for_univariate_npoints']
+__all__ = ['IndexGrowthRuleProtocol', 'IndexGrowthRule', 'LinearGrowthRule', 'ClenshawCurtisGrowthRule', 'ConstantGrowthRule', 'ExponentialGrowthRule', 'CubicNestedGrowthRule', 'inverse_growth_rule', 'max_level_for_univariate_npoints']

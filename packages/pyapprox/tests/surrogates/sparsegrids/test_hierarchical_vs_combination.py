@@ -4,13 +4,13 @@ import numpy as np
 import pytest
 
 from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
-from pyapprox.probability.univariate.uniform import UniformMarginal
-from pyapprox.surrogates.affine.indices.admissibility import (
+from pyapprox.multiindex.admissibility import (
     MaxLevelCriteria,
 )
-from pyapprox.surrogates.affine.indices.growth_rules import (
+from pyapprox.multiindex.growth_rules import (
     ClenshawCurtisGrowthRule,
 )
+from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.surrogates.affine.univariate.piecewisepoly import (
     PiecewiseLinear,
     PiecewiseQuadratic,

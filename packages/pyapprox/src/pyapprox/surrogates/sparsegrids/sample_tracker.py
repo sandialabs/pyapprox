@@ -6,7 +6,7 @@ subspaces, tracking unique samples, and distributing values.
 
 from typing import Generic, List, Optional, Set
 
-from pyapprox.surrogates.affine.indices.basis_generator import (
+from pyapprox.multiindex.basis_generator import (
     BasisIndexGenerator,
 )
 from pyapprox.surrogates.sparsegrids.subspace import (

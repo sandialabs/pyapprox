@@ -108,7 +108,7 @@ $$
 $$
 
 ```{python}
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
 

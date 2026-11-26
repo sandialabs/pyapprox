@@ -27,8 +27,8 @@ from pyapprox.interface.evaluation.external_batch import (
 )
 from pyapprox.interface.evaluation.stores import NpzResultStore
 from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
+from pyapprox.multiindex import LinearGrowthRule, MaxLevelCriteria
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import LinearGrowthRule, MaxLevelCriteria
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,
 )
@@ -217,7 +217,7 @@ _SCRIPT = textwrap.dedent(
     )
     from pyapprox.interface.evaluation.stores import NpzResultStore
     from pyapprox.probability import UniformMarginal
-    from pyapprox.surrogates.affine.indices import (
+    from pyapprox.multiindex import (
         LinearGrowthRule,
         MaxLevelCriteria,
     )

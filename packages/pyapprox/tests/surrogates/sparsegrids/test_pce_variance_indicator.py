@@ -14,11 +14,11 @@ import pytest
 from pyapprox.interface.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     LinearGrowthRule,
     MaxLevelCriteria,
 )
+from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
@@ -371,7 +371,7 @@ class TestBasisRestriction:
     """A piecewise basis cannot be projected; say so rather than guess."""
 
     def test_piecewise_basis_is_rejected(self, bkd) -> None:
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
 

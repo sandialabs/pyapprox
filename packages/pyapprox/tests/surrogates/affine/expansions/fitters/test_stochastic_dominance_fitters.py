@@ -16,6 +16,9 @@ import pytest
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.multiindex import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.optimization.minimize.differentiable_approximations import (
     SmoothLogBasedLeftHeavisideFunction,
     SmoothLogBasedMaxFunction,
@@ -33,9 +36,6 @@ from pyapprox.surrogates.affine.expansions.fitters.stochastic_dominance import (
     FSDObjective,
     SSDFitter,
     StochasticDominanceConstraint,
-)
-from pyapprox.surrogates.affine.indices import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 

@@ -2,6 +2,9 @@
 
 import numpy as np
 
+from pyapprox.multiindex import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability import (
     BetaMarginal,
     GammaMarginal,
@@ -17,9 +20,6 @@ from pyapprox.surrogates.affine.expansions import (
     PolynomialChaosExpansion,
     create_pce_from_marginals,
     pce_statistics,
-)
-from pyapprox.surrogates.affine.indices import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.solvers import LeastSquaresSolver
 from pyapprox.surrogates.affine.univariate import (

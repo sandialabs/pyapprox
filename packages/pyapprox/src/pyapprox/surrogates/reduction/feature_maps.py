@@ -28,7 +28,7 @@ from typing import Generic, List, Protocol, Sequence, Tuple, runtime_checkable
 import numpy as np
 import numpy.typing as npt
 
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     compute_hyperbolic_level_indices,
 )
 from pyapprox.util.backends.protocols import Array, Backend
@@ -56,7 +56,7 @@ class FeatureMap(Protocol[Array]):
         Required because a construction working at a sequence of
         increasing dimensions needs the terms a smaller subspace
         supports, which is the index set restricted to those variables
-        (:func:`~pyapprox.surrogates.affine.indices.restrict_indices_to_leading_vars`).
+        (:func:`~pyapprox.multiindex.restrict_indices_to_leading_vars`).
         Deriving them from the parameters that generated the set instead
         would only work for maps built that way.
         """

@@ -9,6 +9,20 @@ Common rules:
 """
 
 from abc import ABC, abstractmethod
+from typing import Protocol, runtime_checkable
+
+
+@runtime_checkable
+class IndexGrowthRuleProtocol(Protocol):
+    """A univariate growth rule: the number of basis functions at a level.
+
+    Owned here because the basis index generator consumes it; any callable
+    mapping an int level to an int count satisfies it.
+    """
+
+    def __call__(self, level: int) -> int:
+        """Return the number of basis functions at ``level``."""
+        ...
 
 
 class IndexGrowthRule(ABC):
@@ -273,9 +287,7 @@ def max_level_for_univariate_npoints(
     6
     """
     if max_npoints_1d < 1:
-        raise ValueError(
-            f"max_npoints_1d must be positive, got {max_npoints_1d}"
-        )
+        raise ValueError(f"max_npoints_1d must be positive, got {max_npoints_1d}")
 
     level = 0
     while growth_rule(level + 1) <= max_npoints_1d:

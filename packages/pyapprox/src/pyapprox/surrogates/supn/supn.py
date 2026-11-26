@@ -13,8 +13,8 @@ from typing import Generic, List, Optional, Self
 
 import numpy as np
 
+from pyapprox.multiindex.utils import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.basis.multiindex import MultiIndexBasis
-from pyapprox.surrogates.affine.indices.utils import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.protocols.basis1d import Basis1DProtocol
 from pyapprox.surrogates.supn.chebyshev import StandardChebyshev1D
 from pyapprox.util.backends.protocols import Array, Backend

@@ -13,6 +13,9 @@ import pytest
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.multiindex import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -22,9 +25,6 @@ from pyapprox.surrogates.affine.expansions.fitters.entropic import (
 )
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     DirectSolverResult,
-)
-from pyapprox.surrogates.affine.indices import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 

@@ -11,6 +11,7 @@ from pyapprox.inverse.variational.inexact_elbo import (
     make_inexact_discrete_group_elbo,
     make_inexact_single_problem_elbo,
 )
+from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.optimization.minimize.inexact.fixed import (
     FixedSampleStrategy,
 )
@@ -29,7 +30,6 @@ from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.util.backends.protocols import Backend
 from tests._helpers.markers import slow_test
@@ -373,6 +373,7 @@ class TestInexactELBOConjugateRecovery:
             DenseGaussianConjugatePosterior,
         )
         from pyapprox.inverse.variational.fitter import VariationalFitter
+        from pyapprox.multiindex import LinearGrowthRule
         from pyapprox.optimization.minimize.inexact.quadrature import (
             QuadratureStrategy,
         )
@@ -383,7 +384,6 @@ class TestInexactELBOConjugateRecovery:
             DiagonalGaussianLogLikelihood,
             MultiExperimentLogLikelihood,
         )
-        from pyapprox.surrogates.affine.indices import LinearGrowthRule
         from pyapprox.surrogates.sparsegrids import (
             GaussLagrangeFactory,
             ParameterizedIsotropicSparseGridQuadratureRule,

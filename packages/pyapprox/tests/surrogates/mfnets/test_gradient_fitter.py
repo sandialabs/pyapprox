@@ -2,11 +2,11 @@
 
 import numpy as np
 
-from pyapprox.surrogates.affine.basis import MultiIndexBasis
-from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.surrogates.affine.basis import MultiIndexBasis
+from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.surrogates.affine.univariate import MonomialBasis1D
 from pyapprox.surrogates.mfnets.discrepancy import (
     MultiplicativeAdditiveDiscrepancy,

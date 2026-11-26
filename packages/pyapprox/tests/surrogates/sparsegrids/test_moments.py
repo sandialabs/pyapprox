@@ -19,12 +19,12 @@ from typing import List, Tuple
 
 import pytest
 
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.expansions import pce_statistics
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     ClenshawCurtisGrowthRule,
     LinearGrowthRule,
 )
+from pyapprox.probability import UniformMarginal
+from pyapprox.surrogates.affine.expansions import pce_statistics
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (

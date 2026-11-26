@@ -13,9 +13,9 @@ from typing import Callable, List
 import pytest
 from scipy import stats
 
+from pyapprox.multiindex import ClenshawCurtisGrowthRule
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.probability.protocols.distribution import MarginalProtocol
-from pyapprox.surrogates.affine.indices import ClenshawCurtisGrowthRule
 from pyapprox.surrogates.affine.univariate.piecewisepoly import (
     PiecewiseLinear,
     PiecewisePolynomialProtocol,

@@ -16,11 +16,11 @@ derivations of the same quantity.
 import numpy as np
 import pytest
 
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     ClenshawCurtisGrowthRule,
     LinearGrowthRule,
 )
+from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import (

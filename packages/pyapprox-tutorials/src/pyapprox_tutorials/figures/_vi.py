@@ -69,10 +69,10 @@ def _beam_exact_posterior(bkd, tip_model, mu_prior, sigma_prior,
 
 def _make_degree0_expansion(bkd, coeff=0.0):
     """Degree-0 expansion: a single tunable constant."""
+    from pyapprox.multiindex import compute_hyperbolic_indices
     from pyapprox.probability.univariate import UniformMarginal
     from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
     from pyapprox.surrogates.affine.expansions import BasisExpansion
-    from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
     from pyapprox.surrogates.affine.univariate import create_bases_1d
 
     marginals = [UniformMarginal(-1.0, 1.0, bkd)]

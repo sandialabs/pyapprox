@@ -2,8 +2,8 @@
 
 import pytest
 
+from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability import GaussianMarginal, UniformMarginal
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
 from pyapprox.surrogates.affine.univariate import LegendrePolynomial1D
 from pyapprox.surrogates.affine.univariate.globalpoly import (
     HermitePolynomial1D,

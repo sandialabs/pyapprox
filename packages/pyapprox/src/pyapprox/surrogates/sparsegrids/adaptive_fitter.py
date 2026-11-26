@@ -10,7 +10,7 @@ Provides two classes:
 from typing import Dict, Generic, List, Optional, Set, Tuple
 
 from pyapprox.interface.functions.protocols import FunctionProtocol
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     AdmissibilityCriteria,
     IterativeIndexGenerator,
     PriorityQueue,

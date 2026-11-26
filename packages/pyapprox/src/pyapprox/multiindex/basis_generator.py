@@ -9,12 +9,10 @@ import math
 from typing import Dict, Generic, List, Optional, Tuple, Union
 
 from pyapprox.multiindex.growth_rules import (
+    IndexGrowthRuleProtocol,
     LinearGrowthRule,
 )
 from pyapprox.multiindex.utils import hash_index
-from pyapprox.surrogates.affine.protocols.index import (
-    IndexGrowthRuleProtocol,
-)
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -171,8 +169,7 @@ class BasisIndexGenerator(Generic[Array]):
         """
         children = []
         for dim in range(self._nrefinement_vars):
-            child = self._bkd.copy(subspace_index)
-            child[dim] = child[dim] + 1
+            child = self._bkd.index_update(subspace_index, dim, subspace_index[dim] + 1)
             children.append(child)
 
         return self._bkd.stack(children, axis=1)
@@ -197,18 +194,21 @@ class BasisIndexGenerator(Generic[Array]):
         if nbasis == 0:
             return self._bkd.zeros((self._nvars, 0), dtype=self._bkd.index_dtype())
 
-        # Generate tensor product of indices
-        indices = self._bkd.zeros((self._nvars, nbasis), dtype=self._bkd.index_dtype())
-
-        # Compute stride for each dimension
+        # Tensor product of indices: the last dimension varies fastest, so
+        # row dim is (column // stride_dim) % counts[dim], with stride_dim
+        # the product of the counts after dim.
+        columns = self._bkd.arange(nbasis, dtype=self._bkd.index_dtype())
+        rows: List[Array] = []
         stride = 1
+        bkd = self._bkd
         for dim in range(self._nvars - 1, -1, -1):
-            npts = counts[dim]
-            for idx in range(nbasis):
-                indices[dim, idx] = (idx // stride) % npts
-            stride *= npts
+            quotient = bkd.floor_divide(columns, stride)
+            rows.append(
+                quotient - counts[dim] * bkd.floor_divide(quotient, counts[dim])
+            )
+            stride *= counts[dim]
 
-        return indices
+        return self._bkd.stack(rows[::-1], axis=0)
 
     def get_hierarchical_surplus_indices(self, subspace_index: Array) -> Array:
         """Return indices of hierarchical surplus basis functions.

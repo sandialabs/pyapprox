@@ -10,6 +10,9 @@ Tests focus on:
 import numpy as np
 import pytest
 
+from pyapprox.multiindex import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability import UniformMarginal
 from pyapprox.risk import ExactAVaR, SampleAverageMeanPlusStdev
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
@@ -20,9 +23,6 @@ from pyapprox.surrogates.affine.expansions.fitters.conservative import (
 )
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     DirectSolverResult,
-)
-from pyapprox.surrogates.affine.indices import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from tests._helpers.markers import slow_test

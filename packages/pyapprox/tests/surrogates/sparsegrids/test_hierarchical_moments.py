@@ -11,7 +11,7 @@ import pytest
 from pyapprox.interface.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.surrogates.affine.indices.admissibility import (
+from pyapprox.multiindex.admissibility import (
     MaxLevelCriteria,
 )
 from pyapprox.surrogates.sparsegrids.basis.hierarchical_basis_1d import (

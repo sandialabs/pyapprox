@@ -196,10 +196,10 @@ class TestSUPN:
 
     def test_width_validation(self, bkd) -> None:
         """Test that width < 1 raises ValueError."""
-        from pyapprox.surrogates.affine.basis.multiindex import MultiIndexBasis
-        from pyapprox.surrogates.affine.indices.utils import (
+        from pyapprox.multiindex.utils import (
             compute_hyperbolic_indices,
         )
+        from pyapprox.surrogates.affine.basis.multiindex import MultiIndexBasis
 
         bases_1d = [StandardChebyshev1D(bkd)]
         indices = compute_hyperbolic_indices(1, 2, 1.0, bkd)

@@ -8,6 +8,9 @@ orthonormal with respect to the input probability measure.
 import copy
 from typing import Any, Generic, List, Optional, Union
 
+from pyapprox.multiindex import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.surrogates.affine.basis import (
     OrthonormalPolynomialBasis,
@@ -17,9 +20,6 @@ from pyapprox.surrogates.affine.expansions.pce_arithmetic import (
     _add_polynomials,
     _compute_product_coeffs_1d,
     _multiply_multivariate_orthonormal_polynomial_expansions,
-)
-from pyapprox.surrogates.affine.indices import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.protocols import (
     LinearSystemSolverProtocol,
@@ -93,7 +93,7 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
     >>> from pyapprox.probability import UniformMarginal
     >>> from pyapprox.surrogates.affine.univariate.factory import create_basis_1d
     >>> from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
-    >>> from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
+    >>> from pyapprox.multiindex import compute_hyperbolic_indices
     >>> bkd = NumpyBkd()
     >>> marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(2)]
     >>> bases_1d = [create_basis_1d(m, bkd) for m in marginals]

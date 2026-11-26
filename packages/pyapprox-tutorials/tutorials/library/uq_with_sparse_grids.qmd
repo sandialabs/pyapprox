@@ -69,7 +69,7 @@ from pyapprox.surrogates.sparsegrids import (
     TensorProductSubspaceFactory,
     create_basis_factories,
 )
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
+from pyapprox.multiindex import LinearGrowthRule
 
 bkd = NumpyBkd()
 

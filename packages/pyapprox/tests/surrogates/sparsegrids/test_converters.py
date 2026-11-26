@@ -9,12 +9,12 @@ import numpy as np
 import pytest
 
 from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     IsotropicSparseGridBasisIndexGenerator,
     LinearGrowthRule,
     MaxLevelCriteria,
 )
+from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids import (
     IsotropicSparseGridFitter,

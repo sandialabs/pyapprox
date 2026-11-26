@@ -14,6 +14,7 @@ from pyapprox.linalg.operators import (
     LinearizationPoint,
     ScaledSum,
 )
+from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.ode.linear_operator import (
     BlockDiagonalLinearOperator,
     LinearOperatorProtocol,
@@ -25,7 +26,6 @@ from pyapprox.ode.protocols.ode_residual import (
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.dynamical_systems.batched_ode_residual import (
     BatchedBoundODEResidual,

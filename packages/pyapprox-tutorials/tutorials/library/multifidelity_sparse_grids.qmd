@@ -100,7 +100,7 @@ from pyapprox.surrogates.sparsegrids import (
     create_basis_factories,
     TensorProductSubspaceFactory,
 )
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
+from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox_tutorials.figures._sparse_grids import plot_model_hierarchy
 
@@ -246,7 +246,7 @@ from pyapprox.surrogates.sparsegrids import (
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     GaussLagrangeFactory,
 )
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     CompositeCriteria,
     Max1DLevelsCriteria,
     MaxLevelCriteria,

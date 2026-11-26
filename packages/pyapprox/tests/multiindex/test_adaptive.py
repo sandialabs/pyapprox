@@ -2,17 +2,17 @@
 
 import pytest
 
-from pyapprox.surrogates.affine.indices.basis_generator import (
+from pyapprox.multiindex.basis_generator import (
     BasisIndexGenerator,
 )
-from pyapprox.surrogates.affine.indices.growth_rules import (
+from pyapprox.multiindex.growth_rules import (
     ClenshawCurtisGrowthRule,
     LinearGrowthRule,
 )
-from pyapprox.surrogates.affine.indices.priority_queue import (
+from pyapprox.multiindex.priority_queue import (
     PriorityQueue,
 )
-from pyapprox.surrogates.affine.indices.refinement import (
+from pyapprox.multiindex.refinement import (
     CostWeightedRefinementCriteria,
     ExponentialCostFunction,
     LevelCostFunction,

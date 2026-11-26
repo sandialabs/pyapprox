@@ -392,7 +392,7 @@ class SparseGridToPCEConverter(Generic[Array]):
     >>> from pyapprox.surrogates.sparsegrids.basis_factory import (
     ...     GaussLagrangeFactory,
     ... )
-    >>> from pyapprox.surrogates.affine.indices import LinearGrowthRule
+    >>> from pyapprox.multiindex import LinearGrowthRule
     >>> bkd = NumpyBkd()
     >>> marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
     >>> factories = [GaussLagrangeFactory(m, bkd) for m in marginals]

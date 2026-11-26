@@ -14,7 +14,7 @@ import numpy as np  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 from matplotlib.text import Text  # noqa: E402
 
-from pyapprox.surrogates.affine.indices.plot import (  # noqa: E402
+from pyapprox.multiindex.plot import (  # noqa: E402
     _resolve_colors,
     _resolve_labels,
     format_index_axes,

@@ -18,6 +18,13 @@ from typing import Any, Callable, Dict, List, Tuple
 
 import numpy as np
 
+from pyapprox.multiindex import (
+    ClenshawCurtisGrowthRule,
+    CubicNestedGrowthRule,
+    HyperbolicIndexGenerator,
+    IndexGrowthRule,
+    LinearGrowthRule,
+)
 from pyapprox.probability import (
     BetaMarginal,
     GammaMarginal,
@@ -30,13 +37,6 @@ from pyapprox.surrogates.affine.expansions.pce import (
     PolynomialChaosExpansion,
     create_pce_from_marginals,
     get_basis_from_marginal,
-)
-from pyapprox.surrogates.affine.indices import (
-    ClenshawCurtisGrowthRule,
-    CubicNestedGrowthRule,
-    HyperbolicIndexGenerator,
-    IndexGrowthRule,
-    LinearGrowthRule,
 )
 from pyapprox.surrogates.affine.protocols import (
     IndexGrowthRuleProtocol,
@@ -594,12 +594,12 @@ def get_required_sg_levels(
 
     Example
     -------
-    >>> from pyapprox.surrogates.affine.indices import LinearGrowthRule
+    >>> from pyapprox.multiindex import LinearGrowthRule
     >>> growth = LinearGrowthRule(scale=1, shift=1)  # npts = level + 1
     >>> get_required_sg_levels([3, 1], growth)  # Need levels [3, 1]
     [3, 1]
     """
-    from pyapprox.surrogates.affine.indices import inverse_growth_rule
+    from pyapprox.multiindex import inverse_growth_rule
 
     return [inverse_growth_rule(max_deg, growth) for max_deg in pce_max_levels]
 
@@ -639,7 +639,7 @@ def compute_required_sg_subspaces(
     Examples
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.surrogates.affine.indices import LinearGrowthRule
+    >>> from pyapprox.multiindex import LinearGrowthRule
     >>> bkd = NumpyBkd()
     >>> growth = LinearGrowthRule(scale=1, shift=1)  # n(l) = l + 1
     >>> # PCE with terms up to degree (3, 1) including cross-term (3, 1)
@@ -648,7 +648,7 @@ def compute_required_sg_subspaces(
     >>> # The term (3, 1) requires SG level (3, 1), and downward closure gives
     >>> # all indices (i, j) with i <= 3 and j <= 1
     """
-    from pyapprox.surrogates.affine.indices import (
+    from pyapprox.multiindex import (
         compute_downward_closure,
         inverse_growth_rule,
     )

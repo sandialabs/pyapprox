@@ -3,10 +3,10 @@
 from typing import Dict, Generic, List, Optional, Set, Tuple
 
 from pyapprox.interface.functions.protocols import FunctionProtocol
-from pyapprox.surrogates.affine.indices.admissibility import (
+from pyapprox.multiindex.admissibility import (
     AdmissibilityCriteria,
 )
-from pyapprox.surrogates.affine.indices.priority_queue import PriorityQueue
+from pyapprox.multiindex.priority_queue import PriorityQueue
 from pyapprox.surrogates.sparsegrids.basis.hierarchical_basis_1d import (
     HierarchicalBasis1D,
 )

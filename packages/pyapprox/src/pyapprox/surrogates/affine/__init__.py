@@ -26,25 +26,7 @@ Features:
 - Adaptive indexing (priority queue, refinement criteria, basis generator)
 """
 
-from pyapprox.surrogates.affine.basis import (
-    FixedTensorProductQuadratureRule,
-    # Core basis classes
-    MultiIndexBasis,
-    OrthonormalPolynomialBasis,
-    # Quadrature rules
-    QuadratureRule,
-    TensorProductQuadratureRule,
-)
-from pyapprox.surrogates.affine.expansions import (
-    # Base class
-    BasisExpansion,
-    # PCE
-    PolynomialChaosExpansion,
-    create_pce,
-    # Statistics module
-    pce_statistics,
-)
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     # Adaptive refinement
     AdaptiveIndexRefinement,
     # Admissibility criteria
@@ -82,6 +64,24 @@ from pyapprox.surrogates.affine.indices import (
     hash_index,
     indices_pnorm,
     sort_indices_lexiographically,
+)
+from pyapprox.surrogates.affine.basis import (
+    FixedTensorProductQuadratureRule,
+    # Core basis classes
+    MultiIndexBasis,
+    OrthonormalPolynomialBasis,
+    # Quadrature rules
+    QuadratureRule,
+    TensorProductQuadratureRule,
+)
+from pyapprox.surrogates.affine.expansions import (
+    # Base class
+    BasisExpansion,
+    # PCE
+    PolynomialChaosExpansion,
+    create_pce,
+    # Statistics module
+    pce_statistics,
 )
 from pyapprox.surrogates.affine.protocols import (
     # Adaptive protocols

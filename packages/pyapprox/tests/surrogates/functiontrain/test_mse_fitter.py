@@ -7,13 +7,13 @@ Covers convergence, accuracy compared to ALS, and immutability.
 import numpy as np
 import pytest
 
+from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.optimization.minimize.scipy.trust_constr import (
     ScipyTrustConstrOptimizer,
 )
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.functiontrain import (
     ALSFitter,

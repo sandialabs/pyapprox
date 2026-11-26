@@ -5,22 +5,22 @@ import itertools
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.affine.indices.admissibility import (
+from pyapprox.multiindex.admissibility import (
     CompositeCriteria,
     Max1DLevelsCriteria,
     MaxIndicesCriteria,
     MaxLevelCriteria,
 )
-from pyapprox.surrogates.affine.indices.basis_generator import (
+from pyapprox.multiindex.basis_generator import (
     BasisIndexGenerator,
 )
-from pyapprox.surrogates.affine.indices.generators import (
+from pyapprox.multiindex.generators import (
     HyperbolicIndexGenerator,
     HyperbolicIndexSequence,
     IsotropicSparseGridBasisIndexGenerator,
     SparseGridIndexSequence,
 )
-from pyapprox.surrogates.affine.indices.growth_rules import (
+from pyapprox.multiindex.growth_rules import (
     ClenshawCurtisGrowthRule,
     ConstantGrowthRule,
     ExponentialGrowthRule,
@@ -28,7 +28,7 @@ from pyapprox.surrogates.affine.indices.growth_rules import (
     inverse_growth_rule,
     max_level_for_univariate_npoints,
 )
-from pyapprox.surrogates.affine.indices.utils import (
+from pyapprox.multiindex.utils import (
     anisotropy_penalties_from_importance,
     compute_downward_closure,
     compute_hyperbolic_indices,
@@ -555,7 +555,7 @@ class TestIterativeIndexGeneratorPublicQueries:
     """Test public query methods on IterativeIndexGenerator."""
 
     def _make_generator(self, bkd, nvars=2, max_level=3):
-        from pyapprox.surrogates.affine.indices.generators import (
+        from pyapprox.multiindex.generators import (
             IterativeIndexGenerator,
         )
 

@@ -31,6 +31,9 @@ from pyapprox.inverse.variational.summary import (
     MeanAggregation,
     TransformAggregateSummary,
 )
+from pyapprox.multiindex import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability.conditional.gaussian import (
     ConditionalGaussian,
 )
@@ -59,9 +62,6 @@ from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions.base import BasisExpansion
 from pyapprox.surrogates.affine.expansions.pce import (
     create_pce_from_marginals,
-)
-from pyapprox.surrogates.affine.indices import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.util.backends.protocols import Backend

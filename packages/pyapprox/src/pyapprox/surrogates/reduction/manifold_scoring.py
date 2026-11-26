@@ -36,13 +36,13 @@ import numpy as np
 import numpy.typing as npt
 
 from pyapprox.linalg.inner_product import InnerProductProtocol
+from pyapprox.multiindex import (
+    restrict_indices_to_leading_vars,
+)
 from pyapprox.randomfields.snapshot_eigensolvers import (
     SnapshotDecomposition,
     SnapshotEigenSolverProtocol,
     default_snapshot_eigensolver,
-)
-from pyapprox.surrogates.affine.indices import (
-    restrict_indices_to_leading_vars,
 )
 from pyapprox.surrogates.reduction.feature_maps import FeatureMap
 from pyapprox.util.backends.protocols import Array, Backend

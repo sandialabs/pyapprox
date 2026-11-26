@@ -65,7 +65,7 @@ from pyapprox.surrogates.sparsegrids import (
     SparseGridToPCEConverter,
     TensorProductSubspaceToPCEConverter,
 )
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
+from pyapprox.multiindex import LinearGrowthRule
 
 bkd = NumpyBkd()
 np.random.seed(42)

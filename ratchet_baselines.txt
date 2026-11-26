@@ -10,7 +10,7 @@ mypy_benchmarks=210
 # assignment": ArrayProtocol has no __setitem__), counted apart from the
 # mypy totals above by scripts/mypy_diff.sh. Shrink-only: convert them
 # to index_update / index_add or collect-and-stack when touching a file.
-inplace_writes:pyapprox=451
+inplace_writes:pyapprox=443
 inplace_writes:pyapprox_benchmarks=23
 moved:pyapprox.surrogates.affine.univariate=206
 moved:pyapprox.surrogates.affine.leja=26
@@ -21,7 +21,7 @@ moved:pyapprox.surrogates.kle=0
 moved:pyapprox.surrogates.kernels=0
 moved:pyapprox.surrogates.quadrature=0
 moved:pyapprox.util.sampling=0
-moved:pyapprox.surrogates.affine.indices=190
+moved:pyapprox.surrogates.affine.indices=0
 superseded:pyapprox.pde.manufactured=29
 superseded:pyapprox.pde.galerkin.manufactured=11
 # Calls to superseded backend methods (pyapprox._superseded_ratchet).

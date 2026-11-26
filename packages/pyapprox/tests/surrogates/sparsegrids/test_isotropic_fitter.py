@@ -14,12 +14,12 @@ from typing import List
 import numpy as np
 import pytest
 
+from pyapprox.multiindex import (
+    LinearGrowthRule,
+)
 from pyapprox.probability import (
     IndependentJoint,
     UniformMarginal,
-)
-from pyapprox.surrogates.affine.indices import (
-    LinearGrowthRule,
 )
 from pyapprox.surrogates.affine.protocols import (
     IndexGrowthRuleProtocol,

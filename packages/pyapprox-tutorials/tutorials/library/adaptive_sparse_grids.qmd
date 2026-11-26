@@ -62,7 +62,7 @@ from pyapprox.surrogates.sparsegrids import (
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     ClenshawCurtisLagrangeFactory,
 )
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     ClenshawCurtisGrowthRule,
     MaxLevelCriteria,
     Max1DLevelsCriteria,

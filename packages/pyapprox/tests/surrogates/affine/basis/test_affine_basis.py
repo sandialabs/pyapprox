@@ -2,6 +2,9 @@
 
 import numpy as np
 
+from pyapprox.multiindex import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability import (
     GaussianMarginal,
     UniformMarginal,
@@ -10,9 +13,6 @@ from pyapprox.surrogates.affine.basis import (
     FixedTensorProductQuadratureRule,
     OrthonormalPolynomialBasis,
     TensorProductQuadratureRule,
-)
-from pyapprox.surrogates.affine.indices import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.univariate import (
     create_bases_1d,

@@ -28,6 +28,7 @@ from pyapprox.inverse.variational.importance_diagnostics import (
     _logsumexp,
     make_importance_check_from_elbo,
 )
+from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.probability.conditional.gaussian import ConditionalGaussian
 from pyapprox.probability.conditional.joint import (
     ConditionalIndependentJoint,
@@ -37,7 +38,6 @@ from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.util.backends.protocols import Backend
 from tests._helpers.markers import slow_test

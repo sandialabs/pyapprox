@@ -16,13 +16,13 @@ Each outer iteration:
 
 from typing import Generic, List, Optional
 
-from pyapprox.surrogates.affine.expansions.fitters.omp_cv import (
-    OMPCVFitter,
-)
-from pyapprox.surrogates.affine.indices.utils import (
+from pyapprox.multiindex.utils import (
     compute_hyperbolic_indices,
     hash_index,
     sort_indices_lexiographically,
+)
+from pyapprox.surrogates.affine.expansions.fitters.omp_cv import (
+    OMPCVFitter,
 )
 from pyapprox.surrogates.affine.protocols import (
     BasisExpansionProtocol,

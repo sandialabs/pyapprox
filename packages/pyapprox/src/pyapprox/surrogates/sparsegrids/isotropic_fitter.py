@@ -6,7 +6,7 @@ collects unique samples, and fits a CombinationSurrogate.
 
 from typing import Dict, Generic, List, Optional, Tuple, Union
 
-from pyapprox.surrogates.affine.indices import HyperbolicIndexGenerator
+from pyapprox.multiindex import HyperbolicIndexGenerator
 from pyapprox.surrogates.sparsegrids.candidate_info import ConfigIdx
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
     CombinationSurrogate,

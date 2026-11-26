@@ -69,7 +69,7 @@ from pyapprox.surrogates.affine.leja import (
     LejaSequence1D,
     ChristoffelWeighting,
 )
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     LinearGrowthRule,
     ClenshawCurtisGrowthRule,
 )

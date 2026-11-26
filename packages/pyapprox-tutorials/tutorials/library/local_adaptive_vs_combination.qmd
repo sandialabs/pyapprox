@@ -74,7 +74,7 @@ from pyapprox.surrogates.sparsegrids.basis.hierarchical_basis_1d import (
 from pyapprox.surrogates.sparsegrids.hierarchical.hierarchical_fitter import (
     SingleFidelityHierarchicalFitter,
 )
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     ClenshawCurtisGrowthRule,
     MaxLevelCriteria,
 )

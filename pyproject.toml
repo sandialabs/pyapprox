@@ -31,7 +31,6 @@ filterwarnings = [
     "ignore:pyapprox.surrogates.affine.univariate moved to:DeprecationWarning",  # moved: allow
     "ignore:pyapprox.surrogates.affine.leja moved to:DeprecationWarning",  # moved: allow
     "ignore:pyapprox.surrogates.affine.induced moved to:DeprecationWarning",  # moved: allow
-    "ignore:pyapprox.surrogates.affine.indices moved to:DeprecationWarning",  # moved: allow
 ]
 markers = [
     "slow_on: marks tests as slow (>5s). Args: backend or stack-case ids, or '*' for all.",

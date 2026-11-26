@@ -222,11 +222,11 @@ class TestParameterizedQuadrature:
     def test_levels(self):
         """Test that different levels produce different sample counts."""
         bkd = NumpyBkd()
+        from pyapprox.multiindex import (
+            LinearGrowthRule,
+        )
         from pyapprox.quadrature import (
             ParameterizedTensorProductQuadratureRule,
-        )
-        from pyapprox.surrogates.affine.indices import (
-            LinearGrowthRule,
         )
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,

@@ -68,11 +68,11 @@ def _basis_expansion_factory(
     **kwargs: Any,
 ) -> Any:
     """Create a BasisExpansion with monomial basis."""
-    from pyapprox.surrogates.affine.basis import MultiIndexBasis
-    from pyapprox.surrogates.affine.expansions import BasisExpansion
-    from pyapprox.surrogates.affine.indices import (
+    from pyapprox.multiindex import (
         compute_hyperbolic_indices,
     )
+    from pyapprox.surrogates.affine.basis import MultiIndexBasis
+    from pyapprox.surrogates.affine.expansions import BasisExpansion
     from pyapprox.surrogates.affine.univariate import MonomialBasis1D
 
     bases_1d = [MonomialBasis1D(bkd) for _ in range(nvars)]

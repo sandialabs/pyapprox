@@ -11,6 +11,9 @@ polynomial manifold beats it where a linear subspace is the wrong model.
 import numpy as np
 import pytest
 
+from pyapprox.multiindex.utils import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability import UniformMarginal
 from pyapprox.randomfields.encoder import fit_kle_encoder
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
@@ -18,9 +21,6 @@ from pyapprox.surrogates.affine.basis.orthonormal_poly import (
 )
 from pyapprox.surrogates.affine.expansions.pce import (
     PolynomialChaosExpansion,
-)
-from pyapprox.surrogates.affine.indices.utils import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.univariate.factory import create_bases_1d
 from pyapprox.surrogates.operatorlearning import (

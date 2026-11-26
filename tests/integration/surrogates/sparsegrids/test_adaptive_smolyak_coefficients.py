@@ -11,13 +11,13 @@ from typing import List, Tuple
 
 import pytest
 
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     CompositeCriteria,
     LinearGrowthRule,
     Max1DLevelsCriteria,
     MaxLevelCriteria,
 )
+from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     MultiFidelityAdaptiveSparseGridFitter,

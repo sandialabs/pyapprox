@@ -8,12 +8,12 @@ from typing import Callable
 
 import pytest
 
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     ClenshawCurtisGrowthRule,
     CubicNestedGrowthRule,
     LinearGrowthRule,
 )
+from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.protocols import IndexGrowthRuleProtocol
 from pyapprox.surrogates.affine.univariate.piecewisepoly import (
     PiecewiseCubic,

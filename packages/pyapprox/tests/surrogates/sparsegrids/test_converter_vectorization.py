@@ -14,12 +14,12 @@ from typing import List
 
 import pytest
 
+from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import (
     PolynomialChaosExpansion,
 )
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.converters.pce import (
@@ -221,7 +221,7 @@ class TestBasisValidation:
         the true value on a given target, which makes an unguarded
         conversion harder to catch rather than safe.
         """
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
 
@@ -247,7 +247,7 @@ class TestBasisValidation:
         "basis_type", ["gauss", "leja", "clenshaw_curtis"]
     )
     def test_accepts_polynomial_bases(self, bkd, basis_type: str) -> None:
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
 

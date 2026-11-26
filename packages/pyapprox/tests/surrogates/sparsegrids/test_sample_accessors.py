@@ -9,11 +9,11 @@ All tests run on both NumPy and PyTorch backends.
 """
 
 
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     LinearGrowthRule,
     MaxLevelCriteria,
 )
+from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     MultiFidelityAdaptiveSparseGridFitter,
     SingleFidelityAdaptiveSparseGridFitter,
@@ -260,7 +260,7 @@ class TestMFAdaptiveFitterAccessors:
 
     def _make_mf_fitter_and_run(self, bkd, nsteps: int = 5):
         """Create a 1D physical + 1 config MF fitter, run a few steps."""
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             CompositeCriteria,
             Max1DLevelsCriteria,
         )

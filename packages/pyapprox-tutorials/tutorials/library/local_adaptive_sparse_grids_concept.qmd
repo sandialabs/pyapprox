@@ -150,7 +150,7 @@ from pyapprox.surrogates.sparsegrids.hierarchical.hierarchical_fitter import (
 from pyapprox.surrogates.sparsegrids.statistics.hierarchical_moments import (
     HierarchicalMoments,
 )
-from pyapprox.surrogates.affine.indices.admissibility import MaxLevelCriteria
+from pyapprox.multiindex.admissibility import MaxLevelCriteria
 
 def f_kink(x):
     return bkd.abs(x - 0.2)
@@ -192,7 +192,7 @@ from pyapprox.surrogates.sparsegrids.basis.hierarchical_basis_1d import (
 from pyapprox.surrogates.sparsegrids.hierarchical.hierarchical_fitter import (
     SingleFidelityHierarchicalFitter,
 )
-from pyapprox.surrogates.affine.indices.admissibility import (
+from pyapprox.multiindex.admissibility import (
     MaxLevelCriteria,
 )
 from pyapprox.interface.functions.fromcallable.function import (

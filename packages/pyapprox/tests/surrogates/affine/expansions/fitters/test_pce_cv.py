@@ -7,6 +7,14 @@ identifies the optimal index set level for various test functions.
 import numpy as np
 import pytest
 
+from pyapprox.multiindex import (
+    HyperbolicIndexSequence,
+    SparseGridIndexSequence,
+    compute_hyperbolic_indices,
+)
+from pyapprox.multiindex.growth_rules import (
+    LinearGrowthRule,
+)
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -15,14 +23,6 @@ from pyapprox.surrogates.affine.expansions.fitters.pce_cv import (
 )
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     CVSelectionResult,
-)
-from pyapprox.surrogates.affine.indices import (
-    HyperbolicIndexSequence,
-    SparseGridIndexSequence,
-    compute_hyperbolic_indices,
-)
-from pyapprox.surrogates.affine.indices.growth_rules import (
-    LinearGrowthRule,
 )
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 

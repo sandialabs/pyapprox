@@ -5,8 +5,8 @@ from typing import Any, List, Tuple
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.util.backends.numpy import NumpyBkd
 

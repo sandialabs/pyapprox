@@ -25,6 +25,9 @@ from pyapprox.util.optional_deps import package_available
 if not package_available("numba"):
     pytest.skip("numba not installed", allow_module_level=True)
 
+from pyapprox.multiindex import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.basis.compute import (
@@ -42,9 +45,6 @@ from pyapprox.surrogates.affine.basis.dispatch import (
     get_basis_eval_impl,
     get_basis_hessian_impl,
     get_basis_jacobian_impl,
-)
-from pyapprox.surrogates.affine.indices import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from tests._helpers.surrogates.basis_kernels import make_basis_kernel_data

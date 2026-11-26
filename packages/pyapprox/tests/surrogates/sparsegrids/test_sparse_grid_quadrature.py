@@ -1,8 +1,8 @@
 """Tests for sparse grid quadrature weights and parameterized rule."""
 
 
+from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability.univariate import UniformMarginal
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
 from pyapprox.surrogates.sparsegrids import (
     GaussLagrangeFactory,
     IsotropicSparseGridFitter,

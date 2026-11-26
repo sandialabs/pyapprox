@@ -147,7 +147,7 @@ def create_uniform_pce_functiontrain(
     --------
     >>> # Create a rank-2 FT for 3 variables
     >>> from pyapprox.surrogates.affine.univariate import create_bases_1d
-    >>> from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
+    >>> from pyapprox.multiindex import compute_hyperbolic_indices
     >>> from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
     >>> from pyapprox.surrogates.affine.expansions import BasisExpansion
     >>> from pyapprox.probability import UniformMarginal
@@ -264,13 +264,13 @@ def create_pce_functiontrain(
     """
     import numpy as np
 
+    from pyapprox.multiindex import (
+        compute_hyperbolic_indices,
+    )
     from pyapprox.surrogates.affine.basis import (
         OrthonormalPolynomialBasis,
     )
     from pyapprox.surrogates.affine.expansions import BasisExpansion
-    from pyapprox.surrogates.affine.indices import (
-        compute_hyperbolic_indices,
-    )
     from pyapprox.surrogates.affine.univariate import create_bases_1d
 
     nvars = len(marginals)

@@ -34,7 +34,7 @@ from pyapprox.probability import UniformMarginal, IndependentJoint
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import IsotropicSparseGridFitter
 from pyapprox.surrogates.sparsegrids.subspace_factory import TensorProductSubspaceFactory
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
+from pyapprox.multiindex import LinearGrowthRule
 
 bkd = NumpyBkd()
 

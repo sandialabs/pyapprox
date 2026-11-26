@@ -121,13 +121,13 @@ def plot_truncation_error(model, prior, marginals, nvars, nqoi,
 
     Test-set L2 error vs training size for several total-degree PCEs.
     """
+    from pyapprox.multiindex import compute_hyperbolic_indices
     from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
         LeastSquaresFitter,
     )
     from pyapprox.surrogates.affine.expansions.pce import (
         create_pce_from_marginals,
     )
-    from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
 
     ls_fitter = LeastSquaresFitter(bkd)
     vals_np = bkd.to_numpy(values_test)
@@ -397,6 +397,7 @@ def plot_pce_vs_mc(model, prior, marginals, ls_fitter, bkd,
 
     PCE vs MC efficiency: relative error in mean and variance vs budget.
     """
+    from pyapprox.multiindex import compute_hyperbolic_indices
     from pyapprox.quadrature import (
         TensorProductQuadratureRule,
         gauss_quadrature_rule,
@@ -404,7 +405,6 @@ def plot_pce_vs_mc(model, prior, marginals, ls_fitter, bkd,
     from pyapprox.surrogates.affine.expansions.pce import (
         create_pce_from_marginals,
     )
-    from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
 
     # True moments via tensor-product Gauss quadrature
     nquad = 20

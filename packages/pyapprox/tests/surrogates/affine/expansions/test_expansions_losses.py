@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.optimization.minimize.scipy.trust_constr import (
     ScipyTrustConstrOptimizer,
 )
@@ -15,7 +16,6 @@ from pyapprox.surrogates.affine.expansions.fitters import (
 from pyapprox.surrogates.affine.expansions.losses import (
     BasisExpansionMSELoss,
 )
-from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 
 

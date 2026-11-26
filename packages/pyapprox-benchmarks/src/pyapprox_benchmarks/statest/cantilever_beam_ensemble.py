@@ -217,14 +217,14 @@ class CantileverBeamEnsembleProblem(Generic[Array]):
         pce : PolynomialChaosExpansion
             The fitted PCE.
         """
+        from pyapprox.multiindex.generators import (
+            HyperbolicIndexSequence,
+        )
         from pyapprox.surrogates.affine.expansions.fitters.pce_cv import (
             PCEDegreeSelectionFitter,
         )
         from pyapprox.surrogates.affine.expansions.pce import (
             create_pce_from_marginals,
-        )
-        from pyapprox.surrogates.affine.indices.generators import (
-            HyperbolicIndexSequence,
         )
 
         if cv_levels is None:

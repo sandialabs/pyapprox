@@ -60,7 +60,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox_benchmarks.sensitivity import IshigamiBenchmark
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.expansions.pce import (
@@ -293,7 +293,7 @@ The fitter takes an `IndexSequenceProtocol` object that maps an integer level to
 from pyapprox.surrogates.affine.expansions.fitters.pce_cv import (
     PCEDegreeSelectionFitter,
 )
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     HyperbolicIndexSequence,
 )
 

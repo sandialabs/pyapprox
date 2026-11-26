@@ -10,8 +10,8 @@ from typing import List
 
 import pytest
 
+from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.sample_tracker import SampleTracker
 from pyapprox.surrogates.sparsegrids.subspace import TensorProductSubspace
@@ -227,7 +227,7 @@ class TestQuadratureWeights:
         """Sum is 1 in every dimension, not 2**nvars."""
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
         factories = create_basis_factories(marginals, bkd, basis_type)
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
 

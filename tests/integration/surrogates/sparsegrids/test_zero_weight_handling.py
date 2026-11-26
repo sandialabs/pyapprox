@@ -21,12 +21,12 @@ import numpy as np
 import pytest
 
 from pyapprox.interface.functions.protocols.function import FunctionProtocol
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     LinearGrowthRule,
     MaxLevelCriteria,
     max_level_for_univariate_npoints,
 )
+from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,
 )

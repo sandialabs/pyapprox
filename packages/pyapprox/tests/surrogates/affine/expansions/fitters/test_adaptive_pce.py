@@ -8,6 +8,10 @@ maintains expected algorithm behavior.
 import numpy as np
 import pytest
 
+from pyapprox.multiindex.utils import (
+    compute_downward_closure,
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -15,10 +19,6 @@ from pyapprox.surrogates.affine.expansions.fitters.adaptive_pce import (
     AdaptivePCEFitter,
     AdaptivePCEResult,
     _expand_indices,
-)
-from pyapprox.surrogates.affine.indices.utils import (
-    compute_downward_closure,
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 

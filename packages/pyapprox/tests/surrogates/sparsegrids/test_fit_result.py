@@ -4,7 +4,7 @@ Tests run on both NumPy and PyTorch backends.
 """
 
 from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
-from pyapprox.surrogates.affine.indices.admissibility import MaxLevelCriteria
+from pyapprox.multiindex.admissibility import MaxLevelCriteria
 from pyapprox.surrogates.sparsegrids.basis.hierarchical_basis_1d import (
     HierarchicalBasis1D,
 )

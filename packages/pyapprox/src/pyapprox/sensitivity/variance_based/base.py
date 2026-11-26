@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from itertools import combinations
 from typing import Generic
 
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     HyperbolicIndexGenerator,
     argsort_indices_lexiographically,
     hash_index,

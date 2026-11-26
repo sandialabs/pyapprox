@@ -18,11 +18,11 @@ from typing import Dict, Generic, List, Optional
 
 import pytest
 
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     LinearGrowthRule,
     MaxLevelCriteria,
 )
+from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     MultiFidelityAdaptiveSparseGridFitter,
     SingleFidelityAdaptiveSparseGridFitter,

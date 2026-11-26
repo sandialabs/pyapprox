@@ -11,8 +11,8 @@ from typing import List, Tuple
 
 import pytest
 
+from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
     CombinationSurrogate,

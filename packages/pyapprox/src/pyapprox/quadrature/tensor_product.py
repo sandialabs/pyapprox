@@ -168,7 +168,7 @@ class ParameterizedTensorProductQuadratureRule(Generic[Array]):
     Examples
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.surrogates.affine.indices import LinearGrowthRule
+    >>> from pyapprox.multiindex import LinearGrowthRule
     >>> bkd = NumpyBkd()
     >>> growth = LinearGrowthRule(scale=1, shift=1)
     >>> # rule = ParameterizedTensorProductQuadratureRule(bkd, [...], growth)

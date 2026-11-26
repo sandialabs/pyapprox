@@ -15,12 +15,12 @@ import pytest
 from pyapprox.interface.functions.fromcallable.function import (
     FunctionFromCallable,
 )
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     ClenshawCurtisGrowthRule,
     LinearGrowthRule,
     MaxLevelCriteria,
 )
+from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.affine.univariate.piecewisepoly import PiecewiseQuadratic
 from pyapprox.surrogates.sparsegrids import create_basis_factories

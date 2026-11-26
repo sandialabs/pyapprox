@@ -5,10 +5,10 @@ import numpy as np
 from pyapprox.interface.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.indices import compute_hyperbolic_indices
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.dynamical_systems.dataset import SnapshotDataset
 from pyapprox.surrogates.dynamical_systems.fitters.fixed_poisson_variable_hamiltonian_fitter import (  # noqa: E501

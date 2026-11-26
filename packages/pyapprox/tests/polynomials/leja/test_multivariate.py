@@ -6,10 +6,10 @@ class TestFeketeSampler:
 
     def test_fekete_sample_count(self, bkd) -> None:
         """Test that Fekete sampler returns correct number of points."""
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
         from pyapprox.surrogates.affine.leja import FeketeSampler
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,
@@ -33,10 +33,10 @@ class TestFeketeSampler:
 
     def test_fekete_selected_indices(self, bkd) -> None:
         """Test that selected indices are valid."""
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
         from pyapprox.surrogates.affine.leja import FeketeSampler
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,
@@ -65,10 +65,10 @@ class TestLejaSampler:
 
     def test_leja_sample_count(self, bkd) -> None:
         """Test that Leja sampler returns correct number of points."""
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
         from pyapprox.surrogates.affine.leja import LejaSampler
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,
@@ -92,10 +92,10 @@ class TestLejaSampler:
 
     def test_leja_incremental(self, bkd) -> None:
         """Test incremental Leja sampling."""
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
         from pyapprox.surrogates.affine.leja import LejaSampler
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,
@@ -122,10 +122,10 @@ class TestLejaSampler:
 
     def test_leja_selected_indices(self, bkd) -> None:
         """Test that selected indices are valid and consistent."""
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
         from pyapprox.surrogates.affine.leja import LejaSampler
         from pyapprox.surrogates.affine.univariate import (
             LegendrePolynomial1D,
@@ -159,10 +159,10 @@ class TestLejaSampler:
         and the initial point is the same, the multivariate LejaSampler
         recovers the same sequence.
         """
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.indices import (
+        from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
         from pyapprox.surrogates.affine.leja import (
             ChristoffelWeighting,
             LejaSampler,

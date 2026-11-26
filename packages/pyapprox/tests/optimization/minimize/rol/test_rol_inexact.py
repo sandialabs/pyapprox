@@ -519,12 +519,12 @@ class _ExpObjectiveModel:
 
 def _make_tp_rule(bkd):
     """Create TP quadrature rule for 1D Uniform(-1,1)."""
+    from pyapprox.multiindex import LinearGrowthRule
     from pyapprox.probability.univariate import UniformMarginal
     from pyapprox.quadrature import gauss_quadrature_rule
     from pyapprox.quadrature.tensor_product import (
         ParameterizedTensorProductQuadratureRule,
     )
-    from pyapprox.surrogates.affine.indices import LinearGrowthRule
 
     marginal = UniformMarginal(-1.0, 1.0, bkd)
     growth = LinearGrowthRule(scale=1, shift=1)
@@ -539,8 +539,8 @@ def _make_tp_rule(bkd):
 
 def _make_sg_rule(bkd):
     """Create sparse grid quadrature rule for 1D Uniform(-1,1)."""
+    from pyapprox.multiindex import LinearGrowthRule
     from pyapprox.probability.univariate import UniformMarginal
-    from pyapprox.surrogates.affine.indices import LinearGrowthRule
     from pyapprox.surrogates.sparsegrids import (
         GaussLagrangeFactory,
         ParameterizedIsotropicSparseGridQuadratureRule,

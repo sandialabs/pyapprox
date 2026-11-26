@@ -16,13 +16,13 @@ from typing import Any
 import numpy as np
 import pytest
 
+from pyapprox.multiindex.utils import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.probability import UniformMarginal
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
-)
-from pyapprox.surrogates.affine.indices.utils import (
-    compute_hyperbolic_indices,
 )
 from pyapprox.surrogates.affine.induced import (
     InducedSampler,

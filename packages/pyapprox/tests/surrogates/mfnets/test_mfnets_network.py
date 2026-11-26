@@ -3,11 +3,11 @@
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.affine.basis import MultiIndexBasis
-from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.surrogates.affine.basis import MultiIndexBasis
+from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.surrogates.affine.univariate import MonomialBasis1D
 from pyapprox.surrogates.mfnets.edges import MFNetEdge
 from pyapprox.surrogates.mfnets.network import MFNet

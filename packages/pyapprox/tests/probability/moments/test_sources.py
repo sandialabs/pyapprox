@@ -18,6 +18,7 @@ from pyapprox.interface.functions.joint import (
     SeparateFunctions,
     SplitFunction,
 )
+from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability.moments import (
     AtLevel,
     CachedMoments,
@@ -33,7 +34,6 @@ from pyapprox.quadrature import (
     TensorProductQuadratureRule,
     gauss_quadrature_rule,
 )
-from pyapprox.surrogates.affine.indices import LinearGrowthRule
 from pyapprox.util.backends.protocols import Array, Backend
 
 

@@ -91,7 +91,7 @@ from pyapprox.surrogates.sparsegrids.cost_model import (
     ConstantCostModel,
     MeasuredCostModel,
 )
-from pyapprox.surrogates.affine.indices import (
+from pyapprox.multiindex import (
     ClenshawCurtisGrowthRule,
     MaxLevelCriteria,
 )

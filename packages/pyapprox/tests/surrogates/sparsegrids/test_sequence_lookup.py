@@ -17,8 +17,8 @@ from pyapprox.interface.evaluation.protocols import ResultStore, SampleLookup
 from pyapprox.interface.evaluation.records import ComputeProvenance, Cost, Decoded
 from pyapprox.interface.evaluation.stores import InMemoryResultStore, NpzResultStore
 from pyapprox.interface.functions.fromcallable.function import FunctionFromCallable
+from pyapprox.multiindex import LinearGrowthRule, MaxLevelCriteria
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.indices import LinearGrowthRule, MaxLevelCriteria
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,
 )

@@ -8,6 +8,9 @@ from pyapprox.inverse.variational.fitter import (
     VariationalFitter,
     VIFitResult,
 )
+from pyapprox.multiindex import (
+    compute_hyperbolic_indices,
+)
 from pyapprox.optimization.minimize.scipy.trust_constr import (
     ScipyTrustConstrOptimizer,
 )
@@ -26,9 +29,6 @@ from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions.base import BasisExpansion
-from pyapprox.surrogates.affine.indices import (
-    compute_hyperbolic_indices,
-)
 from pyapprox.surrogates.affine.univariate import create_bases_1d
 from tests._helpers.markers import slow_test
 
