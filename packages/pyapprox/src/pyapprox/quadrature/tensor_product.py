@@ -21,7 +21,7 @@ class TensorProductQuadratureRule(Generic[Array]):
 
     This is the recommended way to build quadrature rules for computing
     expectations E[f(X)] w.r.t. probability distributions. Use
-    :func:`~pyapprox.surrogates.quadrature.gauss_quadrature_rule`
+    :func:`~pyapprox.quadrature.gauss_quadrature_rule`
     to create distribution-specific univariate rules that return
     physical-domain points with probability-measure weights.
 
@@ -38,7 +38,7 @@ class TensorProductQuadratureRule(Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability.univariate.beta import BetaMarginal
-    >>> from pyapprox.surrogates.quadrature import gauss_quadrature_rule
+    >>> from pyapprox.quadrature import gauss_quadrature_rule
     >>> bkd = NumpyBkd()
     >>> marginal = BetaMarginal(2.0, 5.0, bkd, lb=0.0, ub=1.0)
     >>> rule = TensorProductQuadratureRule(

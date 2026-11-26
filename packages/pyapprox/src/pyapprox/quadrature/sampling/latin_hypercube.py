@@ -9,8 +9,8 @@ extensible: an n-point design is only a valid Latin hypercube for exactly
 n points, so samples cannot be generated incrementally across multiple
 calls. Consequently :meth:`LatinHypercubeSampler.sample` may only be
 called once per design; call :meth:`LatinHypercubeSampler.reset` to
-generate a new design. Use :class:`~pyapprox.util.sampling.sobol.SobolSampler`
-or :class:`~pyapprox.util.sampling.halton.HaltonSampler` when incremental
+generate a new design. Use :class:`~pyapprox.quadrature.sampling.sobol.SobolSampler`
+or :class:`~pyapprox.quadrature.sampling.halton.HaltonSampler` when incremental
 sampling is required.
 """
 
@@ -21,7 +21,7 @@ from scipy import stats
 from scipy.stats import qmc
 
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.sampling.halton import (
+from pyapprox.quadrature.sampling.halton import (
     DistributionWithInvCDF,
     _validate_distribution,
 )

@@ -7,13 +7,13 @@ the domain of each variable.
 This factory is designed for **Lebesgue-measure integration** (e.g.,
 function marginalization), NOT for computing expectations E[f(X)]
 w.r.t. probability distributions. For the latter, use
-:func:`~pyapprox.surrogates.quadrature.gauss_quadrature_rule`
-with :class:`~pyapprox.surrogates.quadrature.TensorProductQuadratureRule`.
+:func:`~pyapprox.quadrature.gauss_quadrature_rule`
+with :class:`~pyapprox.quadrature.TensorProductQuadratureRule`.
 """
 
 from typing import Callable, Generic, List, Tuple
 
-from pyapprox.surrogates.quadrature.tensor_product import (
+from pyapprox.quadrature.tensor_product import (
     TensorProductQuadratureRule,
 )
 from pyapprox.util.backends.protocols import Array, Backend
@@ -99,9 +99,9 @@ class TensorProductQuadratureFactory(Generic[Array]):
     integrates out a subset of variables with respect to the Lebesgue
     measure. For computing expectations E[f(X)] w.r.t. probability
     distributions, use
-    :func:`~pyapprox.surrogates.quadrature.gauss_quadrature_rule`
+    :func:`~pyapprox.quadrature.gauss_quadrature_rule`
     with
-    :class:`~pyapprox.surrogates.quadrature.TensorProductQuadratureRule`
+    :class:`~pyapprox.quadrature.TensorProductQuadratureRule`
     instead.
 
     Parameters
@@ -147,7 +147,7 @@ class TensorProductQuadratureFactory(Generic[Array]):
         from pyapprox.probability.univariate.uniform import (
             UniformMarginal,
         )
-        from pyapprox.surrogates.quadrature import (
+        from pyapprox.quadrature import (
             gauss_quadrature_rule,
         )
 

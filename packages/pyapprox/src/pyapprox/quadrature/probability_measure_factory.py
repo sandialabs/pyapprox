@@ -12,7 +12,7 @@ input distributions in sensitivity analysis.
 from typing import Generic, List
 
 from pyapprox.probability.protocols.distribution import MarginalProtocol
-from pyapprox.surrogates.quadrature.tensor_product import (
+from pyapprox.quadrature.tensor_product import (
     TensorProductQuadratureRule,
 )
 from pyapprox.util.backends.protocols import Array, Backend
@@ -77,7 +77,7 @@ class ProbabilityMeasureQuadratureFactory(Generic[Array]):
             Quadrature rule with probability-measure weights (summing to 1)
             on the domain of the specified variables.
         """
-        from pyapprox.surrogates.quadrature import (
+        from pyapprox.quadrature import (
             gauss_quadrature_rule,
         )
 

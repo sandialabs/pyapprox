@@ -11,7 +11,7 @@ import numpy as np
 from scipy.stats import qmc
 
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.sampling.halton import (
+from pyapprox.quadrature.sampling.halton import (
     DistributionWithInvCDF,
     _validate_distribution,
 )
