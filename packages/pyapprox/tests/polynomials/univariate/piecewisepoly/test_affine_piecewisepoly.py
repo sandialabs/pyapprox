@@ -2,7 +2,7 @@
 
 import pytest
 
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseConstantLeft,
     PiecewiseConstantMidpoint,
     PiecewiseConstantRight,
@@ -255,7 +255,7 @@ class TestPiecewisePolynomialConvergence:
             )
 
 
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     DynamicPiecewiseBasis,
     EquidistantNodeGenerator,
 )

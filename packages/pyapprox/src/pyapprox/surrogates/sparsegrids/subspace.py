@@ -58,7 +58,7 @@ class TensorProductSubspace(Generic[Array]):
     Examples
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.surrogates.affine.univariate import LegendrePolynomial1D
+    >>> from pyapprox.polynomials.univariate import LegendrePolynomial1D
     >>> from pyapprox.multiindex import LinearGrowthRule
     >>> from pyapprox.surrogates.sparsegrids import PrebuiltBasisFactory
     >>> bkd = NumpyBkd()

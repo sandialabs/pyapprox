@@ -6,10 +6,7 @@ from typing import Any, Callable, Tuple
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
-    OrthonormalPolynomial1D,
-)
-from pyapprox.surrogates.affine.univariate.globalpoly import (
+from pyapprox.polynomials.univariate.globalpoly import (
     Chebyshev1stKindPolynomial1D,
     Chebyshev2ndKindPolynomial1D,
     GaussLobattoQuadratureRule,
@@ -17,6 +14,9 @@ from pyapprox.surrogates.affine.univariate.globalpoly import (
     HermitePolynomial1D,
     JacobiPolynomial1D,
     LegendrePolynomial1D,
+)
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
+    OrthonormalPolynomial1D,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 

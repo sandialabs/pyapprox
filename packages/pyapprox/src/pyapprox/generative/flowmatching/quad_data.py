@@ -14,8 +14,8 @@ from typing import Callable, Generic, Optional, Tuple
 
 import numpy as np
 
+from pyapprox.polynomials.univariate import create_basis_1d
 from pyapprox.probability import GaussianMarginal, UniformMarginal
-from pyapprox.surrogates.affine.univariate import create_basis_1d
 from pyapprox.util.backends.protocols import Array, Backend
 
 QuadRule1D = Callable[[int], Tuple[Array, Array]]

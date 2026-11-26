@@ -67,7 +67,7 @@ def gauss_quadrature_rule(
     weights : Array
         Probability-measure weights summing to 1. Shape: (npoints, 1)
     """
-    from pyapprox.surrogates.affine.univariate.factory import (
+    from pyapprox.polynomials.univariate.factory import (
         create_basis_1d,
     )
 

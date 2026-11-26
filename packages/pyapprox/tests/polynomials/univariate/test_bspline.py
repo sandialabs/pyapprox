@@ -4,7 +4,7 @@ Tests run on both NumPy and PyTorch backends using the base class pattern.
 """
 
 
-from pyapprox.surrogates.affine.univariate.bspline import (
+from pyapprox.polynomials.univariate.bspline import (
     BSpline1D,
     HierarchicalBSpline1D,
 )

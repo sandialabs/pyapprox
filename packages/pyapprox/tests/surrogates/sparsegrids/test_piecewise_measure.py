@@ -14,13 +14,13 @@ import pytest
 from scipy import stats
 
 from pyapprox.multiindex import ClenshawCurtisGrowthRule
-from pyapprox.probability import GaussianMarginal, UniformMarginal
-from pyapprox.probability.protocols.distribution import MarginalProtocol
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseLinear,
     PiecewisePolynomialProtocol,
     PiecewiseQuadratic,
 )
+from pyapprox.probability import GaussianMarginal, UniformMarginal
+from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
     PiecewiseFactory,

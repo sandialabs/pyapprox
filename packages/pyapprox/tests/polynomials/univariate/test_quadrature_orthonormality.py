@@ -14,7 +14,7 @@ import math
 
 import numpy as np
 
-from pyapprox.surrogates.affine.univariate.globalpoly import (
+from pyapprox.polynomials.univariate.globalpoly import (
     CharlierPolynomial1D,
     Chebyshev1stKindPolynomial1D,
     Chebyshev2ndKindPolynomial1D,

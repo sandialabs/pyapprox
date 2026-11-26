@@ -6,7 +6,7 @@ and that they satisfy the Univariate1DTransformProtocol.
 
 import pytest
 
-from pyapprox.surrogates.affine.univariate.transforms import (
+from pyapprox.polynomials.univariate.transforms import (
     BoundedAffineTransform1D,
     IdentityTransform1D,
     UnboundedAffineTransform1D,

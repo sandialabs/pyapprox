@@ -9,16 +9,16 @@ from pyapprox.kernels.matern import (
     Matern52Kernel,
     SquaredExponentialKernel,
 )
+from pyapprox.polynomials.univariate.globalpoly import (
+    LegendrePolynomial1D,
+)
+from pyapprox.polynomials.univariate.globalpoly.quadrature import (
+    GaussQuadratureRule,
+)
 from pyapprox.randomfields.analytical import (
     AnalyticalExponentialKLE1D,
 )
 from pyapprox.randomfields.mesh_kle import MeshKLE
-from pyapprox.surrogates.affine.univariate.globalpoly import (
-    LegendrePolynomial1D,
-)
-from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
-    GaussQuadratureRule,
-)
 
 
 def _gauss_legendre_quad(lb, ub, npts, bkd):

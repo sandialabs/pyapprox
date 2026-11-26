@@ -6,10 +6,10 @@ by converting them to Polynomial Chaos Expansions.
 
 from typing import Generic, List, Sequence
 
+from pyapprox.polynomials.univariate import OrthonormalPolynomial1D
 from pyapprox.sensitivity.variance_based.pce import (
     PolynomialChaosSensitivityAnalysis,
 )
-from pyapprox.surrogates.affine.univariate import OrthonormalPolynomial1D
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
     CombinationSurrogate,
 )

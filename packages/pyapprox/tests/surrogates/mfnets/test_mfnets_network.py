@@ -6,9 +6,9 @@ import pytest
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.polynomials.univariate import MonomialBasis1D
 from pyapprox.surrogates.affine.basis import MultiIndexBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.univariate import MonomialBasis1D
 from pyapprox.surrogates.mfnets.edges import MFNetEdge
 from pyapprox.surrogates.mfnets.network import MFNet
 from pyapprox.surrogates.mfnets.nodes import (

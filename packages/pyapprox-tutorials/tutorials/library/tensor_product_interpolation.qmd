@@ -57,12 +57,12 @@ import matplotlib.pyplot as plt
 from pyapprox.util.backends.numpy import NumpyBkd
 
 from pyapprox.surrogates.tensorproduct import TensorProductInterpolant
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     LagrangeBasis1D,
     LegendrePolynomial1D,
     GaussQuadratureRule,
 )
-from pyapprox.surrogates.affine.univariate.globalpoly import (
+from pyapprox.polynomials.univariate.globalpoly import (
     ClenshawCurtisQuadratureRule,
 )
 
@@ -205,7 +205,7 @@ We compare the convergence of tensor product interpolants based on Clenshaw-Curt
 #| fig-cap: "2D interpolation convergence: CC/Lagrange achieves exponential convergence for analytic functions; piecewise linear is algebraic but robust for non-smooth functions."
 #| label: fig-2d-convergence
 
-from pyapprox.surrogates.affine.univariate import PiecewiseLinear
+from pyapprox.polynomials.univariate import PiecewiseLinear
 from pyapprox_tutorials.figures._interpolation import plot_2d_convergence
 
 def fun_smooth_2d(zz):

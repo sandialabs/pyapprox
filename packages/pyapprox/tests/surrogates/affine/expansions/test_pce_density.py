@@ -14,19 +14,19 @@ import math
 import numpy as np
 from scipy import stats
 
+from pyapprox.polynomials.univariate.globalpoly import (
+    HermitePolynomial1D,
+    LegendrePolynomial1D,
+)
+from pyapprox.polynomials.univariate.globalpoly.monomial_conversion import (
+    convert_orthonormal_to_monomials_1d,
+)
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.affine.expansions import (
     create_pce_from_marginals,
 )
 from pyapprox.surrogates.affine.expansions.pce_density import (
     UnivariatePCEDensity,
-)
-from pyapprox.surrogates.affine.univariate.globalpoly import (
-    HermitePolynomial1D,
-    LegendrePolynomial1D,
-)
-from pyapprox.surrogates.affine.univariate.globalpoly.monomial_conversion import (
-    convert_orthonormal_to_monomials_1d,
 )
 from tests._helpers.markers import slow_test
 

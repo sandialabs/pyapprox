@@ -54,7 +54,7 @@ import matplotlib.pyplot as plt
 from scipy import stats
 
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseLinear,
     PiecewiseQuadratic,
     DynamicPiecewiseBasis,

@@ -54,12 +54,12 @@ import matplotlib.pyplot as plt
 
 from pyapprox.util.backends.numpy import NumpyBkd
 
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     LegendrePolynomial1D,
     GaussQuadratureRule,
     LagrangeBasis1D,
 )
-from pyapprox.surrogates.affine.univariate.globalpoly import (
+from pyapprox.polynomials.univariate.globalpoly import (
     ClenshawCurtisQuadratureRule,
 )
 

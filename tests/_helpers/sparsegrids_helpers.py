@@ -25,6 +25,11 @@ from pyapprox.multiindex import (
     IndexGrowthRule,
     LinearGrowthRule,
 )
+from pyapprox.polynomials.univariate.piecewisepoly import (
+    PiecewiseCubic,
+    PiecewiseLinear,
+    PiecewiseQuadratic,
+)
 from pyapprox.probability import (
     BetaMarginal,
     GammaMarginal,
@@ -41,11 +46,6 @@ from pyapprox.surrogates.affine.expansions.pce import (
 from pyapprox.surrogates.affine.protocols import (
     IndexGrowthRuleProtocol,
     PhysicalDomainBasis1DProtocol,
-)
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
-    PiecewiseCubic,
-    PiecewiseLinear,
-    PiecewiseQuadratic,
 )
 from pyapprox.surrogates.sparsegrids import (
     TensorProductSubspace,

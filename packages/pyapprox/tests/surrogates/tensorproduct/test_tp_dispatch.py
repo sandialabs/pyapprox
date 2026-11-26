@@ -25,10 +25,10 @@ from pyapprox.util.optional_deps import package_available
 if not package_available("numba"):
     pytest.skip("numba not installed", allow_module_level=True)
 
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseLinear,
 )
-from pyapprox.surrogates.affine.univariate.piecewisepoly.dynamic import (
+from pyapprox.polynomials.univariate.piecewisepoly.dynamic import (
     DynamicPiecewiseBasis,
     EquidistantNodeGenerator,
 )

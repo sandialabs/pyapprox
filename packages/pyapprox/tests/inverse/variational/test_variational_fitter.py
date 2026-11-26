@@ -14,6 +14,7 @@ from pyapprox.multiindex import (
 from pyapprox.optimization.minimize.scipy.trust_constr import (
     ScipyTrustConstrOptimizer,
 )
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gaussian import (
     ConditionalGaussian,
 )
@@ -29,7 +30,6 @@ from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions.base import BasisExpansion
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 from tests._helpers.markers import slow_test
 
 

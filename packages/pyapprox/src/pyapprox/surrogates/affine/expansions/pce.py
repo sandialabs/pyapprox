@@ -11,6 +11,13 @@ from typing import Any, Generic, List, Optional, Union
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.polynomials.univariate.factory import (
+    create_basis_1d,
+)
+from pyapprox.polynomials.univariate.transformed import (
+    NativeBasis1D,
+    TransformedBasis1D,
+)
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.surrogates.affine.basis import (
     OrthonormalPolynomialBasis,
@@ -24,13 +31,6 @@ from pyapprox.surrogates.affine.expansions.pce_arithmetic import (
 from pyapprox.surrogates.affine.protocols import (
     LinearSystemSolverProtocol,
     PhysicalDomainBasis1DProtocol,
-)
-from pyapprox.surrogates.affine.univariate.factory import (
-    create_basis_1d,
-)
-from pyapprox.surrogates.affine.univariate.transformed import (
-    NativeBasis1D,
-    TransformedBasis1D,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -91,7 +91,7 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability import UniformMarginal
-    >>> from pyapprox.surrogates.affine.univariate.factory import create_basis_1d
+    >>> from pyapprox.polynomials.univariate.factory import create_basis_1d
     >>> from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
     >>> from pyapprox.multiindex import compute_hyperbolic_indices
     >>> bkd = NumpyBkd()

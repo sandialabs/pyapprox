@@ -23,7 +23,7 @@ from pyapprox.pde.collocation.basis.chebyshev.basis_1d import (
 from pyapprox.pde.collocation.quadrature.collocation_quadrature import (
     CollocationQuadrature1D,
 )
-from pyapprox.surrogates.affine.univariate.lagrange import (
+from pyapprox.polynomials.univariate.lagrange import (
     univariate_lagrange_polynomial,
 )
 from pyapprox.util.backends.protocols import Array, Backend

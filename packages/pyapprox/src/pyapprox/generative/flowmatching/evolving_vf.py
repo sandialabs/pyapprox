@@ -29,11 +29,11 @@ from pyapprox.generative.flowmatching.protocols import (
 from pyapprox.generative.flowmatching.quad_data import (
     FlowMatchingQuadData,
 )
+from pyapprox.polynomials.univariate import create_basis_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.protocols import (
     LinearSystemSolverProtocol,
 )
-from pyapprox.surrogates.affine.univariate import create_basis_1d
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
     HyperParameter,

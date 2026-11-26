@@ -15,6 +15,7 @@ from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
 from pyapprox.optimization.linear.sparse import OMPTerminationFlag
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -24,7 +25,6 @@ from pyapprox.surrogates.affine.expansions.fitters.omp import (
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     OMPResult,
 )
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 
 
 class TestOMPFitter:

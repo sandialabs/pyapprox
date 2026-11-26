@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     CharlierPolynomial1D,
     DiscreteChebyshevPolynomial1D,
     DiscreteNumericOrthonormalPolynomial1D,

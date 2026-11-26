@@ -3,16 +3,16 @@
 import pytest
 
 from pyapprox.multiindex import LinearGrowthRule
-from pyapprox.probability import GaussianMarginal, UniformMarginal
-from pyapprox.surrogates.affine.univariate import LegendrePolynomial1D
-from pyapprox.surrogates.affine.univariate.globalpoly import (
+from pyapprox.polynomials.univariate import LegendrePolynomial1D
+from pyapprox.polynomials.univariate.globalpoly import (
     HermitePolynomial1D,
 )
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     DynamicPiecewiseBasis,
     EquidistantNodeGenerator,
     PiecewiseQuadratic,
 )
+from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.sparsegrids import TensorProductSubspace
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     GaussLagrangeFactory,

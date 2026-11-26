@@ -19,18 +19,18 @@ import pytest
 from pyapprox.multiindex.utils import (
     compute_hyperbolic_indices,
 )
-from pyapprox.probability import UniformMarginal
-from pyapprox.probability.joint.independent import IndependentJoint
-from pyapprox.surrogates.affine.basis.orthonormal_poly import (
-    OrthonormalPolynomialBasis,
-)
-from pyapprox.surrogates.affine.induced import (
+from pyapprox.polynomials.induced import (
     InducedSampler,
     MonteCarloSampler,
     WeightedSample,
     christoffel_function,
 )
-from pyapprox.surrogates.affine.univariate.factory import create_bases_1d
+from pyapprox.polynomials.univariate.factory import create_bases_1d
+from pyapprox.probability import UniformMarginal
+from pyapprox.probability.joint.independent import IndependentJoint
+from pyapprox.surrogates.affine.basis.orthonormal_poly import (
+    OrthonormalPolynomialBasis,
+)
 from pyapprox.surrogates.operatorlearning import (
     gram_condition_number,
     sample_complexity,

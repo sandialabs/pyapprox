@@ -8,12 +8,12 @@ Tests the statistics functions in:
 
 import numpy as np
 
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.surrogates.affine.expansions import (
     create_pce,
     pce_statistics,
 )
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 
 
 class TestPCEMeanVariance:

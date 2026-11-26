@@ -17,18 +17,18 @@ import pytest
 from pyapprox.multiindex import (
     LinearGrowthRule,
 )
+from pyapprox.polynomials.univariate import create_bases_1d
+from pyapprox.polynomials.univariate.piecewisepoly import (
+    PiecewiseCubic,
+    PiecewiseLinear,
+    PiecewiseQuadratic,
+)
 from pyapprox.probability import (
     IndependentJoint,
     UniformMarginal,
 )
 from pyapprox.surrogates.affine.protocols import (
     IndexGrowthRuleProtocol,
-)
-from pyapprox.surrogates.affine.univariate import create_bases_1d
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
-    PiecewiseCubic,
-    PiecewiseLinear,
-    PiecewiseQuadratic,
 )
 from pyapprox.surrogates.sparsegrids import (
     create_basis_factories,

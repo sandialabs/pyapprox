@@ -9,11 +9,11 @@ class TestTensorProductQuadrature:
     def test_1d_gauss_legendre(self):
         """Test 1D Gauss-Legendre quadrature."""
         bkd = NumpyBkd()
+        from pyapprox.polynomials.univariate import (
+            LegendrePolynomial1D,
+        )
         from pyapprox.quadrature import (
             TensorProductQuadratureRule,
-        )
-        from pyapprox.surrogates.affine.univariate import (
-            LegendrePolynomial1D,
         )
 
         basis = LegendrePolynomial1D(bkd)
@@ -39,11 +39,11 @@ class TestTensorProductQuadrature:
     def test_2d_tensor_product(self):
         """Test 2D tensor product quadrature."""
         bkd = NumpyBkd()
+        from pyapprox.polynomials.univariate import (
+            LegendrePolynomial1D,
+        )
         from pyapprox.quadrature import (
             TensorProductQuadratureRule,
-        )
-        from pyapprox.surrogates.affine.univariate import (
-            LegendrePolynomial1D,
         )
 
         basis = LegendrePolynomial1D(bkd)
@@ -72,11 +72,11 @@ class TestTensorProductQuadrature:
     def test_integrate_polynomial(self):
         """Test integrating a polynomial exactly."""
         bkd = NumpyBkd()
+        from pyapprox.polynomials.univariate import (
+            LegendrePolynomial1D,
+        )
         from pyapprox.quadrature import (
             TensorProductQuadratureRule,
-        )
-        from pyapprox.surrogates.affine.univariate import (
-            LegendrePolynomial1D,
         )
 
         basis = LegendrePolynomial1D(bkd)
@@ -225,11 +225,11 @@ class TestParameterizedQuadrature:
         from pyapprox.multiindex import (
             LinearGrowthRule,
         )
+        from pyapprox.polynomials.univariate import (
+            LegendrePolynomial1D,
+        )
         from pyapprox.quadrature import (
             ParameterizedTensorProductQuadratureRule,
-        )
-        from pyapprox.surrogates.affine.univariate import (
-            LegendrePolynomial1D,
         )
 
         basis = LegendrePolynomial1D(bkd)

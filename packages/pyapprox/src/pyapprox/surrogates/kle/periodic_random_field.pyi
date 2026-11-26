@@ -2,8 +2,8 @@
 # ruff: noqa
 from typing import Generic
 import numpy as np
+from pyapprox.polynomials.univariate.trigonometric import TrigonometricPolynomial1D
 from pyapprox.surrogates.affine.expansions.trigonometric import TrigonometricExpansion
-from pyapprox.surrogates.affine.univariate.trigonometric import TrigonometricPolynomial1D
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.randomfields.periodic_random_field import PeriodicReiszGaussianRandomField as PeriodicReiszGaussianRandomField

@@ -6,12 +6,12 @@ for orthonormal polynomial bases with quadrature support.
 
 from typing import Generic, List, Optional, Sequence, Tuple
 
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
+    OrthonormalPolynomial1D,
+)
 from pyapprox.surrogates.affine.basis.multiindex import MultiIndexBasis
 from pyapprox.surrogates.affine.protocols import (
     PhysicalDomainBasis1DProtocol,
-)
-from pyapprox.surrogates.affine.univariate.globalpoly.orthopoly_base import (
-    OrthonormalPolynomial1D,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 

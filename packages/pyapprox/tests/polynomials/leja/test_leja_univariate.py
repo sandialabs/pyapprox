@@ -12,27 +12,27 @@ import pytest
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.probability import (
-    BetaMarginal,
-    GaussianMarginal,
-    UniformMarginal,
-)
-from pyapprox.surrogates.affine.leja import (
+from pyapprox.polynomials.leja import (
     ChristoffelWeighting,
     PDFWeighting,
 )
-from pyapprox.surrogates.affine.leja.univariate import (
+from pyapprox.polynomials.leja.univariate import (
     LejaObjective,
     LejaSequence1D,
     TwoPointLejaObjective,
 )
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     HermitePolynomial1D,
     JacobiPolynomial1D,
     LegendrePolynomial1D,
 )
-from pyapprox.surrogates.affine.univariate.lagrange import (
+from pyapprox.polynomials.univariate.lagrange import (
     LagrangeBasis1D,
+)
+from pyapprox.probability import (
+    BetaMarginal,
+    GaussianMarginal,
+    UniformMarginal,
 )
 from tests._helpers.markers import slow_test
 

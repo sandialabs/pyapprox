@@ -14,11 +14,11 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
 from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.probability.univariate import BetaMarginal
-from pyapprox.surrogates.affine.univariate.globalpoly import (
+from pyapprox.polynomials.univariate.globalpoly import (
     GaussQuadratureRule,
     LegendrePolynomial1D,
 )
+from pyapprox.probability.univariate import BetaMarginal
 from pyapprox.util.backends.numpy import NumpyBkd
 
 # Test configurations: (name, alpha, beta, lb, ub)

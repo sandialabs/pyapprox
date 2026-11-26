@@ -20,8 +20,8 @@ from pyapprox.multiindex import (
     ClenshawCurtisGrowthRule,
     LinearGrowthRule,
 )
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     IsotropicSparseGridFitter,

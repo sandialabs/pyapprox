@@ -14,10 +14,10 @@ from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.ode.stepping_methods import RungeKutta, SteppingMethodProtocol
 from pyapprox.ode.tableau import backward_euler
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
 )

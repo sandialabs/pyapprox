@@ -18,8 +18,8 @@ from pyapprox.multiindex import (
     LinearGrowthRule,
     MaxLevelCriteria,
 )
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,

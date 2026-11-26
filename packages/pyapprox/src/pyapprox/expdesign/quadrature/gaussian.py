@@ -7,11 +7,11 @@ to create tensor product Gauss-Hermite quadrature for standard normal distributi
 
 from typing import Generic, Optional, Tuple
 
-from pyapprox.quadrature import TensorProductQuadratureRule
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     GaussQuadratureRule,
     HermitePolynomial1D,
 )
+from pyapprox.quadrature import TensorProductQuadratureRule
 from pyapprox.util.backends.protocols import Array, Backend
 
 

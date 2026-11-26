@@ -18,7 +18,7 @@ from scipy.stats import norm
 
 def _grid_integrate(values, grid):
     """Integrate values on a 1D grid using piecewise-linear quadrature."""
-    from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+    from pyapprox.polynomials.univariate.piecewisepoly import (
         PiecewiseLinear,
     )
     from pyapprox.util.backends.numpy import NumpyBkd
@@ -32,7 +32,7 @@ def _grid_integrate(values, grid):
 def _beam_exact_posterior(bkd, tip_model, mu_prior, sigma_prior,
                           y_obs, sigma_noise):
     """Compute exact posterior moments and grid PDF for the 1D beam."""
-    from pyapprox.surrogates.affine.univariate import (
+    from pyapprox.polynomials.univariate import (
         GaussQuadratureRule,
         HermitePolynomial1D,
     )
@@ -70,10 +70,10 @@ def _beam_exact_posterior(bkd, tip_model, mu_prior, sigma_prior,
 def _make_degree0_expansion(bkd, coeff=0.0):
     """Degree-0 expansion: a single tunable constant."""
     from pyapprox.multiindex import compute_hyperbolic_indices
+    from pyapprox.polynomials.univariate import create_bases_1d
     from pyapprox.probability.univariate import UniformMarginal
     from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
     from pyapprox.surrogates.affine.expansions import BasisExpansion
-    from pyapprox.surrogates.affine.univariate import create_bases_1d
 
     marginals = [UniformMarginal(-1.0, 1.0, bkd)]
     bases_1d = create_bases_1d(marginals, bkd)

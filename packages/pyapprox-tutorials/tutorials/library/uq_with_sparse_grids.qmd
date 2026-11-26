@@ -149,7 +149,7 @@ The key ingredients are:
 2. The fitted `CombinationSurrogate`
 
 ```{python}
-from pyapprox.surrogates.affine.univariate import create_bases_1d
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids.converters.pce import (
     SparseGridToPCEConverter,
 )

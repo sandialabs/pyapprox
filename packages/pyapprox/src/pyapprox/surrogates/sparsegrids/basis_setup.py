@@ -9,11 +9,11 @@ in tensor product constructions, handling:
 
 from typing import Callable, List, Optional, Tuple, Union, cast
 
+from pyapprox.polynomials.univariate.lagrange import LagrangeBasis1D
 from pyapprox.surrogates.affine.protocols import (
     Basis1DProtocol,
     IndexGrowthRuleProtocol,
 )
-from pyapprox.surrogates.affine.univariate.lagrange import LagrangeBasis1D
 from pyapprox.util.backends.protocols import Array, Backend
 
 

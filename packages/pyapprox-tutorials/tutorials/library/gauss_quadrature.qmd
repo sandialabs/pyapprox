@@ -54,13 +54,13 @@ np.random.seed(42)
 import matplotlib.pyplot as plt
 
 from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     LegendrePolynomial1D,
     HermitePolynomial1D,
     GaussQuadratureRule,
     GaussLobattoQuadratureRule,
 )
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseLinear,
     DynamicPiecewiseBasis,
     EquidistantNodeGenerator,

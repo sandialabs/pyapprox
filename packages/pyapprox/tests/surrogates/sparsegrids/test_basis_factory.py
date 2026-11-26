@@ -5,20 +5,20 @@ Tests run on both NumPy and PyTorch backends using the base class pattern.
 
 import pytest
 
+from pyapprox.polynomials.leja.univariate import (
+    LejaSequence1D,
+    TwoPointLejaObjective,
+)
+from pyapprox.polynomials.leja.weighting import ChristoffelWeighting
+from pyapprox.polynomials.univariate import LegendrePolynomial1D
+from pyapprox.polynomials.univariate.lagrange import LagrangeBasis1D
+from pyapprox.polynomials.univariate.registry import (
+    _lookup_analytical,
+)
 from pyapprox.probability.univariate import (
     BetaMarginal,
     GaussianMarginal,
     UniformMarginal,
-)
-from pyapprox.surrogates.affine.leja.univariate import (
-    LejaSequence1D,
-    TwoPointLejaObjective,
-)
-from pyapprox.surrogates.affine.leja.weighting import ChristoffelWeighting
-from pyapprox.surrogates.affine.univariate import LegendrePolynomial1D
-from pyapprox.surrogates.affine.univariate.lagrange import LagrangeBasis1D
-from pyapprox.surrogates.affine.univariate.registry import (
-    _lookup_analytical,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,

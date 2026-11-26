@@ -20,9 +20,9 @@ from pyapprox.generative.flowmatching.fitters.least_squares import (
 )
 from pyapprox.generative.flowmatching.linear_path import LinearPath
 from pyapprox.generative.flowmatching.quad_data import FlowMatchingQuadData
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 
 
 def _gauss_hermite_quad(bkd, n):

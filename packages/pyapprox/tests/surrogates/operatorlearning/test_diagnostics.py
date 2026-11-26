@@ -12,11 +12,11 @@ from pyapprox.linalg.inner_product import (
 from pyapprox.multiindex.utils import (
     compute_hyperbolic_indices,
 )
+from pyapprox.polynomials.univariate.factory import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
 )
-from pyapprox.surrogates.affine.univariate.factory import create_bases_1d
 from pyapprox.surrogates.operatorlearning import (
     IdentityFieldEncoder,
     bochner_error,

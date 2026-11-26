@@ -124,7 +124,7 @@ Before building sparse grids, visualise what each piecewise basis looks like.
 ```{python}
 #| fig-cap: "Piecewise basis functions on five equidistant nodes. Linear (left) produces hat functions; quadratic (centre) uses three-node Lagrange elements; cubic (right) uses four-node Lagrange elements."
 #| label: fig-1d-bases
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseLinear,
     PiecewiseQuadratic,
     PiecewiseCubic,

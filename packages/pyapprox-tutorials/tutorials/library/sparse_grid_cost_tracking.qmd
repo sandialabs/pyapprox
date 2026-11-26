@@ -81,7 +81,7 @@ from pyapprox.surrogates.sparsegrids import (
     SingleFidelityAdaptiveSparseGridFitter,
     TensorProductSubspaceFactory,
 )
-from pyapprox.surrogates.affine.univariate.piecewisepoly import PiecewiseQuadratic
+from pyapprox.polynomials.univariate.piecewisepoly import PiecewiseQuadratic
 from pyapprox.surrogates.sparsegrids.basis_factory import PiecewiseFactory
 from pyapprox.surrogates.sparsegrids.model_factory import (
     DictModelFactory,

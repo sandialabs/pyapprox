@@ -11,7 +11,7 @@ from pyapprox.pde.collocation.mesh.transforms.affine import (
 from pyapprox.pde.collocation.quadrature.collocation_quadrature import (
     CollocationQuadrature1D,
 )
-from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
+from pyapprox.polynomials.univariate.globalpoly.quadrature import (
     ClenshawCurtisQuadratureRule,
 )
 from pyapprox.util.backends.protocols import Array

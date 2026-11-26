@@ -57,16 +57,16 @@ import matplotlib.pyplot as plt
 
 from pyapprox.util.backends.numpy import NumpyBkd
 
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     JacobiPolynomial1D,
     LegendrePolynomial1D,
     GaussQuadratureRule,
     LagrangeBasis1D,
 )
-from pyapprox.surrogates.affine.univariate.globalpoly import (
+from pyapprox.polynomials.univariate.globalpoly import (
     ClenshawCurtisQuadratureRule,
 )
-from pyapprox.surrogates.affine.leja import (
+from pyapprox.polynomials.leja import (
     LejaSequence1D,
     ChristoffelWeighting,
 )
@@ -310,7 +310,7 @@ This produces better-conditioned sequences and more accurate quadrature rules th
 Pass `objective_class=TwoPointLejaObjective` to `LejaSequence1D`:
 
 ```{python}
-from pyapprox.surrogates.affine.leja import TwoPointLejaObjective
+from pyapprox.polynomials.leja import TwoPointLejaObjective
 
 # Fresh polynomial and weighting objects for each sequence
 poly_1pt = LegendrePolynomial1D(bkd)

@@ -11,14 +11,7 @@ import numpy as np
 import pytest
 from scipy import integrate, stats
 
-from pyapprox.probability.protocols.distribution import MarginalProtocol
-from pyapprox.probability.univariate.beta import BetaMarginal
-from pyapprox.probability.univariate.gaussian import GaussianMarginal
-from pyapprox.probability.univariate.scipy_continuous import (
-    ScipyContinuousMarginal,
-)
-from pyapprox.probability.univariate.uniform import UniformMarginal
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     EquidistantNodeGenerator,
     PiecewiseCubic,
     PiecewiseLinear,
@@ -26,6 +19,13 @@ from pyapprox.surrogates.affine.univariate.piecewisepoly import (
     PiecewisePolynomialProtocol,
     PiecewiseQuadratic,
 )
+from pyapprox.probability.protocols.distribution import MarginalProtocol
+from pyapprox.probability.univariate.beta import BetaMarginal
+from pyapprox.probability.univariate.gaussian import GaussianMarginal
+from pyapprox.probability.univariate.scipy_continuous import (
+    ScipyContinuousMarginal,
+)
+from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.util.backends.protocols import Array, Backend
 
 _BasisClass = Callable[[Array, Backend[Array]], PiecewisePolynomialProtocol[Array]]

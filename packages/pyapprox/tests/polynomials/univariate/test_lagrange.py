@@ -5,7 +5,7 @@ Tests run on both NumPy and PyTorch backends using the base class pattern.
 
 import pytest
 
-from pyapprox.surrogates.affine.univariate.lagrange import (
+from pyapprox.polynomials.univariate.lagrange import (
     LagrangeBasis1D,
     univariate_lagrange_first_derivative,
     univariate_lagrange_polynomial,
@@ -18,7 +18,7 @@ class TestLagrangeBasis1D:
 
     def _get_quadrature_rule(self, bkd):
         """Return a simple Legendre Gauss quadrature rule."""
-        from pyapprox.surrogates.affine.univariate import (
+        from pyapprox.polynomials.univariate import (
             LegendrePolynomial1D,
         )
 
@@ -255,11 +255,11 @@ class TestLagrangeBasis1D:
         Test that orthogonal polynomials do NOT satisfy
         InterpolationBasis1DProtocol.
         """
+        from pyapprox.polynomials.univariate import (
+            LegendrePolynomial1D,
+        )
         from pyapprox.surrogates.affine.protocols import (
             InterpolationBasis1DProtocol,
-        )
-        from pyapprox.surrogates.affine.univariate import (
-            LegendrePolynomial1D,
         )
 
         poly = LegendrePolynomial1D(bkd)

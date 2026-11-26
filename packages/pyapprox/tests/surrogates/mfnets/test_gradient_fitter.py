@@ -5,9 +5,9 @@ import numpy as np
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.polynomials.univariate import MonomialBasis1D
 from pyapprox.surrogates.affine.basis import MultiIndexBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.univariate import MonomialBasis1D
 from pyapprox.surrogates.mfnets.discrepancy import (
     MultiplicativeAdditiveDiscrepancy,
 )

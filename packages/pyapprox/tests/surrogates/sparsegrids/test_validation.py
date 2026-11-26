@@ -13,14 +13,14 @@ from pyapprox.multiindex import (
     CubicNestedGrowthRule,
     LinearGrowthRule,
 )
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.protocols import IndexGrowthRuleProtocol
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseCubic,
     PiecewiseLinear,
     PiecewisePolynomialProtocol,
     PiecewiseQuadratic,
 )
+from pyapprox.probability import UniformMarginal
+from pyapprox.surrogates.affine.protocols import IndexGrowthRuleProtocol
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     GaussLagrangeFactory,
     PiecewiseFactory,

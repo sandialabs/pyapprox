@@ -35,14 +35,14 @@ from pyapprox.expdesign.objective import create_prediction_oed_objective
 from pyapprox.expdesign.objective.factory import (
     create_kl_oed_objective_from_data,
 )
-from pyapprox.risk.exact_avar import ExactAVaR
-from pyapprox.surrogates.affine.univariate.piecewisepoly.cubic import (
+from pyapprox.polynomials.univariate.piecewisepoly.cubic import (
     PiecewiseCubic,
 )
-from pyapprox.surrogates.affine.univariate.piecewisepoly.dynamic import (
+from pyapprox.polynomials.univariate.piecewisepoly.dynamic import (
     DynamicPiecewiseBasis,
     EquidistantNodeGenerator,
 )
+from pyapprox.risk.exact_avar import ExactAVaR
 from pyapprox.util.backends.protocols import Array, Backend
 
 

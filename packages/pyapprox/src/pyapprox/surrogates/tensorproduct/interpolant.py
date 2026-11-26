@@ -50,7 +50,7 @@ class TensorProductInterpolant(Generic[Array]):
     Examples
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.surrogates.affine.univariate import (
+    >>> from pyapprox.polynomials.univariate import (
     ...     LagrangeBasis1D, LegendrePolynomial1D
     ... )
     >>> bkd = NumpyBkd()

@@ -39,6 +39,11 @@ from pyapprox.pde.models.collocation.closed_system import CollocationSystem
 from pyapprox.pde.models.collocation.steady_residual import (
     collocation_steady_residual,
 )
+from pyapprox.polynomials.induced import InducedSampler
+from pyapprox.polynomials.univariate.factory import create_bases_1d
+from pyapprox.polynomials.univariate.globalpoly.quadrature import (
+    ClenshawCurtisQuadratureRule,
+)
 from pyapprox.probability import UniformMarginal
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
@@ -46,11 +51,6 @@ from pyapprox.surrogates.affine.basis.orthonormal_poly import (
 )
 from pyapprox.surrogates.affine.expansions.pce import (
     PolynomialChaosExpansion,
-)
-from pyapprox.surrogates.affine.induced import InducedSampler
-from pyapprox.surrogates.affine.univariate.factory import create_bases_1d
-from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
-    ClenshawCurtisQuadratureRule,
 )
 from pyapprox.surrogates.operatorlearning import (
     GramProjectionEncoder,

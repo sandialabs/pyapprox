@@ -61,11 +61,11 @@ from pyapprox.surrogates.sparsegrids import (
     compute_smolyak_coefficients,
     is_downward_closed,
 )
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     LegendrePolynomial1D,
     LagrangeBasis1D,
 )
-from pyapprox.surrogates.affine.leja import (
+from pyapprox.polynomials.leja import (
     LejaSequence1D,
     ChristoffelWeighting,
 )

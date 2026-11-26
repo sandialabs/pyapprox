@@ -8,7 +8,7 @@ where phi_i are [1, cos(kx), sin(kx)] on [-pi, pi].
 from typing import Generic, Optional
 
 from pyapprox.functions.derivatives import Derivatives
-from pyapprox.surrogates.affine.univariate.trigonometric import (
+from pyapprox.polynomials.univariate.trigonometric import (
     TrigonometricPolynomial1D,
 )
 from pyapprox.util.backends.protocols import Array, Backend

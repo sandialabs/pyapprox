@@ -15,12 +15,12 @@ from pyapprox.inverse.variational.elbo import (
     make_single_problem_elbo,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gaussian import ConditionalGaussian
 from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.util.backends.protocols import Backend
 
 

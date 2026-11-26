@@ -11,7 +11,7 @@ class TestChristoffelWeighting:
 
     def test_weights_shape(self, bkd) -> None:
         """Test that weights have correct shape."""
-        from pyapprox.surrogates.affine.leja import ChristoffelWeighting
+        from pyapprox.polynomials.leja import ChristoffelWeighting
 
         weighting = ChristoffelWeighting(bkd)
         samples = bkd.asarray([[0.0, 0.5, 1.0]])
@@ -22,7 +22,7 @@ class TestChristoffelWeighting:
 
     def test_weights_positive(self, bkd) -> None:
         """Test that weights are positive."""
-        from pyapprox.surrogates.affine.leja import ChristoffelWeighting
+        from pyapprox.polynomials.leja import ChristoffelWeighting
 
         weighting = ChristoffelWeighting(bkd)
         samples = bkd.asarray([[0.0, 0.5, 1.0]])
@@ -33,7 +33,7 @@ class TestChristoffelWeighting:
 
     def test_jacobian_shape(self, bkd) -> None:
         """Test that Jacobian has correct shape."""
-        from pyapprox.surrogates.affine.leja import ChristoffelWeighting
+        from pyapprox.polynomials.leja import ChristoffelWeighting
 
         weighting = ChristoffelWeighting(bkd)
         samples = bkd.asarray([[0.0, 0.5, 1.0]])
@@ -49,7 +49,7 @@ class TestPDFWeighting:
 
     def test_weights_shape(self, bkd) -> None:
         """Test that PDF weights have correct shape."""
-        from pyapprox.surrogates.affine.leja import PDFWeighting
+        from pyapprox.polynomials.leja import PDFWeighting
 
         # Use typing wrapper for scipy distribution
         rv = ScipyContinuousMarginal(stats.uniform(-1, 2), bkd)
@@ -69,7 +69,7 @@ class TestPDFWeighting:
 
     def test_weights_match_pdf(self, bkd) -> None:
         """Test that weights match the PDF values."""
-        from pyapprox.surrogates.affine.leja import PDFWeighting
+        from pyapprox.polynomials.leja import PDFWeighting
 
         # Use typing wrapper for scipy distribution
         rv = ScipyContinuousMarginal(stats.norm(0, 1), bkd)
@@ -97,8 +97,8 @@ class TestPDFWeighting:
         so passing it is what pins the calling convention. A wrapper
         that reshapes would accept either and prove nothing.
         """
+        from pyapprox.polynomials.leja import PDFWeighting
         from pyapprox.probability import UniformMarginal
-        from pyapprox.surrogates.affine.leja import PDFWeighting
 
         marginal = UniformMarginal(0.0, 1.0, bkd)
         weighting = PDFWeighting(bkd, marginal.pdf)
@@ -119,8 +119,8 @@ class TestPDFWeighting:
         interpret, and the error it raises names the pdf rather than
         the caller, so the shape is checked here instead.
         """
+        from pyapprox.polynomials.leja import PDFWeighting
         from pyapprox.probability import UniformMarginal
-        from pyapprox.surrogates.affine.leja import PDFWeighting
 
         weighting = PDFWeighting(
             bkd, UniformMarginal(0.0, 1.0, bkd).pdf
@@ -135,7 +135,7 @@ class TestPDFWeighting:
 
     def test_rejects_a_pdf_returning_the_wrong_count(self, bkd) -> None:
         """One weight per sample, or the sequence is silently wrong."""
-        from pyapprox.surrogates.affine.leja import PDFWeighting
+        from pyapprox.polynomials.leja import PDFWeighting
 
         weighting = PDFWeighting(bkd, lambda s: bkd.asarray([1.0]))
         with pytest.raises(ValueError, match="one value per sample"):

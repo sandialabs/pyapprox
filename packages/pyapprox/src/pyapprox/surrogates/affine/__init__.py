@@ -65,6 +65,40 @@ from pyapprox.multiindex import (
     indices_pnorm,
     sort_indices_lexiographically,
 )
+from pyapprox.polynomials.univariate import (
+    CharlierPolynomial1D,
+    Chebyshev1stKindPolynomial1D,
+    Chebyshev2ndKindPolynomial1D,
+    DiscreteChebyshevPolynomial1D,
+    # Numeric polynomials
+    DiscreteNumericOrthonormalPolynomial1D,
+    GaussLobattoQuadratureRule,
+    # Quadrature
+    GaussQuadratureRule,
+    HahnPolynomial1D,
+    # Hermite
+    HermitePolynomial1D,
+    # Jacobi family
+    JacobiPolynomial1D,
+    # Discrete polynomials
+    KrawtchoukPolynomial1D,
+    # Laguerre
+    LaguerrePolynomial1D,
+    LegendrePolynomial1D,
+    # Base class
+    OrthonormalPolynomial1D,
+    WeightedSamplePolynomial1D,
+    charlier_recurrence,
+    discrete_chebyshev_recurrence,
+    evaluate_orthonormal_polynomial_1d,
+    evaluate_orthonormal_polynomial_derivatives_1d,
+    hahn_recurrence,
+    hermite_recurrence,
+    jacobi_recurrence,
+    krawtchouk_recurrence,
+    laguerre_recurrence,
+    lanczos_recursion,
+)
 from pyapprox.surrogates.affine.basis import (
     FixedTensorProductQuadratureRule,
     # Core basis classes
@@ -146,40 +180,6 @@ from pyapprox.surrogates.affine.solvers import (
     QuantileRegressionSolver,
     RidgeRegressionSolver,
     SingleQoiSolverMixin,
-)
-from pyapprox.surrogates.affine.univariate import (
-    CharlierPolynomial1D,
-    Chebyshev1stKindPolynomial1D,
-    Chebyshev2ndKindPolynomial1D,
-    DiscreteChebyshevPolynomial1D,
-    # Numeric polynomials
-    DiscreteNumericOrthonormalPolynomial1D,
-    GaussLobattoQuadratureRule,
-    # Quadrature
-    GaussQuadratureRule,
-    HahnPolynomial1D,
-    # Hermite
-    HermitePolynomial1D,
-    # Jacobi family
-    JacobiPolynomial1D,
-    # Discrete polynomials
-    KrawtchoukPolynomial1D,
-    # Laguerre
-    LaguerrePolynomial1D,
-    LegendrePolynomial1D,
-    # Base class
-    OrthonormalPolynomial1D,
-    WeightedSamplePolynomial1D,
-    charlier_recurrence,
-    discrete_chebyshev_recurrence,
-    evaluate_orthonormal_polynomial_1d,
-    evaluate_orthonormal_polynomial_derivatives_1d,
-    hahn_recurrence,
-    hermite_recurrence,
-    jacobi_recurrence,
-    krawtchouk_recurrence,
-    laguerre_recurrence,
-    lanczos_recursion,
 )
 
 __all__ = [

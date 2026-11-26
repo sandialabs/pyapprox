@@ -28,6 +28,7 @@ if not package_available("numba"):
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.basis.compute import (
@@ -46,7 +47,6 @@ from pyapprox.surrogates.affine.basis.dispatch import (
     get_basis_hessian_impl,
     get_basis_jacobian_impl,
 )
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 from tests._helpers.surrogates.basis_kernels import make_basis_kernel_data
 
 # ---------------------------------------------------------------------------

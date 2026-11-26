@@ -23,6 +23,7 @@ from pyapprox.optimization.minimize.differentiable_approximations import (
     SmoothLogBasedLeftHeavisideFunction,
     SmoothLogBasedMaxFunction,
 )
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.probability.univariate.discrete import CustomDiscreteMarginal
 from pyapprox.risk import DisutilitySSD
@@ -37,7 +38,6 @@ from pyapprox.surrogates.affine.expansions.fitters.stochastic_dominance import (
     SSDFitter,
     StochasticDominanceConstraint,
 )
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 
 
 class TestStochasticDominanceFitters:

@@ -16,19 +16,19 @@ import numpy as np
 import pytest
 from scipy import stats
 
+from pyapprox.polynomials.univariate.globalpoly import (
+    ContinuousNumericOrthonormalPolynomial1D,
+    HermitePolynomial1D,
+    JacobiPolynomial1D,
+    LaguerrePolynomial1D,
+    LegendrePolynomial1D,
+)
 from pyapprox.probability.univariate import (
     BetaMarginal,
     GammaMarginal,
     GaussianMarginal,
     ScipyContinuousMarginal,
     UniformMarginal,
-)
-from pyapprox.surrogates.affine.univariate.globalpoly import (
-    ContinuousNumericOrthonormalPolynomial1D,
-    HermitePolynomial1D,
-    JacobiPolynomial1D,
-    LaguerrePolynomial1D,
-    LegendrePolynomial1D,
 )
 from tests._helpers.markers import slow_test, slower_test
 

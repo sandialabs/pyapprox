@@ -8,7 +8,7 @@ import pytest
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     LagrangeBasis1D,
     LegendrePolynomial1D,
 )

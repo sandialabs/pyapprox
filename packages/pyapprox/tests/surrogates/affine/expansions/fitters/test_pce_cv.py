@@ -15,6 +15,7 @@ from pyapprox.multiindex import (
 from pyapprox.multiindex.growth_rules import (
     LinearGrowthRule,
 )
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -24,7 +25,6 @@ from pyapprox.surrogates.affine.expansions.fitters.pce_cv import (
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     CVSelectionResult,
 )
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 
 
 class TestPCEDegreeSelectionFitter:

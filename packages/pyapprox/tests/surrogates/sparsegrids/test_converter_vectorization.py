@@ -15,12 +15,12 @@ from typing import List
 import pytest
 
 from pyapprox.multiindex import LinearGrowthRule
+from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import (
     PolynomialChaosExpansion,
 )
-from pyapprox.surrogates.affine.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.converters.pce import (
     TensorProductSubspaceToPCEConverter,

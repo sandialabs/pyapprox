@@ -15,7 +15,7 @@ def plot_lagrange_basis(bkd, cc_rule, ax):
 
     Lagrange basis polynomials for M=5 Clenshaw-Curtis nodes.
     """
-    from pyapprox.surrogates.affine.univariate import LagrangeBasis1D
+    from pyapprox.polynomials.univariate import LagrangeBasis1D
 
     from ._style import apply_style
 

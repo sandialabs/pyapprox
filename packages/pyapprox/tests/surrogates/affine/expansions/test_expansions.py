@@ -5,6 +5,10 @@ import numpy as np
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.polynomials.univariate import (
+    MonomialBasis1D,
+    create_bases_1d,
+)
 from pyapprox.probability import (
     BetaMarginal,
     GammaMarginal,
@@ -22,10 +26,6 @@ from pyapprox.surrogates.affine.expansions import (
     pce_statistics,
 )
 from pyapprox.surrogates.affine.solvers import LeastSquaresSolver
-from pyapprox.surrogates.affine.univariate import (
-    MonomialBasis1D,
-    create_bases_1d,
-)
 
 # Tests are organized into separate files:
 # - test_solvers.py: Linear system solvers (LeastSquares, Ridge, OMP, etc.)

@@ -6,7 +6,7 @@ time slice, with evaluation and derivative methods.
 
 from typing import Generic
 
-from pyapprox.surrogates.affine.univariate.globalpoly.orthopoly_base import (
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     evaluate_orthonormal_polynomial_1d,
     evaluate_orthonormal_polynomial_derivatives_1d,
 )

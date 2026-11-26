@@ -131,14 +131,14 @@ class GaussStrategy(Generic[Array]):
         npoints_1d = max(1, int(n_approx ** (1.0 / nvars)))
 
         # Import quadrature infrastructure
-        from pyapprox.quadrature.tensor_product import (
-            TensorProductQuadratureRule,
-        )
-        from pyapprox.surrogates.affine.univariate.globalpoly.hermite import (
+        from pyapprox.polynomials.univariate.globalpoly.hermite import (
             HermitePolynomial1D,
         )
-        from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
+        from pyapprox.polynomials.univariate.globalpoly.quadrature import (
             GaussQuadratureRule,
+        )
+        from pyapprox.quadrature.tensor_product import (
+            TensorProductQuadratureRule,
         )
 
         # Create Hermite polynomial for standard normal

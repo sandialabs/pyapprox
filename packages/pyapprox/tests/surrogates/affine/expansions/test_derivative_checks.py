@@ -21,6 +21,10 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.polynomials.univariate import (
+    MonomialBasis1D,
+    create_bases_1d,
+)
 from pyapprox.probability import (
     BetaMarginal,
     GammaMarginal,
@@ -34,10 +38,6 @@ from pyapprox.surrogates.affine.basis import (
 from pyapprox.surrogates.affine.expansions import (
     BasisExpansion,
     create_pce_from_marginals,
-)
-from pyapprox.surrogates.affine.univariate import (
-    MonomialBasis1D,
-    create_bases_1d,
 )
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array

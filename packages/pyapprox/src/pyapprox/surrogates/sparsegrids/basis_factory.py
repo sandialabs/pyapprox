@@ -45,32 +45,26 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.probability.protocols.distribution import MarginalProtocol
-from pyapprox.quadrature import gauss_quadrature_rule
-from pyapprox.surrogates.affine.leja.protocols import (
+from pyapprox.polynomials.leja.protocols import (
     LejaSequence1DProtocol,
     LejaWeightingProtocol,
 )
-from pyapprox.surrogates.affine.leja.univariate import (
+from pyapprox.polynomials.leja.univariate import (
     LejaObjective,
     LejaSequence1D,
 )
-from pyapprox.surrogates.affine.leja.weighting import (
+from pyapprox.polynomials.leja.weighting import (
     ChristoffelWeighting,
     PDFWeighting,
 )
-from pyapprox.surrogates.affine.protocols import (
-    Basis1DProtocol,
-    InterpolationBasis1DProtocol,
-)
-from pyapprox.surrogates.affine.univariate.globalpoly.continuous_numeric import (
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
     ContinuousNumericOrthonormalPolynomial1D,
 )
-from pyapprox.surrogates.affine.univariate.globalpoly.quadrature import (
+from pyapprox.polynomials.univariate.globalpoly.quadrature import (
     ClenshawCurtisQuadratureRule,
 )
-from pyapprox.surrogates.affine.univariate.lagrange import LagrangeBasis1D
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.lagrange import LagrangeBasis1D
+from pyapprox.polynomials.univariate.piecewisepoly import (
     DynamicPiecewiseBasis,
     EquidistantNodeGenerator,
     PiecewiseCubic,
@@ -79,12 +73,18 @@ from pyapprox.surrogates.affine.univariate.piecewisepoly import (
     PiecewisePolynomialProtocol,
     PiecewiseQuadratic,
 )
-from pyapprox.surrogates.affine.univariate.registry import (
+from pyapprox.polynomials.univariate.registry import (
     _lookup_analytical,
     get_transform_from_marginal,
 )
-from pyapprox.surrogates.affine.univariate.transforms import (
+from pyapprox.polynomials.univariate.transforms import (
     Univariate1DTransformProtocol,
+)
+from pyapprox.probability.protocols.distribution import MarginalProtocol
+from pyapprox.quadrature import gauss_quadrature_rule
+from pyapprox.surrogates.affine.protocols import (
+    Basis1DProtocol,
+    InterpolationBasis1DProtocol,
 )
 from pyapprox.surrogates.sparsegrids.basis_setup import get_quadrature_rule
 from pyapprox.util.backends.protocols import Array, Backend
@@ -260,7 +260,7 @@ class LejaLagrangeFactory(Generic[Array]):
         ``ChristoffelWeighting(bkd)``. Construct the one you want and
         pass it: ``PDFWeighting(bkd, marginal.pdf)`` and
         ``CompositeWeighting`` are in
-        ``pyapprox.surrogates.affine.leja``, and anything satisfying
+        ``pyapprox.polynomials.leja``, and anything satisfying
         the protocol works without a library change.
     eps : float, optional
         Probability mass for bounds of unbounded distributions.
@@ -570,8 +570,8 @@ class PrebuiltBasisFactory(Generic[Array]):
     Examples
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.surrogates.affine.univariate import LagrangeBasis1D
-    >>> from pyapprox.surrogates.affine.univariate.globalpoly import (
+    >>> from pyapprox.polynomials.univariate import LagrangeBasis1D
+    >>> from pyapprox.polynomials.univariate.globalpoly import (
     ...     ClenshawCurtisQuadratureRule,
     ... )
     >>> bkd = NumpyBkd()

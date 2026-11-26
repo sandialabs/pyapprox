@@ -10,11 +10,11 @@ from pyapprox.multiindex.admissibility import (
 from pyapprox.multiindex.growth_rules import (
     ClenshawCurtisGrowthRule,
 )
-from pyapprox.probability.univariate.uniform import UniformMarginal
-from pyapprox.surrogates.affine.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseLinear,
     PiecewiseQuadratic,
 )
+from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.surrogates.sparsegrids.basis.hierarchical_basis_1d import (
     HierarchicalBasis1D,
 )

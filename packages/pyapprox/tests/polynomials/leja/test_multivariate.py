@@ -9,11 +9,11 @@ class TestFeketeSampler:
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.leja import FeketeSampler
-        from pyapprox.surrogates.affine.univariate import (
+        from pyapprox.polynomials.leja import FeketeSampler
+        from pyapprox.polynomials.univariate import (
             LegendrePolynomial1D,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
 
         # Create a simple 1D basis
         poly = LegendrePolynomial1D(bkd)
@@ -36,11 +36,11 @@ class TestFeketeSampler:
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.leja import FeketeSampler
-        from pyapprox.surrogates.affine.univariate import (
+        from pyapprox.polynomials.leja import FeketeSampler
+        from pyapprox.polynomials.univariate import (
             LegendrePolynomial1D,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
 
         poly = LegendrePolynomial1D(bkd)
         poly.set_nterms(5)
@@ -68,11 +68,11 @@ class TestLejaSampler:
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.leja import LejaSampler
-        from pyapprox.surrogates.affine.univariate import (
+        from pyapprox.polynomials.leja import LejaSampler
+        from pyapprox.polynomials.univariate import (
             LegendrePolynomial1D,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
 
         # Create a simple 1D basis
         poly = LegendrePolynomial1D(bkd)
@@ -95,11 +95,11 @@ class TestLejaSampler:
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.leja import LejaSampler
-        from pyapprox.surrogates.affine.univariate import (
+        from pyapprox.polynomials.leja import LejaSampler
+        from pyapprox.polynomials.univariate import (
             LegendrePolynomial1D,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
 
         poly = LegendrePolynomial1D(bkd)
         poly.set_nterms(5)
@@ -125,11 +125,11 @@ class TestLejaSampler:
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.leja import LejaSampler
-        from pyapprox.surrogates.affine.univariate import (
+        from pyapprox.polynomials.leja import LejaSampler
+        from pyapprox.polynomials.univariate import (
             LegendrePolynomial1D,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
 
         poly = LegendrePolynomial1D(bkd)
         poly.set_nterms(5)
@@ -162,15 +162,15 @@ class TestLejaSampler:
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
-        from pyapprox.surrogates.affine.basis import MultiIndexBasis
-        from pyapprox.surrogates.affine.leja import (
+        from pyapprox.polynomials.leja import (
             ChristoffelWeighting,
             LejaSampler,
             LejaSequence1D,
         )
-        from pyapprox.surrogates.affine.univariate import (
+        from pyapprox.polynomials.univariate import (
             LegendrePolynomial1D,
         )
+        from pyapprox.surrogates.affine.basis import MultiIndexBasis
 
         npts = 5
 

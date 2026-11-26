@@ -55,13 +55,13 @@ import matplotlib.pyplot as plt
 
 from pyapprox.util.backends.numpy import NumpyBkd
 
-from pyapprox.surrogates.affine.univariate import (
+from pyapprox.polynomials.univariate import (
     LagrangeBasis1D,
     PiecewiseLinear,
     PiecewiseQuadratic,
     PiecewiseCubic,
 )
-from pyapprox.surrogates.affine.univariate.globalpoly import (
+from pyapprox.polynomials.univariate.globalpoly import (
     ClenshawCurtisQuadratureRule,
 )
 
@@ -142,8 +142,8 @@ x_plot = np.linspace(-1, 1, 400)
 nodes_np = bkd.to_numpy(nodes_1d)
 
 # Compare local vs global support for middle basis function
-from pyapprox.surrogates.affine.univariate import LegendrePolynomial1D
-from pyapprox.surrogates.affine.leja import (
+from pyapprox.polynomials.univariate import LegendrePolynomial1D
+from pyapprox.polynomials.leja import (
     LejaSequence1D as LejaSeq,
     ChristoffelWeighting as CWt,
 )

@@ -12,15 +12,15 @@ import numpy as np
 from numpy.polynomial import polynomial as nppoly
 from numpy.polynomial.legendre import leggauss
 
+from pyapprox.polynomials.univariate.globalpoly.monomial_conversion import (
+    convert_orthonormal_to_monomials_1d,
+)
+from pyapprox.polynomials.univariate.transformed import (
+    TransformedBasis1D,
+)
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.surrogates.affine.expansions.pce import (
     PolynomialChaosExpansion,
-)
-from pyapprox.surrogates.affine.univariate.globalpoly.monomial_conversion import (
-    convert_orthonormal_to_monomials_1d,
-)
-from pyapprox.surrogates.affine.univariate.transformed import (
-    TransformedBasis1D,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 

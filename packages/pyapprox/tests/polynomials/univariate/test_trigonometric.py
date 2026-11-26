@@ -7,11 +7,11 @@ pyapprox/surrogates/affine/tests/test_basis.py.
 import numpy as np
 import pytest
 
+from pyapprox.polynomials.univariate.trigonometric import (
+    TrigonometricPolynomial1D,
+)
 from pyapprox.surrogates.affine.expansions.trigonometric import (
     TrigonometricExpansion,
-)
-from pyapprox.surrogates.affine.univariate.trigonometric import (
-    TrigonometricPolynomial1D,
 )
 
 

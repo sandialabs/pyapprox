@@ -12,9 +12,9 @@ mypy_benchmarks=210
 # to index_update / index_add or collect-and-stack when touching a file.
 inplace_writes:pyapprox=443
 inplace_writes:pyapprox_benchmarks=23
-moved:pyapprox.surrogates.affine.univariate=206
-moved:pyapprox.surrogates.affine.leja=26
-moved:pyapprox.surrogates.affine.induced=2
+moved:pyapprox.surrogates.affine.univariate=0
+moved:pyapprox.surrogates.affine.leja=0
+moved:pyapprox.surrogates.affine.induced=0
 moved:pyapprox.util.linalg=0
 moved:pyapprox.util.rootfinding=0
 moved:pyapprox.surrogates.kle=0

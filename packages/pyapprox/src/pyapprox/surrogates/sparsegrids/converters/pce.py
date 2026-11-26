@@ -11,7 +11,7 @@ Important
 ---------
 The ``orthonormal_bases_1d`` parameter must be created using
 ``create_bases_1d(marginals, bkd)`` from
-``pyapprox.surrogates.affine.univariate``. This returns
+``pyapprox.polynomials.univariate``. This returns
 ``TransformedBasis1D`` objects that handle domain transforms correctly,
 ensuring quadrature points are in physical domain to match the sparse
 grid's Lagrange nodes.
@@ -23,6 +23,7 @@ which will cause incorrect spectral projection for non-canonical domains.
 
 from typing import Dict, Generic, List, Optional, Sequence, Tuple
 
+from pyapprox.polynomials.univariate import LagrangeBasis1D
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import (
     PolynomialChaosExpansion,
@@ -30,7 +31,6 @@ from pyapprox.surrogates.affine.expansions import (
 from pyapprox.surrogates.affine.protocols import (
     PhysicalDomainBasis1DProtocol,
 )
-from pyapprox.surrogates.affine.univariate import LagrangeBasis1D
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
     CombinationSurrogate,
 )
@@ -126,7 +126,7 @@ class TensorProductSubspaceToPCEConverter(Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability import UniformMarginal
-    >>> from pyapprox.surrogates.affine.univariate import create_bases_1d
+    >>> from pyapprox.polynomials.univariate import create_bases_1d
     >>> bkd = NumpyBkd()
     >>> marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
     >>> bases_1d = create_bases_1d(marginals, bkd)
@@ -385,7 +385,7 @@ class SparseGridToPCEConverter(Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability import UniformMarginal
-    >>> from pyapprox.surrogates.affine.univariate import create_bases_1d
+    >>> from pyapprox.polynomials.univariate import create_bases_1d
     >>> from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     ...     IsotropicSparseGridFitter,
     ... )
