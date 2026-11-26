@@ -69,7 +69,7 @@ from typing import Generic, Union
 
 import numpy as np
 
-from pyapprox.surrogates.kle.utils import sort_eigenpairs
+from pyapprox.randomfields.utils import sort_eigenpairs
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.linalg.eigenvector_signs import adjust_sign_eig
 

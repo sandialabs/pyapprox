@@ -19,8 +19,8 @@ from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 import numpy as np
 
 from pyapprox.surrogates.kernels.protocols import KernelProtocol
-from pyapprox.surrogates.kle.truncation import by_numerical_rank
-from pyapprox.surrogates.kle.utils import (
+from pyapprox.randomfields.truncation import by_numerical_rank
+from pyapprox.randomfields.utils import (
     eigendecomposition_unweighted,
     sort_eigenpairs,
 )
@@ -213,7 +213,7 @@ def usable_nterms(eig_vals: Array, bkd: Backend[Array]) -> int:
     basis truncated to this many terms is exactly one that passes that
     check. Kept as a name here because callers reach for it through the
     eigensolvers; the policy itself is
-    :func:`~pyapprox.surrogates.kle.truncation.by_numerical_rank`,
+    :func:`~pyapprox.randomfields.truncation.by_numerical_rank`,
     alongside the other truncation rules.
     """
     return by_numerical_rank(eig_vals, bkd)

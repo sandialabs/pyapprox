@@ -16,7 +16,7 @@ from typing import Callable, Generic, Optional, Tuple, Union
 import numpy as np
 
 from pyapprox.surrogates.kernels.protocols import KernelProtocol
-from pyapprox.surrogates.kle.eigensolvers import (
+from pyapprox.randomfields.eigensolvers import (
     PivotedCholeskyEigenSolver,
     finalize_eigenpairs,
 )

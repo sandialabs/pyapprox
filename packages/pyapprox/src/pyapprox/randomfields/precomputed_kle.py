@@ -19,7 +19,7 @@ the protocol's own shape, made concrete.
 
 from typing import Generic, Optional
 
-from pyapprox.surrogates.kle.basis_operator import (
+from pyapprox.randomfields.basis_operator import (
     BasisOperatorProtocol,
     as_basis_operator,
 )

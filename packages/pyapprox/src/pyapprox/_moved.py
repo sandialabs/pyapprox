@@ -30,6 +30,7 @@ MOVED: dict[str, str] = {
     "pyapprox.surrogates.affine.induced": "pyapprox.polynomials.induced",
     "pyapprox.util.linalg": "pyapprox.linalg",
     "pyapprox.util.rootfinding": "pyapprox.linalg.rootfinding",
+    "pyapprox.surrogates.kle": "pyapprox.randomfields",
 }
 """Old prefix -> new prefix, one entry per moved directory."""
 

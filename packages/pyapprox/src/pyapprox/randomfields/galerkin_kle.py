@@ -4,7 +4,7 @@ from typing import Generic, Union
 
 import numpy as np
 
-from pyapprox.surrogates.kle.utils import eigendecomposition_generalized
+from pyapprox.randomfields.utils import eigendecomposition_generalized
 from pyapprox.util.backends.protocols import Array, Backend
 
 

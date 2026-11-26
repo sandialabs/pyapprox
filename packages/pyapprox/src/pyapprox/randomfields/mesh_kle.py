@@ -5,7 +5,7 @@ from typing import Generic, Optional, Union
 import numpy as np
 
 from pyapprox.surrogates.kernels.protocols import KernelProtocol
-from pyapprox.surrogates.kle.eigensolvers import (
+from pyapprox.randomfields.eigensolvers import (
     DenseEigenSolver,
     KLEEigenSolverProtocol,
     usable_nterms,

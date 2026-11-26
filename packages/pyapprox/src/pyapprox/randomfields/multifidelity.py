@@ -9,7 +9,7 @@ and the estimator's correlations would reflect basis mismatch rather than
 genuine discretization error.
 
 The fix is to let one eigensolve define the field and *evaluate* that basis
-everywhere else. A :class:`~pyapprox.surrogates.kle.nystrom_kle.NystromKLE`
+everywhere else. A :class:`~pyapprox.randomfields.nystrom_kle.NystromKLE`
 extends its eigenfunctions to arbitrary points,
 
 .. math:: \phi(x) = C(x, S)\, T,
@@ -19,10 +19,10 @@ sampled on any other point set without a second solve. Passing the same
 :math:`z` to the results then yields the same field, sampled differently.
 
 :func:`nystrom_kles_on_meshes` performs that extension and hands back one
-ordinary :class:`~pyapprox.surrogates.kle.precomputed_kle.PrecomputedKLE`
+ordinary :class:`~pyapprox.randomfields.precomputed_kle.PrecomputedKLE`
 per mesh. Returning plain KLEs rather than a container is deliberate: each
 satisfies ``KLEProtocol``, so it drops into field maps, parameterizations
-and :func:`~pyapprox.surrogates.kle.save_kle` unchanged, and callers keep
+and :func:`~pyapprox.randomfields.save_kle` unchanged, and callers keep
 whatever per-fidelity bookkeeping their method already uses instead of
 adopting one imposed here. Consistency does not need policing by a
 wrapper -- it follows from the bases sharing one eigensolve and one
@@ -38,7 +38,7 @@ sets, and evaluation points carry no quadrature weights at all (the
 :math:`T`).
 
 Because the source basis may equally come from a fresh solve or from
-:func:`~pyapprox.surrogates.kle.load_nystrom_kle`, a field solved weeks
+:func:`~pyapprox.randomfields.load_nystrom_kle`, a field solved weeks
 earlier can be extended to a mesh that did not exist at solve time. That
 covers both ways a multifidelity study acquires meshes: all known up front,
 or one added part-way through when an estimator needs another fidelity.
@@ -46,8 +46,8 @@ or one added part-way through when an estimator needs another fidelity.
 
 from typing import List, Sequence
 
-from pyapprox.surrogates.kle.nystrom_kle import NystromKLE
-from pyapprox.surrogates.kle.precomputed_kle import PrecomputedKLE
+from pyapprox.randomfields.nystrom_kle import NystromKLE
+from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
 from pyapprox.util.backends.protocols import Array
 
 
@@ -60,7 +60,7 @@ def nystrom_kle_on_mesh(
     ----------
     nystrom : NystromKLE[Array]
         The basis defining the field. May come from a fresh solve or from
-        :func:`~pyapprox.surrogates.kle.load_nystrom_kle`; an extensible
+        :func:`~pyapprox.randomfields.load_nystrom_kle`; an extensible
         basis is an extensible basis either way.
     coords : Array
         Shape ``(ndim, npts)``. Node coordinates, quadrature points, or any
@@ -77,7 +77,7 @@ def nystrom_kle_on_mesh(
     ------
     TypeError
         If ``nystrom`` is not a
-        :class:`~pyapprox.surrogates.kle.nystrom_kle.NystromKLE`.
+        :class:`~pyapprox.randomfields.nystrom_kle.NystromKLE`.
     ValueError
         If ``coords`` is not 2D or its spatial dimension disagrees with
         the landmarks'.
@@ -140,7 +140,7 @@ def nystrom_kles_on_meshes(
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.surrogates.kernels.matern import ExponentialKernel
-    >>> from pyapprox.surrogates.kle import (
+    >>> from pyapprox.randomfields import (
     ...     create_nystrom_kle, nystrom_kles_on_meshes)
     >>> bkd = NumpyBkd()
     >>> kernel = ExponentialKernel(

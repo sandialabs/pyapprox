@@ -25,9 +25,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.surrogates.kernels.protocols import KernelProtocol
-from pyapprox.surrogates.kle.nystrom_kle import NystromKLE
-from pyapprox.surrogates.kle.precomputed_kle import PrecomputedKLE
-from pyapprox.surrogates.kle.protocols import KLEProtocol
+from pyapprox.randomfields.nystrom_kle import NystromKLE
+from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
+from pyapprox.randomfields.protocols import KLEProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.linalg.row_blocking import NoBlocking, RowBlockingProtocol
 
@@ -216,7 +216,7 @@ class _StoredNystromKLE:
     set, this stores the ingredients of an *extensible* one: the
     landmarks, the extension matrix, and the landmark eigenpairs. With
     the kernel supplied at load time these reconstruct a
-    :class:`~pyapprox.surrogates.kle.nystrom_kle.NystromKLE` that can
+    :class:`~pyapprox.randomfields.nystrom_kle.NystromKLE` that can
     still evaluate anywhere -- which is the whole reason to persist a
     Nystrom KLE rather than a :class:`PrecomputedKLE` snapshot of it.
 
@@ -285,7 +285,7 @@ def save_nystrom_kle(
 ) -> None:
     """Write a Nystrom basis to a ``.npz`` archive, extension included.
 
-    Stores what :meth:`~pyapprox.surrogates.kle.nystrom_kle.NystromKLE.eigenvectors_at`
+    Stores what :meth:`~pyapprox.randomfields.nystrom_kle.NystromKLE.eigenvectors_at`
     needs -- the landmarks, the extension matrix ``T``, and the landmark
     eigenpairs -- so a reload can evaluate the basis at *new* points
     without repeating the eigensolve. This is the persistent form of the
@@ -305,7 +305,7 @@ def save_nystrom_kle(
         Destination. ``.npz`` is appended by numpy if absent.
     kle : NystromKLE[Array]
         The basis to store. Must be a
-        :class:`~pyapprox.surrogates.kle.nystrom_kle.NystromKLE`; a
+        :class:`~pyapprox.randomfields.nystrom_kle.NystromKLE`; a
         frozen :class:`PrecomputedKLE` has no extension to store and is
         the job of :func:`save_kle`.
     sigma : float
@@ -319,7 +319,7 @@ def save_nystrom_kle(
     ------
     TypeError
         If ``kle`` is not a
-        :class:`~pyapprox.surrogates.kle.nystrom_kle.NystromKLE`.
+        :class:`~pyapprox.randomfields.nystrom_kle.NystromKLE`.
     """
     if not isinstance(kle, NystromKLE):
         raise TypeError(
@@ -347,7 +347,7 @@ def load_nystrom_kle(
     """Read a basis written by :func:`save_nystrom_kle`.
 
     Returns a fully extensible
-    :class:`~pyapprox.surrogates.kle.nystrom_kle.NystromKLE`: unlike
+    :class:`~pyapprox.randomfields.nystrom_kle.NystromKLE`: unlike
     :func:`load_kle`, which returns a basis frozen at its stored points,
     the reload here can evaluate at arbitrary new points because the
     extension matrix travelled with it.
@@ -366,7 +366,7 @@ def load_nystrom_kle(
         another.
     row_blocking : RowBlockingProtocol
         Passed to the returned basis for
-        :meth:`~pyapprox.surrogates.kle.nystrom_kle.NystromKLE.eigenvectors_at`.
+        :meth:`~pyapprox.randomfields.nystrom_kle.NystromKLE.eigenvectors_at`.
         It is an evaluation setting, not part of the basis, so it is not
         stored; pass a :class:`~pyapprox.util.linalg.ByteBudgetBlocking`
         to evaluate on a large point set within a memory bound.

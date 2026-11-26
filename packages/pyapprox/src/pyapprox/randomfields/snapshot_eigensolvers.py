@@ -1,7 +1,7 @@
 r"""How a basis is extracted from snapshot data.
 
 The kernel-driven KLEs take an injected
-:class:`~pyapprox.surrogates.kle.eigensolvers.KLEEigenSolverProtocol`,
+:class:`~pyapprox.randomfields.eigensolvers.KLEEigenSolverProtocol`,
 so a caller who cannot afford a dense kernel matrix supplies a
 matrix-free solver instead of editing the class. Snapshot-driven KLEs
 had no such seam: the SVD was written inline, which fixed both the
@@ -53,24 +53,24 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.surrogates.kle.basis_lift import lift_basis, pivot_signs
-from pyapprox.surrogates.kle.basis_operator import (
+from pyapprox.randomfields.basis_lift import lift_basis, pivot_signs
+from pyapprox.randomfields.basis_operator import (
     BasisOperatorProtocol,
 )
-from pyapprox.surrogates.kle.basis_sinks import (
+from pyapprox.randomfields.basis_sinks import (
     ArrayBasisSink,
     BasisSinkProtocol,
 )
-from pyapprox.surrogates.kle.eigensolvers import (
+from pyapprox.randomfields.eigensolvers import (
     finalize_eigenpairs_with_convention,
 )
-from pyapprox.surrogates.kle.snapshot_sources import (
+from pyapprox.randomfields.snapshot_sources import (
     ArraySnapshotSource,
     SnapshotSourceOperator,
     SnapshotSourceProtocol,
     as_snapshot_source,
 )
-from pyapprox.surrogates.kle.truncation import by_numerical_rank
+from pyapprox.randomfields.truncation import by_numerical_rank
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.linalg.inner_product import InnerProductProtocol
 from pyapprox.util.linalg.orthonormalize import (
@@ -131,7 +131,7 @@ class SnapshotBasisDecomposition(Generic[Array]):
     r"""A decomposition whose basis was written rather than returned.
 
     :class:`SnapshotDecomposition` with one field changed: the basis is
-    a :class:`~pyapprox.surrogates.kle.basis_operator.BasisOperatorProtocol`
+    a :class:`~pyapprox.randomfields.basis_operator.BasisOperatorProtocol`
     rather than an array, because at a large ambient dimension it is the
     one piece that cannot be returned by value.
 
@@ -155,12 +155,12 @@ class SnapshotEigenSolverProtocol(Protocol, Generic[Array]):
     r"""Computes the leading eigenpairs of an empirical covariance.
 
     The sibling of
-    :class:`~pyapprox.surrogates.kle.eigensolvers.KLEEigenSolverProtocol`
+    :class:`~pyapprox.randomfields.eigensolvers.KLEEigenSolverProtocol`
     for the case where the covariance is not a kernel but a snapshot
     matrix. Implementations return eigenpairs in the same **unweighted
     convention**: eigenvectors orthonormal under the metric's inner
     product, eigenvalues non-negative and descending, signs
-    deterministic. :func:`~pyapprox.surrogates.kle.finalize_eigenpairs`
+    deterministic. :func:`~pyapprox.randomfields.finalize_eigenpairs`
     establishes all of that.
     """
 
@@ -218,7 +218,7 @@ def validate_snapshot_arguments(
     """Check the arguments every solver here rejects the same way.
 
     Free-standing for the reason
-    :func:`~pyapprox.surrogates.kle.eigensolvers.finalize_eigenpairs`
+    :func:`~pyapprox.randomfields.eigensolvers.finalize_eigenpairs`
     is: a solver satisfying
     :class:`SnapshotEigenSolverProtocol` directly should be able to
     reuse the checks without inheriting from anything, and the
@@ -321,13 +321,13 @@ class SVDSnapshotSolver(Generic[Array]):
 
     Refuses a non-diagonal metric rather than densifying it. A caller
     who reaches this error wants :class:`MethodOfSnapshotsSolver`, and
-    :class:`~pyapprox.surrogates.kle.DataDrivenKLE` selects it
+    :class:`~pyapprox.randomfields.DataDrivenKLE` selects it
     automatically.
 
     Takes resident snapshots only. Symmetrizing needs the whole matrix,
     and a dense SVD cannot be fed in pieces, so there is no row-block
     form of this algorithm to offer a
-    :class:`~pyapprox.surrogates.kle.snapshot_sources.SnapshotSourceProtocol`.
+    :class:`~pyapprox.randomfields.snapshot_sources.SnapshotSourceProtocol`.
     """
 
     def __init__(self, bkd: Backend[Array]) -> None:
@@ -578,7 +578,7 @@ class RandomizedSnapshotSolver(Generic[Array]):
         """Return the leading ``nterms`` eigenpairs and coordinates.
 
         Accepts a
-        :class:`~pyapprox.surrogates.kle.snapshot_sources.SnapshotSourceProtocol`
+        :class:`~pyapprox.randomfields.snapshot_sources.SnapshotSourceProtocol`
         as well as an array, and is the only solver here that does.
         Every product the sketch needs is a row-block accumulation, so
         the snapshots are read in pieces and the widest array formed is

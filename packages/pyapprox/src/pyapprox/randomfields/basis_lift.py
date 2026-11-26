@@ -51,9 +51,9 @@ block size cannot change the answer.
 
 from typing import Optional
 
-from pyapprox.surrogates.kle.basis_operator import BasisOperatorProtocol
-from pyapprox.surrogates.kle.basis_sinks import BasisSinkProtocol
-from pyapprox.surrogates.kle.snapshot_sources import (
+from pyapprox.randomfields.basis_operator import BasisOperatorProtocol
+from pyapprox.randomfields.basis_sinks import BasisSinkProtocol
+from pyapprox.randomfields.snapshot_sources import (
     SnapshotSourceProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend

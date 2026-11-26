@@ -43,17 +43,17 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.surrogates.kle.basis_operator import (
+from pyapprox.randomfields.basis_operator import (
     BasisOperatorProtocol,
     as_basis_operator,
 )
-from pyapprox.surrogates.kle.basis_sinks import BasisSinkProtocol
-from pyapprox.surrogates.kle.data_driven_kle import DataDrivenKLE
-from pyapprox.surrogates.kle.protocols import KLEProtocol
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
+from pyapprox.randomfields.basis_sinks import BasisSinkProtocol
+from pyapprox.randomfields.data_driven_kle import DataDrivenKLE
+from pyapprox.randomfields.protocols import KLEProtocol
+from pyapprox.randomfields.snapshot_eigensolvers import (
     SnapshotEigenSolverProtocol,
 )
-from pyapprox.surrogates.kle.snapshot_sources import rows_per_block
+from pyapprox.randomfields.snapshot_sources import rows_per_block
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
 from pyapprox.util.linalg.inner_product import (
     EuclideanInnerProduct,

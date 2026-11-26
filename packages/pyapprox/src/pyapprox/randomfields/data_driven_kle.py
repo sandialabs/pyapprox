@@ -2,11 +2,11 @@
 
 from typing import Generic, Optional, Union
 
-from pyapprox.surrogates.kle.snapshot_eigensolvers import (
+from pyapprox.randomfields.snapshot_eigensolvers import (
     SnapshotEigenSolverProtocol,
     default_snapshot_eigensolver,
 )
-from pyapprox.surrogates.kle.truncation import resolve_nterms
+from pyapprox.randomfields.truncation import resolve_nterms
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.linalg.inner_product import (
     DiagonalInnerProduct,
