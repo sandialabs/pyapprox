@@ -8,44 +8,29 @@ Key classes:
 - LejaObjective: One-point objective function for Leja point optimization
 - TwoPointLejaObjective: Two-point objective optimizing pairs simultaneously
 - LejaSequence1D: Univariate Leja sequence with internal caching
-- ScipyTrustConstrMinimizer: Default optimizer factory using scipy trust-constr
 
-The default optimizer uses ScipyTrustConstrOptimizer from
-pyapprox.optimization.minimize. Users can provide custom optimizer
-factories that accept (objective, bounds) and return an optimizer with
-a minimize() method.
+LejaSequence1D places each point with an injected, configured optimizer
+satisfying LejaOptimizerProtocol. For each initial guess it takes an
+unbound copy, binds it to the objective and that guess's bounds, and
+minimizes:
 
-Example with custom optimizer settings:
-
-    from functools import partial
     from pyapprox.optimization.minimize.scipy.trust_constr import (
         ScipyTrustConstrOptimizer,
     )
-    # Create a factory with custom settings
-    optimizer = partial(ScipyTrustConstrOptimizer, gtol=1e-8, maxiter=500)
-    leja = LejaSequence1D(bkd, basis, weighting, bounds, optimizer=optimizer)
+    optimizer = ScipyTrustConstrOptimizer(gtol=1e-8, maxiter=500)
+    leja = LejaSequence1D(bkd, basis, weighting, bounds, optimizer)
 """
 
 from __future__ import annotations
 
 from typing import (
-    TYPE_CHECKING,
     Any,
-    Callable,
     Dict,
     Generic,
     Optional,
     Tuple,
     Type,
 )
-
-if TYPE_CHECKING:
-    from pyapprox.functions.protocols.objective import (
-        ObjectiveProtocol,
-    )
-    from pyapprox.optimization.minimize.scipy.trust_constr import (
-        ScipyTrustConstrOptimizer,
-    )
 
 import numpy as np
 
@@ -54,67 +39,10 @@ from pyapprox.util.backends.protocols import Array, Backend
 
 from .protocols import (
     LejaBasis1DProtocol,
+    LejaOptimizationResultProtocol,
+    LejaOptimizerProtocol,
     LejaWeightingProtocol,
 )
-
-
-class ScipyTrustConstrMinimizer:
-    """Default optimizer factory for Leja sequences.
-
-    Creates ScipyTrustConstrOptimizer instances with the provided settings.
-    This is the default optimizer used by LejaSequence1D.
-
-    Parameters
-    ----------
-    gtol : float, optional
-        Gradient tolerance for termination. Default uses scipy's default.
-    maxiter : int, optional
-        Maximum number of iterations. Default uses scipy's default.
-    verbosity : int, optional
-        Verbosity level (0=silent). Default is 0.
-
-    Examples
-    --------
-    >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> bkd = NumpyBkd()
-    >>> # Create optimizer factory with custom settings
-    >>> optimizer = ScipyTrustConstrMinimizer(gtol=1e-8, maxiter=500)
-    >>> # leja = LejaSequence1D(bkd, basis, weighting, bounds, optimizer=optimizer)
-    """
-
-    # todo: delete this class and use scipy wrapper in typing.optimization.minimize as
-    # default, but leja should accept anything that meets the minimizer protocol, so we
-    # can change optimizers if the user desires
-    def __init__(
-        self,
-        gtol: Optional[float] = None,
-        maxiter: Optional[int] = None,
-        verbosity: int = 0,
-    ):
-        self._gtol = gtol
-        self._maxiter = maxiter
-        self._verbosity = verbosity
-
-    def __call__(
-        self,
-        objective: ObjectiveProtocol[Array],
-        bounds: Array,
-    ) -> ScipyTrustConstrOptimizer[Array]:
-        """Create optimizer instance for given objective and bounds."""
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
-        )
-
-        return ScipyTrustConstrOptimizer(
-            objective=objective,
-            bounds=bounds,
-            gtol=self._gtol,
-            maxiter=self._maxiter,
-            verbosity=self._verbosity,
-        )
-
-    def __repr__(self) -> str:
-        return f"ScipyTrustConstrMinimizer(gtol={self._gtol}, maxiter={self._maxiter})"
 
 
 class LejaObjective(Generic[Array]):
@@ -561,11 +489,12 @@ class LejaSequence1D(Generic[Array]):
         Weighting strategy (e.g., ChristoffelWeighting, PDFWeighting).
     bounds : Tuple[float, float]
         Domain bounds (lower, upper).
+    optimizer : LejaOptimizerProtocol[Array]
+        Configured optimizer template. For each initial guess of each
+        step it is copied, bound to the objective and that guess's bounds,
+        and run; the template itself is never bound.
     initial_points : Array, optional
         Initial sequence points. Shape: (1, n). If None, uses domain midpoint.
-    optimizer : callable, optional
-        Optimizer factory that accepts (objective, bounds) and returns an
-        optimizer with a minimize() method. Defaults to ScipyTrustConstrMinimizer().
     objective_class : Type[LejaObjective], optional
         Objective class to use. Defaults to LejaObjective (one-point).
         Use TwoPointLejaObjective for two-point optimization.
@@ -579,17 +508,16 @@ class LejaSequence1D(Generic[Array]):
     >>> from pyapprox.polynomials.leja.weighting import (
     ...     ChristoffelWeighting,
     ... )
+    >>> from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ...     ScipyTrustConstrOptimizer,
+    ... )
     >>> bkd = NumpyBkd()
     >>> basis = JacobiPolynomial1D(bkd, alpha=0.0, beta=0.0)
     >>> weighting = ChristoffelWeighting(bkd)
-    >>> leja = LejaSequence1D(bkd, basis, weighting, bounds=(-1.0, 1.0))
+    >>> leja = LejaSequence1D(
+    ...     bkd, basis, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer(gtol=1e-8)
+    ... )
     >>> samples, weights = leja.quadrature_rule(10)
-
-    Custom optimizer settings:
-
-    >>> from pyapprox.polynomials.leja import ScipyTrustConstrMinimizer
-    >>> optimizer = ScipyTrustConstrMinimizer(gtol=1e-8, maxiter=500)
-    >>> leja = LejaSequence1D(bkd, basis, weighting, bounds, optimizer=optimizer)
 
     Two-point Leja sequence:
 
@@ -597,7 +525,7 @@ class LejaSequence1D(Generic[Array]):
     ...     TwoPointLejaObjective,
     ... )
     >>> leja2 = LejaSequence1D(
-    ...     bkd, basis, weighting, bounds,
+    ...     bkd, basis, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer(),
     ...     objective_class=TwoPointLejaObjective,
     ... )
     """
@@ -608,19 +536,20 @@ class LejaSequence1D(Generic[Array]):
         basis: LejaBasis1DProtocol[Array],
         weighting: LejaWeightingProtocol[Array],
         bounds: Tuple[float, float],
+        optimizer: LejaOptimizerProtocol[Array],
         initial_points: Optional[Array] = None,
-        optimizer: Optional[Callable[..., Any]] = None,
         objective_class: Optional[Type[LejaObjective[Array]]] = None,
     ):
+        if not isinstance(optimizer, LejaOptimizerProtocol):
+            raise TypeError(
+                "optimizer must satisfy LejaOptimizerProtocol, got "
+                f"{type(optimizer).__name__}"
+            )
         self._bkd = bkd
         self._basis = basis
         self._weighting = weighting
         self._bounds = bounds
-
-        # Set up optimizer factory (default to ScipyTrustConstrMinimizer)
-        if optimizer is None:
-            optimizer = ScipyTrustConstrMinimizer()
-        self._optimizer_factory = optimizer
+        self._optimizer = optimizer
 
         # Initialize objective
         if objective_class is None:
@@ -660,11 +589,11 @@ class LejaSequence1D(Generic[Array]):
         iterates, bounds_list = self._objective.initial_iterates_and_bounds()
 
         # Try optimization from each initial guess
-        results = []
+        results: list[LejaOptimizationResultProtocol[Array]] = []
         fun_vals = []
         for j in range(iterates.shape[1]):
-            # Create optimizer instance with current objective and bounds
-            optimizer = self._optimizer_factory(self._objective, bounds_list[j])
+            # Bind an unbound copy to the current objective and bounds
+            optimizer = self._optimizer.copy().bind(self._objective, bounds_list[j])
             result = optimizer.minimize(iterates[:, j : j + 1])
             results.append(result)
             fun_vals.append(result.fun())

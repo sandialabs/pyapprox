@@ -3,17 +3,50 @@
 This module defines protocols for:
 - The univariate and multivariate bases Leja sequences are built from
 - Weighting strategies for Leja optimization
+- The optimizers that univariate Leja sequences place points with
 - Univariate Leja sequence generation
 - Multivariate Leja sampling
-
-Note: Leja optimization uses optimizers from pyapprox.optimization.minimize.
-The default is ScipyTrustConstrOptimizer. Custom optimizers can be provided via
-a factory callable that accepts (objective, bounds) and returns an optimizer.
 """
 
-from typing import Generic, Protocol, Tuple, runtime_checkable
+from typing import Generic, Protocol, Self, Tuple, runtime_checkable
 
-from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.functions.protocols.objective import ObjectiveProtocol
+from pyapprox.util.backends.protocols import Array, Array_co, Backend
+
+
+@runtime_checkable
+class LejaOptimizationResultProtocol(Protocol, Generic[Array_co]):
+    """The result of one bounded Leja point search."""
+
+    def fun(self) -> float:
+        """Return the objective value at the optimum."""
+        ...
+
+    def optima(self) -> Array_co:
+        """Return the optimal point. Shape: (nvars, 1)"""
+        ...
+
+
+@runtime_checkable
+class LejaOptimizerProtocol(Protocol, Generic[Array]):
+    """A configured optimizer template a univariate Leja sequence runs.
+
+    For each initial guess the sequence takes an unbound copy, binds it
+    to the Leja objective and that guess's bounds, of shape (nvars, 2),
+    and minimizes.
+    """
+
+    def copy(self) -> Self:
+        """Return an unbound copy with the same options."""
+        ...
+
+    def bind(self, objective: ObjectiveProtocol[Array], bounds: Array) -> Self:
+        """Bind to an objective and bounds; return self."""
+        ...
+
+    def minimize(self, init_guess: Array) -> LejaOptimizationResultProtocol[Array]:
+        """Minimize the objective from an initial guess of shape (nvars, 1)."""
+        ...
 
 
 @runtime_checkable

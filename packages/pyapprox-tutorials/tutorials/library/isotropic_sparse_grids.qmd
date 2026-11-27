@@ -69,6 +69,9 @@ from pyapprox.polynomials.leja import (
     LejaSequence1D,
     ChristoffelWeighting,
 )
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
 from pyapprox.multiindex import (
     LinearGrowthRule,
     ClenshawCurtisGrowthRule,
@@ -97,7 +100,7 @@ marginal = UniformMarginal(-1.0, 1.0, bkd)
 poly_leja = LegendrePolynomial1D(bkd)
 poly_leja.set_nterms(30)
 weighting = ChristoffelWeighting(bkd)
-leja_seq = LejaSequence1D(bkd, poly_leja, weighting, bounds=(-1.0, 1.0))
+leja_seq = LejaSequence1D(bkd, poly_leja, weighting, bounds=(-1.0, 1.0), optimizer=ScipyTrustConstrOptimizer())
 
 # Shared factory — reusing one instance caches the Leja sequence,
 # so all sparse grids in this tutorial avoid recomputing nodes.

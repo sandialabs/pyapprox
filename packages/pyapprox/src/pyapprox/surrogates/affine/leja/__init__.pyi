@@ -4,14 +4,15 @@ from pyapprox.polynomials.leja.multivariate import FeketeSampler
 from pyapprox.polynomials.leja.multivariate import LejaSampler
 from pyapprox.polynomials.leja.multivariate import WeightedLejaSampler
 from pyapprox.polynomials.leja.protocols import FeketeSamplerProtocol
+from pyapprox.polynomials.leja.protocols import LejaOptimizationResultProtocol
+from pyapprox.polynomials.leja.protocols import LejaOptimizerProtocol
 from pyapprox.polynomials.leja.protocols import LejaSamplerProtocol
 from pyapprox.polynomials.leja.protocols import LejaSequence1DProtocol
 from pyapprox.polynomials.leja.protocols import LejaWeightingProtocol
 from pyapprox.polynomials.leja.univariate import LejaObjective
 from pyapprox.polynomials.leja.univariate import LejaSequence1D
-from pyapprox.polynomials.leja.univariate import ScipyTrustConstrMinimizer
 from pyapprox.polynomials.leja.univariate import TwoPointLejaObjective
 from pyapprox.polynomials.leja.weighting import ChristoffelWeighting
 from pyapprox.polynomials.leja.weighting import CompositeWeighting
 from pyapprox.polynomials.leja.weighting import PDFWeighting
-__all__ = ['LejaWeightingProtocol', 'LejaSequence1DProtocol', 'LejaSamplerProtocol', 'FeketeSamplerProtocol', 'ChristoffelWeighting', 'PDFWeighting', 'CompositeWeighting', 'ScipyTrustConstrMinimizer', 'LejaObjective', 'TwoPointLejaObjective', 'LejaSequence1D', 'LejaSampler', 'FeketeSampler', 'WeightedLejaSampler']
+__all__ = ['LejaWeightingProtocol', 'LejaOptimizerProtocol', 'LejaOptimizationResultProtocol', 'LejaSequence1DProtocol', 'LejaSamplerProtocol', 'FeketeSamplerProtocol', 'ChristoffelWeighting', 'PDFWeighting', 'CompositeWeighting', 'LejaObjective', 'TwoPointLejaObjective', 'LejaSequence1D', 'LejaSampler', 'FeketeSampler', 'WeightedLejaSampler']

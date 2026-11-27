@@ -3,8 +3,18 @@
 Tests run on both NumPy and PyTorch backends using the base class pattern.
 """
 
-import pytest
+from typing import Any
 
+import pytest
+from numpy.typing import NDArray
+
+from pyapprox.functions.protocols.objective import ObjectiveProtocol
+from pyapprox.optimization.minimize.scipy.scipy_result import (
+    ScipyOptimizerResultWrapper,
+)
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
 from pyapprox.polynomials.leja.univariate import (
     LejaSequence1D,
     TwoPointLejaObjective,
@@ -32,6 +42,36 @@ from pyapprox.surrogates.sparsegrids.basis_factory import (
     get_registered_basis_types,
     get_transform_from_marginal,
 )
+from pyapprox.util.backends.numpy import NumpyBkd
+
+_NpArray = NDArray[Any]
+
+
+class _CountingOptimizer:
+    """Trust-constr optimizer template that counts binds of its copies."""
+
+    def __init__(
+        self, inner: ScipyTrustConstrOptimizer[_NpArray], binds: list[int]
+    ) -> None:
+        self._inner = inner
+        self._binds = binds
+
+    def is_bound(self) -> bool:
+        return self._inner.is_bound()
+
+    def copy(self) -> "_CountingOptimizer":
+        return _CountingOptimizer(self._inner.copy(), self._binds)
+
+    def bind(
+        self, objective: ObjectiveProtocol[_NpArray], bounds: _NpArray
+    ) -> "_CountingOptimizer":
+        self._binds.append(1)
+        self._inner.bind(objective, bounds)
+        return self
+
+    def minimize(self, init_guess: _NpArray) -> ScipyOptimizerResultWrapper[_NpArray]:
+        return self._inner.minimize(init_guess)
+
 
 # =============================================================================
 # GaussLagrangeFactory tests
@@ -462,9 +502,7 @@ class TestLejaWeightingAndObjectiveInjection:
             atol=1e-12,
         )
 
-    def test_injected_weighting_drives_the_placement(
-        self, numpy_bkd
-    ) -> None:
+    def test_injected_weighting_drives_the_placement(self, numpy_bkd) -> None:
         """The points must come from the weighting that was passed.
 
         Asserting only that the object was called would pass for a
@@ -511,13 +549,9 @@ class TestLejaWeightingAndObjectiveInjection:
         """Checked at construction, not at first use."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)
         with pytest.raises(TypeError, match="LejaWeightingProtocol"):
-            LejaLagrangeFactory(
-                marginal, numpy_bkd, weighting="christoffel"
-            )
+            LejaLagrangeFactory(marginal, numpy_bkd, weighting="christoffel")
 
-    def test_two_point_objective_places_different_points(
-        self, numpy_bkd
-    ) -> None:
+    def test_two_point_objective_places_different_points(self, numpy_bkd) -> None:
         """The objective must be the one that was passed.
 
         Both objectives return the requested number of points inside
@@ -541,17 +575,13 @@ class TestLejaWeightingAndObjectiveInjection:
 
         assert two_point.shape[0] == 7
         # Same seed, then the sequences part.
-        assert (
-            abs(float(two_point[3]) - float(default[3])) > 1e-3
-        )
+        assert abs(float(two_point[3]) - float(default[3])) > 1e-3
         # Pairs straddle the centre: each is the other's reflection.
         for lo, hi in ((3, 4), (5, 6)):
             reflected = 1.0 - float(two_point[lo])
             assert abs(float(two_point[hi]) - reflected) < 1e-3
 
-    def test_name_to_object_mapping_lives_at_the_string_edge(
-        self, numpy_bkd
-    ) -> None:
+    def test_name_to_object_mapping_lives_at_the_string_edge(self, numpy_bkd) -> None:
         """``basis_type`` arrives as a name, so a name is mapped there.
 
         ``create_basis_factories`` is where a string from outside
@@ -564,9 +594,7 @@ class TestLejaWeightingAndObjectiveInjection:
         )[0]
         assert isinstance(factory, LejaLagrangeFactory)
         with pytest.raises(ValueError, match="Unknown weighting name"):
-            create_basis_factories(
-                marginals, numpy_bkd, "leja", weighting="nonesuch"
-            )
+            create_basis_factories(marginals, numpy_bkd, "leja", weighting="nonesuch")
 
 
 class TestLejaDomainHandling:
@@ -594,9 +622,7 @@ class TestLejaDomainHandling:
         basis.set_nterms(nterms)
         return bkd.flatten(basis.quadrature_rule()[0])
 
-    @pytest.mark.parametrize(
-        "lower,upper", [(0.0, 1.0), (2.0, 4.0), (-5.0, -3.0)]
-    )
+    @pytest.mark.parametrize("lower,upper", [(0.0, 1.0), (2.0, 4.0), (-5.0, -3.0)])
     def test_bounded_points_span_their_support(
         self, bkd, lower: float, upper: float
     ) -> None:
@@ -621,9 +647,7 @@ class TestLejaDomainHandling:
         assert low < lower + 0.05 * width
         assert high > upper - 0.05 * width
 
-    def test_uniform_points_are_affine_images_of_each_other(
-        self, bkd
-    ) -> None:
+    def test_uniform_points_are_affine_images_of_each_other(self, bkd) -> None:
         """The sharpest available check on where the points go.
 
         Leja selection commutes with an affine reparameterization, so
@@ -647,16 +671,10 @@ class TestLejaDomainHandling:
             expected = lower + (reference + 1.0) * (upper - lower) / 2.0
             bkd.assert_allclose(mapped, expected, atol=1e-12)
 
-    def test_gaussian_points_are_affine_images_of_standard(
-        self, bkd
-    ) -> None:
+    def test_gaussian_points_are_affine_images_of_standard(self, bkd) -> None:
         """The same equivariance where the support is unbounded."""
-        reference = self._points(
-            bkd, GaussianMarginal(0.0, 1.0, bkd), self._NTERMS
-        )
-        mapped = self._points(
-            bkd, GaussianMarginal(5.0, 2.0, bkd), self._NTERMS
-        )
+        reference = self._points(bkd, GaussianMarginal(0.0, 1.0, bkd), self._NTERMS)
+        mapped = self._points(bkd, GaussianMarginal(5.0, 2.0, bkd), self._NTERMS)
         bkd.assert_allclose(mapped, 5.0 + 2.0 * reference, atol=1e-10)
 
     def test_interpolation_is_well_conditioned(self, bkd) -> None:
@@ -674,16 +692,12 @@ class TestLejaDomainHandling:
         ).create_basis()
         basis.set_nterms(self._NTERMS)
         nodes = bkd.flatten(basis.quadrature_rule()[0])
-        grid = bkd.linspace(
-            float(bkd.min(nodes)), float(bkd.max(nodes)), 200
-        )
+        grid = bkd.linspace(float(bkd.min(nodes)), float(bkd.max(nodes)), 200)
         values = basis(bkd.reshape(grid, (1, -1)))
         constant = float(bkd.max(bkd.sum(bkd.abs(values), axis=1)))
         assert constant < 50.0
 
-    def test_semibounded_points_respect_their_lower_bound(
-        self, bkd
-    ) -> None:
+    def test_semibounded_points_respect_their_lower_bound(self, bkd) -> None:
         """A Gamma marginal is bounded below and unbounded above."""
         from pyapprox.probability.univariate import GammaMarginal
 
@@ -696,9 +710,7 @@ class TestLejaDomainHandling:
         assert float(bkd.min(points)) >= 0.0
         assert float(bkd.max(points)) <= 1.0
 
-    @pytest.mark.parametrize(
-        "objective_class", [None, TwoPointLejaObjective]
-    )
+    @pytest.mark.parametrize("objective_class", [None, TwoPointLejaObjective])
     def test_every_objective_searches_the_canonical_domain(
         self, numpy_bkd, objective_class
     ) -> None:
@@ -724,6 +736,7 @@ class TestLejaDomainHandling:
             entry.polynomial_factory(marginal, numpy_bkd),
             ChristoffelWeighting(numpy_bkd),
             bounds=(-1.0, 1.0),
+            optimizer=ScipyTrustConstrOptimizer(),
             objective_class=objective_class,
         )
         # The sequence searches the canonical domain, so its points
@@ -731,6 +744,29 @@ class TestLejaDomainHandling:
         points = numpy_bkd.flatten(sequence.quadrature_rule(7)[0])
         assert float(numpy_bkd.min(points)) < -0.9
         assert float(numpy_bkd.max(points)) > 0.9
+
+    def test_injected_optimizer_places_the_points(self, numpy_bkd: NumpyBkd) -> None:
+        """The factory hands its ``optimizer`` to the Leja sequence.
+
+        Copies of a counting optimizer around trust-constr must be bound
+        while points are placed, the template itself never, and the
+        points must match the default optimizer's.
+        """
+        binds: list[int] = []
+        template = _CountingOptimizer(ScipyTrustConstrOptimizer(), binds)
+
+        marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)
+        injected = LejaLagrangeFactory(
+            marginal, numpy_bkd, optimizer=template
+        ).create_basis()
+        default = LejaLagrangeFactory(marginal, numpy_bkd).create_basis()
+        injected.set_nterms(5)
+        default.set_nterms(5)
+        assert len(binds) > 0
+        assert not template.is_bound()
+        numpy_bkd.assert_allclose(
+            injected.quadrature_rule()[0], default.quadrature_rule()[0], rtol=1e-12
+        )
 
 
 # =============================================================================

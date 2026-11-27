@@ -70,6 +70,9 @@ from pyapprox.polynomials.leja import (
     LejaSequence1D,
     ChristoffelWeighting,
 )
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
 from pyapprox.surrogates.sparsegrids import LejaLagrangeFactory
 
 bkd = NumpyBkd()
@@ -107,7 +110,7 @@ from pyapprox_tutorials.figures._interpolation import plot_leja_growth
 poly = LegendrePolynomial1D(bkd)
 poly.set_nterms(30)
 weighting = ChristoffelWeighting(bkd)
-leja_seq = LejaSequence1D(bkd, poly, weighting, bounds=(-1.0, 1.0))
+leja_seq = LejaSequence1D(bkd, poly, weighting, bounds=(-1.0, 1.0), optimizer=ScipyTrustConstrOptimizer())
 
 Ms = [3, 5, 9, 15]
 
@@ -127,6 +130,7 @@ The key observation is that the 3-point sequence is a **subset** of the 15-point
 - A **basis** (orthogonal polynomial, e.g. `JacobiPolynomial1D` for uniform, `LegendrePolynomial1D`)
 - A **weighting** (e.g. `ChristoffelWeighting` which uses the Christoffel function $v(z) = \sqrt{K_M(z, z)}$, where $K_M$ is the reproducing kernel)
 - **Bounds** for the domain
+- A configured **optimizer** that places each new point (e.g. `ScipyTrustConstrOptimizer()`); the sequence binds a copy of it for each search
 
 The Christoffel function weighting makes the resulting points near-optimal for polynomial interpolation with respect to the target probability measure.
 
@@ -137,7 +141,7 @@ from pyapprox_tutorials.figures._interpolation import plot_node_distribution
 poly_leg = LegendrePolynomial1D(bkd)
 poly_leg.set_nterms(30)
 weighting = ChristoffelWeighting(bkd)
-leja = LejaSequence1D(bkd, poly_leg, weighting, bounds=(-1.0, 1.0))
+leja = LejaSequence1D(bkd, poly_leg, weighting, bounds=(-1.0, 1.0), optimizer=ScipyTrustConstrOptimizer())
 
 # Get 15 Leja points
 M = 15
@@ -321,12 +325,12 @@ poly_2pt.set_nterms(30)
 
 # One-point Leja (default)
 leja_1pt = LejaSequence1D(
-    bkd, poly_1pt, ChristoffelWeighting(bkd), bounds=(-1.0, 1.0),
+    bkd, poly_1pt, ChristoffelWeighting(bkd), bounds=(-1.0, 1.0), optimizer=ScipyTrustConstrOptimizer(),
 )
 
 # Two-point optimized Leja
 leja_2pt = LejaSequence1D(
-    bkd, poly_2pt, ChristoffelWeighting(bkd), bounds=(-1.0, 1.0),
+    bkd, poly_2pt, ChristoffelWeighting(bkd), bounds=(-1.0, 1.0), optimizer=ScipyTrustConstrOptimizer(),
     objective_class=TwoPointLejaObjective,
 )
 
@@ -396,13 +400,13 @@ rv_beta = beta_dist(alpha_s, beta_s)
 # Uniform Leja on [-1, 1]  (Legendre = Jacobi(0,0))
 poly_uniform = JacobiPolynomial1D(0.0, 0.0, bkd)
 poly_uniform.set_nterms(30)
-leja_uniform = LejaSequence1D(bkd, poly_uniform, ChristoffelWeighting(bkd), bounds=(-1.0, 1.0))
+leja_uniform = LejaSequence1D(bkd, poly_uniform, ChristoffelWeighting(bkd), bounds=(-1.0, 1.0), optimizer=ScipyTrustConstrOptimizer())
 
 # Beta(3,5) Leja on [-1, 1] using matched Jacobi polynomials
 # Jacobi params: (beta_param - 1, alpha_param - 1) = (4, 2)
 poly_beta = JacobiPolynomial1D(beta_s - 1, alpha_s - 1, bkd)
 poly_beta.set_nterms(30)
-leja_beta = LejaSequence1D(bkd, poly_beta, ChristoffelWeighting(bkd), bounds=(-1.0, 1.0))
+leja_beta = LejaSequence1D(bkd, poly_beta, ChristoffelWeighting(bkd), bounds=(-1.0, 1.0), optimizer=ScipyTrustConstrOptimizer())
 
 M = 12
 nodes_uni, _ = leja_uniform.quadrature_rule(M)

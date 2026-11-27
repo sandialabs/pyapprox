@@ -1,10 +1,12 @@
 """Tests for multivariate Leja and Fekete sampling."""
 
+from pyapprox.util.backends.protocols import Array, Backend
+
 
 class TestFeketeSampler:
     """Tests for Fekete point sampling."""
 
-    def test_fekete_sample_count(self, bkd) -> None:
+    def test_fekete_sample_count(self, bkd: Backend[Array]) -> None:
         """Test that Fekete sampler returns correct number of points."""
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
@@ -31,7 +33,7 @@ class TestFeketeSampler:
 
         assert selected.shape == (1, 5)
 
-    def test_fekete_selected_indices(self, bkd) -> None:
+    def test_fekete_selected_indices(self, bkd: Backend[Array]) -> None:
         """Test that selected indices are valid."""
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
@@ -63,7 +65,7 @@ class TestFeketeSampler:
 class TestLejaSampler:
     """Tests for multivariate Leja sampling."""
 
-    def test_leja_sample_count(self, bkd) -> None:
+    def test_leja_sample_count(self, bkd: Backend[Array]) -> None:
         """Test that Leja sampler returns correct number of points."""
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
@@ -90,7 +92,7 @@ class TestLejaSampler:
 
         assert selected.shape == (1, 5)
 
-    def test_leja_incremental(self, bkd) -> None:
+    def test_leja_incremental(self, bkd: Backend[Array]) -> None:
         """Test incremental Leja sampling."""
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
@@ -120,7 +122,7 @@ class TestLejaSampler:
         assert new_samples.shape == (1, 2)
         assert sampler.nsamples() == 5
 
-    def test_leja_selected_indices(self, bkd) -> None:
+    def test_leja_selected_indices(self, bkd: Backend[Array]) -> None:
         """Test that selected indices are valid and consistent."""
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
@@ -149,7 +151,8 @@ class TestLejaSampler:
             assert 0 <= int(idx) < ncandidates
 
     def test_1d_multivariate_matches_univariate_with_optimal_candidates(
-        self, bkd,
+        self,
+        bkd: Backend[Array],
     ) -> None:
         """Test 1D multivariate Leja matches univariate when candidates include optimal
         points.
@@ -161,6 +164,9 @@ class TestLejaSampler:
         """
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
+        )
+        from pyapprox.optimization.minimize.scipy.trust_constr import (
+            ScipyTrustConstrOptimizer,
         )
         from pyapprox.polynomials.leja import (
             ChristoffelWeighting,
@@ -177,7 +183,9 @@ class TestLejaSampler:
         # First, generate optimal Leja sequence using univariate optimizer
         poly = LegendrePolynomial1D(bkd)
         weighting = ChristoffelWeighting(bkd)
-        univariate_leja = LejaSequence1D(bkd, poly, weighting, bounds=(-1.0, 1.0))
+        univariate_leja = LejaSequence1D(
+            bkd, poly, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer[Array]()
+        )
         optimal_samples, _ = univariate_leja.quadrature_rule(npts)
 
         # Create candidate set that INCLUDES the optimal points plus extra
@@ -212,6 +220,4 @@ class TestLejaSampler:
                 ):
                     found = True
                     break
-            assert found, (
-                f"Optimal point {opt_pt} not found in multivariate samples"
-            )
+            assert found, f"Optimal point {opt_pt} not found in multivariate samples"

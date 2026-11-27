@@ -10,7 +10,7 @@ Two types of point selection are provided:
 1. **Optimization-based univariate Leja** (leja.univariate):
    - Uses gradient-based optimization to find each new point
    - Points are added one at a time, each maximizing a weighted residual
-   - Uses optimizers from typing.optimization.minimize (default: trust-constr)
+   - Uses an injected, configured optimizer (LejaOptimizerProtocol)
 
 2. **LU-based multivariate Leja** (leja.multivariate.LejaSampler):
    - Uses pivoted LU factorization for incremental selection from candidates
@@ -36,6 +36,9 @@ from .multivariate import (
 )
 from .protocols import (
     FeketeSamplerProtocol,
+    # Optimizer protocols
+    LejaOptimizationResultProtocol,
+    LejaOptimizerProtocol,
     LejaSamplerProtocol,
     # Sequence protocols
     LejaSequence1DProtocol,
@@ -45,7 +48,6 @@ from .protocols import (
 from .univariate import (
     LejaObjective,
     LejaSequence1D,
-    ScipyTrustConstrMinimizer,
     TwoPointLejaObjective,
 )
 from .weighting import (
@@ -57,6 +59,9 @@ from .weighting import (
 __all__ = [
     # Weighting protocols
     "LejaWeightingProtocol",
+    # Optimizer protocols
+    "LejaOptimizerProtocol",
+    "LejaOptimizationResultProtocol",
     # Sequence protocols
     "LejaSequence1DProtocol",
     "LejaSamplerProtocol",
@@ -66,7 +71,6 @@ __all__ = [
     "PDFWeighting",
     "CompositeWeighting",
     # Univariate implementations
-    "ScipyTrustConstrMinimizer",
     "LejaObjective",
     "TwoPointLejaObjective",
     "LejaSequence1D",

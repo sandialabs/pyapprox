@@ -147,10 +147,13 @@ from pyapprox.polynomials.leja import (
     LejaSequence1D as LejaSeq,
     ChristoffelWeighting as CWt,
 )
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
 poly_leg = LegendrePolynomial1D(bkd)
 poly_leg.set_nterms(30)
 wt = CWt(bkd)
-leja_compare = LejaSeq(bkd, poly_leg, wt, bounds=(-1.0, 1.0))
+leja_compare = LejaSeq(bkd, poly_leg, wt, bounds=(-1.0, 1.0), optimizer=ScipyTrustConstrOptimizer())
 basis_leja_compare = LagrangeBasis1D(bkd, leja_compare.quadrature_rule)
 basis_leja_compare.set_nterms(M)
 phi_lagrange_all = bkd.to_numpy(basis_leja_compare(bkd.array(x_plot.reshape(1, -1))))

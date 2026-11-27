@@ -2,14 +2,19 @@
 # ruff: noqa
 from typing import Generic
 from typing import Protocol
+from typing import Self
 from typing import Tuple
 from typing import runtime_checkable
+from pyapprox.functions.protocols.objective import ObjectiveProtocol
 from pyapprox.util.backends.protocols import Array
+from pyapprox.util.backends.protocols import Array_co
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.polynomials.leja.protocols import LejaOptimizationResultProtocol as LejaOptimizationResultProtocol
+from pyapprox.polynomials.leja.protocols import LejaOptimizerProtocol as LejaOptimizerProtocol
 from pyapprox.polynomials.leja.protocols import LejaBasisProtocol as LejaBasisProtocol
 from pyapprox.polynomials.leja.protocols import LejaBasis1DProtocol as LejaBasis1DProtocol
 from pyapprox.polynomials.leja.protocols import LejaWeightingProtocol as LejaWeightingProtocol
 from pyapprox.polynomials.leja.protocols import LejaSequence1DProtocol as LejaSequence1DProtocol
 from pyapprox.polynomials.leja.protocols import LejaSamplerProtocol as LejaSamplerProtocol
 from pyapprox.polynomials.leja.protocols import FeketeSamplerProtocol as FeketeSamplerProtocol
-__all__ = ['LejaBasisProtocol', 'LejaBasis1DProtocol', 'LejaWeightingProtocol', 'LejaSequence1DProtocol', 'LejaSamplerProtocol', 'FeketeSamplerProtocol']
+__all__ = ['LejaOptimizationResultProtocol', 'LejaOptimizerProtocol', 'LejaBasisProtocol', 'LejaBasis1DProtocol', 'LejaWeightingProtocol', 'LejaSequence1DProtocol', 'LejaSamplerProtocol', 'FeketeSamplerProtocol']

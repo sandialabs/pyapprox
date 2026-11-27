@@ -46,6 +46,7 @@ from typing import (
 )
 
 from pyapprox.polynomials.leja.protocols import (
+    LejaOptimizerProtocol,
     LejaSequence1DProtocol,
     LejaWeightingProtocol,
 )
@@ -270,6 +271,9 @@ class LejaLagrangeFactory(Generic[Array]):
         Defaults to ``LejaObjective``, which adds one point at a time.
         ``TwoPointLejaObjective`` adds a pair, which avoids the
         zero-weight point a single addition can produce.
+    optimizer : LejaOptimizerProtocol[Array], optional
+        Configured optimizer that places each Leja point; the sequence
+        binds copies of it. Defaults to ``ScipyTrustConstrOptimizer()``.
 
     Examples
     --------
@@ -290,6 +294,7 @@ class LejaLagrangeFactory(Generic[Array]):
         weighting: Optional[LejaWeightingProtocol[Array]] = None,
         eps: float = 1e-6,
         objective_class: Optional[Type[LejaObjective[Array]]] = None,
+        optimizer: Optional[LejaOptimizerProtocol[Array]] = None,
     ) -> None:
         if weighting is None:
             weighting = ChristoffelWeighting(bkd)
@@ -298,10 +303,17 @@ class LejaLagrangeFactory(Generic[Array]):
                 "weighting must satisfy LejaWeightingProtocol, got "
                 f"{type(weighting).__name__}"
             )
+        if optimizer is None:
+            from pyapprox.optimization.minimize.scipy.trust_constr import (
+                ScipyTrustConstrOptimizer,
+            )
+
+            optimizer = ScipyTrustConstrOptimizer[Array]()
         self._marginal = marginal
         self._bkd = bkd
         self._weighting = weighting
         self._objective_class = objective_class
+        self._optimizer = optimizer
         self._eps = eps
         self._leja_seq: Optional[LejaSequence1DProtocol[Array]] = None
         self._transform: Optional[Univariate1DTransformProtocol[Array]] = None
@@ -345,7 +357,8 @@ class LejaLagrangeFactory(Generic[Array]):
             self._bkd,
             poly,
             self._weighting,
-            bounds=bounds,
+            bounds,
+            self._optimizer,
             objective_class=self._objective_class,
         )
 

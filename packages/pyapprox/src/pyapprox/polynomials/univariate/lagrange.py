@@ -12,7 +12,7 @@ callable (npoints) -> (samples, weights). This allows using:
 - Any custom point set
 
 Example with Leja sequence:
-    leja_seq = LejaSequence1D(bkd, poly, weighting, bounds=(-1.0, 1.0))
+    leja_seq = LejaSequence1D(bkd, poly, weighting, (-1.0, 1.0), optimizer)
     basis = LagrangeBasis1D(bkd, leja_seq.quadrature_rule)
 """
 
@@ -224,10 +224,15 @@ class LagrangeBasis1D(Generic[Array]):
     >>> from pyapprox.polynomials.leja import (
     ...     LejaSequence1D, ChristoffelWeighting
     ... )
+    >>> from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ...     ScipyTrustConstrOptimizer,
+    ... )
     >>> bkd = NumpyBkd()
     >>> poly = JacobiPolynomial1D(0.0, 0.0, bkd)
     >>> weighting = ChristoffelWeighting(bkd)
-    >>> leja_seq = LejaSequence1D(bkd, poly, weighting, bounds=(-1.0, 1.0))
+    >>> leja_seq = LejaSequence1D(
+    ...     bkd, poly, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer(gtol=1e-8)
+    ... )
     >>> basis = LagrangeBasis1D(bkd, leja_seq.quadrature_rule)
     >>> basis.set_nterms(5)
     >>> samples = bkd.asarray([[0.0, 0.5, -0.5]])

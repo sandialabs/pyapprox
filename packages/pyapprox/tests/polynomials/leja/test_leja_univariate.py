@@ -12,6 +12,9 @@ import pytest
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
 from pyapprox.polynomials.leja import (
     ChristoffelWeighting,
     PDFWeighting,
@@ -131,7 +134,22 @@ class TestLejaSequence1D:
     def _create_leja(self, bkd):
         poly = LegendrePolynomial1D(bkd)
         weighting = ChristoffelWeighting(bkd)
-        return LejaSequence1D(bkd, poly, weighting, bounds=(-1.0, 1.0))
+        return LejaSequence1D(
+            bkd, poly, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer()
+        )
+
+    def test_non_optimizer_raises(self, numpy_bkd) -> None:
+        """An object lacking copy/bind/minimize is rejected at construction."""
+        poly = LegendrePolynomial1D(numpy_bkd)
+        weighting = ChristoffelWeighting(numpy_bkd)
+        with pytest.raises(TypeError, match="LejaOptimizerProtocol"):
+            LejaSequence1D(
+                numpy_bkd,
+                poly,
+                weighting,
+                (-1.0, 1.0),
+                "trust-constr",  # type: ignore[arg-type]
+            )
 
     def test_quadrature_rule_shape(self, bkd) -> None:
         """Test that quadrature_rule returns correct shapes."""
@@ -291,9 +309,7 @@ class TestTwoPointLejaObjective:
             marginal = UniformMarginal(-1.0, 1.0, bkd)
             pdf_1d, pdf_jac_1d = _make_pdf_wrappers(marginal, bkd)
             weighting = PDFWeighting(bkd, pdf_1d, pdf_jac_1d)
-        objective = TwoPointLejaObjective(
-            bkd, poly, weighting, bounds=(-1.0, 1.0)
-        )
+        objective = TwoPointLejaObjective(bkd, poly, weighting, bounds=(-1.0, 1.0))
         initial = bkd.asarray([[0.0, -0.8, 0.8]])
         objective.set_sequence(initial)
         return objective
@@ -357,9 +373,7 @@ class TestTwoPointLejaObjective:
         marginal = BetaMarginal(2.0, 2.0, bkd, lb=-1.0, ub=1.0)
         pdf_1d, pdf_jac_1d = _make_pdf_wrappers(marginal, bkd)
         weighting = PDFWeighting(bkd, pdf_1d, pdf_jac_1d)
-        objective = TwoPointLejaObjective(
-            bkd, poly, weighting, bounds=(-1.0, 1.0)
-        )
+        objective = TwoPointLejaObjective(bkd, poly, weighting, bounds=(-1.0, 1.0))
         objective.set_sequence(bkd.asarray([[0.1]]))
 
         sample = bkd.asarray([[0.5], [-0.3]])
@@ -387,6 +401,7 @@ class TestTwoPointLejaSequence1D:
             poly,
             weighting,
             bounds=(-1.0, 1.0),
+            optimizer=ScipyTrustConstrOptimizer(),
             objective_class=TwoPointLejaObjective,
         )
 
@@ -463,6 +478,7 @@ class TestOnePointLejaIntegration:
             poly,
             weighting,
             bounds=bounds,
+            optimizer=ScipyTrustConstrOptimizer(),
             objective_class=LejaObjective,
         )
         samples, weights = leja.quadrature_rule(5)
@@ -513,6 +529,7 @@ class TestTwoPointLejaIntegration:
             poly,
             weighting,
             bounds=bounds,
+            optimizer=ScipyTrustConstrOptimizer(),
             objective_class=TwoPointLejaObjective,
         )
         samples, weights = leja.quadrature_rule(5)
