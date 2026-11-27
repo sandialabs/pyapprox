@@ -163,6 +163,9 @@ example `polynomials` importing `surrogates.affine.protocols` and
 | `probability` | `util/transforms/affine.py` |
 | `surrogates/reduction` | encoder implementations, with one encoder protocol per consumer |
 
-A symbol that moves between modules keeps its old module reachable for one
-release through a module `__getattr__` that returns it from the new module
-with a `DeprecationWarning`.
+A symbol that moves between modules, or out of a package `__init__`, is
+removed from its old place outright, with no deprecation shim, so no new
+code is written against an old location; every import of it in the
+repository moves to the new leaf module in the same commit. Only whole
+module paths keep a `MOVED` alias, for branches in flight, and those
+entries are deleted once the branches have rebased onto the move.
