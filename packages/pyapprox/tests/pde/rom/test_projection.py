@@ -39,6 +39,7 @@ from pyapprox.functions.fromcallable.jacobian import (
 )
 from pyapprox.implicitfunction.setups import RecomputeAlways
 from pyapprox.linalg.inner_product import MassInnerProduct
+from pyapprox.linalg.lowrank.basis_operator import as_basis_operator
 from pyapprox.linalg.scipy_stack import CSRFormat, ScipySparseLU
 from pyapprox.pde.constitutive.coefficient_functions import (
     CallableReaction,
@@ -76,7 +77,6 @@ from pyapprox.pde.rom import (
     fit_pod_trial_space,
     homogenize,
 )
-from pyapprox.randomfields import as_basis_operator
 from pyapprox.util.backends.numpy import NumpyBkd
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.rom_problem import SteadyStateAt, steady_snapshots

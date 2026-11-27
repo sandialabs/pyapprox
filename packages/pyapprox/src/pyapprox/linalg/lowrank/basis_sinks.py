@@ -1,13 +1,13 @@
 r"""Where an ambient-sized basis is written, and how it is read back.
 
-:mod:`~pyapprox.randomfields.snapshot_sources` handles the input side:
+:mod:`~pyapprox.linalg.lowrank.snapshot_sources` handles the input side:
 a snapshot matrix too large to hold, delivered as row blocks. This module
 is the output side of the same problem. A basis is
 ``(nstates, nterms)``, so at :math:`10^7` states and 50 terms it is 4 GB
 -- smaller than the data it came from, but past the point where it can be
 assembled in memory and handed back as an array.
 
-The lift that produces it -- :func:`~pyapprox.randomfields.basis_lift.lift_basis`
+The lift that produces it -- :func:`~pyapprox.linalg.lowrank.basis_lift.lift_basis`
 -- computes one row block at a time and has nowhere to put the result.
 A sink is that somewhere. It receives ``(rows, block)`` in the same
 shape the source yields, so the lift is a loop that reads a block and
@@ -15,7 +15,7 @@ writes a block, holding neither end.
 
 **A sink is write-once and then readable.** :meth:`BasisSinkProtocol.write`
 accumulates, :meth:`BasisSinkProtocol.finalize` closes and returns a
-:class:`~pyapprox.randomfields.basis_operator.BasisOperatorProtocol`.
+:class:`~pyapprox.linalg.lowrank.basis_operator.BasisOperatorProtocol`.
 Splitting the two keeps a half-written basis from being read: the only
 object that can be contracted against is the one ``finalize`` returned,
 so a lift that raised partway through cannot leave a plausible-looking
@@ -39,11 +39,11 @@ from typing import (
     runtime_checkable,
 )
 
-from pyapprox.randomfields.basis_operator import (
+from pyapprox.linalg.lowrank.basis_operator import (
     ArrayBasis,
     BasisOperatorProtocol,
 )
-from pyapprox.randomfields.snapshot_sources import rows_per_block
+from pyapprox.linalg.lowrank.snapshot_sources import rows_per_block
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
 
 
@@ -96,7 +96,7 @@ class BasisSinkProtocol(Protocol, Generic[Array]):
     r"""Somewhere to put an ambient-sized basis, one row block at a time.
 
     The write-side mirror of
-    :class:`~pyapprox.randomfields.snapshot_sources.SnapshotSourceProtocol`:
+    :class:`~pyapprox.linalg.lowrank.snapshot_sources.SnapshotSourceProtocol`:
     that yields ``(rows, block)``, this accepts them.
 
     Implementations promise that after every row has been written once,
@@ -353,7 +353,7 @@ class StreamingBasis(Generic[Array]):
     r"""A basis read from a source in row blocks.
 
     Satisfies
-    :class:`~pyapprox.randomfields.basis_operator.BasisOperatorProtocol`
+    :class:`~pyapprox.linalg.lowrank.basis_operator.BasisOperatorProtocol`
     without ever holding ``(nstates, nterms)`` values at once. What it
     holds instead is the *recipe*: the row-block reader, plus the column
     selection, scaling and squaring that have been asked for. Those are
@@ -475,7 +475,7 @@ class StreamingBasis(Generic[Array]):
 
         Composes against the columns currently presented rather than the
         stored ones, so selecting twice narrows -- matching
-        :class:`~pyapprox.randomfields.basis_operator.ArrayBasis`.
+        :class:`~pyapprox.linalg.lowrank.basis_operator.ArrayBasis`.
         Any scaling already recorded is restricted alongside, since a
         factor belongs to the column it was given for.
         """
@@ -722,7 +722,7 @@ def basis_rows_per_block(
     """How many basis rows fit in ``max_bytes``, at least one.
 
     The basis-shaped counterpart of
-    :func:`~pyapprox.randomfields.snapshot_sources.rows_per_block`,
+    :func:`~pyapprox.linalg.lowrank.snapshot_sources.rows_per_block`,
     which divides by ``nsamples``. A basis block is ``(k, nterms)``, so
     the same budget holds more rows of it than of the snapshots it came
     from whenever the expansion is a reduction.

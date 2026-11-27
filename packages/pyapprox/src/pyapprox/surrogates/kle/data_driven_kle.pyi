@@ -5,9 +5,9 @@ from typing import Optional
 from typing import Union
 from pyapprox.linalg.inner_product import DiagonalInnerProduct
 from pyapprox.linalg.inner_product import InnerProductProtocol
-from pyapprox.randomfields.snapshot_eigensolvers import SnapshotEigenSolverProtocol
-from pyapprox.randomfields.snapshot_eigensolvers import default_snapshot_eigensolver
-from pyapprox.randomfields.truncation import resolve_nterms
+from pyapprox.linalg.lowrank.snapshot_eigensolvers import SnapshotEigenSolverProtocol
+from pyapprox.linalg.lowrank.snapshot_eigensolvers import default_snapshot_eigensolver
+from pyapprox.linalg.lowrank.truncation import resolve_nterms
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.randomfields.data_driven_kle import DataDrivenKLE as DataDrivenKLE

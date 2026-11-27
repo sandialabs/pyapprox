@@ -18,7 +18,6 @@ from pyapprox.randomfields.eigensolvers import (
     KLEEigenSolverProtocol,
     PivotedCholeskyEigenSolver,
     RandomizedEigenSolver,
-    finalize_eigenpairs,
 )
 from pyapprox.randomfields.utils import (
     eigendecomposition_unweighted,
@@ -28,9 +27,7 @@ from pyapprox.randomfields.utils import (
 
 def _setup(bkd, npoints=40, lenscale=0.3):
     coords = bkd.array(np.linspace(0.0, 1.0, npoints)[None, :])
-    kernel = ExponentialKernel(
-        bkd.full((1,), lenscale), (0.01, 100.0), 1, bkd
-    )
+    kernel = ExponentialKernel(bkd.full((1,), lenscale), (0.01, 100.0), 1, bkd)
     return coords, kernel
 
 
@@ -92,9 +89,7 @@ class TestConvention:
         _, vecs = DenseEigenSolver(bkd).solve(kernel, coords, 8)
         bkd.assert_allclose(vecs.T @ vecs, bkd.eye(8), atol=1e-10, rtol=0.0)
 
-    def test_weighted_eigenvectors_orthonormal_under_weights(
-        self, bkd
-    ) -> None:
+    def test_weighted_eigenvectors_orthonormal_under_weights(self, bkd) -> None:
         r"""The weighted convention is :math:`\Phi^T W \Phi = I`.
 
         This is the property the un-weighting step in
@@ -105,9 +100,7 @@ class TestConvention:
         """
         coords, kernel = _setup(bkd)
         weights = _weights(bkd)
-        _, vecs = DenseEigenSolver(bkd).solve(
-            kernel, coords, 8, quad_weights=weights
-        )
+        _, vecs = DenseEigenSolver(bkd).solve(kernel, coords, 8, quad_weights=weights)
         gram = vecs.T @ (weights[:, None] * vecs)
         bkd.assert_allclose(gram, bkd.eye(8), atol=1e-10, rtol=0.0)
 
@@ -146,9 +139,7 @@ class TestConvention:
         solver = DenseEigenSolver(bkd, seed=None)
         _, first = solver.solve(kernel, coords, 8)
         _, second = solver.solve(kernel, coords, 8)
-        bkd.assert_allclose(
-            first @ first.T, second @ second.T, atol=1e-8, rtol=0.0
-        )
+        bkd.assert_allclose(first @ first.T, second @ second.T, atol=1e-8, rtol=0.0)
 
     def test_partial_solves_are_reproducible(self, bkd) -> None:
         """The seeded default reproduces columns, not merely the span.
@@ -198,16 +189,10 @@ class TestConvention:
         subspace; only the choice among equivalent bases may differ.
         """
         coords, kernel = _setup(bkd)
-        vals_a, vecs_a = DenseEigenSolver(bkd, seed=0).solve(
-            kernel, coords, 8
-        )
-        vals_b, vecs_b = DenseEigenSolver(bkd, seed=12345).solve(
-            kernel, coords, 8
-        )
+        vals_a, vecs_a = DenseEigenSolver(bkd, seed=0).solve(kernel, coords, 8)
+        vals_b, vecs_b = DenseEigenSolver(bkd, seed=12345).solve(kernel, coords, 8)
         bkd.assert_allclose(vals_a, vals_b, rtol=1e-10, atol=1e-12)
-        bkd.assert_allclose(
-            vecs_a @ vecs_a.T, vecs_b @ vecs_b.T, atol=1e-8, rtol=0.0
-        )
+        bkd.assert_allclose(vecs_a @ vecs_a.T, vecs_b @ vecs_b.T, atol=1e-8, rtol=0.0)
 
     def test_fixed_start_vector_is_reproducible(self, numpy_bkd) -> None:
         """A deterministic ``v0`` removes the nondeterminism entirely.
@@ -236,9 +221,7 @@ class TestConvention:
         second = eigsh(kmat, k=8, which="LM", v0=start)
         np.testing.assert_array_equal(first[1], second[1])
         reference = np.sort(np.linalg.eigvalsh(kmat))[::-1][:8]
-        assert np.abs(
-            np.sort(first[0])[::-1] - reference
-        ).max() / reference[0] < 1e-12
+        assert np.abs(np.sort(first[0])[::-1] - reference).max() / reference[0] < 1e-12
 
 
 class TestDenseMemoryWarning:
@@ -309,75 +292,6 @@ class TestDenseMemoryWarning:
         assert [str(w.message) for w in caught] == []
 
 
-class TestFinalizeEigenpairs:
-    """The postcondition, tested without going through a solver.
-
-    Free-standing so it can be used by a Nystrom expansion, which does
-    not fit the solve skeleton, and by external solvers implementing the
-    protocol directly.
-    """
-
-    def test_clips_negative_eigenvalues(self, bkd) -> None:
-        """A covariance is PSD, so negatives are rounding on true zeros.
-
-        Left unclipped they become NaN when a KLE takes their square
-        root to scale the basis, and the NaN reaches every field
-        evaluation. Clipping keeps the NaN out, but only where the
-        negative really is rounding: a term at -1e-16 relative is
-        indistinguishable from a zero the caller should not have
-        requested, so it is clipped *and* rejected rather than
-        returned as a zero-variance mode.
-        """
-        vals = bkd.array([2.0, 1.0, -1e-16])
-        vecs = bkd.eye(3)
-        with pytest.raises(ValueError, match="rather than variance"):
-            finalize_eigenpairs(vals, vecs, None, 3, bkd)
-        # Truncating past the negligible term leaves a valid basis, so
-        # the rejection is about the requested count, not the operator.
-        out_vals, _ = finalize_eigenpairs(vals, vecs, None, 2, bkd)
-        assert float(bkd.to_numpy(out_vals).min()) > 0.0
-
-    def test_rejects_indefinite_kernel(self, bkd) -> None:
-        """A negative far past rounding is not a zero to be clipped.
-
-        Clipping it would report a mode carrying no variance for an
-        operator that is not a covariance at all. It raises under the
-        same message as over-requesting: both mean the retained terms
-        outran what the operator supplies.
-        """
-        vals = bkd.array([2.0, 1.0, -1e-2])
-        vecs = bkd.eye(3)
-        with pytest.raises(ValueError, match="rather than variance"):
-            finalize_eigenpairs(vals, vecs, None, 3, bkd)
-
-    def test_sorts_descending(self, bkd) -> None:
-        vals = bkd.array([0.5, 3.0, 1.0])
-        vecs = bkd.eye(3)
-        out_vals, _ = finalize_eigenpairs(vals, vecs, None, 3, bkd)
-        bkd.assert_allclose(
-            out_vals, bkd.array([3.0, 1.0, 0.5]), rtol=1e-14
-        )
-
-    def test_truncates_to_nterms(self, bkd) -> None:
-        vals = bkd.array([0.5, 3.0, 1.0])
-        vecs = bkd.eye(3)
-        out_vals, out_vecs = finalize_eigenpairs(vals, vecs, None, 2, bkd)
-        assert out_vals.shape[0] == 2
-        assert out_vecs.shape[1] == 2
-
-    def test_undoes_the_weighting(self, bkd) -> None:
-        """Dividing by sqrt(w) is what returns the unweighted basis."""
-        vals = bkd.array([2.0, 1.0])
-        vecs = bkd.eye(2)
-        sqrt_w = bkd.array([2.0, 4.0])
-        _, out_vecs = finalize_eigenpairs(vals, vecs, sqrt_w, 2, bkd)
-        expected = bkd.eye(2) / sqrt_w[:, None]
-        # signs are fixed afterwards, so compare magnitudes
-        bkd.assert_allclose(
-            bkd.abs(out_vecs), bkd.abs(expected), rtol=1e-14
-        )
-
-
 class TestValidation:
     """Bad requests fail loudly rather than producing odd output."""
 
@@ -419,9 +333,7 @@ class TestSeeding:
         )
 
         coords = bkd.array(np.linspace(0.0, 1.0, 120)[None, :])
-        kernel = SquaredExponentialKernel(
-            bkd.full((1,), 0.3), (0.01, 100.0), 1, bkd
-        )
+        kernel = SquaredExponentialKernel(bkd.full((1,), 0.3), (0.01, 100.0), 1, bkd)
         return kernel, coords
 
     def test_dense_solver_is_reproducible_when_seeded(self, bkd) -> None:
@@ -438,24 +350,14 @@ class TestSeeding:
         second = DenseEigenSolver(bkd, seed=0).solve(kernel, coords, 8)[1]
         bkd.assert_allclose(first, second, rtol=0.0, atol=0.0)
 
-    def test_randomized_solver_is_reproducible_when_seeded(
-        self, bkd
-    ) -> None:
+    def test_randomized_solver_is_reproducible_when_seeded(self, bkd) -> None:
         kernel, coords = self._kernel_and_coords(bkd)
-        first = RandomizedEigenSolver(bkd, seed=0).solve(
-            kernel, coords, 8
-        )[1]
-        second = RandomizedEigenSolver(bkd, seed=0).solve(
-            kernel, coords, 8
-        )[1]
+        first = RandomizedEigenSolver(bkd, seed=0).solve(kernel, coords, 8)[1]
+        second = RandomizedEigenSolver(bkd, seed=0).solve(kernel, coords, 8)[1]
         bkd.assert_allclose(first, second, rtol=0.0, atol=0.0)
 
-    @pytest.mark.parametrize(
-        "solver_cls", [DenseEigenSolver, RandomizedEigenSolver]
-    )
-    def test_seeded_solver_does_not_touch_the_global_rng(
-        self, bkd, solver_cls
-    ) -> None:
+    @pytest.mark.parametrize("solver_cls", [DenseEigenSolver, RandomizedEigenSolver])
+    def test_seeded_solver_does_not_touch_the_global_rng(self, bkd, solver_cls) -> None:
         """A seeded solver uses a local stream.
 
         Otherwise seeding for reproducibility would silently advance

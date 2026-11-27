@@ -36,13 +36,13 @@ import numpy as np
 import numpy.typing as npt
 
 from pyapprox.linalg.inner_product import InnerProductProtocol
-from pyapprox.multiindex import (
-    restrict_indices_to_leading_vars,
-)
-from pyapprox.randomfields.snapshot_eigensolvers import (
+from pyapprox.linalg.lowrank.snapshot_eigensolvers import (
     SnapshotDecomposition,
     SnapshotEigenSolverProtocol,
     default_snapshot_eigensolver,
+)
+from pyapprox.multiindex import (
+    restrict_indices_to_leading_vars,
 )
 from pyapprox.surrogates.reduction.feature_maps import FeatureMap
 from pyapprox.util.backends.protocols import Array, Backend
@@ -52,9 +52,7 @@ def center_and_decompose(
     snapshots: Array,
     bkd: Backend[Array],
     center: bool = True,
-    precomputed: Optional[
-        Tuple[Array, SnapshotDecomposition[Array]]
-    ] = None,
+    precomputed: Optional[Tuple[Array, SnapshotDecomposition[Array]]] = None,
     mean: Optional[Array] = None,
     metric: Optional[InnerProductProtocol[Array]] = None,
     eigensolver: Optional[SnapshotEigenSolverProtocol[Array]] = None,
@@ -63,8 +61,8 @@ def center_and_decompose(
     """Center the snapshot matrix and extract a basis from it.
 
     The decomposition is delegated to a
-    :class:`~pyapprox.randomfields.SnapshotEigenSolverProtocol`, the
-    same seam the data-driven KLE uses, rather than being an inline SVD.
+    :class:`~pyapprox.linalg.lowrank.snapshot_eigensolvers.SnapshotEigenSolverProtocol`,
+    the same seam the data-driven KLE uses, rather than being an inline SVD.
     That is what lets a caller who cannot symmetrize -- an assembled FEM
     mass matrix has no cheap square root -- supply the method of
     snapshots instead, and it keeps one implementation of the sign and
@@ -142,9 +140,7 @@ def center_and_decompose(
     if mean is not None:
         mean = bkd.reshape(mean, (mean.shape[0], 1))
     elif center:
-        mean = bkd.reshape(
-            bkd.mean(snapshots, axis=1), (snapshots.shape[0], 1)
-        )
+        mean = bkd.reshape(bkd.mean(snapshots, axis=1), (snapshots.shape[0], 1))
     else:
         mean = bkd.zeros((snapshots.shape[0], 1))
     centered = snapshots - mean
@@ -171,9 +167,7 @@ class ManifoldScorer(Generic[Array]):
         Computational backend.
     """
 
-    def __init__(
-        self, coords: Array, gamma: float, bkd: Backend[Array]
-    ) -> None:
+    def __init__(self, coords: Array, gamma: float, bkd: Backend[Array]) -> None:
         self._coords = coords
         self._gamma = gamma
         self._bkd = bkd
@@ -257,9 +251,7 @@ class ManifoldScorer(Generic[Array]):
             return float(self._bkd.to_numpy(norm_r2))
         full_cross = self._bkd.dot(self._coords, feats.T)
         feature_gram = self._bkd.dot(feats, feats.T)
-        return self._objective_from_cross(
-            full_cross, feature_gram, rows, norm_r2
-        )
+        return self._objective_from_cross(full_cross, feature_gram, rows, norm_r2)
 
     def _residual_energy(self, active_rows: Sequence[int]) -> Array:
         """||R||^2 = total energy minus the active rows' energy."""
@@ -292,9 +284,7 @@ class ManifoldScorer(Generic[Array]):
         term_cross = bkd.sum(w * g)
         term_quad = bkd.sum(bkd.dot(w, feature_gram) * w)
         penalty = self._gamma * bkd.sum(coef * coef)
-        return float(
-            bkd.to_numpy(norm_r2 - 2.0 * term_cross + term_quad + penalty)
-        )
+        return float(bkd.to_numpy(norm_r2 - 2.0 * term_cross + term_quad + penalty))
 
     def greedy_scores(
         self,
@@ -358,9 +348,7 @@ class ManifoldScorer(Generic[Array]):
         # identical since each candidate is scored independently, the
         # batched speedup is retained within a chunk, and the static block
         # above is computed only once.
-        chunk = self._candidate_chunk_size(
-            indices, nselected, len(candidates)
-        )
+        chunk = self._candidate_chunk_size(indices, nselected, len(candidates))
         scores: List[float] = []
         for start in range(0, len(candidates), chunk):
             scores.extend(
@@ -386,15 +374,11 @@ class ManifoldScorer(Generic[Array]):
     ) -> List[float]:
         """Score one chunk of candidates, the batched core."""
         bkd = self._bkd
-        f_cand_stack = self._candidate_feature_stack(
-            selected, candidates, indices
-        )
+        f_cand_stack = self._candidate_feature_stack(selected, candidates, indices)
         if f_cand_stack.shape[1] == 0:
             # No correction terms at all; every score is residual energy.
             return [
-                float(
-                    bkd.to_numpy(self._residual_energy(selected + [j]))
-                )
+                float(bkd.to_numpy(self._residual_energy(selected + [j])))
                 for j in candidates
             ]
 
@@ -498,13 +482,9 @@ class ManifoldScorer(Generic[Array]):
             trial = self._trial_indices(indices, nselected + 1)
             trial_np = np.asarray(self._bkd.to_numpy(trial)).astype(np.int64)
             involves_new = [
-                c
-                for c in range(trial_np.shape[1])
-                if trial_np[nselected, c] > 0
+                c for c in range(trial_np.shape[1]) if trial_np[nselected, c] > 0
             ]
-            self._candidate_index_cache[nselected] = trial_np[
-                :, involves_new
-            ]
+            self._candidate_index_cache[nselected] = trial_np[:, involves_new]
         return self._candidate_index_cache[nselected]
 
     def _candidate_feature_stack(
@@ -576,12 +556,7 @@ class ManifoldScorer(Generic[Array]):
             penalty = self._gamma * bkd.sum(coef * coef)
             scores.append(
                 float(
-                    bkd.to_numpy(
-                        norm_r2s[i]
-                        - 2.0 * term_cross
-                        + term_quad
-                        + penalty
-                    )
+                    bkd.to_numpy(norm_r2s[i] - 2.0 * term_cross + term_quad + penalty)
                 )
             )
         return scores
@@ -607,9 +582,7 @@ class ManifoldScorer(Generic[Array]):
         if feats.shape[0] == 0:
             return float(bkd.to_numpy(bkd.sum(residual * residual)))
 
-        gram = bkd.dot(feats, feats.T) + self._gamma * bkd.eye(
-            feats.shape[0]
-        )
+        gram = bkd.dot(feats, feats.T) + self._gamma * bkd.eye(feats.shape[0])
         coef = bkd.solve(gram, bkd.dot(feats, residual.T))
         corrected = residual - bkd.dot(coef.T, feats)
         err = bkd.sum(corrected * corrected)
@@ -689,9 +662,7 @@ class ManifoldScorer(Generic[Array]):
         gram_base = bkd.dot(feats, feats.T)
         cross = bkd.dot(feats, residual.T)
         eye = bkd.eye(feats.shape[0])
-        return [
-            bkd.solve(gram_base + g * eye, cross).T for g in gammas
-        ]
+        return [bkd.solve(gram_base + g * eye, cross).T for g in gammas]
 
     def gram_condition(
         self,

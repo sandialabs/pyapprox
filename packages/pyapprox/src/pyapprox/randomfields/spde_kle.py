@@ -70,7 +70,7 @@ from typing import Generic, Union
 import numpy as np
 
 from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
-from pyapprox.randomfields.utils import sort_eigenpairs
+from pyapprox.linalg.lowrank.eigenpairs import sort_eigenpairs
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -290,14 +290,12 @@ def spde_matern_kle_from_precision_eigenpairs(
     """
     if precision_eigenvalues.ndim != 1:
         raise ValueError(
-            "precision_eigenvalues must be 1D, got shape "
-            f"{precision_eigenvalues.shape}"
+            f"precision_eigenvalues must be 1D, got shape {precision_eigenvalues.shape}"
         )
     nterms = precision_eigenvalues.shape[0]
     if eigenvectors.ndim != 2 or eigenvectors.shape[1] != nterms:
         raise ValueError(
-            f"eigenvectors must have shape (nnodes, {nterms}), got "
-            f"{eigenvectors.shape}"
+            f"eigenvectors must have shape (nnodes, {nterms}), got {eigenvectors.shape}"
         )
     if not bkd.to_bool(bkd.all(precision_eigenvalues > 0.0)):
         raise ValueError("precision_eigenvalues must be positive")

@@ -9,8 +9,8 @@ from typing import Optional
 from typing import Protocol
 from typing import Tuple
 from typing import runtime_checkable
-from pyapprox.linalg.eigenvector_signs import eigenvector_signs
 from pyapprox.linalg.kernel_operators import KernelMatVecOperator
+from pyapprox.linalg.lowrank.eigenpairs import finalize_eigenpairs
 from pyapprox.linalg.pivoted_cholesky import ColumnOperatorProtocol
 from pyapprox.linalg.pivoted_cholesky import KernelColumnOperator
 from pyapprox.linalg.pivoted_cholesky import PivotedCholeskyFactorizer
@@ -18,20 +18,14 @@ from pyapprox.linalg.randomized import randomized_symmetric_eigendecomposition
 from pyapprox.linalg.row_blocking import NoBlocking
 from pyapprox.linalg.row_blocking import RowBlockingProtocol
 from pyapprox.randomfields.protocols import CovarianceKernelProtocol
-from pyapprox.randomfields.truncation import by_numerical_rank
 from pyapprox.randomfields.utils import eigendecomposition_unweighted
-from pyapprox.randomfields.utils import sort_eigenpairs
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.randomfields.eigensolvers import _DENSE_WARN_BYTES as _DENSE_WARN_BYTES
 from pyapprox.randomfields.eigensolvers import KLEEigenSolverProtocol as KLEEigenSolverProtocol
-from pyapprox.randomfields.eigensolvers import finalize_eigenpairs as finalize_eigenpairs
-from pyapprox.randomfields.eigensolvers import finalize_eigenpairs_with_convention as finalize_eigenpairs_with_convention
-from pyapprox.randomfields.eigensolvers import usable_nterms as usable_nterms
-from pyapprox.randomfields.eigensolvers import _reject_negligible_terms as _reject_negligible_terms
 from pyapprox.randomfields.eigensolvers import _KLEEigenSolver as _KLEEigenSolver
 from pyapprox.randomfields.eigensolvers import PivotedCholeskyEigenSolver as PivotedCholeskyEigenSolver
 from pyapprox.randomfields.eigensolvers import RandomizedEigenSolver as RandomizedEigenSolver
 from pyapprox.randomfields.eigensolvers import _WeightedColumnOperator as _WeightedColumnOperator
 from pyapprox.randomfields.eigensolvers import DenseEigenSolver as DenseEigenSolver
-__all__ = ['_DENSE_WARN_BYTES', 'KLEEigenSolverProtocol', 'finalize_eigenpairs', 'finalize_eigenpairs_with_convention', 'usable_nterms', '_reject_negligible_terms', '_KLEEigenSolver', 'PivotedCholeskyEigenSolver', 'RandomizedEigenSolver', '_WeightedColumnOperator', 'DenseEigenSolver']
+__all__ = ['_DENSE_WARN_BYTES', 'KLEEigenSolverProtocol', '_KLEEigenSolver', 'PivotedCholeskyEigenSolver', 'RandomizedEigenSolver', '_WeightedColumnOperator', 'DenseEigenSolver']

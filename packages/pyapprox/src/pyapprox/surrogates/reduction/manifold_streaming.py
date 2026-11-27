@@ -25,7 +25,7 @@ three things that made the basis harder.
 
 What does need a pass is :math:`z = V^T S_c`, a contraction over rows,
 and it is the same shape of accumulation
-:meth:`~pyapprox.randomfields.basis_operator.BasisOperatorProtocol.apply_transpose`
+:meth:`~pyapprox.linalg.lowrank.basis_operator.BasisOperatorProtocol.apply_transpose`
 performs. So a fit costs two reads: one for :math:`z`, one for the rows
 of :math:`W`.
 
@@ -47,9 +47,9 @@ from typing import (
     Tuple,
 )
 
-from pyapprox.randomfields.basis_operator import BasisOperatorProtocol
-from pyapprox.randomfields.basis_sinks import BasisSinkProtocol
-from pyapprox.randomfields.snapshot_sources import (
+from pyapprox.linalg.lowrank.basis_operator import BasisOperatorProtocol
+from pyapprox.linalg.lowrank.basis_sinks import BasisSinkProtocol
+from pyapprox.linalg.lowrank.snapshot_sources import (
     SnapshotSourceProtocol,
 )
 from pyapprox.surrogates.reduction.feature_maps import FeatureMap

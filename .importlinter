@@ -52,6 +52,7 @@ forbidden_modules =
     pyapprox.statest
     pyapprox.expdesign
     pyapprox.risk
+    pyapprox.randomfields
 
 [importlinter:contract:interface-isolation]
 name = interface must not import domain modules

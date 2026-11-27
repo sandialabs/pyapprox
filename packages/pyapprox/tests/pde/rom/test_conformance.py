@@ -33,6 +33,7 @@ from typing import List
 import numpy as np
 import pytest
 
+from pyapprox.linalg.lowrank.basis_operator import as_basis_operator
 from pyapprox.pde.rom import (
     AgreementCheck,
     LinearTrialSpace,
@@ -44,7 +45,6 @@ from pyapprox.pde.rom import (
     projection_errors,
     solve_reduced_steady,
 )
-from pyapprox.randomfields import as_basis_operator
 from tests._helpers.adjoint_checks import NumpyArray
 from tests._helpers.rom_problem import RomProblem
 

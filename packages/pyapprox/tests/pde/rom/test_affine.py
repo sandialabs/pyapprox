@@ -32,6 +32,7 @@ if not package_available("skfem"):
 import numpy as np
 from numpy.typing import NDArray
 
+from pyapprox.linalg.lowrank.basis_operator import as_basis_operator
 from pyapprox.pde.constitutive.coefficient_functions import (
     NodalFieldDiffusion,
     NodalFieldForcing,
@@ -64,7 +65,6 @@ from pyapprox.pde.rom import (
     full_state,
     solve_reduced_steady,
 )
-from pyapprox.randomfields import as_basis_operator
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.adjoint_checks import NumpyArray

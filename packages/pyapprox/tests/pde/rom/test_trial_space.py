@@ -39,6 +39,7 @@ from pyapprox.linalg.inner_product import (
     InnerProductProtocol,
     MassInnerProduct,
 )
+from pyapprox.linalg.lowrank.basis_operator import as_basis_operator
 from pyapprox.linalg.scipy_stack import ScipySparseLU
 from pyapprox.pde.constitutive.coefficient_functions import (
     NodalFieldDiffusion,
@@ -70,7 +71,6 @@ from pyapprox.pde.rom import (
     projection_errors,
     snapshot_spectrum,
 )
-from pyapprox.randomfields import as_basis_operator
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.adjoint_checks import NumpyArray

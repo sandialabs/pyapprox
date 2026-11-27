@@ -16,7 +16,7 @@ from pyapprox.linalg.inner_product import (
     DiagonalInnerProduct,
     MassInnerProduct,
 )
-from pyapprox.randomfields.snapshot_eigensolvers import (
+from pyapprox.linalg.lowrank.snapshot_eigensolvers import (
     MethodOfSnapshotsSolver,
 )
 from pyapprox.surrogates.kerneloperator.protocols import (

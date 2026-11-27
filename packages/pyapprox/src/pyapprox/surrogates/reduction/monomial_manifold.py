@@ -90,16 +90,16 @@ import warnings
 from typing import Generic, List, Optional, Sequence, Tuple
 
 from pyapprox.linalg.inner_product import InnerProductProtocol
-from pyapprox.randomfields.basis_operator import (
+from pyapprox.linalg.lowrank.basis_operator import (
     BasisOperatorProtocol,
     as_basis_operator,
 )
-from pyapprox.randomfields.basis_sinks import BasisSinkProtocol
-from pyapprox.randomfields.snapshot_eigensolvers import (
+from pyapprox.linalg.lowrank.basis_sinks import BasisSinkProtocol
+from pyapprox.linalg.lowrank.snapshot_eigensolvers import (
     SnapshotDecomposition,
     SnapshotEigenSolverProtocol,
 )
-from pyapprox.randomfields.snapshot_sources import (
+from pyapprox.linalg.lowrank.snapshot_sources import (
     SnapshotSourceProtocol,
 )
 from pyapprox.surrogates.reduction.feature_maps import (
@@ -534,7 +534,7 @@ class MonomialManifoldEncoder(Generic[Array]):
         decomposition, a streamed one, a basis loaded from a file --
         is a separate decision from how the correction is fitted. A
         caller who wants both streamed decomposes with
-        :class:`~pyapprox.randomfields.snapshot_eigensolvers.RandomizedSnapshotSolver`
+        :class:`~pyapprox.linalg.lowrank.snapshot_eigensolvers.RandomizedSnapshotSolver`
         and passes the basis here.
 
         Parameters

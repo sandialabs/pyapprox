@@ -13,15 +13,13 @@ eigenpairs computed on a small landmark set.
 import math
 from typing import Callable, Generic, Optional, Tuple, Union
 
+from pyapprox.linalg.lowrank.eigenpairs import finalize_eigenpairs
 from pyapprox.linalg.row_blocking import (
     NoBlocking,
     RowBlockingProtocol,
     row_block_ranges,
 )
-from pyapprox.randomfields.eigensolvers import (
-    PivotedCholeskyEigenSolver,
-    finalize_eigenpairs,
-)
+from pyapprox.randomfields.eigensolvers import PivotedCholeskyEigenSolver
 from pyapprox.randomfields.protocols import CovarianceKernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 

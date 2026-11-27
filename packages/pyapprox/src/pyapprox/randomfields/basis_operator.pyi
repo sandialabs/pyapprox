@@ -7,8 +7,8 @@ from typing import Sequence
 from typing import runtime_checkable
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.randomfields.basis_operator import BasisOperatorProtocol as BasisOperatorProtocol
-from pyapprox.randomfields.basis_operator import ArrayBasis as ArrayBasis
-from pyapprox.randomfields.basis_operator import validate_row_indices as validate_row_indices
-from pyapprox.randomfields.basis_operator import as_basis_operator as as_basis_operator
+from pyapprox.linalg.lowrank.basis_operator import BasisOperatorProtocol as BasisOperatorProtocol
+from pyapprox.linalg.lowrank.basis_operator import ArrayBasis as ArrayBasis
+from pyapprox.linalg.lowrank.basis_operator import validate_row_indices as validate_row_indices
+from pyapprox.linalg.lowrank.basis_operator import as_basis_operator as as_basis_operator
 __all__ = ['BasisOperatorProtocol', 'ArrayBasis', 'validate_row_indices', 'as_basis_operator']

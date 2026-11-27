@@ -6,11 +6,11 @@ from typing import Generic
 from typing import Optional
 from typing import Tuple
 from typing import Union
+from pyapprox.linalg.lowrank.eigenpairs import finalize_eigenpairs
 from pyapprox.linalg.row_blocking import NoBlocking
 from pyapprox.linalg.row_blocking import RowBlockingProtocol
 from pyapprox.linalg.row_blocking import row_block_ranges
 from pyapprox.randomfields.eigensolvers import PivotedCholeskyEigenSolver
-from pyapprox.randomfields.eigensolvers import finalize_eigenpairs
 from pyapprox.randomfields.protocols import CovarianceKernelProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend

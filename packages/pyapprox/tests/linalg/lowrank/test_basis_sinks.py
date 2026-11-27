@@ -18,11 +18,11 @@ from typing import Any, Iterator, Optional, Tuple
 import numpy as np
 import pytest
 
-from pyapprox.randomfields.basis_operator import (
+from pyapprox.linalg.lowrank.basis_operator import (
     ArrayBasis,
     BasisOperatorProtocol,
 )
-from pyapprox.randomfields.basis_sinks import (
+from pyapprox.linalg.lowrank.basis_sinks import (
     ArrayBasisSink,
     BasisSinkProtocol,
     MemmapBasisSink,

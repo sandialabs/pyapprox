@@ -10,7 +10,7 @@ Those are what is pinned here.
 import numpy as np
 import pytest
 
-from pyapprox.randomfields.truncation import (
+from pyapprox.linalg.lowrank.truncation import (
     by_count,
     by_eigenvalue_floor,
     by_numerical_rank,

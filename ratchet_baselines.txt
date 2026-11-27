@@ -33,6 +33,12 @@ moved:pyapprox.optimization.minimize.avar=0
 moved:pyapprox.optimization.minimize.minimax=0
 moved:pyapprox.optimization.minimize.inexact=0
 moved:pyapprox.optimization.minimize.constraints.sample_average=0
+moved:pyapprox.randomfields.snapshot_eigensolvers=0
+moved:pyapprox.randomfields.snapshot_sources=0
+moved:pyapprox.randomfields.basis_sinks=0
+moved:pyapprox.randomfields.basis_operator=0
+moved:pyapprox.randomfields.basis_lift=0
+moved:pyapprox.randomfields.truncation=0
 superseded:pyapprox.pde.manufactured=29
 superseded:pyapprox.pde.galerkin.manufactured=11
 # Calls to superseded backend methods (pyapprox._superseded_ratchet).

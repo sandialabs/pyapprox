@@ -2,8 +2,8 @@
 # ruff: noqa
 from typing import Generic
 from typing import Optional
-from pyapprox.randomfields.basis_operator import BasisOperatorProtocol
-from pyapprox.randomfields.basis_operator import as_basis_operator
+from pyapprox.linalg.lowrank.basis_operator import BasisOperatorProtocol
+from pyapprox.linalg.lowrank.basis_operator import as_basis_operator
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.randomfields.precomputed_kle import PrecomputedKLE as PrecomputedKLE

@@ -48,6 +48,16 @@ MOVED: dict[str, str] = {
     "pyapprox.optimization.minimize.constraints.sample_average": (
         "pyapprox.riskopt.sample_average"
     ),
+    "pyapprox.randomfields.snapshot_eigensolvers": (
+        "pyapprox.linalg.lowrank.snapshot_eigensolvers"
+    ),
+    "pyapprox.randomfields.snapshot_sources": (
+        "pyapprox.linalg.lowrank.snapshot_sources"
+    ),
+    "pyapprox.randomfields.basis_sinks": "pyapprox.linalg.lowrank.basis_sinks",
+    "pyapprox.randomfields.basis_operator": "pyapprox.linalg.lowrank.basis_operator",
+    "pyapprox.randomfields.basis_lift": "pyapprox.linalg.lowrank.basis_lift",
+    "pyapprox.randomfields.truncation": "pyapprox.linalg.lowrank.truncation",
 }
 """Old prefix -> new prefix, one entry per moved directory."""
 

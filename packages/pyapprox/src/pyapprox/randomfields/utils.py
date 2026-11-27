@@ -1,69 +1,15 @@
 """Utility functions for Karhunen-Loève Expansion computations."""
 
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy.linalg import eigh as scipy_eigh
 from scipy.sparse.linalg import eigsh
 
 from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
+from pyapprox.linalg.lowrank.eigenpairs import sort_eigenpairs
 from pyapprox.util.backends.protocols import Array, Backend
-
-
-def sort_eigenpairs(
-    eig_vals: Array,
-    eig_vecs: Array,
-    nterms: int,
-    bkd: Backend[Array],
-) -> Tuple[Array, Array, Array]:
-    """Sort eigenpairs by descending eigenvalue with tie-breaking.
-
-    For eigenvalues that are equal up to 12 decimal places, breaks ties
-    using the magnitude of the first entry in the eigenvector. This ensures
-    cross-platform consistency.
-
-    Parameters
-    ----------
-    eig_vals : Array, shape (nterms,)
-        Eigenvalues.
-    eig_vecs : Array, shape (ncoords, nterms)
-        Eigenvectors as columns.
-    nterms : int
-        Number of terms to keep.
-    bkd : Backend[Array]
-        Computational backend.
-
-    Returns
-    -------
-    sorted_eig_vals : Array, shape (nterms,)
-        Sorted eigenvalues (descending).
-    sorted_eig_vecs : Array, shape (ncoords, nterms)
-        Correspondingly sorted eigenvectors.
-    order : Array, shape (nterms,)
-        The column each sorted position came from, so that a caller
-        holding a second factor of the same decomposition can apply the
-        identical permutation. Returned for the reason
-        :func:`~pyapprox.linalg.eigenvector_signs.eigenvector_signs`
-        returns its signs: the alternative is
-        a caller re-deriving the rule above, and a tie broken
-        differently in two places leaves a pair of factors that no
-        longer reconstructs the matrix -- with the right shape, and no
-        error.
-    """
-    # Sort by eigenvalue descending, then by magnitude of first
-    # eigenvector entry (for tie-breaking across platforms)
-    rounded_vals = bkd.asarray(np.round(bkd.to_numpy(eig_vals), decimals=12))
-    sorted_tuples = sorted(
-        zip(
-            bkd.arange(nterms, dtype=int),
-            rounded_vals,
-            -bkd.abs(eig_vecs[0, :]),
-        ),
-        key=lambda tup: (tup[1], tup[2]),
-        reverse=True,
-    )
-    II = bkd.hstack([tup[0] for tup in sorted_tuples])
-    return eig_vals[II], eig_vecs[:, II], II
 
 
 def _partial_eigsh(
@@ -109,9 +55,7 @@ def _partial_eigsh(
         need to be differentiated through.
     """
     start = (
-        None
-        if seed is None
-        else np.random.RandomState(seed).normal(size=K_np.shape[0])
+        None if seed is None else np.random.RandomState(seed).normal(size=K_np.shape[0])
     )
     eig_vals, eig_vecs = eigsh(K_np, k=nterms, which="LM", v0=start)
     return eig_vals, eig_vecs
@@ -211,9 +155,7 @@ def eigendecomposition_weighted(
     N = K_sym.shape[0]
     if nterms < N:
         K_sym_np = bkd.to_numpy(K_sym)
-        sym_eig_vals_np, sym_eig_vecs_np = _partial_eigsh(
-            K_sym_np, nterms, seed
-        )
+        sym_eig_vals_np, sym_eig_vecs_np = _partial_eigsh(K_sym_np, nterms, seed)
         sym_eig_vals = bkd.asarray(sym_eig_vals_np)
         sym_eig_vecs = bkd.asarray(sym_eig_vecs_np)
     else:
@@ -224,6 +166,19 @@ def eigendecomposition_weighted(
     eig_vals, eig_vecs, _ = sort_eigenpairs(sym_eig_vals, eig_vecs, nterms, bkd)
     eig_vecs = adjust_sign_eig(eig_vecs, bkd)
     return eig_vals, eig_vecs
+
+
+def _dense_numpy(mat: Array, bkd: Backend[Array]) -> NDArray[Any]:
+    """Return ``mat`` as a dense NumPy array, densifying a SciPy sparse one.
+
+    Sparsity is tested on ``mat`` itself, before any backend conversion,
+    since a backend's ``to_numpy`` is defined only for its own arrays.
+    """
+    from scipy.sparse import sparray, spmatrix
+
+    if isinstance(mat, (sparray, spmatrix)):
+        return np.asarray(mat.toarray())
+    return bkd.to_numpy(mat)
 
 
 def eigendecomposition_generalized(
@@ -261,14 +216,8 @@ def eigendecomposition_generalized(
     eig_vecs : Array, shape (N, nterms)
         Corresponding eigenvectors, M-orthonormal.
     """
-    from scipy.sparse import issparse
-
-    A_np = bkd.to_numpy(A) if not isinstance(A, np.ndarray) else A
-    M_np = bkd.to_numpy(M) if not isinstance(M, np.ndarray) else M
-    if issparse(A_np):
-        A_np = A_np.toarray()
-    if issparse(M_np):
-        M_np = M_np.toarray()
+    A_np = _dense_numpy(A, bkd)
+    M_np = _dense_numpy(M, bkd)
     N = A_np.shape[0]
     if nterms < N:
         eig_vals_np, eig_vecs_np = eigsh(A_np, k=nterms, M=M_np, which="LM")

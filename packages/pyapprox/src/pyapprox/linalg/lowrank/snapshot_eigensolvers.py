@@ -54,6 +54,24 @@ from typing import (
 )
 
 from pyapprox.linalg.inner_product import InnerProductProtocol
+from pyapprox.linalg.lowrank.basis_lift import lift_basis, pivot_signs
+from pyapprox.linalg.lowrank.basis_operator import (
+    BasisOperatorProtocol,
+)
+from pyapprox.linalg.lowrank.basis_sinks import (
+    ArrayBasisSink,
+    BasisSinkProtocol,
+)
+from pyapprox.linalg.lowrank.eigenpairs import (
+    finalize_eigenpairs_with_convention,
+)
+from pyapprox.linalg.lowrank.snapshot_sources import (
+    ArraySnapshotSource,
+    SnapshotSourceOperator,
+    SnapshotSourceProtocol,
+    as_snapshot_source,
+)
+from pyapprox.linalg.lowrank.truncation import by_numerical_rank
 from pyapprox.linalg.orthonormalize import (
     OrthonormalizerProtocol,
 )
@@ -62,24 +80,6 @@ from pyapprox.linalg.randomized import (
     MatVecOperator,
     TwoPassRandomizedSVD,
 )
-from pyapprox.randomfields.basis_lift import lift_basis, pivot_signs
-from pyapprox.randomfields.basis_operator import (
-    BasisOperatorProtocol,
-)
-from pyapprox.randomfields.basis_sinks import (
-    ArrayBasisSink,
-    BasisSinkProtocol,
-)
-from pyapprox.randomfields.eigensolvers import (
-    finalize_eigenpairs_with_convention,
-)
-from pyapprox.randomfields.snapshot_sources import (
-    ArraySnapshotSource,
-    SnapshotSourceOperator,
-    SnapshotSourceProtocol,
-    as_snapshot_source,
-)
-from pyapprox.randomfields.truncation import by_numerical_rank
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -131,7 +131,7 @@ class SnapshotBasisDecomposition(Generic[Array]):
     r"""A decomposition whose basis was written rather than returned.
 
     :class:`SnapshotDecomposition` with one field changed: the basis is
-    a :class:`~pyapprox.randomfields.basis_operator.BasisOperatorProtocol`
+    a :class:`~pyapprox.linalg.lowrank.basis_operator.BasisOperatorProtocol`
     rather than an array, because at a large ambient dimension it is the
     one piece that cannot be returned by value.
 
@@ -160,7 +160,8 @@ class SnapshotEigenSolverProtocol(Protocol, Generic[Array]):
     matrix. Implementations return eigenpairs in the same **unweighted
     convention**: eigenvectors orthonormal under the metric's inner
     product, eigenvalues non-negative and descending, signs
-    deterministic. :func:`~pyapprox.randomfields.finalize_eigenpairs`
+    deterministic.
+    :func:`~pyapprox.linalg.lowrank.eigenpairs.finalize_eigenpairs`
     establishes all of that.
     """
 
@@ -218,7 +219,7 @@ def validate_snapshot_arguments(
     """Check the arguments every solver here rejects the same way.
 
     Free-standing for the reason
-    :func:`~pyapprox.randomfields.eigensolvers.finalize_eigenpairs`
+    :func:`~pyapprox.linalg.lowrank.eigenpairs.finalize_eigenpairs`
     is: a solver satisfying
     :class:`SnapshotEigenSolverProtocol` directly should be able to
     reuse the checks without inheriting from anything, and the
@@ -276,8 +277,7 @@ def snapshot_shape(snapshots: Array) -> Tuple[int, int]:
         )
     if snapshots.ndim != 2:
         raise ValueError(
-            "snapshots must be 2D (nstates, nsamples), got "
-            f"ndim={snapshots.ndim}"
+            f"snapshots must be 2D (nstates, nsamples), got ndim={snapshots.ndim}"
         )
     return int(snapshots.shape[0]), int(snapshots.shape[1])
 
@@ -327,7 +327,7 @@ class SVDSnapshotSolver(Generic[Array]):
     Takes resident snapshots only. Symmetrizing needs the whole matrix,
     and a dense SVD cannot be fed in pieces, so there is no row-block
     form of this algorithm to offer a
-    :class:`~pyapprox.randomfields.snapshot_sources.SnapshotSourceProtocol`.
+    :class:`~pyapprox.linalg.lowrank.snapshot_sources.SnapshotSourceProtocol`.
     """
 
     def __init__(self, bkd: Backend[Array]) -> None:
@@ -368,9 +368,7 @@ class SVDSnapshotSolver(Generic[Array]):
         # nonzero singular value, so the full form would build an
         # (nsamples, nsamples) block whose extra columns pair with zero
         # singular values.
-        eig_vecs, svals, right_factor = bkd.svd(
-            snapshots, full_matrices=False
-        )
+        eig_vecs, svals, right_factor = bkd.svd(snapshots, full_matrices=False)
         eig_vals = svals**2
         if nterms is None:
             nterms = max(1, by_numerical_rank(eig_vals, bkd))
@@ -426,9 +424,7 @@ class MethodOfSnapshotsSolver(Generic[Array]):
         nstates, nsamples = snapshot_shape(snapshots)
         validate_snapshot_arguments(nstates, nsamples, nterms, metric)
         bkd = self._bkd
-        weighted = (
-            snapshots if metric is None else metric.apply(snapshots)
-        )
+        weighted = snapshots if metric is None else metric.apply(snapshots)
         gram = bkd.dot(snapshots.T, weighted)
         # Symmetrize: the two triangles differ at rounding level, and an
         # eigh of a matrix that is not exactly symmetric reads only one
@@ -537,19 +533,13 @@ class RandomizedSnapshotSolver(Generic[Array]):
         noversampling: int = 10,
         npower_iters: int = 1,
         seed: Optional[int] = None,
-        orthonormalizer: Optional[
-            OrthonormalizerProtocol[Array]
-        ] = None,
+        orthonormalizer: Optional[OrthonormalizerProtocol[Array]] = None,
     ) -> None:
         self._bkd = bkd
         if noversampling < 0:
-            raise ValueError(
-                f"noversampling={noversampling} must be non-negative"
-            )
+            raise ValueError(f"noversampling={noversampling} must be non-negative")
         if npower_iters < 0:
-            raise ValueError(
-                f"npower_iters={npower_iters} must be non-negative"
-            )
+            raise ValueError(f"npower_iters={npower_iters} must be non-negative")
         self._noversampling = int(noversampling)
         self._npower_iters = int(npower_iters)
         self._seed = seed
@@ -578,7 +568,7 @@ class RandomizedSnapshotSolver(Generic[Array]):
         """Return the leading ``nterms`` eigenpairs and coordinates.
 
         Accepts a
-        :class:`~pyapprox.randomfields.snapshot_sources.SnapshotSourceProtocol`
+        :class:`~pyapprox.linalg.lowrank.snapshot_sources.SnapshotSourceProtocol`
         as well as an array, and is the only solver here that does.
         Every product the sketch needs is a row-block accumulation, so
         the snapshots are read in pieces and the widest array formed is
@@ -642,9 +632,7 @@ class RandomizedSnapshotSolver(Generic[Array]):
         return TwoPassRandomizedSVD(
             operator,
             # Oversampling cannot exceed what is left to sample.
-            noversampling=max(
-                min(self._noversampling, nsamples - nterms), 0
-            ),
+            noversampling=max(min(self._noversampling, nsamples - nterms), 0),
             npower_iters=self._npower_iters,
             seed=self._seed,
             orthonormalizer=self._orthonormalizer,
@@ -680,9 +668,7 @@ class RandomizedSnapshotSolver(Generic[Array]):
             the one field that could not be returned by value.
         """
         source = as_snapshot_source(snapshots, self._bkd)
-        validate_snapshot_arguments(
-            source.nstates(), source.nsamples(), nterms, None
-        )
+        validate_snapshot_arguments(source.nstates(), source.nsamples(), nterms, None)
         factored = self._build_sketch(
             source, nterms, source.nsamples()
         ).compute_factored(nterms)
@@ -698,9 +684,7 @@ class RandomizedSnapshotSolver(Generic[Array]):
         # differ from the resident one by a per-column flip. Both are
         # column scalings, so the second folds into the rotation like
         # the first did, and the basis is written once already signed.
-        signs = pivot_signs(
-            sketch, factored.rotation, self._bkd, max_bytes
-        )
+        signs = pivot_signs(sketch, factored.rotation, self._bkd, max_bytes)
         basis = lift_basis(
             sketch,
             factored.rotation * signs,
@@ -713,10 +697,7 @@ class RandomizedSnapshotSolver(Generic[Array]):
             factored.singular_values**2,
             basis,
             signs[:, None]
-            * (
-                factored.singular_values[:, None]
-                * factored.right_factor
-            ),
+            * (factored.singular_values[:, None] * factored.right_factor),
         )
 
 

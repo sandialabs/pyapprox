@@ -6,11 +6,11 @@ from pyapprox.linalg.inner_product import (
     DiagonalInnerProduct,
     InnerProductProtocol,
 )
-from pyapprox.randomfields.snapshot_eigensolvers import (
+from pyapprox.linalg.lowrank.snapshot_eigensolvers import (
     SnapshotEigenSolverProtocol,
     default_snapshot_eigensolver,
 )
-from pyapprox.randomfields.truncation import resolve_nterms
+from pyapprox.linalg.lowrank.truncation import resolve_nterms
 from pyapprox.util.backends.protocols import Array, Backend
 
 

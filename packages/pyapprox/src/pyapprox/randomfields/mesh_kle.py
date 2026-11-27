@@ -2,10 +2,10 @@
 
 from typing import Generic, Optional, Union
 
+from pyapprox.linalg.lowrank.eigenpairs import usable_nterms
 from pyapprox.randomfields.eigensolvers import (
     DenseEigenSolver,
     KLEEigenSolverProtocol,
-    usable_nterms,
 )
 from pyapprox.randomfields.protocols import CovarianceKernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend

@@ -50,17 +50,17 @@ from pyapprox.linalg.inner_product import (
     m_orthonormality_drift,
     m_orthonormality_drift_from_blocks,
 )
-from pyapprox.randomfields.basis_operator import (
+from pyapprox.linalg.lowrank.basis_operator import (
     BasisOperatorProtocol,
     as_basis_operator,
 )
-from pyapprox.randomfields.basis_sinks import BasisSinkProtocol
-from pyapprox.randomfields.data_driven_kle import DataDrivenKLE
-from pyapprox.randomfields.protocols import KLEProtocol
-from pyapprox.randomfields.snapshot_eigensolvers import (
+from pyapprox.linalg.lowrank.basis_sinks import BasisSinkProtocol
+from pyapprox.linalg.lowrank.snapshot_eigensolvers import (
     SnapshotEigenSolverProtocol,
 )
-from pyapprox.randomfields.snapshot_sources import rows_per_block
+from pyapprox.linalg.lowrank.snapshot_sources import rows_per_block
+from pyapprox.randomfields.data_driven_kle import DataDrivenKLE
+from pyapprox.randomfields.protocols import KLEProtocol
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
 
 

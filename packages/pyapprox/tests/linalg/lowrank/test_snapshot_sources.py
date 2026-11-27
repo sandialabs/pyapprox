@@ -13,14 +13,14 @@ from typing import Any
 import numpy as np
 import pytest
 
-from pyapprox.linalg.randomized import DenseMatVecOperator
-from pyapprox.randomfields.snapshot_sources import (
+from pyapprox.linalg.lowrank.snapshot_sources import (
     ArraySnapshotSource,
     SnapshotSourceOperator,
     SnapshotSourceProtocol,
     as_snapshot_source,
     rows_per_block,
 )
+from pyapprox.linalg.randomized import DenseMatVecOperator
 from pyapprox.util.backends.protocols import Backend
 
 

@@ -47,14 +47,15 @@ from pyapprox.linalg.inner_product import (
     EuclideanInnerProduct,
     InnerProductProtocol,
 )
-from pyapprox.pde.rom.snapshots import SnapshotSet
-from pyapprox.randomfields import (
+from pyapprox.linalg.lowrank.basis_operator import (
     BasisOperatorProtocol,
-    DataDrivenKLE,
-    SnapshotEigenSolverProtocol,
     as_basis_operator,
-    fit_kle_encoder,
 )
+from pyapprox.linalg.lowrank.snapshot_eigensolvers import (
+    SnapshotEigenSolverProtocol,
+)
+from pyapprox.pde.rom.snapshots import SnapshotSet
+from pyapprox.randomfields import DataDrivenKLE, fit_kle_encoder
 from pyapprox.util.backends.protocols import Array, Backend
 
 

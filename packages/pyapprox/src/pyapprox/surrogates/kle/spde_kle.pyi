@@ -4,7 +4,7 @@ from typing import Generic
 from typing import Union
 import numpy as np
 from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
-from pyapprox.randomfields.utils import sort_eigenpairs
+from pyapprox.linalg.lowrank.eigenpairs import sort_eigenpairs
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.randomfields.spde_kle import SPDEMaternKLE as SPDEMaternKLE
