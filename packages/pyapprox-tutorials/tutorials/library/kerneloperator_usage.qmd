@@ -290,7 +290,9 @@ different output dimensions: $d_{\mathrm{out}} = 3$ and
 $d_{\mathrm{out}} = 8$.
 
 ```{python}
-ncodes_list = [2, 4, 6, 8, 12, 16, 24]
+# The training inputs support 23 non-negligible PCA modes, so the sweep
+# stops below that; the error has long plateaued by then.
+ncodes_list = [2, 4, 6, 8, 12, 16, 20]
 errors_by_dout = {}
 for d_out_sweep in [3, 8]:
     errors = []
