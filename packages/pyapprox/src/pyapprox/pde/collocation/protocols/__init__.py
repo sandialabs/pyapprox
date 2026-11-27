@@ -4,13 +4,6 @@ This module defines all protocol interfaces used in the collocation
 discretization of PDEs.
 """
 
-from pyapprox.optimization.linear_solvers.protocols import (
-    IterativeSolverProtocol,
-    LinearSolverProtocol,
-    MatrixFreeSolverProtocol,
-    PreconditionerProtocol,
-    PreconditionerWithSetupProtocol,
-)
 from pyapprox.pde.collocation.protocols.basis import (
     BasisProtocol,
     BasisWithQuadratureProtocol,
@@ -61,12 +54,6 @@ __all__ = [
     "PhysicsProtocol",
     "PhysicsWithStateStateHVPProtocol",
     # Parameterization
-    # Solvers
-    "LinearSolverProtocol",
-    "IterativeSolverProtocol",
-    "MatrixFreeSolverProtocol",
-    "PreconditionerProtocol",
-    "PreconditionerWithSetupProtocol",
     # Boundary conditions
     "BCPhysicalSensitivities",
     "BoundaryConditionProtocol",

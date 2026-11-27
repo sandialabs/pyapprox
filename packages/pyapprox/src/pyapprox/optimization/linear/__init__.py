@@ -5,8 +5,8 @@ that minimize different objectives involving basis matrices.
 
 .. note::
     This module may be renamed to ``regression`` in a future release
-    to better describe its purpose and distinguish it from
-    ``linear_solvers/`` (exact Ax=b solvers).
+    to better describe its purpose and distinguish it from the exact
+    Ax=b solvers in ``pyapprox.linalg.operators``.
 
 Solver Categories
 -----------------
@@ -26,8 +26,7 @@ Quantile
 """
 
 # TODO: Consider renaming this module to 'regression' or affineregression
-# distinguish from
-# 'linear_solvers/' which handles exact Ax=b.
+# to distinguish it from the exact Ax=b solvers in linalg.operators.
 
 from pyapprox.optimization.linear.base import (
     LinearSystemSolver,

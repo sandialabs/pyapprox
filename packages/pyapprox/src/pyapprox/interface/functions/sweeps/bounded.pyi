@@ -7,6 +7,5 @@ from typing import Tuple
 import numpy as np
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.transforms.affine import AffineTransform
 from pyapprox.functions.sweeps.bounded import BoundedParameterSweeper as BoundedParameterSweeper
 __all__ = ['BoundedParameterSweeper']

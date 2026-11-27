@@ -9,7 +9,6 @@ from typing import Generic, Optional, Tuple
 import numpy as np
 
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.transforms.affine import AffineTransform
 
 
 class BoundedParameterSweeper(Generic[Array]):
@@ -51,12 +50,11 @@ class BoundedParameterSweeper(Generic[Array]):
         self._nvars = bounds.shape[0]
         self._nsamples_per_sweep = nsamples_per_sweep
 
-        # Create affine transform from canonical [-1, 1]^d to bounds
-        lb = bounds[:, 0]
-        ub = bounds[:, 1]
-        loc = (lb + ub) / 2.0
-        scale = (ub - lb) / 2.0
-        self._transform = AffineTransform(loc, scale, bkd)
+        # Affine map from canonical [-1, 1]^d to bounds: x = loc + scale * y
+        lb = bounds[:, 0:1]
+        ub = bounds[:, 1:2]
+        self._loc = (lb + ub) / 2.0
+        self._scale = (ub - lb) / 2.0
 
         self._rotation_mat: Optional[Array] = None
         self._canonical_active_samples: Optional[Array] = None
@@ -187,23 +185,17 @@ class BoundedParameterSweeper(Generic[Array]):
         if self._rotation_mat is None:
             self._rotation_mat = self.random_rotation_matrices(nsweeps)
 
-        canonical_samples = self._bkd.zeros(
-            (self._nvars, self._nsamples_per_sweep * nsweeps)
-        )
-        self._canonical_active_samples = self._bkd.zeros(
-            (nsweeps, self._nsamples_per_sweep)
-        )
-
+        active_rows = []
+        canonical_blocks = []
         for ii in range(nsweeps):
             rotation_vec = self._rotation_mat[:, ii : ii + 1]
             y_samples = self.canonical_sweep_samples(rotation_vec)
-            self._canonical_active_samples[ii, :] = self._bkd.reshape(y_samples, (-1,))
+            active_rows.append(y_samples)
+            canonical_blocks.append(rotation_vec @ y_samples)
 
-            start = ii * self._nsamples_per_sweep
-            end = (ii + 1) * self._nsamples_per_sweep
-            canonical_samples[:, start:end] = rotation_vec @ y_samples
-
-        self._samples = self._transform.map_from_canonical(canonical_samples)
+        self._canonical_active_samples = self._bkd.vstack(active_rows)
+        canonical_samples = self._bkd.hstack(canonical_blocks)
+        self._samples = self._loc + self._scale * canonical_samples
         return self._samples
 
     def canonical_active_samples(self) -> Array:

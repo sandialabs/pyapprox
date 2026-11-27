@@ -22,112 +22,9 @@ from pyapprox.probability.univariate import (
     GaussianMarginal,
     ScipyContinuousMarginal,
 )
-from pyapprox.util.transforms.affine import AffineTransform
 from tests._helpers.markers import slow_test
 
 # TODO: should tests be split into files that mirror module structure
-
-
-class TestAffineTransform:
-    """Tests for AffineTransform."""
-
-    @pytest.fixture(autouse=True)
-    def _setup(self, bkd) -> None:
-        self._bkd = bkd
-        self.loc = self._bkd.asarray([1.0, 2.0])
-        self.scale = self._bkd.asarray([2.0, 3.0])
-        self.transform = AffineTransform(self.loc, self.scale, self._bkd)
-
-    def test_nvars(self) -> None:
-        """Test nvars returns correct dimension."""
-        assert self.transform.nvars() == 2
-
-    def test_loc_scale(self) -> None:
-        """Test loc and scale accessors."""
-        assert self._bkd.allclose(self.transform.loc(), self.loc, atol=1e-10)
-        assert self._bkd.allclose(self.transform.scale(), self.scale, atol=1e-10)
-
-    def test_map_to_canonical(self) -> None:
-        """Test map to canonical space."""
-        x = self._bkd.asarray([[1.0, 3.0], [2.0, 5.0]])
-        y = self.transform.map_to_canonical(x)
-        expected = self._bkd.asarray([[0.0, 1.0], [0.0, 1.0]])
-        assert self._bkd.allclose(y, expected, rtol=1e-6)
-
-    def test_map_from_canonical(self) -> None:
-        """Test map from canonical space."""
-        y = self._bkd.asarray([[0.0, 1.0], [0.0, 1.0]])
-        x = self.transform.map_from_canonical(y)
-        expected = self._bkd.asarray([[1.0, 3.0], [2.0, 5.0]])
-        assert self._bkd.allclose(x, expected, rtol=1e-6)
-
-    def test_roundtrip(self) -> None:
-        """Test that map_to_canonical and map_from_canonical are inverses."""
-        x = self._bkd.asarray([[0.0, 1.0, 5.0], [1.0, 3.0, 10.0]])
-        y = self.transform.map_to_canonical(x)
-        x_recovered = self.transform.map_from_canonical(y)
-        assert self._bkd.allclose(x, x_recovered, rtol=1e-6)
-
-    def test_jacobian_to_canonical(self) -> None:
-        """Test Jacobian to canonical is 1/scale."""
-        x = self._bkd.asarray([[1.0, 3.0], [2.0, 5.0]])
-        _, jacobian = self.transform.map_to_canonical_with_jacobian(x)
-        expected = self._bkd.asarray([[0.5, 0.5], [1.0 / 3.0, 1.0 / 3.0]])
-        assert self._bkd.allclose(jacobian, expected, rtol=1e-6)
-
-    def test_jacobian_from_canonical(self) -> None:
-        """Test Jacobian from canonical is scale."""
-        y = self._bkd.asarray([[0.0, 1.0], [0.0, 1.0]])
-        _, jacobian = self.transform.map_from_canonical_with_jacobian(y)
-        expected = self._bkd.asarray([[2.0, 2.0], [3.0, 3.0]])
-        assert self._bkd.allclose(jacobian, expected, rtol=1e-6)
-
-    def test_log_det_jacobian(self) -> None:
-        """Test log determinant of Jacobian."""
-        x = self._bkd.asarray([[1.0, 3.0], [2.0, 5.0]])
-        log_det = self.transform.log_det_jacobian_to_canonical(x)
-        expected_val = -np.log(2) - np.log(3)
-        expected = self._bkd.asarray([expected_val, expected_val])
-        assert self._bkd.allclose(log_det, expected, rtol=1e-6)
-
-    def test_mismatched_shapes_raises(self) -> None:
-        """Test mismatched loc and scale raises error."""
-        with pytest.raises(ValueError):
-            AffineTransform(
-                self._bkd.asarray([1.0, 2.0]),
-                self._bkd.asarray([1.0]),
-                self._bkd,
-            )
-
-    def test_jacobian_derivative_checker(self) -> None:
-        """Test Jacobian using DerivativeChecker."""
-        nvars = self.transform.nvars()
-
-        def fun(sample):
-            # sample is (nvars, 1), output is (nvars, 1)
-            x = self._bkd.reshape(sample, (nvars, 1))
-            y = self.transform.map_to_canonical(x)
-            return self._bkd.flatten(y)[:, None]
-
-        def jacobian(sample):
-            # Return full Jacobian (nqoi, nvars) = (nvars, nvars)
-            x = self._bkd.reshape(sample, (nvars, 1))
-            _, jac_diag = self.transform.map_to_canonical_with_jacobian(x)
-            # jac_diag is (nvars, 1), create diagonal matrix
-            return self._bkd.diag(self._bkd.flatten(jac_diag))
-
-        function_obj = FunctionWithJacobianFromCallable(
-            nqoi=nvars,
-            nvars=nvars,
-            fun=fun,
-            jacobian=jacobian,
-            bkd=self._bkd,
-        )
-
-        checker = DerivativeChecker(function_obj)
-        sample = self._bkd.asarray([[1.5], [3.0]])
-        errors = checker.check_derivatives(sample)
-        assert float(checker.error_ratio(errors[0])) <= 5e-6
 
 
 class TestGaussianTransform:
@@ -286,46 +183,6 @@ class TestIndependentGaussianTransform:
         sample = self._bkd.asarray([[0.5], [0.3], [0.0]])
         errors = checker.check_derivatives(sample)
         assert float(checker.error_ratio(errors[0])) <= 5e-6
-
-
-class TestAffineTransformProtocol:
-    """Test AffineTransform satisfies TransformWithJacobianProtocol."""
-
-    @pytest.fixture(autouse=True)
-    def _setup(self, bkd) -> None:
-        self._bkd = bkd
-        self.transform = AffineTransform(
-            self._bkd.asarray([0.0, 1.0]),
-            self._bkd.asarray([1.0, 2.0]),
-            self._bkd,
-        )
-
-    def test_has_bkd(self) -> None:
-        """Test has bkd method."""
-        assert self.transform.bkd() is not None
-
-    def test_has_nvars(self) -> None:
-        """Test has nvars method."""
-        assert self.transform.nvars() == 2
-
-    def test_has_map_to_canonical(self) -> None:
-        """Test has map_to_canonical method."""
-        x = self._bkd.asarray([[0.0, 1.0], [1.0, 3.0]])
-        y = self.transform.map_to_canonical(x)
-        assert y.shape == (2, 2)
-
-    def test_has_map_from_canonical(self) -> None:
-        """Test has map_from_canonical method."""
-        y = self._bkd.asarray([[0.0, 1.0], [0.0, 1.0]])
-        x = self.transform.map_from_canonical(y)
-        assert x.shape == (2, 2)
-
-    def test_has_map_with_jacobian(self) -> None:
-        """Test has map_to_canonical_with_jacobian method."""
-        x = self._bkd.asarray([[0.0, 1.0], [1.0, 3.0]])
-        y, jac = self.transform.map_to_canonical_with_jacobian(x)
-        assert y.shape == (2, 2)
-        assert jac.shape == (2, 2)
 
 
 class TestGaussianTransformProtocol:

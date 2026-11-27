@@ -158,9 +158,8 @@ example `polynomials` importing `surrogates.affine.protocols` and
 | `quadrature` | `affine/basis/quadrature_rules` (merged); quadrature and sampler protocols from `util/protocols`; generic samplers from `expdesign/quadrature`; Smolyak combination from `sparsegrids` |
 | `multiindex` | admissibility, margins, Smolyak coefficients and the generic refinement loop from `sparsegrids/{refine, refinement, priority, subspace}` |
 | `kernels` | `util/linalg/kernel_operators.py` |
-| `linalg` | greedy point selection from `polynomials/leja`; `optimization/linear_solvers`, merged into the Krylov solvers; `pde/sparse_utils.apply_dirichlet_rows`; the row-replacement parts of `implicitfunction/pinned_rows`; the snapshot and streaming-SVD parts of `randomfields` |
+| `linalg` | greedy point selection from `polynomials/leja`; `pde/sparse_utils.apply_dirichlet_rows`; the row-replacement parts of `implicitfunction/pinned_rows`; the snapshot and streaming-SVD parts of `randomfields` |
 | `optimization` | subset search from `expdesign/solver` |
-| `probability` | `util/transforms/affine.py` |
 | `surrogates/reduction` | encoder implementations, with one encoder protocol per consumer |
 
 A symbol that moves between modules, or out of a package `__init__`, is

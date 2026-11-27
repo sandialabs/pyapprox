@@ -14,8 +14,6 @@ from pyapprox.pde.collocation.protocols import (
     BoundaryConditionProtocol,
     FieldProtocol,
     FieldWithJacobianProtocol,
-    IterativeSolverProtocol,
-    LinearSolverProtocol,
     MeshProtocol,
     MeshWithTransformProtocol,
     PhysicsProtocol,
@@ -37,9 +35,6 @@ __all__ = [
     # Physics protocols
     "PhysicsProtocol",
     "PhysicsWithStateStateHVPProtocol",
-    # Solver protocols
-    "LinearSolverProtocol",
-    "IterativeSolverProtocol",
     # Boundary condition protocols
     "BoundaryConditionProtocol",
 ]
