@@ -4,13 +4,28 @@ This module provides tensor product quadrature rules that combine
 univariate quadrature rules in multiple dimensions.
 """
 
-from typing import Callable, Generic, List, Tuple
+from typing import Callable, Generic, List, Protocol, Tuple, runtime_checkable
 
-from pyapprox.surrogates.affine.protocols import (
-    IndexGrowthRuleProtocol,
-)
 from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.cartesian import (
+    cartesian_product_samples,
+    outer_product_weights,
+)
 from pyapprox.util.protocols.quadrature import UnivariateQuadratureRuleProtocol
+
+
+@runtime_checkable
+class QuadratureGrowthRuleProtocol(Protocol):
+    """Maps a quadrature level to the number of points per dimension.
+
+    Any callable taking an int level and returning an int count
+    satisfies it, including the index growth rules of
+    :mod:`pyapprox.multiindex`.
+    """
+
+    def __call__(self, level: int) -> int:
+        """Return the number of points at ``level``."""
+        ...
 
 
 class TensorProductQuadratureRule(Generic[Array]):
@@ -91,34 +106,9 @@ class TensorProductQuadratureRule(Generic[Array]):
             samples_1d.append(s)
             weights_1d.append(w)
 
-        # Compute total number of points
-        total = 1
-        for npts in self._npoints_1d:
-            total *= npts
-
-        # Build tensor product grid
-        samples = self._bkd.zeros((self._nvars, total))
-        weights = self._bkd.ones((total,))
-
-        # Use nested loops to build tensor product
-        repeat_inner = 1
-        for dim in range(self._nvars - 1, -1, -1):
-            npts = self._npoints_1d[dim]
-            s1d = samples_1d[dim]
-            w1d = weights_1d[dim]
-
-            repeat_outer = total // (npts * repeat_inner)
-
-            idx = 0
-            for _ in range(repeat_outer):
-                for pt_idx in range(npts):
-                    for _ in range(repeat_inner):
-                        samples[dim, idx] = s1d[pt_idx]
-                        weights[idx] = weights[idx] * float(w1d[pt_idx])
-                        idx += 1
-
-            repeat_inner *= npts
-
+        # Build tensor product grid, last dimension varying fastest
+        samples = cartesian_product_samples(samples_1d, self._bkd)
+        weights = outer_product_weights(weights_1d, self._bkd)
         return samples, weights
 
     def __call__(self) -> Tuple[Array, Array]:
@@ -162,7 +152,7 @@ class ParameterizedTensorProductQuadratureRule(Generic[Array]):
         Computational backend.
     univariate_rules : List[UnivariateQuadratureRuleProtocol[Array]]
         Univariate quadrature rules for each dimension.
-    growth_rule : IndexGrowthRuleProtocol
+    growth_rule : QuadratureGrowthRuleProtocol
         Rule mapping level to number of points.
 
     Examples
@@ -178,7 +168,7 @@ class ParameterizedTensorProductQuadratureRule(Generic[Array]):
         self,
         bkd: Backend[Array],
         univariate_rules: List[UnivariateQuadratureRuleProtocol[Array]],
-        growth_rule: IndexGrowthRuleProtocol,
+        growth_rule: QuadratureGrowthRuleProtocol,
     ):
         self._bkd = bkd
         self._univariate_rules = univariate_rules

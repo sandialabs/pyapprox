@@ -8,11 +8,11 @@ from typing import Any
 from typing import Union
 import numpy as np
 from numpy.typing import NDArray
-from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.row_blocking import NoBlocking
 from pyapprox.linalg.row_blocking import RowBlockingProtocol
 from pyapprox.randomfields.nystrom_kle import NystromKLE
 from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
+from pyapprox.randomfields.protocols import CovarianceKernelProtocol
 from pyapprox.randomfields.protocols import KLEProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend

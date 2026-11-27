@@ -6,6 +6,49 @@ from pyapprox.util.backends.protocols import Array, Backend
 
 
 @runtime_checkable
+class CovarianceKernelProtocol(Protocol, Generic[Array]):
+    """A covariance kernel, as the KLE constructors and eigensolvers use it.
+
+    Only kernel matrices and their diagonals are needed: a KLE is built
+    from blocks ``k(X1, X2)`` (dense assembly, Nystrom extension, column
+    access) and from the diagonal ``k(x, x)`` (pivoted Cholesky). Any
+    object with these two methods can be expanded.
+    """
+
+    def __call__(self, X1: Array, X2: Array | None = None) -> Array:
+        """Return the kernel matrix between two point sets.
+
+        Parameters
+        ----------
+        X1 : Array
+            Points, shape ``(ndim, n1)``.
+        X2 : Array, optional
+            Points, shape ``(ndim, n2)``. When None, ``X1`` is used.
+
+        Returns
+        -------
+        Array
+            Kernel matrix, shape ``(n1, n2)``.
+        """
+        ...
+
+    def diag(self, X1: Array) -> Array:
+        """Return the diagonal ``k(x_i, x_i)`` of the kernel matrix.
+
+        Parameters
+        ----------
+        X1 : Array
+            Points, shape ``(ndim, n)``.
+
+        Returns
+        -------
+        Array
+            Diagonal entries, shape ``(n,)``.
+        """
+        ...
+
+
+@runtime_checkable
 class KLEProtocol(Protocol, Generic[Array]):
     """Protocol for Karhunen-Loève Expansion implementations.
 

@@ -5,5 +5,6 @@ from typing import Protocol
 from typing import runtime_checkable
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.randomfields.protocols import CovarianceKernelProtocol as CovarianceKernelProtocol
 from pyapprox.randomfields.protocols import KLEProtocol as KLEProtocol
-__all__ = ['KLEProtocol']
+__all__ = ['CovarianceKernelProtocol', 'KLEProtocol']

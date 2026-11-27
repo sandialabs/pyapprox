@@ -1,6 +1,7 @@
 """Protocols for Leja sequence generation.
 
 This module defines protocols for:
+- The univariate and multivariate bases Leja sequences are built from
 - Weighting strategies for Leja optimization
 - Univariate Leja sequence generation
 - Multivariate Leja sampling
@@ -13,6 +14,79 @@ a factory callable that accepts (objective, bounds) and returns an optimizer.
 from typing import Generic, Protocol, Tuple, runtime_checkable
 
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+@runtime_checkable
+class LejaBasisProtocol(Protocol, Generic[Array]):
+    """A multivariate basis, as the Leja and Fekete samplers use it.
+
+    The samplers factorize the basis matrix at the candidate samples,
+    so evaluation is all they need.
+    """
+
+    def __call__(self, samples: Array) -> Array:
+        """Evaluate the basis functions at sample points.
+
+        Parameters
+        ----------
+        samples : Array
+            Sample points. Shape: (nvars, nsamples)
+
+        Returns
+        -------
+        Array
+            Basis values. Shape: (nsamples, nterms)
+        """
+        ...
+
+
+@runtime_checkable
+class LejaBasis1DProtocol(Protocol, Generic[Array]):
+    """A univariate basis, as the univariate Leja objectives use it.
+
+    The objectives grow the basis one or two terms at a time, evaluate
+    it, and evaluate its first derivative for their analytic jacobians.
+    """
+
+    def set_nterms(self, nterms: int) -> None:
+        """Set the number of basis terms."""
+        ...
+
+    def nterms(self) -> int:
+        """Return the number of basis terms."""
+        ...
+
+    def __call__(self, samples: Array) -> Array:
+        """Evaluate the basis functions at sample points.
+
+        Parameters
+        ----------
+        samples : Array
+            Sample points. Shape: (1, nsamples)
+
+        Returns
+        -------
+        Array
+            Basis values. Shape: (nsamples, nterms)
+        """
+        ...
+
+    def derivatives(self, samples: Array, order: int) -> Array:
+        """Evaluate derivatives of the basis functions of a given order.
+
+        Parameters
+        ----------
+        samples : Array
+            Sample points. Shape: (1, nsamples)
+        order : int
+            Derivative order. 0 = values, 1 = first derivative, etc.
+
+        Returns
+        -------
+        Array
+            Derivatives. Shape: (nsamples, nterms)
+        """
+        ...
 
 
 @runtime_checkable

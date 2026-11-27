@@ -50,10 +50,10 @@ if TYPE_CHECKING:
 import numpy as np
 
 from pyapprox.functions.derivatives import Derivatives
-from pyapprox.surrogates.affine.protocols import Basis1DWithDerivativesProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 from .protocols import (
+    LejaBasis1DProtocol,
     LejaWeightingProtocol,
 )
 
@@ -128,7 +128,7 @@ class LejaObjective(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    basis : Basis1DWithDerivativesProtocol[Array]
+    basis : LejaBasis1DProtocol[Array]
         Univariate polynomial basis.
     weighting : LejaWeightingProtocol[Array]
         Weighting strategy.
@@ -146,13 +146,13 @@ class LejaObjective(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        basis: Basis1DWithDerivativesProtocol[Array],
+        basis: LejaBasis1DProtocol[Array],
         weighting: LejaWeightingProtocol[Array],
         bounds: Tuple[float, float],
     ):
-        if not isinstance(basis, Basis1DWithDerivativesProtocol):
+        if not isinstance(basis, LejaBasis1DProtocol):
             raise TypeError(
-                "basis must satisfy Basis1DWithDerivativesProtocol (the "
+                "basis must satisfy LejaBasis1DProtocol (the "
                 "objective's analytic jacobian evaluates basis "
                 f"derivatives), got {type(basis).__name__}"
             )
@@ -384,7 +384,7 @@ class TwoPointLejaObjective(LejaObjective[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    basis : Basis1DWithDerivativesProtocol[Array]
+    basis : LejaBasis1DProtocol[Array]
         Univariate polynomial basis.
     weighting : LejaWeightingProtocol[Array]
         Weighting strategy.
@@ -555,7 +555,7 @@ class LejaSequence1D(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    basis : Basis1DWithDerivativesProtocol[Array]
+    basis : LejaBasis1DProtocol[Array]
         Univariate polynomial basis.
     weighting : LejaWeightingProtocol[Array]
         Weighting strategy (e.g., ChristoffelWeighting, PDFWeighting).
@@ -605,7 +605,7 @@ class LejaSequence1D(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        basis: Basis1DWithDerivativesProtocol[Array],
+        basis: LejaBasis1DProtocol[Array],
         weighting: LejaWeightingProtocol[Array],
         bounds: Tuple[float, float],
         initial_points: Optional[Array] = None,

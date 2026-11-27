@@ -8,21 +8,6 @@ name = No circular dependencies between top-level modules
 type = acyclic_siblings
 ancestors =
     pyapprox
-ignore_imports =
-    # TECH DEBT: randomfields names surrogates' kernel protocol (fix: own a
-    # kernel protocol) and builds Fourier modes from a surrogates expansion
-    # (fix: supply them inline), while surrogates.reduction and
-    # kerneloperator use KLEs.
-    pyapprox.randomfields.periodic_random_field -> pyapprox.surrogates.affine.expansions.trigonometric
-    # TECH DEBT: quadrature names surrogates' basis protocol for its tensor
-    # product rule (fix: quadrature owns the protocol it consumes).
-    pyapprox.quadrature.tensor_product -> pyapprox.surrogates.affine.protocols
-    # TECH DEBT: polynomials names surrogates' basis protocols (the same four
-    # edges ignored by polynomials-level; fix: consumers own them).
-    pyapprox.polynomials.induced -> pyapprox.surrogates.affine.protocols.multivariate_basis
-    pyapprox.polynomials.leja.multivariate -> pyapprox.surrogates.affine.protocols
-    pyapprox.polynomials.leja.univariate -> pyapprox.surrogates.affine.protocols
-    pyapprox.polynomials.univariate.transformed -> pyapprox.surrogates.affine.protocols.basis1d
 
 # ── Contract 2: Foundation modules must not import domain modules ────────
 [importlinter:contract:util-isolation]
@@ -210,10 +195,6 @@ ignore_imports =
     pyapprox.polynomials.univariate.piecewisepoly.measure_rule -> pyapprox.probability.protocols.distribution
     pyapprox.polynomials.univariate.registry -> pyapprox.probability
     pyapprox.polynomials.univariate.registry -> pyapprox.probability.protocols.distribution
-    pyapprox.polynomials.induced -> pyapprox.surrogates.affine.protocols.multivariate_basis
-    pyapprox.polynomials.leja.multivariate -> pyapprox.surrogates.affine.protocols
-    pyapprox.polynomials.leja.univariate -> pyapprox.surrogates.affine.protocols
-    pyapprox.polynomials.univariate.transformed -> pyapprox.surrogates.affine.protocols.basis1d
 
 # ── Contract: the coupling is stack-neutral ──────────────────────────────
 # Subdomain responses reach the coupling through protocols it owns; only

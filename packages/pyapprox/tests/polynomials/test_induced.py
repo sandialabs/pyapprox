@@ -11,7 +11,7 @@ A loose fixed bound passes for both, so it would not have caught the
 inverted weight that motivated this design.
 """
 
-from typing import Any
+from typing import List, Tuple
 
 import numpy as np
 import pytest
@@ -36,10 +36,12 @@ from pyapprox.surrogates.operatorlearning import (
     sample_complexity,
     weighted_gram,
 )
-from pyapprox.util.backends.protocols import Backend
+from pyapprox.util.backends.protocols import Array, Backend
 
 
-def _setup(bkd: Backend, nvars: int, max_level: int) -> Any:
+def _setup(
+    bkd: Backend[Array], nvars: int, max_level: int
+) -> Tuple[OrthonormalPolynomialBasis[Array], IndependentJoint[Array]]:
     """Return (orthonormal basis, reference measure) on [-1, 1]^nvars."""
     marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(nvars)]
     basis = OrthonormalPolynomialBasis(create_bases_1d(marginals, bkd), bkd)
@@ -48,66 +50,70 @@ def _setup(bkd: Backend, nvars: int, max_level: int) -> Any:
 
 
 class TestMonteCarloSampler:
-    def test_shapes(self, bkd: Backend) -> None:
+    def test_shapes(self, bkd: Backend[Array]) -> None:
         _, rho = _setup(bkd, 2, 2)
         sample = MonteCarloSampler(rho, bkd)(50)
         assert sample.samples.shape == (2, 50)
         assert sample.weights.shape == (50,)
 
-    def test_weights_are_one(self, bkd: Backend) -> None:
+    def test_weights_are_one(self, bkd: Backend[Array]) -> None:
         """The sampling measure is the reference measure, so drho/dmu = 1."""
         _, rho = _setup(bkd, 2, 2)
         sample = MonteCarloSampler(rho, bkd)(30)
         bkd.assert_allclose(sample.weights, bkd.ones((30,)))
 
-    def test_samples_lie_in_domain(self, bkd: Backend) -> None:
+    def test_samples_lie_in_domain(self, bkd: Backend[Array]) -> None:
         _, rho = _setup(bkd, 2, 2)
         coefs = MonteCarloSampler(rho, bkd)(200).samples
         assert bool(bkd.min(coefs) >= -1.0)
         assert bool(bkd.max(coefs) <= 1.0)
 
-    def test_returns_weighted_sample(self, bkd: Backend) -> None:
+    def test_returns_weighted_sample(self, bkd: Backend[Array]) -> None:
         _, rho = _setup(bkd, 2, 2)
         assert isinstance(MonteCarloSampler(rho, bkd)(5), WeightedSample)
 
-    def test_rejects_nonpositive_nsamples(self, bkd: Backend) -> None:
+    def test_rejects_nonpositive_nsamples(self, bkd: Backend[Array]) -> None:
         _, rho = _setup(bkd, 2, 2)
         with pytest.raises(ValueError, match="must be positive"):
             MonteCarloSampler(rho, bkd)(0)
 
-    def test_rejects_non_joint(self, bkd: Backend) -> None:
+    def test_rejects_non_joint(self, bkd: Backend[Array]) -> None:
         with pytest.raises(TypeError, match="IndependentJoint"):
-            MonteCarloSampler("not_a_measure", bkd)
+            MonteCarloSampler("not_a_measure", bkd)  # type: ignore[arg-type]
 
 
 class TestInducedSampler:
-    def test_shapes(self, bkd: Backend) -> None:
+    def test_shapes(self, bkd: Backend[Array]) -> None:
         basis, rho = _setup(bkd, 2, 3)
         sample = InducedSampler(basis, rho, bkd, nquad=50)(60)
         assert sample.samples.shape == (2, 60)
         assert sample.weights.shape == (60,)
 
-    def test_weight_is_reciprocal_christoffel(self, bkd: Backend) -> None:
+    def test_weight_is_reciprocal_christoffel(self, bkd: Backend[Array]) -> None:
         """The weight is drho/dmu = 1 / k_Lambda, not k_Lambda."""
         basis, rho = _setup(bkd, 2, 3)
         sample = InducedSampler(basis, rho, bkd, nquad=50)(40)
         expected = 1.0 / christoffel_function(basis, sample.samples, bkd)
         bkd.assert_allclose(sample.weights, expected, rtol=1e-13)
 
-    def test_samples_lie_in_domain(self, bkd: Backend) -> None:
+    def test_samples_lie_in_domain(self, bkd: Backend[Array]) -> None:
         basis, rho = _setup(bkd, 2, 3)
         coefs = InducedSampler(basis, rho, bkd, nquad=50)(200).samples
         assert bool(bkd.min(coefs) >= -1.0)
         assert bool(bkd.max(coefs) <= 1.0)
 
-    def test_weights_are_positive(self, bkd: Backend) -> None:
+    def test_weights_are_positive(self, bkd: Backend[Array]) -> None:
         basis, rho = _setup(bkd, 2, 3)
         weights = InducedSampler(basis, rho, bkd, nquad=50)(100).weights
         assert bool(bkd.min(weights) > 0.0)
 
     @staticmethod
     def _gram_deviation(
-        basis: Any, sampler: Any, nsamples: int, bkd: Backend, invert: bool
+        basis: OrthonormalPolynomialBasis[Array],
+        sampler: InducedSampler[Array],
+        nsamples: int,
+        bkd: Backend[Array],
+        invert: bool,
     ) -> float:
         """Return ||G - I||_inf for a fresh sample of the given size."""
         sample = sampler(nsamples)
@@ -117,7 +123,7 @@ class TestInducedSampler:
         return float(bkd.max(bkd.abs(gram - identity)))
 
     def test_weighted_gram_converges_at_monte_carlo_rate(
-        self, numpy_bkd: Backend
+        self, numpy_bkd: Backend[Array]
     ) -> None:
         """T4: (1/M) sum_i w_i p_lambda p_lambda' -> delta.
 
@@ -141,7 +147,7 @@ class TestInducedSampler:
         assert fine < 0.05
 
     def test_reciprocal_weights_do_not_converge(
-        self, numpy_bkd: Backend
+        self, numpy_bkd: Backend[Array]
     ) -> None:
         """The inverted convention is biased, so it plateaus.
 
@@ -162,7 +168,9 @@ class TestInducedSampler:
         assert fine > 0.5
 
     @staticmethod
-    def _sweep_conditioning(bkd: Backend, levels: range) -> Any:
+    def _sweep_conditioning(
+        bkd: Backend[Array], levels: range
+    ) -> List[Tuple[int, float, float]]:
         """Return (nterms, induced cond, MC cond) at each level.
 
         Each level is sampled at the count the theory prescribes for
@@ -180,16 +188,14 @@ class TestInducedSampler:
             rows.append(
                 (
                     nterms,
-                    gram_condition_number(
-                        basis(induced.samples), induced.weights, bkd
-                    ),
+                    gram_condition_number(basis(induced.samples), induced.weights, bkd),
                     gram_condition_number(basis(mc.samples), mc.weights, bkd),
                 )
             )
         return rows
 
     def test_induced_conditioning_stays_bounded(
-        self, numpy_bkd: Backend
+        self, numpy_bkd: Backend[Array]
     ) -> None:
         """T8: conditioning does not grow with the basis.
 
@@ -208,7 +214,7 @@ class TestInducedSampler:
             )
 
     def test_induced_conditioning_does_not_trend_upward(
-        self, numpy_bkd: Backend
+        self, numpy_bkd: Backend[Array]
     ) -> None:
         """T8: the bound holds because conditioning is flat, not slow.
 
@@ -221,7 +227,7 @@ class TestInducedSampler:
         assert rows[-1][1] < 1.5 * rows[0][1]
 
     def test_monte_carlo_degrades_as_the_basis_grows(
-        self, numpy_bkd: Backend
+        self, numpy_bkd: Backend[Array]
     ) -> None:
         """T8: the comparison induced sampling exists to win.
 
@@ -236,7 +242,9 @@ class TestInducedSampler:
         assert rows[-1][2] > 2.0 * rows[-1][1]
 
     @staticmethod
-    def _cdf_deviation(sampler: Any, nsamples: int, bkd: Backend) -> float:
+    def _cdf_deviation(
+        sampler: InducedSampler[Array], nsamples: int, bkd: Backend[Array]
+    ) -> float:
         """Return the Kolmogorov distance to the degree-one induced CDF.
 
         For Legendre degree one on [-1, 1], p_1(x)^2 rho(x) = 3x^2/2,
@@ -249,7 +257,7 @@ class TestInducedSampler:
         return float(np.max(np.abs(empirical - analytic)))
 
     def test_marginal_converges_to_analytic_cdf(
-        self, numpy_bkd: Backend
+        self, numpy_bkd: Backend[Array]
     ) -> None:
         """T3: the 1-D conditional draw follows int p_k^2 d_rho.
 
@@ -265,9 +273,7 @@ class TestInducedSampler:
             create_bases_1d(marginals, numpy_bkd), numpy_bkd
         )
         # Index set {1} alone, so every draw uses the degree-one density.
-        basis.set_indices(
-            numpy_bkd.asarray([[1]], dtype=numpy_bkd.index_dtype())
-        )
+        basis.set_indices(numpy_bkd.asarray([[1]], dtype=numpy_bkd.index_dtype()))
         rho = IndependentJoint(marginals, numpy_bkd)
         sampler = InducedSampler(basis, rho, numpy_bkd, nquad=400)
 
@@ -278,12 +284,12 @@ class TestInducedSampler:
         assert fine < coarse / 2.0
         assert fine < 0.02
 
-    def test_returns_weighted_sample(self, bkd: Backend) -> None:
+    def test_returns_weighted_sample(self, bkd: Backend[Array]) -> None:
         basis, rho = _setup(bkd, 2, 2)
         sampler = InducedSampler(basis, rho, bkd, nquad=50)
         assert isinstance(sampler(5), WeightedSample)
 
-    def test_follows_index_set_changes(self, bkd: Backend) -> None:
+    def test_follows_index_set_changes(self, bkd: Backend[Array]) -> None:
         """Weights track Lambda, so an adaptive refit stays consistent."""
         basis, rho = _setup(bkd, 2, 2)
         sampler = InducedSampler(basis, rho, bkd, nquad=50)
@@ -292,24 +298,22 @@ class TestInducedSampler:
         expected = 1.0 / christoffel_function(basis, sample.samples, bkd)
         bkd.assert_allclose(sample.weights, expected, rtol=1e-13)
 
-    def test_rejects_non_basis(self, bkd: Backend) -> None:
+    def test_rejects_non_basis(self, bkd: Backend[Array]) -> None:
         _, rho = _setup(bkd, 2, 2)
-        with pytest.raises(
-            TypeError, match="SampleableMultiIndexBasisProtocol"
-        ):
-            InducedSampler("not_a_basis", rho, bkd)
+        with pytest.raises(TypeError, match="InducedSamplingBasisProtocol"):
+            InducedSampler("not_a_basis", rho, bkd)  # type: ignore[arg-type]
 
-    def test_rejects_non_joint(self, bkd: Backend) -> None:
+    def test_rejects_non_joint(self, bkd: Backend[Array]) -> None:
         basis, _ = _setup(bkd, 2, 2)
         with pytest.raises(TypeError, match="IndependentJoint"):
-            InducedSampler(basis, "not_a_measure", bkd)
+            InducedSampler(basis, "not_a_measure", bkd)  # type: ignore[arg-type]
 
-    def test_rejects_small_nquad(self, bkd: Backend) -> None:
+    def test_rejects_small_nquad(self, bkd: Backend[Array]) -> None:
         basis, rho = _setup(bkd, 2, 2)
         with pytest.raises(ValueError, match="at least two"):
             InducedSampler(basis, rho, bkd, nquad=1)
 
-    def test_rejects_nonpositive_nsamples(self, bkd: Backend) -> None:
+    def test_rejects_nonpositive_nsamples(self, bkd: Backend[Array]) -> None:
         basis, rho = _setup(bkd, 2, 2)
         with pytest.raises(ValueError, match="must be positive"):
             InducedSampler(basis, rho, bkd, nquad=50)(0)

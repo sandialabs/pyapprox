@@ -13,9 +13,9 @@ from pyapprox.functions.protocols.objective import ObjectiveProtocol
 from pyapprox.optimization.minimize.scipy.trust_constr import ScipyTrustConstrOptimizer
 import numpy as np
 from pyapprox.functions.derivatives import Derivatives
-from pyapprox.surrogates.affine.protocols import Basis1DWithDerivativesProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.polynomials.leja.protocols import LejaBasis1DProtocol
 from pyapprox.polynomials.leja.protocols import LejaWeightingProtocol
 from pyapprox.polynomials.leja.univariate import ScipyTrustConstrMinimizer as ScipyTrustConstrMinimizer
 from pyapprox.polynomials.leja.univariate import LejaObjective as LejaObjective

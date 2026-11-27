@@ -21,20 +21,90 @@ Monte Carlo sampler that accepted one could not honor it.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Generic, List, Tuple
+from typing import Generic, List, Optional, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 
 from pyapprox.probability.joint.independent import IndependentJoint
-from pyapprox.surrogates.affine.protocols.multivariate_basis import (
-    EvaluableMultiIndexBasisProtocol,
-    SampleableMultiIndexBasisProtocol,
-)
 from pyapprox.util.backends.protocols import Array, Backend
 
 
+@runtime_checkable
+class ChristoffelBasisProtocol(Protocol, Generic[Array]):
+    """A basis, as the Christoffel function uses it: evaluated and counted."""
+
+    def nterms(self) -> int:
+        """Return the number of basis terms."""
+        ...
+
+    def __call__(self, samples: Array) -> Array:
+        """Evaluate the basis at ``samples`` (nvars, nsamples).
+
+        Returns an array of shape (nsamples, nterms).
+        """
+        ...
+
+
+@runtime_checkable
+class InducedUnivariateBasisProtocol(Protocol, Generic[Array]):
+    """One factor of a tensor-product basis, evaluated at Gauss points."""
+
+    def __call__(self, samples: Array) -> Array:
+        """Evaluate the basis at ``samples`` (1, nsamples).
+
+        Returns an array of shape (nsamples, nterms).
+        """
+        ...
+
+
+@runtime_checkable
+class InducedSamplingBasisProtocol(
+    ChristoffelBasisProtocol[Array], Protocol, Generic[Array]
+):
+    """A tensor-product basis whose induced measure can be sampled.
+
+    Induced sampling chooses a multi-index from the index set and draws
+    each coordinate from a univariate conditional, so on top of
+    evaluation it needs the index set and, per dimension, the univariate
+    basis and a Gauss rule to discretize the conditional on.
+    """
+
+    def nvars(self) -> int:
+        """Return the number of input variables."""
+        ...
+
+    def get_indices(self) -> Array:
+        """Return the multi-indices of the basis. Shape: (nvars, nterms)."""
+        ...
+
+    def univariate_quadrature(
+        self, dim: int, npoints: Optional[int] = None
+    ) -> Tuple[Array, Array]:
+        """Return a Gauss rule for one dimension.
+
+        Parameters
+        ----------
+        dim : int
+            Dimension index.
+        npoints : int, optional
+            Number of quadrature points.
+
+        Returns
+        -------
+        points : Array
+            Quadrature points. Shape: (1, npoints)
+        weights : Array
+            Quadrature weights. Shape: (npoints, 1)
+        """
+        ...
+
+    def get_univariate_basis(self, dim: int) -> InducedUnivariateBasisProtocol[Array]:
+        """Return the univariate basis for a dimension."""
+        ...
+
+
 def christoffel_function(
-    basis: EvaluableMultiIndexBasisProtocol[Array],
+    basis: ChristoffelBasisProtocol[Array],
     samples: Array,
     bkd: Backend[Array],
 ) -> Array:
@@ -49,7 +119,7 @@ def christoffel_function(
 
     Parameters
     ----------
-    basis : EvaluableMultiIndexBasisProtocol[Array]
+    basis : ChristoffelBasisProtocol[Array]
         An orthonormal basis.
     samples : Array
         Points to evaluate at. Shape: (nvars, nsamples)
@@ -136,9 +206,7 @@ class MonteCarloSampler(Generic[Array]):
         """
         if nsamples < 1:
             raise ValueError(f"nsamples must be positive, got {nsamples}")
-        return WeightedSample(
-            self._rho.rvs(nsamples), self._bkd.ones((nsamples,))
-        )
+        return WeightedSample(self._rho.rvs(nsamples), self._bkd.ones((nsamples,)))
 
 
 class InducedSampler(Generic[Array]):
@@ -168,7 +236,7 @@ class InducedSampler(Generic[Array]):
 
     Parameters
     ----------
-    basis : SampleableMultiIndexBasisProtocol[Array]
+    basis : InducedSamplingBasisProtocol[Array]
         An orthonormal basis, supplying :math:`\Lambda` and the
         univariate quadrature rules the conditionals are built on.
     rho : IndependentJoint[Array]
@@ -184,14 +252,14 @@ class InducedSampler(Generic[Array]):
 
     def __init__(
         self,
-        basis: SampleableMultiIndexBasisProtocol[Array],
+        basis: InducedSamplingBasisProtocol[Array],
         rho: IndependentJoint[Array],
         bkd: Backend[Array],
         nquad: int = 200,
     ):
-        if not isinstance(basis, SampleableMultiIndexBasisProtocol):
+        if not isinstance(basis, InducedSamplingBasisProtocol):
             raise TypeError(
-                f"basis must satisfy SampleableMultiIndexBasisProtocol, "
+                f"basis must satisfy InducedSamplingBasisProtocol, "
                 f"got {type(basis).__name__}"
             )
         if not isinstance(rho, IndependentJoint):
@@ -210,7 +278,7 @@ class InducedSampler(Generic[Array]):
         """Return the computational backend."""
         return self._bkd
 
-    def basis(self) -> SampleableMultiIndexBasisProtocol[Array]:
+    def basis(self) -> InducedSamplingBasisProtocol[Array]:
         """Return the basis whose induced measure is sampled."""
         return self._basis
 
@@ -235,9 +303,7 @@ class InducedSampler(Generic[Array]):
         nvars = scalar_basis.nvars()
         cdfs, nodes = [], []
         for dim in range(nvars):
-            points, weights = scalar_basis.univariate_quadrature(
-                dim, self._nquad
-            )
+            points, weights = scalar_basis.univariate_quadrature(dim, self._nquad)
             basis_1d = scalar_basis.get_univariate_basis(dim)
             values = basis_1d(points)
             # univariate_quadrature returns weights as (npoints, 1).

@@ -13,9 +13,6 @@ eigenpairs computed on a small landmark set.
 import math
 from typing import Callable, Generic, Optional, Tuple, Union
 
-import numpy as np
-
-from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.row_blocking import (
     NoBlocking,
     RowBlockingProtocol,
@@ -25,6 +22,7 @@ from pyapprox.randomfields.eigensolvers import (
     PivotedCholeskyEigenSolver,
     finalize_eigenpairs,
 )
+from pyapprox.randomfields.protocols import CovarianceKernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 MeanFieldFn = Callable[[Array], Array]
@@ -62,7 +60,7 @@ class NystromKLE(Generic[Array]):
 
     Parameters
     ----------
-    kernel : KernelProtocol[Array]
+    kernel : CovarianceKernelProtocol[Array]
         The covariance kernel.
     landmark_coords : Array
         Landmark points, shape ``(ndim, m)``.
@@ -93,7 +91,7 @@ class NystromKLE(Generic[Array]):
 
     def __init__(
         self,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         landmark_coords: Array,
         extension: Array,
         eigenvalues: Array,
@@ -111,14 +109,12 @@ class NystromKLE(Generic[Array]):
                 "row_blocking must satisfy RowBlockingProtocol, got "
                 f"{type(row_blocking).__name__}"
             )
-        if not isinstance(kernel, KernelProtocol):
+        if not isinstance(kernel, CovarianceKernelProtocol):
             raise TypeError(
-                "kernel must satisfy KernelProtocol, got "
+                "kernel must satisfy CovarianceKernelProtocol, got "
                 f"{type(kernel).__name__}"
             )
-        if not callable(mean_field) and not isinstance(
-            mean_field, (int, float)
-        ):
+        if not callable(mean_field) and not isinstance(mean_field, (int, float)):
             raise TypeError(
                 "mean_field must be a scalar or a callable "
                 "mean_field(coords) -> (npts,). An array cannot be used "
@@ -224,27 +220,23 @@ class NystromKLE(Generic[Array]):
             of points at a time, as the stored ``row_blocking`` decides.
         """
         if coords.ndim != 2:
-            raise ValueError(
-                f"coords must be 2D (ndim, npts), got ndim={coords.ndim}"
-            )
+            raise ValueError(f"coords must be 2D (ndim, npts), got ndim={coords.ndim}")
         ranges = row_block_ranges(
             self._row_blocking, int(coords.shape[1]), self.nvars()
         )
         if len(ranges) <= 1:
-            return (
-                self._kernel(coords, self._landmark_coords) @ self._extension
-            )
-        return self._bkd.vstack([
-            self._kernel(coords[:, start:stop], self._landmark_coords)
-            @ self._extension
-            for start, stop in ranges
-        ])
+            return self._kernel(coords, self._landmark_coords) @ self._extension
+        return self._bkd.vstack(
+            [
+                self._kernel(coords[:, start:stop], self._landmark_coords)
+                @ self._extension
+                for start, stop in ranges
+            ]
+        )
 
     def weighted_eigenvectors_at(self, coords: Array) -> Array:
         """Basis at arbitrary points, scaled as the field uses it."""
-        return (
-            self.eigenvectors_at(coords) * self._sqrt_eig_vals * self._sigma
-        )
+        return self.eigenvectors_at(coords) * self._sqrt_eig_vals * self._sigma
 
     def evaluate_at(self, coords: Array, coef: Array) -> Array:
         """Field values at arbitrary points.
@@ -270,9 +262,7 @@ class NystromKLE(Generic[Array]):
         if coef.ndim != 2:
             raise ValueError(f"coef.ndim={coef.ndim} but should be 2")
         if coef.shape[0] != self._nterms:
-            raise ValueError(
-                f"coef.shape[0]={coef.shape[0]} != nterms={self._nterms}"
-            )
+            raise ValueError(f"coef.shape[0]={coef.shape[0]} != nterms={self._nterms}")
         basis = self.weighted_eigenvectors_at(coords)
         mean = self.mean_field_at(coords)
         if self._use_log:
@@ -306,7 +296,7 @@ class NystromKLE(Generic[Array]):
 
 
 def create_nystrom_kle(
-    kernel: KernelProtocol[Array],
+    kernel: CovarianceKernelProtocol[Array],
     coords: Array,
     nterms: int,
     bkd: Backend[Array],
@@ -339,7 +329,7 @@ def create_nystrom_kle(
 
     Parameters
     ----------
-    kernel : KernelProtocol[Array]
+    kernel : CovarianceKernelProtocol[Array]
     coords : Array
         Candidate points, shape ``(ndim, N)``. Landmarks are chosen
         from these.
@@ -398,9 +388,7 @@ def create_nystrom_kle(
     sqrt_weights = None
     if quad_weights is not None:
         if quad_weights.ndim != 1:
-            raise ValueError(
-                f"quad_weights must be 1D, got ndim={quad_weights.ndim}"
-            )
+            raise ValueError(f"quad_weights must be 1D, got ndim={quad_weights.ndim}")
         sqrt_weights = bkd.sqrt(quad_weights)
 
     # the pivots are the landmarks
@@ -411,7 +399,13 @@ def create_nystrom_kle(
     landmark_coords = coords[:, pivots]
 
     extension, eig_vals, landmark_vecs = _nystrom_extension(
-        kernel, coords, landmark_coords, pivots, nterms, sqrt_weights, bkd,
+        kernel,
+        coords,
+        landmark_coords,
+        pivots,
+        nterms,
+        sqrt_weights,
+        bkd,
         row_blocking,
     )
     return NystromKLE(
@@ -429,7 +423,7 @@ def create_nystrom_kle(
 
 
 def _nystrom_extension(
-    kernel: KernelProtocol[Array],
+    kernel: CovarianceKernelProtocol[Array],
     coords: Array,
     landmark_coords: Array,
     pivots: Array,
@@ -478,9 +472,7 @@ def _nystrom_extension(
         else bkd.full((nlandmarks,), 1.0)
     )
     if sqrt_weights is not None:
-        kmat_mm = (sqrt_w_landmarks[:, None] * kmat_ll) * sqrt_w_landmarks[
-            None, :
-        ]
+        kmat_mm = (sqrt_w_landmarks[:, None] * kmat_ll) * sqrt_w_landmarks[None, :]
     else:
         kmat_mm = kmat_ll
 
@@ -488,9 +480,7 @@ def _nystrom_extension(
     # drop non-positive directions: Lam_S^{-1/2} amplifies them without
     # bound, and they carry no information. This filter is what keeps
     # the subsequent QR well conditioned.
-    threshold = (
-        bkd.to_float(bkd.max(block_vals)) * nlandmarks * _MACHINE_EPS
-    )
+    threshold = bkd.to_float(bkd.max(block_vals)) * nlandmarks * bkd.eps()
     keep = bkd.to_numpy(block_vals) > threshold
     nkept = int(keep.sum())
     if nkept < nterms:
@@ -522,22 +512,16 @@ def _nystrom_extension(
     # create_nystrom_kle selects at least one landmark, so npoints >= 1
     assert rmat is not None
     sig, vmat = bkd.eigh(rmat @ rmat.T)
-    order = bkd.arange(sig.shape[0] - 1, -1, -1, dtype=bkd.index_dtype())[
-        :nterms
-    ]
+    order = bkd.arange(sig.shape[0] - 1, -1, -1, dtype=bkd.index_dtype())[:nterms]
     sig = sig[order]
     vmat = vmat[:, order]
 
     # T maps kernel columns at any x to the basis there
-    extension = (
-        sqrt_w_landmarks[:, None] * (gmat @ (rmat.T @ vmat)) / sig[None, :]
-    )
+    extension = sqrt_w_landmarks[:, None] * (gmat @ (rmat.T @ vmat)) / sig[None, :]
 
     landmark_vecs = kmat_ll @ extension
     raw_landmark_vecs = landmark_vecs
-    eig_vals, landmark_vecs = finalize_eigenpairs(
-        sig, landmark_vecs, None, nterms, bkd
-    )
+    eig_vals, landmark_vecs = finalize_eigenpairs(sig, landmark_vecs, None, nterms, bkd)
     # finalize_eigenpairs canonicalizes signs, but it sees only the
     # landmark basis -- the extension matrix that produces the basis
     # everywhere else is untouched by it. Left there, the same object
@@ -550,9 +534,7 @@ def _nystrom_extension(
     # object produces shares one convention. The relation is pure
     # per-column sign -- verified to a residual of exactly 0.0 -- so
     # recovering it by projection is exact rather than a fit.
-    column_signs = bkd.sign(
-        bkd.sum(landmark_vecs * raw_landmark_vecs, axis=0)
-    )
+    column_signs = bkd.sign(bkd.sum(landmark_vecs * raw_landmark_vecs, axis=0))
     # A zero column cannot indicate a sign; leave it as it is rather
     # than multiplying the extension by zero.
     column_signs = bkd.where(
@@ -562,6 +544,3 @@ def _nystrom_extension(
     )
     extension = extension * column_signs[None, :]
     return extension, eig_vals, landmark_vecs
-
-
-_MACHINE_EPS = float(np.finfo(float).eps)

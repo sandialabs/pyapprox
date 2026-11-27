@@ -16,9 +16,6 @@ import warnings
 from abc import ABC, abstractmethod
 from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
-import numpy as np
-
-from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.eigenvector_signs import eigenvector_signs
 from pyapprox.linalg.kernel_operators import KernelMatVecOperator
 from pyapprox.linalg.pivoted_cholesky import (
@@ -30,14 +27,13 @@ from pyapprox.linalg.randomized import (
     randomized_symmetric_eigendecomposition,
 )
 from pyapprox.linalg.row_blocking import NoBlocking, RowBlockingProtocol
+from pyapprox.randomfields.protocols import CovarianceKernelProtocol
 from pyapprox.randomfields.truncation import by_numerical_rank
 from pyapprox.randomfields.utils import (
     eigendecomposition_unweighted,
     sort_eigenpairs,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-
-_MACHINE_EPS = float(np.finfo(float).eps)
 
 # Dense assembly above roughly this size is what a matrix-free solver
 # exists to avoid, so warn rather than let it be discovered as a
@@ -60,7 +56,7 @@ class KLEEigenSolverProtocol(Protocol, Generic[Array]):
 
     def solve(
         self,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         coords: Array,
         nterms: int,
         quad_weights: Optional[Array] = None,
@@ -69,7 +65,7 @@ class KLEEigenSolverProtocol(Protocol, Generic[Array]):
 
         Parameters
         ----------
-        kernel : KernelProtocol[Array]
+        kernel : CovarianceKernelProtocol[Array]
             Covariance kernel.
         coords : Array
             Collocation points, shape ``(ndim, N)``.
@@ -198,9 +194,7 @@ def finalize_eigenpairs_with_convention(
     if sqrt_weights is not None:
         eig_vecs = eig_vecs / sqrt_weights[:, None]
     eig_vals = bkd.maximum(eig_vals, bkd.asarray([0.0]))
-    eig_vals, eig_vecs, order = sort_eigenpairs(
-        eig_vals, eig_vecs, nterms, bkd
-    )
+    eig_vals, eig_vecs, order = sort_eigenpairs(eig_vals, eig_vecs, nterms, bkd)
     _reject_negligible_terms(eig_vals, bkd)
     eig_vecs, signs = eigenvector_signs(eig_vecs, bkd)
     return eig_vals, eig_vecs, order, signs
@@ -219,9 +213,7 @@ def usable_nterms(eig_vals: Array, bkd: Backend[Array]) -> int:
     return by_numerical_rank(eig_vals, bkd)
 
 
-def _reject_negligible_terms(
-    eig_vals: Array, bkd: Backend[Array]
-) -> None:
+def _reject_negligible_terms(eig_vals: Array, bkd: Backend[Array]) -> None:
     """Refuse a basis containing modes that carry no variance.
 
     A KLE scales each eigenvector by ``sqrt(eigenvalue)``, so a term
@@ -263,7 +255,7 @@ def _reject_negligible_terms(
             )
         )
     nvals = int(eig_vals.shape[0])
-    tolerance = largest * nvals * _MACHINE_EPS
+    tolerance = largest * nvals * bkd.eps()
     negligible = int((bkd.to_numpy(eig_vals) <= tolerance).sum())
     if negligible > 0:
         raise ValueError(
@@ -298,7 +290,7 @@ class _KLEEigenSolver(Generic[Array], ABC):
 
     def solve(
         self,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         coords: Array,
         nterms: int,
         quad_weights: Optional[Array] = None,
@@ -328,14 +320,12 @@ class _KLEEigenSolver(Generic[Array], ABC):
         eig_vals, eig_vecs = self._solve_symmetrized(
             kernel, coords, nterms, sqrt_weights
         )
-        return finalize_eigenpairs(
-            eig_vals, eig_vecs, sqrt_weights, nterms, self._bkd
-        )
+        return finalize_eigenpairs(eig_vals, eig_vecs, sqrt_weights, nterms, self._bkd)
 
     @abstractmethod
     def _solve_symmetrized(
         self,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         coords: Array,
         nterms: int,
         sqrt_weights: Optional[Array],
@@ -445,7 +435,7 @@ class PivotedCholeskyEigenSolver(_KLEEigenSolver[Array]):
 
     def factorize(
         self,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         coords: Array,
         nterms: int,
         sqrt_weights: Optional[Array] = None,
@@ -464,7 +454,9 @@ class PivotedCholeskyEigenSolver(_KLEEigenSolver[Array]):
             else KernelColumnOperator(kernel, coords, self._bkd)
         )
         factorizer = PivotedCholeskyFactorizer(
-            operator, self._bkd, tol=self._tol,
+            operator,
+            self._bkd,
+            tol=self._tol,
             row_blocking=self._row_blocking,
         )
         factorizer.factorize(self.rank_for(nterms, int(coords.shape[1])))
@@ -472,15 +464,13 @@ class PivotedCholeskyEigenSolver(_KLEEigenSolver[Array]):
 
     def _solve_symmetrized(
         self,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         coords: Array,
         nterms: int,
         sqrt_weights: Optional[Array],
     ) -> Tuple[Array, Array]:
         bkd = self._bkd
-        lfactor = self.factorize(
-            kernel, coords, nterms, sqrt_weights
-        ).factor()
+        lfactor = self.factorize(kernel, coords, nterms, sqrt_weights).factor()
         qmat, rmat = bkd.qr(lfactor)
         vals, vmat = bkd.eigh(rmat @ rmat.T)
         # eigh returns ascending, and the factorization rank exceeds
@@ -557,13 +547,9 @@ class RandomizedEigenSolver(_KLEEigenSolver[Array]):
     ):
         super().__init__(bkd)
         if noversampling < 0:
-            raise ValueError(
-                f"noversampling must be >= 0, got {noversampling}"
-            )
+            raise ValueError(f"noversampling must be >= 0, got {noversampling}")
         if npower_iters < 0:
-            raise ValueError(
-                f"npower_iters must be >= 0, got {npower_iters}"
-            )
+            raise ValueError(f"npower_iters must be >= 0, got {npower_iters}")
         self._noversampling = int(noversampling)
         self._npower_iters = int(npower_iters)
         self._block_size = int(block_size)
@@ -575,7 +561,7 @@ class RandomizedEigenSolver(_KLEEigenSolver[Array]):
 
     def _solve_symmetrized(
         self,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         coords: Array,
         nterms: int,
         sqrt_weights: Optional[Array],
@@ -617,7 +603,7 @@ class _WeightedColumnOperator(Generic[Array]):
 
     def __init__(
         self,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         X: Array,
         sqrt_weights: Array,
         bkd: Backend[Array],
@@ -706,7 +692,7 @@ class DenseEigenSolver(_KLEEigenSolver[Array]):
 
     def _solve_symmetrized(
         self,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         coords: Array,
         nterms: int,
         sqrt_weights: Optional[Array],
@@ -718,6 +704,4 @@ class DenseEigenSolver(_KLEEigenSolver[Array]):
         # sorts and sign-adjusts internally; finalize_eigenpairs repeats
         # both, which is idempotent, and owns the clip that this does not
         # perform.
-        return eigendecomposition_unweighted(
-            kmat, nterms, self._bkd, seed=self._seed
-        )
+        return eigendecomposition_unweighted(kmat, nterms, self._bkd, seed=self._seed)

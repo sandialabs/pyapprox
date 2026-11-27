@@ -3,11 +3,10 @@
 from typing import Generic
 from typing import Optional
 from typing import Union
-import numpy as np
-from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.randomfields.eigensolvers import DenseEigenSolver
 from pyapprox.randomfields.eigensolvers import KLEEigenSolverProtocol
 from pyapprox.randomfields.eigensolvers import usable_nterms
+from pyapprox.randomfields.protocols import CovarianceKernelProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.randomfields.mesh_kle import MeshKLE as MeshKLE

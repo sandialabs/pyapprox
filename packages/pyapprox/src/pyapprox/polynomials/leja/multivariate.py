@@ -12,10 +12,9 @@ Key classes:
 from typing import Generic, Optional
 
 from pyapprox.linalg import PivotedLUFactorizer, PivotedQRFactorizer
-from pyapprox.surrogates.affine.protocols import BasisProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
-from .protocols import LejaWeightingProtocol
+from .protocols import LejaBasisProtocol, LejaWeightingProtocol
 
 
 class LejaSampler(Generic[Array]):
@@ -29,7 +28,7 @@ class LejaSampler(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    basis : BasisProtocol[Array]
+    basis : LejaBasisProtocol[Array]
         Multivariate basis for interpolation.
     candidate_samples : Array
         Candidate sample locations. Shape: (nvars, ncandidates)
@@ -53,7 +52,7 @@ class LejaSampler(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        basis: BasisProtocol[Array],
+        basis: LejaBasisProtocol[Array],
         candidate_samples: Array,
         weighting: Optional[LejaWeightingProtocol[Array]] = None,
         tol: float = 1e-14,
@@ -211,7 +210,7 @@ class FeketeSampler(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    basis : BasisProtocol[Array]
+    basis : LejaBasisProtocol[Array]
         Multivariate basis for interpolation.
     candidate_samples : Array
         Candidate sample locations. Shape: (nvars, ncandidates)
@@ -232,7 +231,7 @@ class FeketeSampler(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        basis: BasisProtocol[Array],
+        basis: LejaBasisProtocol[Array],
         candidate_samples: Array,
         weighting: Optional[LejaWeightingProtocol[Array]] = None,
     ):
@@ -315,7 +314,7 @@ class WeightedLejaSampler(LejaSampler[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    basis : BasisProtocol[Array]
+    basis : LejaBasisProtocol[Array]
         Multivariate basis for interpolation.
     candidate_samples : Array
         Candidate sample locations. Shape: (nvars, ncandidates)
@@ -328,7 +327,7 @@ class WeightedLejaSampler(LejaSampler[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        basis: BasisProtocol[Array],
+        basis: LejaBasisProtocol[Array],
         candidate_samples: Array,
         initial_weighting: Optional[LejaWeightingProtocol[Array]] = None,
         tol: float = 1e-14,

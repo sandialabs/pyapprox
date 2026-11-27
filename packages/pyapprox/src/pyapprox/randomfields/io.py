@@ -24,11 +24,10 @@ from typing import Any, Union
 import numpy as np
 from numpy.typing import NDArray
 
-from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.linalg.row_blocking import NoBlocking, RowBlockingProtocol
 from pyapprox.randomfields.nystrom_kle import NystromKLE
 from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
-from pyapprox.randomfields.protocols import KLEProtocol
+from pyapprox.randomfields.protocols import CovarianceKernelProtocol, KLEProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 # Bump when the set of stored arrays or their meaning changes. Stored
@@ -96,8 +95,7 @@ class _StoredKLE:
             missing = {f.name for f in fields(cls)} - present
             if missing:
                 raise ValueError(
-                    f"{path} is missing required entries: "
-                    f"{', '.join(sorted(missing))}"
+                    f"{path} is missing required entries: {', '.join(sorted(missing))}"
                 )
             return cls(
                 eigenvalues=archive["eigenvalues"],
@@ -160,9 +158,7 @@ def save_kle(
         If ``kle`` does not satisfy :class:`KLEProtocol`.
     """
     if not isinstance(kle, KLEProtocol):
-        raise TypeError(
-            f"kle must satisfy KLEProtocol, got {type(kle).__name__}"
-        )
+        raise TypeError(f"kle must satisfy KLEProtocol, got {type(kle).__name__}")
     bkd = kle.bkd()
     _StoredKLE(
         eigenvalues=bkd.to_numpy(kle.eigenvalues()),
@@ -261,8 +257,7 @@ class _StoredNystromKLE:
             missing = {f.name for f in fields(cls)} - present
             if missing:
                 raise ValueError(
-                    f"{path} is missing required entries: "
-                    f"{', '.join(sorted(missing))}"
+                    f"{path} is missing required entries: {', '.join(sorted(missing))}"
                 )
             return cls(
                 landmark_coords=archive["landmark_coords"],
@@ -340,7 +335,7 @@ def save_nystrom_kle(
 
 def load_nystrom_kle(
     path: PathLike,
-    kernel: KernelProtocol[Array],
+    kernel: CovarianceKernelProtocol[Array],
     bkd: Backend[Array],
     row_blocking: RowBlockingProtocol = NoBlocking(),
 ) -> NystromKLE[Array]:
@@ -356,7 +351,7 @@ def load_nystrom_kle(
     ----------
     path : str or PathLike
         A ``.npz`` archive written by :func:`save_nystrom_kle`.
-    kernel : KernelProtocol[Array]
+    kernel : CovarianceKernelProtocol[Array]
         The covariance kernel the basis was built with. It is not stored
         (see :class:`_StoredNystromKLE`); pass the same kernel used to
         build the basis, or its extension will be wrong.
@@ -396,5 +391,3 @@ def load_nystrom_kle(
         bkd=bkd,
         row_blocking=row_blocking,
     )
-
-

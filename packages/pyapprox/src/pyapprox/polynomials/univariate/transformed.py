@@ -37,17 +37,60 @@ Example
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Generic, Tuple
+from typing import Generic, Protocol, Tuple, runtime_checkable
 
 from pyapprox.polynomials.univariate.transforms import (
     Univariate1DTransformProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
-if TYPE_CHECKING:
-    from pyapprox.surrogates.affine.protocols.basis1d import (
-        OrthonormalPolynomial1DProtocol,
-    )
+
+@runtime_checkable
+class WrappedPolynomial1DProtocol(Protocol, Generic[Array]):
+    """A univariate polynomial, as the physical-domain wrappers use it.
+
+    The wrappers forward evaluation, derivatives and Gauss quadrature to
+    the polynomial, mapping samples and points between the physical and
+    canonical domains where needed. They also hand the polynomial back
+    through ``polynomial()``, whose callers read its recursion
+    coefficients.
+    """
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        ...
+
+    def set_nterms(self, nterms: int) -> None:
+        """Set the number of basis terms."""
+        ...
+
+    def nterms(self) -> int:
+        """Return the number of basis terms."""
+        ...
+
+    def __call__(self, samples: Array) -> Array:
+        """Evaluate the basis functions. Shape: (nsamples, nterms)."""
+        ...
+
+    def jacobian_batch(self, samples: Array) -> Array:
+        """Evaluate first derivatives. Shape: (nsamples, nterms)."""
+        ...
+
+    def hessian_batch(self, samples: Array) -> Array:
+        """Evaluate second derivatives. Shape: (nsamples, nterms)."""
+        ...
+
+    def derivatives(self, samples: Array, order: int) -> Array:
+        """Evaluate derivatives of ``order``. Shape: (nsamples, nterms)."""
+        ...
+
+    def gauss_quadrature_rule(self, npoints: int) -> Tuple[Array, Array]:
+        """Return Gauss points (1, npoints) and weights (npoints, 1)."""
+        ...
+
+    def recursion_coefficients(self) -> Array:
+        """Return the three-term recursion coefficients. Shape: (nterms, 2)."""
+        ...
 
 
 class TransformedBasis1D(Generic[Array]):
@@ -59,7 +102,7 @@ class TransformedBasis1D(Generic[Array]):
 
     Parameters
     ----------
-    polynomial : OrthonormalPolynomial1D[Array]
+    polynomial : WrappedPolynomial1DProtocol[Array]
         The underlying polynomial (expects canonical domain samples).
     transform : Univariate1DTransformProtocol[Array]
         Transform mapping physical domain to canonical domain.
@@ -90,7 +133,7 @@ class TransformedBasis1D(Generic[Array]):
 
     def __init__(
         self,
-        polynomial: OrthonormalPolynomial1DProtocol[Array],
+        polynomial: WrappedPolynomial1DProtocol[Array],
         transform: Univariate1DTransformProtocol[Array],
     ) -> None:
         if hasattr(polynomial, "operates_in_physical_domain"):
@@ -107,7 +150,7 @@ class TransformedBasis1D(Generic[Array]):
         """Return the computational backend."""
         return self._polynomial.bkd()
 
-    def polynomial(self) -> OrthonormalPolynomial1DProtocol[Array]:
+    def polynomial(self) -> WrappedPolynomial1DProtocol[Array]:
         """Return the underlying polynomial."""
         return self._polynomial
 
@@ -246,7 +289,7 @@ class NativeBasis1D(Generic[Array]):
 
     Parameters
     ----------
-    polynomial : OrthonormalPolynomial1D[Array]
+    polynomial : WrappedPolynomial1DProtocol[Array]
         The underlying polynomial (already operates in physical domain).
 
     Raises
@@ -271,7 +314,7 @@ class NativeBasis1D(Generic[Array]):
     >>> values = basis(samples)  # Shape: (3, 3)
     """
 
-    def __init__(self, polynomial: OrthonormalPolynomial1DProtocol[Array]) -> None:
+    def __init__(self, polynomial: WrappedPolynomial1DProtocol[Array]) -> None:
         if hasattr(polynomial, "operates_in_physical_domain"):
             if not polynomial.operates_in_physical_domain():
                 raise ValueError(
@@ -285,7 +328,7 @@ class NativeBasis1D(Generic[Array]):
         """Return the computational backend."""
         return self._polynomial.bkd()
 
-    def polynomial(self) -> OrthonormalPolynomial1DProtocol[Array]:
+    def polynomial(self) -> WrappedPolynomial1DProtocol[Array]:
         """Return the underlying polynomial."""
         return self._polynomial
 

@@ -4,15 +4,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Generic
 from typing import List
+from typing import Optional
+from typing import Protocol
 from typing import Tuple
+from typing import runtime_checkable
 import numpy as np
 from pyapprox.probability.joint.independent import IndependentJoint
-from pyapprox.surrogates.affine.protocols.multivariate_basis import EvaluableMultiIndexBasisProtocol
-from pyapprox.surrogates.affine.protocols.multivariate_basis import SampleableMultiIndexBasisProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.polynomials.induced import ChristoffelBasisProtocol as ChristoffelBasisProtocol
+from pyapprox.polynomials.induced import InducedUnivariateBasisProtocol as InducedUnivariateBasisProtocol
+from pyapprox.polynomials.induced import InducedSamplingBasisProtocol as InducedSamplingBasisProtocol
 from pyapprox.polynomials.induced import christoffel_function as christoffel_function
 from pyapprox.polynomials.induced import WeightedSample as WeightedSample
 from pyapprox.polynomials.induced import MonteCarloSampler as MonteCarloSampler
 from pyapprox.polynomials.induced import InducedSampler as InducedSampler
-__all__ = ['christoffel_function', 'WeightedSample', 'MonteCarloSampler', 'InducedSampler']
+__all__ = ['ChristoffelBasisProtocol', 'InducedUnivariateBasisProtocol', 'InducedSamplingBasisProtocol', 'christoffel_function', 'WeightedSample', 'MonteCarloSampler', 'InducedSampler']

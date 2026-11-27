@@ -4,9 +4,9 @@ from typing import Generic
 from typing import Optional
 from pyapprox.linalg import PivotedLUFactorizer
 from pyapprox.linalg import PivotedQRFactorizer
-from pyapprox.surrogates.affine.protocols import BasisProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.polynomials.leja.protocols import LejaBasisProtocol
 from pyapprox.polynomials.leja.protocols import LejaWeightingProtocol
 from pyapprox.polynomials.leja.multivariate import LejaSampler as LejaSampler
 from pyapprox.polynomials.leja.multivariate import FeketeSampler as FeketeSampler

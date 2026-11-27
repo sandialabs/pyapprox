@@ -4,16 +4,11 @@ Implements the Riesz kernel spectral decomposition for generating
 periodic Gaussian random field realizations.
 """
 
+import math
 from typing import Generic
 
 import numpy as np
 
-from pyapprox.polynomials.univariate.trigonometric import (
-    TrigonometricPolynomial1D,
-)
-from pyapprox.surrogates.affine.expansions.trigonometric import (
-    TrigonometricExpansion,
-)
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -53,6 +48,9 @@ class PeriodicReiszGaussianRandomField(Generic[Array]):
         self._tau = tau
         self._gamma = gamma
         self._bounds = bounds
+        # Affine map from [a, b] to the canonical interval [-pi, pi]
+        self._loc = (bounds[0] + bounds[1]) / 2.0
+        self._scale = (bounds[1] - bounds[0]) / (2.0 * math.pi)
         self.set_neigs(neigs)
 
     def set_neigs(self, neigs: int) -> None:
@@ -74,10 +72,32 @@ class PeriodicReiszGaussianRandomField(Generic[Array]):
             )
         )[:, None]  # shape (neigs, 1)
 
-        nterms = neigs * 2 + 1
-        trig_basis = TrigonometricPolynomial1D(self._bounds, bkd)
-        trig_basis.set_nterms(nterms)
-        self._trig_exp = TrigonometricExpansion(trig_basis, bkd)
+        # Frequencies 1..neigs of the Fourier modes, shape (1, neigs)
+        self._frequencies = bkd.arange(1, neigs + 1)[None, :]
+
+    def fourier_modes(self, samples: Array) -> Array:
+        """Evaluate the Fourier modes the field is expanded in.
+
+        The domain is mapped affinely onto ``[-pi, pi]`` and the modes
+        are ``[1, cos(x), ..., cos(K x), sin(x), ..., sin(K x)]`` with
+        ``K = neigs``, in that order and unnormalized.
+
+        Parameters
+        ----------
+        samples : Array, shape (1, npts)
+            Points in the physical domain.
+
+        Returns
+        -------
+        Array, shape (npts, 2 * neigs + 1)
+            Mode values at each point.
+        """
+        bkd = self._bkd
+        canonical = (samples - self._loc) / self._scale
+        phases = canonical.T * self._frequencies
+        return bkd.hstack(
+            (bkd.ones((canonical.shape[1], 1)), bkd.cos(phases), bkd.sin(phases))
+        )
 
     def set_domain_samples(self, domain_samples: Array) -> None:
         """Set the spatial points at which the field is evaluated.
@@ -92,7 +112,7 @@ class PeriodicReiszGaussianRandomField(Generic[Array]):
 
     def nterms(self) -> int:
         """Return the number of random variables (2 * neigs)."""
-        return int(self._trig_exp.nterms() - 1)
+        return 2 * self._neigs
 
     def nvars(self) -> int:
         """Return the number of spatial evaluation points."""
@@ -115,10 +135,10 @@ class PeriodicReiszGaussianRandomField(Generic[Array]):
             Field values at the spatial points for each sample.
         """
         bkd = self._bkd
-        if samples.shape[0] != self._trig_exp.nterms() - 1 or samples.ndim != 2:
+        if samples.shape[0] != self.nterms() or samples.ndim != 2:
             raise ValueError(
                 f"samples has wrong shape {samples.shape}, "
-                f"expected ({self._trig_exp.nterms() - 1}, nsamples)"
+                f"expected ({self.nterms()}, nsamples)"
             )
         if not hasattr(self, "_domain_samples"):
             raise RuntimeError("Must call set_domain_samples first.")
@@ -131,12 +151,11 @@ class PeriodicReiszGaussianRandomField(Generic[Array]):
             (bkd.zeros((1, samples.shape[1])), alpha, beta)
         )  # shape (nterms, nsamples)
 
-        self._trig_exp.set_coefficients(trig_coefs)
-
         # Shift domain samples by half the domain length
         shift = (self._bounds[1] - self._bounds[0]) / 2.0
         shifted_samples = self._domain_samples - shift
-        return self._trig_exp(shifted_samples).T  # (npts, nsamples)
+        # Sum the Fourier modes: (npts, nterms) @ (nterms, nsamples)
+        return self.fourier_modes(shifted_samples) @ trig_coefs
 
     def rvs(self, nsamples: int) -> Array:
         """Generate random field realizations.

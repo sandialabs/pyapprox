@@ -2,14 +2,12 @@
 
 from typing import Generic, Optional, Union
 
-import numpy as np
-
-from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.randomfields.eigensolvers import (
     DenseEigenSolver,
     KLEEigenSolverProtocol,
     usable_nterms,
 )
+from pyapprox.randomfields.protocols import CovarianceKernelProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -50,8 +48,8 @@ class MeshKLE(Generic[Array]):
     ----------
     mesh_coords : Array, shape (nphys_vars, ncoords)
         Spatial coordinates of the mesh points.
-    kernel : KernelProtocol[Array]
-        Kernel object satisfying KernelProtocol. Called as
+    kernel : CovarianceKernelProtocol[Array]
+        Kernel object satisfying CovarianceKernelProtocol. Called as
         kernel(mesh_coords, mesh_coords) to build the covariance matrix.
     sigma : float
         Variance scaling factor applied to eigenvectors.
@@ -89,20 +87,21 @@ class MeshKLE(Generic[Array]):
     def __init__(
         self,
         mesh_coords: Array,
-        kernel: KernelProtocol[Array],
+        kernel: CovarianceKernelProtocol[Array],
         sigma: float = 1.0,
         mean_field: Union[float, Array] = 0.0,
         use_log: bool = False,
         nterms: Optional[int] = None,
         quad_weights: Optional[Array] = None,
         eigensolver: Optional[KLEEigenSolverProtocol[Array]] = None,
-        bkd: Backend[Array] = None,
+        bkd: Optional[Backend[Array]] = None,
     ):
         if bkd is None:
             raise ValueError("bkd must be provided")
-        if not isinstance(kernel, KernelProtocol):
+        if not isinstance(kernel, CovarianceKernelProtocol):
             raise TypeError(
-                f"kernel must satisfy KernelProtocol, got {type(kernel).__name__}"
+                "kernel must satisfy CovarianceKernelProtocol, got "
+                f"{type(kernel).__name__}"
             )
         if eigensolver is not None and not isinstance(
             eigensolver, KLEEigenSolverProtocol
@@ -125,17 +124,15 @@ class MeshKLE(Generic[Array]):
 
         # Set mean field
         ncoords = mesh_coords.shape[1]
-        if np.isscalar(mean_field):
-            self._mean_field = bkd.full((ncoords,), 1) * mean_field
+        if isinstance(mean_field, (int, float)):
+            self._mean_field = bkd.ones((ncoords,)) * mean_field
         else:
             self._mean_field = mean_field
 
         # Set nterms
         if nterms is not None and nterms > ncoords:
             raise ValueError(f"nterms={nterms} exceeds ncoords={ncoords}")
-        self._nterms = (
-            self._usable_nterms() if nterms is None else nterms
-        )
+        self._nterms = self._usable_nterms() if nterms is None else nterms
 
         # Compute basis
         self._compute_basis()

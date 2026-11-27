@@ -3,11 +3,15 @@
 from typing import Callable
 from typing import Generic
 from typing import List
+from typing import Protocol
 from typing import Tuple
-from pyapprox.surrogates.affine.protocols import IndexGrowthRuleProtocol
+from typing import runtime_checkable
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.util.cartesian import cartesian_product_samples
+from pyapprox.util.cartesian import outer_product_weights
 from pyapprox.util.protocols.quadrature import UnivariateQuadratureRuleProtocol
+from pyapprox.quadrature.tensor_product import QuadratureGrowthRuleProtocol as QuadratureGrowthRuleProtocol
 from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule as TensorProductQuadratureRule
 from pyapprox.quadrature.tensor_product import ParameterizedTensorProductQuadratureRule as ParameterizedTensorProductQuadratureRule
-__all__ = ['TensorProductQuadratureRule', 'ParameterizedTensorProductQuadratureRule']
+__all__ = ['QuadratureGrowthRuleProtocol', 'TensorProductQuadratureRule', 'ParameterizedTensorProductQuadratureRule']
