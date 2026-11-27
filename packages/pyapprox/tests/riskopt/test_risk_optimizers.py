@@ -3,12 +3,12 @@ Tests for minimax and AVaR optimizers.
 """
 
 from pyapprox.functions.derivatives import Derivatives
-from pyapprox.optimization.minimize.avar import (
+from pyapprox.riskopt.avar import (
     AVaRConstraint,
     AVaRObjective,
     AVaROptimizer,
 )
-from pyapprox.optimization.minimize.minimax import (
+from pyapprox.riskopt.minimax import (
     MinimaxConstraint,
     MinimaxObjective,
     MinimaxOptimizer,

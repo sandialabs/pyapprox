@@ -5,19 +5,19 @@ import math
 import numpy as np
 import pytest
 
-from pyapprox.optimization.minimize.inexact.fixed import (
+from pyapprox.riskopt.inexact.fixed import (
     FixedSampleStrategy,
 )
-from pyapprox.optimization.minimize.inexact.monte_carlo import (
+from pyapprox.riskopt.inexact.monte_carlo import (
     MonteCarloSAAStrategy,
 )
-from pyapprox.optimization.minimize.inexact.protocols import (
+from pyapprox.riskopt.inexact.protocols import (
     InexactGradientStrategyProtocol,
 )
-from pyapprox.optimization.minimize.inexact.qmc import (
+from pyapprox.riskopt.inexact.qmc import (
     QMCSAAStrategy,
 )
-from pyapprox.optimization.minimize.inexact.quadrature import (
+from pyapprox.riskopt.inexact.quadrature import (
     QuadratureStrategy,
 )
 

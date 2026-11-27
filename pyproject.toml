@@ -28,10 +28,6 @@ filterwarnings = [
     "ignore:The balance properties of Sobol:UserWarning",
     # Old import paths of moved modules, one per prefix in pyapprox._moved,
     # until that prefix's old-path count is low.
-    "ignore:pyapprox.optimization.minimize.avar moved to:DeprecationWarning",  # moved: allow
-    "ignore:pyapprox.optimization.minimize.minimax moved to:DeprecationWarning",  # moved: allow
-    "ignore:pyapprox.optimization.minimize.inexact moved to:DeprecationWarning",  # moved: allow
-    "ignore:pyapprox.optimization.minimize.constraints.sample_average moved to:DeprecationWarning",  # moved: allow
 ]
 markers = [
     "slow_on: marks tests as slow (>5s). Args: backend or stack-case ids, or '*' for all.",

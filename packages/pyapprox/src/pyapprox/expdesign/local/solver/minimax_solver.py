@@ -13,10 +13,10 @@ from pyapprox.expdesign.local.protocols.criterion import (
 from pyapprox.optimization.minimize.constraints.linear import (
     PyApproxLinearConstraint,
 )
-from pyapprox.optimization.minimize.minimax import MinimaxOptimizer
 from pyapprox.optimization.minimize.scipy.scipy_result import (
     ScipyOptimizerResultWrapper,
 )
+from pyapprox.riskopt.minimax import MinimaxOptimizer
 from pyapprox.util.backends.protocols import Array, Backend
 
 from .base import LocalOEDSolverBase

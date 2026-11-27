@@ -10,13 +10,13 @@ from typing import Generic, Optional
 from pyapprox.expdesign.local.protocols.criterion import (
     LocalOEDCriterionProtocol,
 )
-from pyapprox.optimization.minimize.avar import AVaROptimizer
 from pyapprox.optimization.minimize.constraints.linear import (
     PyApproxLinearConstraint,
 )
 from pyapprox.optimization.minimize.scipy.scipy_result import (
     ScipyOptimizerResultWrapper,
 )
+from pyapprox.riskopt.avar import AVaROptimizer
 from pyapprox.util.backends.protocols import Array, Backend
 
 from .base import LocalOEDSolverBase

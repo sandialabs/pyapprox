@@ -280,7 +280,7 @@ n_quad = quad_samples.shape[1]
 ```
 
 ```{python}
-from pyapprox.optimization.minimize.constraints.sample_average import (
+from pyapprox.riskopt.sample_average import (
     SampleAverageConstraint,
 )
 from pyapprox.risk import SampleAverageMeanPlusStdev

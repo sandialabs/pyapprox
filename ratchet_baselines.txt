@@ -29,10 +29,10 @@ moved:pyapprox.interface.wrappers=0
 moved:pyapprox.interface.evaluation=0
 moved:pyapprox.interface.parallel=0
 moved:pyapprox.interface.umbridge=0
-moved:pyapprox.optimization.minimize.avar=2
-moved:pyapprox.optimization.minimize.minimax=2
-moved:pyapprox.optimization.minimize.inexact=22
-moved:pyapprox.optimization.minimize.constraints.sample_average=4
+moved:pyapprox.optimization.minimize.avar=0
+moved:pyapprox.optimization.minimize.minimax=0
+moved:pyapprox.optimization.minimize.inexact=0
+moved:pyapprox.optimization.minimize.constraints.sample_average=0
 superseded:pyapprox.pde.manufactured=29
 superseded:pyapprox.pde.galerkin.manufactured=11
 # Calls to superseded backend methods (pyapprox._superseded_ratchet).

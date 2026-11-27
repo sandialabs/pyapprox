@@ -344,9 +344,9 @@ def test_autodiff_through_the_solve_equals_the_jacobian(
 
 
 def test_inexact_wrapper_consumes_it(numpy_bkd: Backend[Array]) -> None:
-    from pyapprox.optimization.minimize.inexact.fixed import FixedSampleStrategy
-    from pyapprox.optimization.minimize.inexact.wrapper import InexactWrapper
     from pyapprox.risk import SampleAverageMean
+    from pyapprox.riskopt.inexact.fixed import FixedSampleStrategy
+    from pyapprox.riskopt.inexact.wrapper import InexactWrapper
 
     bkd = numpy_bkd
     function = _function(bkd, _transient(bkd), [_NPTS // 2])

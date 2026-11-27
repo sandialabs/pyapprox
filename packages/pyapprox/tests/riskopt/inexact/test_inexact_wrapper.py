@@ -10,19 +10,19 @@ from pyapprox.functions.derivatives import Derivatives
 from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
 )
-from pyapprox.optimization.minimize.inexact.fixed import (
+from pyapprox.risk import SampleAverageMean
+from pyapprox.riskopt.inexact.fixed import (
     FixedSampleStrategy,
 )
-from pyapprox.optimization.minimize.inexact.monte_carlo import (
+from pyapprox.riskopt.inexact.monte_carlo import (
     MonteCarloSAAStrategy,
 )
-from pyapprox.optimization.minimize.inexact.protocols import (
+from pyapprox.riskopt.inexact.protocols import (
     InexactEvaluable,
 )
-from pyapprox.optimization.minimize.inexact.wrapper import (
+from pyapprox.riskopt.inexact.wrapper import (
     InexactWrapper,
 )
-from pyapprox.risk import SampleAverageMean
 
 
 class _QuadraticModel:
@@ -204,7 +204,7 @@ class TestInexactWrapperNeutrality:
     """InexactWrapper + FixedSampleStrategy matches SampleAverageConstraint."""
 
     def test_value_matches_sample_average_constraint(self, bkd) -> None:
-        from pyapprox.optimization.minimize.constraints.sample_average import (
+        from pyapprox.riskopt.sample_average import (
             SampleAverageConstraint,
         )
 
@@ -239,7 +239,7 @@ class TestInexactWrapperNeutrality:
         bkd.assert_allclose(wrapper(sample), ref(sample), rtol=1e-12)
 
     def test_jacobian_matches_sample_average_constraint(self, bkd) -> None:
-        from pyapprox.optimization.minimize.constraints.sample_average import (
+        from pyapprox.riskopt.sample_average import (
             SampleAverageConstraint,
         )
 

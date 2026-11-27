@@ -9,22 +9,22 @@ from pyapprox.util.optional_deps import package_available
 if not package_available("pyrol"):
     pytest.skip("pyrol not installed", allow_module_level=True)
 
-from pyapprox.optimization.minimize.inexact.fixed import (
-    FixedSampleStrategy,
-)
-from pyapprox.optimization.minimize.inexact.monte_carlo import (
-    MonteCarloSAAStrategy,
-)
-from pyapprox.optimization.minimize.inexact.protocols import (
-    InexactEvaluable,
-)
-from pyapprox.optimization.minimize.inexact.wrapper import (
-    InexactWrapper,
-)
 from pyapprox.optimization.minimize.rol.rol_optimizer import (
     ROLOptimizer,
 )
 from pyapprox.risk import SampleAverageMean
+from pyapprox.riskopt.inexact.fixed import (
+    FixedSampleStrategy,
+)
+from pyapprox.riskopt.inexact.monte_carlo import (
+    MonteCarloSAAStrategy,
+)
+from pyapprox.riskopt.inexact.protocols import (
+    InexactEvaluable,
+)
+from pyapprox.riskopt.inexact.wrapper import (
+    InexactWrapper,
+)
 
 
 class _QuadraticObjectiveModel:
@@ -593,7 +593,7 @@ class TestROLInexactQuadrature:
 
     def _solve_inexact(self, bkd, model, rule, min_level=1, max_level=5):
         """Solve with QuadratureStrategy (inexact)."""
-        from pyapprox.optimization.minimize.inexact.quadrature import (
+        from pyapprox.riskopt.inexact.quadrature import (
             QuadratureStrategy,
         )
 

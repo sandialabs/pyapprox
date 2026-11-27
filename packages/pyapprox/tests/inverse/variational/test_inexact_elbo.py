@@ -12,15 +12,6 @@ from pyapprox.inverse.variational.inexact_elbo import (
     make_inexact_single_problem_elbo,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.optimization.minimize.inexact.fixed import (
-    FixedSampleStrategy,
-)
-from pyapprox.optimization.minimize.inexact.monte_carlo import (
-    MonteCarloSAAStrategy,
-)
-from pyapprox.optimization.minimize.inexact.protocols import (
-    InexactEvaluable,
-)
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gaussian import ConditionalGaussian
 from pyapprox.probability.conditional.joint import (
@@ -29,6 +20,15 @@ from pyapprox.probability.conditional.joint import (
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
+from pyapprox.riskopt.inexact.fixed import (
+    FixedSampleStrategy,
+)
+from pyapprox.riskopt.inexact.monte_carlo import (
+    MonteCarloSAAStrategy,
+)
+from pyapprox.riskopt.inexact.protocols import (
+    InexactEvaluable,
+)
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.util.backends.protocols import Backend
@@ -374,15 +374,15 @@ class TestInexactELBOConjugateRecovery:
         )
         from pyapprox.inverse.variational.fitter import VariationalFitter
         from pyapprox.multiindex import LinearGrowthRule
-        from pyapprox.optimization.minimize.inexact.quadrature import (
-            QuadratureStrategy,
-        )
         from pyapprox.optimization.minimize.scipy.trust_constr import (
             ScipyTrustConstrOptimizer,
         )
         from pyapprox.probability.likelihood.gaussian import (
             DiagonalGaussianLogLikelihood,
             MultiExperimentLogLikelihood,
+        )
+        from pyapprox.riskopt.inexact.quadrature import (
+            QuadratureStrategy,
         )
         from pyapprox.surrogates.sparsegrids import (
             GaussLagrangeFactory,

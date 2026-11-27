@@ -92,10 +92,10 @@ class TestSampleAverageConstraint:
         constraint_lb=None,
         constraint_ub=None,
     ):
-        from pyapprox.optimization.minimize.constraints.sample_average import (
+        from pyapprox.risk import SampleAverageMean
+        from pyapprox.riskopt.sample_average import (
             SampleAverageConstraint,
         )
-        from pyapprox.risk import SampleAverageMean
 
         if model is None:
             model = _QuadraticModel(bkd)

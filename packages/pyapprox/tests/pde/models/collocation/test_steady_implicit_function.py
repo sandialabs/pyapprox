@@ -570,11 +570,11 @@ class TestConsumers:
         """The mean over three values of p_0 at the design p_1 = 0.1, by
         the OUU ``InexactWrapper``, equals the weighted values computed
         directly."""
-        from pyapprox.optimization.minimize.inexact.fixed import (
+        from pyapprox.risk import SampleAverageMean
+        from pyapprox.riskopt.inexact.fixed import (
             FixedSampleStrategy,
         )
-        from pyapprox.optimization.minimize.inexact.wrapper import InexactWrapper
-        from pyapprox.risk import SampleAverageMean
+        from pyapprox.riskopt.inexact.wrapper import InexactWrapper
 
         bkd = numpy_bkd
         function = _dirichlet(bkd).function()
