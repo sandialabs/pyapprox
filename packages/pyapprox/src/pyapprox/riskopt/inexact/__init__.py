@@ -5,23 +5,23 @@ or quadrature levels, enabling cost-efficient gradient evaluation in
 early optimization iterations.
 """
 
-from pyapprox.optimization.minimize.inexact.fixed import (
+from pyapprox.riskopt.inexact.fixed import (
     FixedSampleStrategy,
 )
-from pyapprox.optimization.minimize.inexact.monte_carlo import (
+from pyapprox.riskopt.inexact.monte_carlo import (
     MonteCarloSAAStrategy,
 )
-from pyapprox.optimization.minimize.inexact.protocols import (
+from pyapprox.riskopt.inexact.protocols import (
     InexactEvaluable,
     InexactGradientStrategyProtocol,
 )
-from pyapprox.optimization.minimize.inexact.qmc import (
+from pyapprox.riskopt.inexact.qmc import (
     QMCSAAStrategy,
 )
-from pyapprox.optimization.minimize.inexact.quadrature import (
+from pyapprox.riskopt.inexact.quadrature import (
     QuadratureStrategy,
 )
-from pyapprox.optimization.minimize.inexact.wrapper import (
+from pyapprox.riskopt.inexact.wrapper import (
     InexactWrapper,
 )
 

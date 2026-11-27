@@ -9,14 +9,14 @@ from typing import Generic, Optional, Sequence
 from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
 )
-from pyapprox.optimization.minimize.minimax.protocols import (
-    MultiQoIObjectiveProtocol,
-)
 from pyapprox.optimization.minimize.scipy.scipy_result import (
     ScipyOptimizerResultWrapper,
 )
 from pyapprox.optimization.minimize.scipy.trust_constr import (
     ScipyTrustConstrOptimizer,
+)
+from pyapprox.riskopt.minimax.protocols import (
+    MultiQoIObjectiveProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 

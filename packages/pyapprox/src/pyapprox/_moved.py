@@ -42,6 +42,12 @@ MOVED: dict[str, str] = {
     "pyapprox.interface.evaluation": "pyapprox.evaluation",
     "pyapprox.interface.parallel": "pyapprox.evaluation.parallel",
     "pyapprox.interface.umbridge": "pyapprox.evaluation.umbridge",
+    "pyapprox.optimization.minimize.avar": "pyapprox.riskopt.avar",
+    "pyapprox.optimization.minimize.minimax": "pyapprox.riskopt.minimax",
+    "pyapprox.optimization.minimize.inexact": "pyapprox.riskopt.inexact",
+    "pyapprox.optimization.minimize.constraints.sample_average": (
+        "pyapprox.riskopt.sample_average"
+    ),
 }
 """Old prefix -> new prefix, one entry per moved directory."""
 

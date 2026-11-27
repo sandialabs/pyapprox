@@ -11,7 +11,7 @@ from pyapprox.functions.derivatives import Derivatives, JacobianFn
 from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
-from pyapprox.optimization.minimize.minimax.protocols import (
+from pyapprox.riskopt.minimax.protocols import (
     MultiQoIObjectiveProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend

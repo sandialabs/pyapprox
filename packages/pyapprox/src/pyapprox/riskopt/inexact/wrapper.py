@@ -19,10 +19,10 @@ from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
-from pyapprox.optimization.minimize.inexact.protocols import (
+from pyapprox.optimization.minimize.utils import assemble_full_samples
+from pyapprox.riskopt.inexact.protocols import (
     InexactGradientStrategyProtocol,
 )
-from pyapprox.optimization.minimize.utils import assemble_full_samples
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.protocols.statistics import (
     DifferentiableSampleStatisticProtocol,
