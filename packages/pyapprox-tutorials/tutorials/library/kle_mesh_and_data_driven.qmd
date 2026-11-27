@@ -1,7 +1,7 @@
 ---
 title: "KLE II: Kernel-Based vs Data-Driven KLE"
 subtitle: "PyApprox Tutorial Library"
-description: "Compare MeshKLE (kernel-based) and DataDrivenKLE (SVD of samples) for computing the Karhunen-Loeve Expansion."
+description: "Compare MeshKLE (kernel-based) and empirical_kle (SVD of samples) for computing the Karhunen-Loeve Expansion."
 tutorial_type: analysis
 topic: random_fields
 difficulty: intermediate
@@ -37,7 +37,7 @@ jupyter: python3
 After completing this tutorial, you will be able to:
 
 - Use `MeshKLE` to compute a KLE from a covariance kernel and mesh coordinates
-- Use `DataDrivenKLE` to compute a KLE from field sample data via SVD
+- Use `empirical_kle` to estimate a KLE from field sample data via SVD
 - Compare eigenvalues and eigenfunctions from both methods
 - Understand when to use each approach and the effect of sample count and mesh resolution
 - Reconstruct a field from its KLE projection
@@ -45,7 +45,7 @@ After completing this tutorial, you will be able to:
 Building on the foundations from [KLE I](kle_introduction.qmd), this tutorial compares
 two strategies for computing the KLE:
 
-| | `MeshKLE` | `DataDrivenKLE` |
+| | `MeshKLE` | `empirical_kle` |
 |---|---|---|
 | **Input** | Covariance kernel function | Field sample data |
 | **Method** | Weighted eigendecomposition of $C$ | SVD of sample matrix |
@@ -59,7 +59,8 @@ import matplotlib.pyplot as plt
 
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.kernels import ExponentialKernel
-from pyapprox.randomfields import MeshKLE, DataDrivenKLE
+from pyapprox.linalg.inner_product import DiagonalInnerProduct
+from pyapprox.randomfields import MeshKLE, empirical_kle
 
 bkd = NumpyBkd()
 rng = np.random.default_rng(0)
@@ -73,6 +74,8 @@ mesh_coords = bkd.array(x[None, :])
 dx = x[1] - x[0]
 w = np.ones(npts) * dx; w[0] /= 2; w[-1] /= 2
 quad_weights = bkd.array(w)
+# The same weights as the inner product a sample-based KLE is taken in
+metric = DiagonalInnerProduct(quad_weights, bkd)
 ```
 
 
@@ -110,15 +113,17 @@ plt.show()
 The eigenvectors are W-orthonormal: $\Phi^T W \Phi = I$ (near-identity above).
 
 
-## How `DataDrivenKLE` works: SVD of samples
+## How `empirical_kle` works: SVD of samples
 
-Given $N_s$ field realizations stacked as columns, `DataDrivenKLE` computes the SVD:
+Given $N_s$ field realizations stacked as columns, `empirical_kle` subtracts
+their sample mean and computes the SVD of the result:
 $A = U \Sigma V^T$. The left singular vectors $U$ are the empirical eigenfunctions;
-the eigenvalues are $\lambda_k = \sigma_k^2 / (N_s - 1)$.
+the eigenvalues are $\lambda_k = \sigma_k^2 / (N_s - 1)$. It returns a
+`PrecomputedKLE`, which evaluates like any other KLE.
 
 ```{python}
 #| label: fig-data-driven-eigenfunctions
-#| fig-cap: "`DataDrivenKLE` eigenfunctions (solid) vs `MeshKLE` reference (dashed) for increasing sample counts $N_s = 50, 500, 5000$. With few samples the empirical modes are noisy; by $N_s = 5000$ they closely match the kernel-based reference."
+#| fig-cap: "`empirical_kle` eigenfunctions (solid) vs `MeshKLE` reference (dashed) for increasing sample counts $N_s = 50, 500, 5000$. With few samples the empirical modes are noisy; by $N_s = 5000$ they closely match the kernel-based reference."
 from pyapprox_tutorials.figures._kle import plot_data_driven_eigenfunctions
 
 # Generate samples from the MeshKLE to use as "data"
@@ -130,14 +135,12 @@ field_samples_big = bkd.to_numpy(kle_mesh(Z_big))
 phi_dd_list = []
 for Ns in N_samples_list:
     samples = bkd.array(field_samples_big[:, :Ns])
-    kle_dd = DataDrivenKLE(
-        samples, nterms=nterms, quad_weights=quad_weights, bkd=bkd,
-    )
+    kle_dd = empirical_kle(samples, bkd, nterms=nterms, metric=metric)
     phi_dd_list.append(bkd.to_numpy(kle_dd.eigenvectors()))
 
 fig, axes = plt.subplots(1, 3, figsize=(14, 4))
 plot_data_driven_eigenfunctions(x, phi_mesh, phi_dd_list, N_samples_list, nterms, axes)
-fig.suptitle("DataDrivenKLE eigenfunctions (solid) vs MeshKLE reference (dashed)",
+fig.suptitle("empirical_kle eigenfunctions (solid) vs MeshKLE reference (dashed)",
              fontsize=12)
 plt.tight_layout()
 plt.show()
@@ -151,7 +154,7 @@ match the analytical eigenfunctions closely.
 
 ```{python}
 #| label: fig-eigenvalue-convergence
-#| fig-cap: "Left: relative eigenvalue error of `DataDrivenKLE` vs sample count $N_s$, decaying as $1/\\sqrt{N_s}$. Right: effect of quadrature weights on the first two eigenfunctions at $N_s = 500$. Weights improve accuracy when the mesh spacing is non-uniform."
+#| fig-cap: "Left: relative eigenvalue error of `empirical_kle` vs sample count $N_s$, decaying as $1/\\sqrt{N_s}$. Right: effect of quadrature weights on the first two eigenfunctions at $N_s = 500$. Weights improve accuracy when the mesh spacing is non-uniform."
 from pyapprox_tutorials.figures._kle import plot_eigenvalue_convergence
 
 Ns_range = np.logspace(1.5, 4, 25, dtype=int)
@@ -161,9 +164,8 @@ Z_max = bkd.array(rng.standard_normal((nterms, max_Ns2)))
 samples_max = bkd.to_numpy(kle_mesh(Z_max))
 
 for i, Ns in enumerate(Ns_range):
-    kle_dd = DataDrivenKLE(
-        bkd.array(samples_max[:, :Ns]), nterms=nterms,
-        quad_weights=quad_weights, bkd=bkd,
+    kle_dd = empirical_kle(
+        bkd.array(samples_max[:, :Ns]), bkd, nterms=nterms, metric=metric,
     )
     lam_dd = bkd.to_numpy(kle_dd.eigenvalues())
     errors[i] = np.abs(lam_dd - lam_mesh) / lam_mesh
@@ -171,12 +173,8 @@ for i, Ns in enumerate(Ns_range):
 # Eigenvectors with and without quadrature weights
 Ns = 500
 samples_500 = bkd.array(field_samples_big[:, :Ns])
-kle_dd_w = DataDrivenKLE(
-    samples_500, nterms=nterms, quad_weights=quad_weights, bkd=bkd,
-)
-kle_dd_no_w = DataDrivenKLE(
-    samples_500, nterms=nterms, bkd=bkd,
-)
+kle_dd_w = empirical_kle(samples_500, bkd, nterms=nterms, metric=metric)
+kle_dd_no_w = empirical_kle(samples_500, bkd, nterms=nterms)
 phi_dd_w = bkd.to_numpy(kle_dd_w.eigenvectors())
 phi_dd_no_w = bkd.to_numpy(kle_dd_no_w.eigenvectors())
 
@@ -202,7 +200,7 @@ The error in eigenvalue $k$ scales as $O(h^2)$ for the trapezoid rule.
 
 ```{python}
 #| label: fig-mesh-convergence
-#| fig-cap: "Left: `MeshKLE` eigenvalue convergence with mesh refinement (relative to the analytical solution), showing $O(h^2)$ convergence for the trapezoid rule. Right: summary comparison of `MeshKLE` vs `DataDrivenKLE` properties."
+#| fig-cap: "Left: `MeshKLE` eigenvalue convergence with mesh refinement (relative to the analytical solution), showing $O(h^2)$ convergence for the trapezoid rule. Right: summary comparison of `MeshKLE` vs `empirical_kle` properties."
 from pyapprox.randomfields import AnalyticalExponentialKLE1D
 from pyapprox_tutorials.figures._kle import plot_mesh_convergence
 
@@ -229,7 +227,7 @@ for i, npts_i in enumerate(npts_list):
 eig_errors_rel = np.abs(eig_errors_mesh - lam_ref) / lam_ref
 
 table_data = [
-    ["", "MeshKLE", "DataDrivenKLE"],
+    ["", "MeshKLE", "empirical_kle"],
     ["Input required", "Kernel function", "Field samples"],
     ["Memory", "$O(N^2)$ dense", "$O(N \\cdot N_s)$"],
     ["Main error source", "Quadrature $O(h^2)$", "Stats $O(1/\\sqrt{N_s})$"],
@@ -285,7 +283,7 @@ eigenvalue spectrum -- modes with small $\lambda_k$ contribute little.
 ---
 
 **Summary**: use `MeshKLE` when you have a kernel and want maximum accuracy
-with a fixed mesh; use `DataDrivenKLE` when you have sample data and either
+with a fixed mesh; use `empirical_kle` when you have sample data and either
 the kernel is unknown or you want to match the empirical covariance exactly.
 Next: [KLE III](kle_spde.qmd) covers `SPDEMaternKLE`, which replaces the dense $C$ matrix
 with a sparse PDE operator to scale to large meshes.

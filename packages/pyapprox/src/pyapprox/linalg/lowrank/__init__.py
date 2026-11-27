@@ -62,6 +62,16 @@ rows, or a dimension query -- none of which needs an array.
   approximate. Applied to the small factor rather than the basis, since
   a column scaling commutes through the lift
 
+Proper orthogonal decomposition (``pod``)
+-----------------------------------------
+The fit shared by the random-field expansion and the reductions that
+read the same basis.
+
+- fit_snapshot_basis: center (or not), decompose in a metric, truncate
+  by count or variance fraction, and apply the sample-covariance scaling
+- SnapshotBasis: its result -- mean, basis, singular values and
+  sample-covariance eigenvalues
+
 Truncation (``truncation``)
 ---------------------------
 How many modes of a spectrum to keep. Shared with the encoders, so a

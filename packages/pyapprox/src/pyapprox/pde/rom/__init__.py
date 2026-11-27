@@ -20,7 +20,7 @@ Trial spaces
 - LinearTrialSpaceProtocol: the affine case, a reference plus a basis
 - TangentOperatorProtocol: a decoder tangent as actions
 - LinearTrialSpace: over any BasisOperatorProtocol, projecting in a metric
-- fit_pod_trial_space: POD through fit_kle_encoder
+- fit_pod_trial_space: POD through linalg.lowrank.pod.fit_snapshot_basis
 - snapshot_spectrum / projection_errors / reduced_gram: truncation
   diagnostics and the reduced mass
 

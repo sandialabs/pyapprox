@@ -162,10 +162,10 @@ via the multi-RHS shortcut covered in
 
 ```{python}
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.randomfields import fit_kle_encoder
 from pyapprox.surrogates.kerneloperator.fitters import (
     KernelOperatorMaximumLikelihoodFitter,
 )
+from pyapprox.surrogates.reduction.encoder import fit_kle_encoder
 
 
 def make_pca_factory(ncodes):

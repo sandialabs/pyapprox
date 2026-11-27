@@ -153,7 +153,6 @@ forbidden_modules =
 ignore_imports =
     pyapprox.pde.field_maps.kle_factory -> pyapprox.randomfields.galerkin_kle
     pyapprox.pde.field_maps.kle_factory -> pyapprox.randomfields.mesh_kle
-    pyapprox.pde.rom.trial_space -> pyapprox.randomfields
     pyapprox.pde.galerkin.noise_mass -> pyapprox.probability.protocols.covariance
 
 [importlinter:contract:statistics-independent-of-pde]

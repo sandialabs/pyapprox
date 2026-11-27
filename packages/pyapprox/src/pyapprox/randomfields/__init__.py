@@ -14,9 +14,9 @@ Key Classes
 - MeshKLE: Kernel-based KLE computed from mesh coordinates and a kernel
 - GalerkinKLE: KLE via Galerkin projection (generalized eigenproblem)
 - SPDEMaternKLE: SPDE-based KLE for Matern fields (sparse, O(N) memory)
-- DataDrivenKLE: SVD-based KLE computed from field samples
 - NystromKLE: KLE evaluable away from its collocation points
 - PrecomputedKLE: KLE built from an already-computed basis
+- empirical_kle: a PrecomputedKLE estimated from field samples
 
 Persistence
 -----------
@@ -25,14 +25,10 @@ Persistence
   keeping the extension matrix so the reload still evaluates at new
   points rather than only where it was stored
 
-Reduction
----------
-- KLEEncoder: the same basis read as a reduction rather than as an
-  expansion, so a KLE can be used where an encoder is wanted. Composed
-  rather than folded into the KLE classes, because a lognormal
-  expansion has no linear inverse and so simply has no encoder.
-- fit_kle_encoder: build one from snapshots in a single call, with the
-  metric, eigensolver and truncation policy all still injectable.
+The same bases read as a reduction rather than as an expansion are
+:mod:`pyapprox.surrogates.reduction.encoder`, which accepts any KLE
+here; the snapshot fit empirical_kle reads as an expansion is
+:func:`pyapprox.linalg.lowrank.pod.fit_snapshot_basis`.
 
 Multifidelity
 -------------
@@ -49,7 +45,7 @@ Injected into MeshKLE to control how the eigenproblem is solved.
 - RandomizedEigenSolver: matrix-free, randomized subspace iteration
 
 The convention every solver must return (finalize_eigenpairs), the
-snapshot eigensolvers DataDrivenKLE is given, the snapshot sources and
+snapshot eigensolvers empirical_kle is given, the snapshot sources and
 basis operators for data too large to hold, and the truncation rules
 live in :mod:`pyapprox.linalg.lowrank`, since none of them is specific
 to random fields.
@@ -66,14 +62,13 @@ Analytical
 from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
 
 from .analytical import AnalyticalExponentialKLE1D
-from .data_driven_kle import DataDrivenKLE
 from .eigensolvers import (
     DenseEigenSolver,
     KLEEigenSolverProtocol,
     PivotedCholeskyEigenSolver,
     RandomizedEigenSolver,
 )
-from .encoder import KLEEncoder, fit_kle_encoder
+from .empirical_kle import empirical_kle
 from .galerkin_kle import GalerkinKLE
 from .io import load_kle, load_nystrom_kle, save_kle, save_nystrom_kle
 from .mesh_kle import MeshKLE
@@ -92,13 +87,10 @@ __all__ = [
     "MeshKLE",
     "GalerkinKLE",
     "SPDEMaternKLE",
-    "DataDrivenKLE",
     "NystromKLE",
     "create_nystrom_kle",
     "PrecomputedKLE",
-    # Reduction
-    "KLEEncoder",
-    "fit_kle_encoder",
+    "empirical_kle",
     # Persistence
     "save_kle",
     "load_kle",

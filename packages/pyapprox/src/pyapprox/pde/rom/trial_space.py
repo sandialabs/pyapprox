@@ -35,10 +35,10 @@ the nearest point, with no error. The projection solves with the
 basis that is not exactly orthonormal (from a greedy method, or a POD
 basis evaluated in a different metric) still projects correctly.
 
-POD fitting is :func:`~pyapprox.randomfields.fit_kle_encoder`, whose
-metric, eigensolver and truncation policy are already injectable; this
-module adds the reduced-model view of its result and the diagnostics
-used to choose the truncation.
+POD fitting is :func:`~pyapprox.linalg.lowrank.pod.fit_snapshot_basis`,
+whose metric, eigensolver and truncation policy are already injectable;
+this module adds the reduced-model view of its result and the
+diagnostics used to choose the truncation.
 """
 
 from typing import Generic, Optional, Protocol, Sequence, runtime_checkable
@@ -51,11 +51,11 @@ from pyapprox.linalg.lowrank.basis_operator import (
     BasisOperatorProtocol,
     as_basis_operator,
 )
+from pyapprox.linalg.lowrank.pod import fit_snapshot_basis
 from pyapprox.linalg.lowrank.snapshot_eigensolvers import (
     SnapshotEigenSolverProtocol,
 )
 from pyapprox.pde.rom.snapshots import SnapshotSet
-from pyapprox.randomfields import DataDrivenKLE, fit_kle_encoder
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -331,18 +331,16 @@ def fit_pod_trial_space(
         How the basis is extracted; defaults to the solver matching the
         metric.
     """
-    encoder = fit_kle_encoder(
+    fitted = fit_snapshot_basis(
         snapshots.states,
         bkd,
-        latent_dim=latent_dim,
+        nterms=latent_dim,
         variance_fraction=variance_fraction,
         center=True,
         metric=metric,
         eigensolver=eigensolver,
     )
-    return LinearTrialSpace(
-        as_basis_operator(encoder.basis(), bkd), encoder.mean()[:, 0], metric
-    )
+    return LinearTrialSpace(as_basis_operator(fitted.basis, bkd), fitted.mean, metric)
 
 
 def snapshot_spectrum(
@@ -363,14 +361,13 @@ def snapshot_spectrum(
     Computed by the same eigensolver as :func:`fit_pod_trial_space`, so
     the decay plotted is exactly what that function truncates.
     """
-    kle = DataDrivenKLE(
+    return fit_snapshot_basis(
         snapshots.states,
+        bkd,
         center=True,
         metric=metric,
         eigensolver=eigensolver,
-        bkd=bkd,
-    )
-    return kle.singular_values()
+    ).singular_values
 
 
 def projection_errors(trial_space: LinearTrialSpace[Array], fields: Array) -> Array:

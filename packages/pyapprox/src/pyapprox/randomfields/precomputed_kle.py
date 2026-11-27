@@ -54,10 +54,11 @@ class PrecomputedKLE(Generic[Array]):
     ----------
     eigenvalues : Array, shape (nterms,)
         Eigenvalues in descending order, non-negative.
-    eigenvectors : Array, shape (npoints, nterms)
+    eigenvectors : Array or BasisOperatorProtocol, shape (npoints, nterms)
         The unweighted basis -- without ``sqrt(eigenvalue)`` or
         ``sigma`` folded in, matching ``eigenvectors()`` elsewhere in
-        this module rather than ``weighted_eigenvectors()``.
+        this module rather than ``weighted_eigenvectors()``. An operator
+        (e.g. a streamed basis) is held as given.
     mean_field : Array, shape (npoints,)
         Mean field at the same points as ``eigenvectors``. An array
         rather than a scalar or callable: a callable would have to be
@@ -75,7 +76,7 @@ class PrecomputedKLE(Generic[Array]):
     def __init__(
         self,
         eigenvalues: Array,
-        eigenvectors: Array,
+        eigenvectors: "Array | BasisOperatorProtocol[Array]",
         mean_field: Array,
         sigma: float = 1.0,
         use_log: bool = False,
@@ -125,13 +126,9 @@ class PrecomputedKLE(Generic[Array]):
         being read.
         """
         if eigenvalues.ndim != 1:
-            raise ValueError(
-                f"eigenvalues must be 1D, got ndim={eigenvalues.ndim}"
-            )
+            raise ValueError(f"eigenvalues must be 1D, got ndim={eigenvalues.ndim}")
         if mean_field.ndim != 1:
-            raise ValueError(
-                f"mean_field must be 1D, got ndim={mean_field.ndim}"
-            )
+            raise ValueError(f"mean_field must be 1D, got ndim={mean_field.ndim}")
         if basis.nterms() != int(eigenvalues.shape[0]):
             raise ValueError(
                 f"eigenvectors has {basis.nterms()} columns but "
@@ -181,9 +178,12 @@ class PrecomputedKLE(Generic[Array]):
         the eigenvalues are variances and weigh a KLE truncation, the
         singular values are amplitudes.
 
-        Note this class stores no sample count, so unlike
-        ``DataDrivenKLE`` there is no ``1/(n-1)`` between the two: it is
-        handed a basis and a spectrum, not the data they came from.
+        Note this class stores no sample count, so there is no
+        ``1/(n-1)`` between the two even when the basis was estimated
+        from samples by :func:`~pyapprox.randomfields.empirical_kle`: it
+        is handed a basis and a spectrum, not the data they came from.
+        The raw singular values of such samples are
+        ``fit_snapshot_basis(...).singular_values``.
         """
         return self._bkd.sqrt(self._eig_vals)
 
@@ -243,12 +243,8 @@ class PrecomputedKLE(Generic[Array]):
         if coef.ndim != 2:
             raise ValueError(f"coef.ndim={coef.ndim} but should be 2")
         if coef.shape[0] != self._nterms:
-            raise ValueError(
-                f"coef.shape[0]={coef.shape[0]} != nterms={self._nterms}"
-            )
-        field = self._mean_field[:, None] + self._weighted_basis().apply(
-            coef
-        )
+            raise ValueError(f"coef.shape[0]={coef.shape[0]} != nterms={self._nterms}")
+        field = self._mean_field[:, None] + self._weighted_basis().apply(coef)
         if self._use_log:
             return self._bkd.exp(field)
         return field

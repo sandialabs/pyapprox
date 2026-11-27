@@ -208,7 +208,7 @@ class MonomialManifoldEncoder(Generic[Array]):
         two and degrade reconstruction, not improve it.
 
         This reads like an inconsistency with
-        :class:`~pyapprox.randomfields.encoder.KLEEncoder`, whose
+        :class:`~pyapprox.surrogates.reduction.encoder.KLEEncoder`, whose
         encode is :math:`V^T M (f - \bar{f})`, and the difference is
         real: there the basis is the whole model, so the projection must
         be the :math:`M`-orthogonal one; here the basis is half of it.

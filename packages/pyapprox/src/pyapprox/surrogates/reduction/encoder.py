@@ -17,9 +17,11 @@ where :math:`z` is a coordinate rather than a standardized variable, so
 the basis is used unweighted and no :math:`\sqrt{\lambda}` appears.
 
 :class:`KLEEncoder` supplies the second over any object satisfying
-``KLEProtocol``, so a basis solved once can be used either way without
-being rebuilt, and an encoder can be persisted by ``save_kle`` because
-what is stored is still a KLE.
+:class:`ExpansionBasisProtocol` -- every KLE in
+:mod:`pyapprox.randomfields` does, structurally -- so a basis solved
+once can be used either way without being rebuilt.
+:func:`fit_kle_encoder` fits the basis with
+:func:`~pyapprox.linalg.lowrank.pod.fit_snapshot_basis` directly.
 
 **Composition rather than more methods on the KLE.** The two readings do
 not always coincide: a KLE may exponentiate its expansion, and then its
@@ -55,13 +57,39 @@ from pyapprox.linalg.lowrank.basis_operator import (
     as_basis_operator,
 )
 from pyapprox.linalg.lowrank.basis_sinks import BasisSinkProtocol
+from pyapprox.linalg.lowrank.pod import SnapshotBasis, fit_snapshot_basis
 from pyapprox.linalg.lowrank.snapshot_eigensolvers import (
     SnapshotEigenSolverProtocol,
 )
 from pyapprox.linalg.lowrank.snapshot_sources import rows_per_block
-from pyapprox.randomfields.data_driven_kle import DataDrivenKLE
-from pyapprox.randomfields.protocols import KLEProtocol
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
+
+
+@runtime_checkable
+class ExpansionBasisProtocol(Protocol, Generic[Array]):
+    r"""The part of an expansion :class:`KLEEncoder` reads.
+
+    A mean :math:`\bar{f}` and an unweighted basis :math:`V`; the
+    spectrum and the generative call are not needed to project, so they
+    are not asked for. Every KLE in :mod:`pyapprox.randomfields`
+    satisfies it structurally.
+    """
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        ...
+
+    def nterms(self) -> int:
+        """Return the number of basis vectors."""
+        ...
+
+    def eigenvectors(self) -> Array:
+        """Return the unweighted basis, shape ``(nstates, nterms)``."""
+        ...
+
+    def mean_field(self) -> Array:
+        """Return the mean, shape ``(nstates,)``."""
+        ...
 
 
 @runtime_checkable
@@ -81,20 +109,19 @@ class _BlockIterableBasis(Protocol, Generic[Array_co]):
 
     def blocks(
         self, max_bytes: Optional[int] = None
-    ) -> Iterator[Tuple[slice, Array_co]]:
-        ...
+    ) -> Iterator[Tuple[slice, Array_co]]: ...
 
 
 @runtime_checkable
 class _OperatorBackedKLE(Protocol, Generic[Array]):
     """A KLE that can hand over its basis as operations.
 
-    ``KLEProtocol`` requires only ``eigenvectors() -> Array``, which
-    materializes. That is the right requirement for it: five of the
-    seven expansions here build their basis from a kernel eigenproblem
-    or a closed form that is resident anyway, so an operator accessor
-    on them would return an ``ArrayBasis`` wrapping the array they
-    already hold.
+    :class:`ExpansionBasisProtocol` requires only
+    ``eigenvectors() -> Array``, which materializes. That is the right
+    requirement for it: most expansions build their basis from a kernel
+    eigenproblem or a closed form that is resident anyway, so an
+    operator accessor on them would return an ``ArrayBasis`` wrapping
+    the array they already hold.
 
     The two that can do better -- an expansion handed a basis, or one
     built from snapshots into a sink -- say so by having this method,
@@ -103,8 +130,7 @@ class _OperatorBackedKLE(Protocol, Generic[Array]):
     the majority case wants.
     """
 
-    def basis(self) -> BasisOperatorProtocol[Array]:
-        ...
+    def basis(self) -> BasisOperatorProtocol[Array]: ...
 
 
 @runtime_checkable
@@ -117,8 +143,7 @@ class _ExponentiatingKLE(Protocol):
     ``isinstance`` rather than by sniffing for an attribute.
     """
 
-    def use_log(self) -> bool:
-        ...
+    def use_log(self) -> bool: ...
 
 
 class KLEEncoder(Generic[Array]):
@@ -135,7 +160,7 @@ class KLEEncoder(Generic[Array]):
 
     Parameters
     ----------
-    kle : KLEProtocol[Array]
+    kle : ExpansionBasisProtocol[Array]
         The basis to read reductively. Held rather than copied, so this
         view cannot drift from the expansion it came from.
     metric : InnerProductProtocol, optional
@@ -155,7 +180,7 @@ class KLEEncoder(Generic[Array]):
     Raises
     ------
     TypeError
-        If ``kle`` does not satisfy ``KLEProtocol``.
+        If ``kle`` does not satisfy ``ExpansionBasisProtocol``.
     ValueError
         If ``kle`` exponentiates its expansion. A lognormal decode is
         not linear, so no linear projection inverts it. Build the
@@ -165,13 +190,13 @@ class KLEEncoder(Generic[Array]):
 
     def __init__(
         self,
-        kle: KLEProtocol[Array],
+        kle: ExpansionBasisProtocol[Array],
         metric: Optional[InnerProductProtocol[Array]] = None,
         orthonormality_tol: float = 1e-10,
     ) -> None:
-        if not isinstance(kle, KLEProtocol):
+        if not isinstance(kle, ExpansionBasisProtocol):
             raise TypeError(
-                f"kle must satisfy KLEProtocol, got {type(kle).__name__}"
+                f"kle must satisfy ExpansionBasisProtocol, got {type(kle).__name__}"
             )
         if isinstance(kle, _ExponentiatingKLE) and kle.use_log():
             raise ValueError(
@@ -200,15 +225,11 @@ class KLEEncoder(Generic[Array]):
                 f"basis has {nstates} rows"
             )
         drift_metric = (
-            EuclideanInnerProduct(nstates, self._bkd)
-            if metric is None
-            else metric
+            EuclideanInnerProduct(nstates, self._bkd) if metric is None else metric
         )
         self._drift = self._compute_drift(drift_metric)
 
-    def _compute_drift(
-        self, drift_metric: InnerProductProtocol[Array]
-    ) -> float:
+    def _compute_drift(self, drift_metric: InnerProductProtocol[Array]) -> float:
         r"""Return :math:`\|V^T M V - I\|_F` without holding V if possible.
 
         The Gram contracts over rows, so it accumulates over row blocks
@@ -228,15 +249,13 @@ class KLEEncoder(Generic[Array]):
             return m_orthonormality_drift_from_blocks(
                 basis.blocks(), drift_metric, basis.nterms(), self._bkd
             )
-        return m_orthonormality_drift(
-            basis.to_array(), drift_metric, self._bkd
-        )
+        return m_orthonormality_drift(basis.to_array(), drift_metric, self._bkd)
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
         return self._bkd
 
-    def kle(self) -> KLEProtocol[Array]:
+    def kle(self) -> ExpansionBasisProtocol[Array]:
         """Return the wrapped expansion."""
         return self._kle
 
@@ -264,16 +283,16 @@ class KLEEncoder(Generic[Array]):
         :math:`\|f - \bar{f}\|_M = \|z\|_2` and lets a consumer treat a
         coefficient residual as a field error.
 
-        Computed rather than assumed. ``KLEProtocol`` promises nothing
-        about orthonormality -- :class:`PrecomputedKLE` accepts any
-        array, :meth:`NystromKLE.eigenvectors_at` extends a basis to
-        points where orthonormality need not survive, and a basis built
-        in one metric may be handed another here. Returning True on the
-        strength of the usual case would be a lie in exactly the
-        situations this method exists to detect.
+        Computed rather than assumed. ``ExpansionBasisProtocol``
+        promises nothing about orthonormality -- an expansion built from
+        a precomputed basis accepts any array, a Nystrom extension moves
+        a basis to points where orthonormality need not survive, and a
+        basis built in one metric may be handed another here. Returning
+        True on the strength of the usual case would be a lie in exactly
+        the situations this method exists to detect.
 
         What the protocol does not promise is mutability either, and no
-        KLE in this package exposes a basis setter, so the answer is
+        KLE in ``randomfields`` exposes a basis setter, so the answer is
         computed once at construction. An implementation that recomputed
         its basis would already make ``full_dim`` and ``mean`` shift
         under a caller; this method is not where that would be caught.
@@ -315,8 +334,7 @@ class KLEEncoder(Generic[Array]):
         """
         if samples.ndim != 2:
             raise ValueError(
-                f"samples must be 2D (full_dim, nsamples), got "
-                f"ndim={samples.ndim}"
+                f"samples must be 2D (full_dim, nsamples), got ndim={samples.ndim}"
             )
         centered = samples - self.mean()
         if self._metric is not None:
@@ -338,14 +356,11 @@ class KLEEncoder(Generic[Array]):
         """
         if latents.ndim != 2:
             raise ValueError(
-                f"latents must be 2D (latent_dim, nsamples), got "
-                f"ndim={latents.ndim}"
+                f"latents must be 2D (latent_dim, nsamples), got ndim={latents.ndim}"
             )
         return self._bkd.dot(self.basis(), latents) + self.mean()
 
-    def decode_at(
-        self, latents: Array, rows: Sequence[int]
-    ) -> Array:
+    def decode_at(self, latents: Array, rows: Sequence[int]) -> Array:
         r"""Decode at selected states only, shape ``(len(rows), nsamples)``.
 
         :math:`f = Vz + \bar{f}` has no coupling across rows -- row
@@ -378,15 +393,11 @@ class KLEEncoder(Generic[Array]):
         """
         if latents.ndim != 2:
             raise ValueError(
-                f"latents must be 2D (latent_dim, nsamples), got "
-                f"ndim={latents.ndim}"
+                f"latents must be 2D (latent_dim, nsamples), got ndim={latents.ndim}"
             )
         wanted = self._bkd.asarray(list(rows), dtype=int)
         basis_rows = self._basis_operator.rows(list(rows))
-        return (
-            self._bkd.dot(basis_rows, latents)
-            + self.mean()[wanted, :]
-        )
+        return self._bkd.dot(basis_rows, latents) + self.mean()[wanted, :]
 
     def decode_to_sink(
         self,
@@ -424,8 +435,7 @@ class KLEEncoder(Generic[Array]):
         """
         if latents.ndim != 2:
             raise ValueError(
-                f"latents must be 2D (latent_dim, nsamples), got "
-                f"ndim={latents.ndim}"
+                f"latents must be 2D (latent_dim, nsamples), got ndim={latents.ndim}"
             )
         if int(latents.shape[0]) != self.latent_dim():
             raise ValueError(
@@ -444,14 +454,10 @@ class KLEEncoder(Generic[Array]):
             )
         mean = self.mean()
         for rows, block in self._basis_blocks(max_bytes):
-            sink.write(
-                rows, self._bkd.dot(block, latents) + mean[rows, :]
-            )
+            sink.write(rows, self._bkd.dot(block, latents) + mean[rows, :])
         return sink.finalize()
 
-    def _basis_blocks(
-        self, max_bytes: Optional[int]
-    ) -> Iterator[Tuple[slice, Array]]:
+    def _basis_blocks(self, max_bytes: Optional[int]) -> Iterator[Tuple[slice, Array]]:
         """Yield row blocks of the basis, whatever backs it.
 
         A streamed basis blocks itself -- that is what it is for. A
@@ -479,9 +485,7 @@ class KLEEncoder(Generic[Array]):
         than hidden because the result has the shape and units of a
         standard deviation either way.
         """
-        return self._bkd.sqrt(
-            self._bkd.dot(self.basis() ** 2, std_latents**2)
-        )
+        return self._bkd.sqrt(self._bkd.dot(self.basis() ** 2, std_latents**2))
 
     def __repr__(self) -> str:
         return (
@@ -501,18 +505,18 @@ def fit_kle_encoder(
 ) -> KLEEncoder[Array]:
     """Build an encoder from snapshots in one call.
 
-    Convenience over ``KLEEncoder(DataDrivenKLE(...))``, which is the
-    common case and is otherwise two steps. Deliberately a function
-    rather than a fitter class: the three things that genuinely vary
-    here -- the metric, the eigensolver, and the truncation policy --
-    are already injectable abstractions, so a fitter would have nothing
-    left to choose between. Given those, the basis is determined rather
-    than estimated, which is what separates this from the coefficient
-    fitters elsewhere in ``surrogates``.
+    Fits the basis with
+    :func:`~pyapprox.linalg.lowrank.pod.fit_snapshot_basis` and reads it
+    reductively. Deliberately a function rather than a fitter class: the
+    three things that genuinely vary here -- the metric, the
+    eigensolver, and the truncation policy -- are already injectable
+    abstractions, so a fitter would have nothing left to choose between.
+    Given those, the basis is determined rather than estimated, which is
+    what separates this from the coefficient fitters elsewhere in
+    ``surrogates``.
 
-    Centering defaults to True here, unlike ``DataDrivenKLE``: a
-    reduction is almost always taken about the data's mean, while an
-    expansion may be taken about anything.
+    Centering defaults to True: a reduction is almost always taken about
+    the data's mean.
 
     Parameters
     ----------
@@ -538,18 +542,71 @@ def fit_kle_encoder(
     Returns
     -------
     KLEEncoder[Array]
-        Wrapping the fitted expansion, reachable through
-        :meth:`KLEEncoder.kle` and storable with ``save_kle``.
+        Wrapping the fitted basis, reachable through
+        :meth:`KLEEncoder.kle`.
     """
-    return KLEEncoder(
-        DataDrivenKLE(
-            samples,
-            nterms=latent_dim,
-            variance_fraction=variance_fraction,
-            center=center,
-            metric=metric,
-            eigensolver=eigensolver,
-            bkd=bkd,
-        ),
-        metric,
+    fitted = fit_snapshot_basis(
+        samples,
+        bkd,
+        nterms=latent_dim,
+        variance_fraction=variance_fraction,
+        center=center,
+        metric=metric,
+        eigensolver=eigensolver,
     )
+    return KLEEncoder(FittedExpansionBasis(fitted, bkd), metric)
+
+
+class FittedExpansionBasis(Generic[Array]):
+    """A :class:`~pyapprox.linalg.lowrank.pod.SnapshotBasis` as an expansion.
+
+    Satisfies :class:`ExpansionBasisProtocol`, so a fitted basis can be
+    read by :class:`KLEEncoder`, and also reports the spectrum of the
+    fit.
+
+    Parameters
+    ----------
+    fitted : SnapshotBasis[Array]
+        The result of a snapshot fit.
+    bkd : Backend[Array]
+        Computational backend.
+    """
+
+    def __init__(self, fitted: SnapshotBasis[Array], bkd: Backend[Array]) -> None:
+        if not isinstance(fitted, SnapshotBasis):
+            raise TypeError(
+                f"fitted must be a SnapshotBasis, got {type(fitted).__name__}"
+            )
+        self._fitted = fitted
+        self._bkd = bkd
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def nterms(self) -> int:
+        """Return the number of basis vectors."""
+        return self._fitted.nterms()
+
+    def eigenvectors(self) -> Array:
+        """Return the unweighted basis, shape ``(nstates, nterms)``."""
+        return self._fitted.basis
+
+    def mean_field(self) -> Array:
+        """Return the mean subtracted before fitting, shape ``(nstates,)``."""
+        return self._fitted.mean
+
+    def eigenvalues(self) -> Array:
+        """Return the sample-covariance eigenvalues, shape ``(nterms,)``."""
+        return self._fitted.eigenvalues
+
+    def singular_values(self) -> Array:
+        """Return the singular values of the snapshots, shape ``(nterms,)``."""
+        return self._fitted.singular_values
+
+    def snapshot_basis(self) -> SnapshotBasis[Array]:
+        """Return the wrapped fit."""
+        return self._fitted
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(nterms={self.nterms()})"

@@ -321,7 +321,7 @@ class SVDSnapshotSolver(Generic[Array]):
 
     Refuses a non-diagonal metric rather than densifying it. A caller
     who reaches this error wants :class:`MethodOfSnapshotsSolver`, and
-    :class:`~pyapprox.randomfields.DataDrivenKLE` selects it
+    :func:`~pyapprox.linalg.lowrank.pod.fit_snapshot_basis` selects it
     automatically.
 
     Takes resident snapshots only. Symmetrizing needs the whole matrix,

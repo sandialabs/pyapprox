@@ -14,7 +14,6 @@ from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.kernels.multioutput.independent import (
     IndependentMultiOutputKernel,
 )
-from pyapprox.randomfields.encoder import fit_kle_encoder
 from pyapprox.surrogates.gaussianprocess.gp_loss import (
     GPNegativeLogMarginalLikelihoodLoss,
 )
@@ -27,6 +26,7 @@ from pyapprox.surrogates.kerneloperator.fitters.maximum_likelihood_fitter import
 from pyapprox.surrogates.kerneloperator.regressors.scalar_kernel import (
     ScalarKernelLatentRegressor,
 )
+from pyapprox.surrogates.reduction.encoder import fit_kle_encoder
 
 
 def _identity_factory(ngrid):

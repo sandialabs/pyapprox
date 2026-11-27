@@ -9,6 +9,7 @@ import numpy as np
 # kle_introduction.qmd — all echo:true → Convention B
 # ---------------------------------------------------------------------------
 
+
 def plot_cov_matrices(mesh_coords, kernel_factory, ell_values, bkd, axes):
     """kle_introduction.qmd -> fig-cov-matrices
 
@@ -42,8 +43,10 @@ def plot_eigenvalues_eigenfunctions(x, lam, phi, nterms, ax_eig, ax_phi):
     colors = plt.cm.tab10(np.linspace(0, 0.5, 4))
     for k in range(4):
         ax_phi.plot(
-            x, phi[:, k], color=colors[k],
-            label=f"$\\phi_{k+1}$  ($\\lambda={lam[k]:.3f}$)",
+            x,
+            phi[:, k],
+            color=colors[k],
+            label=f"$\\phi_{k + 1}$  ($\\lambda={lam[k]:.3f}$)",
         )
     ax_phi.axhline(0, color="k", lw=0.5)
     ax_phi.set_xlabel("$x$", fontsize=12)
@@ -67,9 +70,17 @@ def plot_sample_paths(x, fields_list, K_list, axes):
 
 
 def plot_kle_truncation_error(
-    x, lam_full, nterms_full, mesh_coords, quad_weights,
-    ell_values, bkd, kernel_factory, kle_factory,
-    ax_cumvar, ax_decay,
+    x,
+    lam_full,
+    nterms_full,
+    mesh_coords,
+    quad_weights,
+    ell_values,
+    bkd,
+    kernel_factory,
+    kle_factory,
+    ax_cumvar,
+    ax_decay,
 ):
     """kle_introduction.qmd -> fig-truncation-error
 
@@ -78,19 +89,25 @@ def plot_kle_truncation_error(
     # Cumulative variance explained
     cumvar = np.cumsum(lam_full) / lam_full.sum()
     ax_cumvar.plot(
-        range(1, nterms_full + 1), cumvar, "steelblue", lw=2,
+        range(1, nterms_full + 1),
+        cumvar,
+        "steelblue",
+        lw=2,
     )
     for thresh in [0.90, 0.95, 0.99]:
         k_thresh = int(np.searchsorted(cumvar, thresh)) + 1
         ax_cumvar.axhline(thresh, color="gray", ls="--", lw=0.8)
         ax_cumvar.text(
-            nterms_full * 0.55, thresh + 0.005,
-            f"{int(thresh * 100)}% at $K={k_thresh}$", fontsize=9,
+            nterms_full * 0.55,
+            thresh + 0.005,
+            f"{int(thresh * 100)}% at $K={k_thresh}$",
+            fontsize=9,
         )
     ax_cumvar.set_xlabel("Number of terms $K$", fontsize=12)
     ax_cumvar.set_ylabel("Cumulative variance explained", fontsize=12)
     ax_cumvar.set_title(
-        "Truncation error vs $K$  ($\\ell=0.5$)", fontsize=12,
+        "Truncation error vs $K$  ($\\ell=0.5$)",
+        fontsize=12,
     )
     ax_cumvar.set_xlim(1, nterms_full)
 
@@ -101,22 +118,32 @@ def plot_kle_truncation_error(
         kle_i = kle_factory(kernel_i, nterms_full)
         lam_i = bkd.to_numpy(kle_i.eigenvalues())
         ax_decay.semilogy(
-            range(1, nterms_full + 1), lam_i / lam_i[0],
-            color=color, lw=1.8, label=f"$\\ell={ell_i}$",
+            range(1, nterms_full + 1),
+            lam_i / lam_i[0],
+            color=color,
+            lw=1.8,
+            label=f"$\\ell={ell_i}$",
         )
     ax_decay.set_xlabel("Mode $k$", fontsize=12)
     ax_decay.set_ylabel(
-        "$\\lambda_k / \\lambda_1$ (log scale)", fontsize=12,
+        "$\\lambda_k / \\lambda_1$ (log scale)",
+        fontsize=12,
     )
     ax_decay.set_title(
-        "Eigenvalue decay by correlation length", fontsize=12,
+        "Eigenvalue decay by correlation length",
+        fontsize=12,
     )
     ax_decay.legend(fontsize=11)
     ax_decay.set_xlim(1, 40)
 
 
 def plot_pointwise_variance(
-    x, true_var, K_vals, approx_vars, ax_var, ax_err,
+    x,
+    true_var,
+    K_vals,
+    approx_vars,
+    ax_var,
+    ax_err,
 ):
     """kle_introduction.qmd -> fig-pointwise-variance
 
@@ -136,7 +163,11 @@ def plot_pointwise_variance(
     for color, K, approx_var in zip(colors3, K_vals, approx_vars):
         rel_err = np.abs(true_var - approx_var) / true_var
         ax_err.semilogy(
-            x, rel_err + 1e-16, color=color, lw=1.8, label=f"$K={K}$",
+            x,
+            rel_err + 1e-16,
+            color=color,
+            lw=1.8,
+            label=f"$K={K}$",
         )
     ax_err.set_xlabel("$x$", fontsize=12)
     ax_err.set_ylabel("Relative variance error (log)", fontsize=12)
@@ -145,7 +176,12 @@ def plot_pointwise_variance(
 
 
 def plot_analytical_validation(
-    lam, lam_exact, nterms, npts, ax_bar, ax_err,
+    lam,
+    lam_exact,
+    nterms,
+    npts,
+    ax_bar,
+    ax_err,
 ):
     """kle_introduction.qmd -> fig-analytical-validation
 
@@ -153,11 +189,19 @@ def plot_analytical_validation(
     """
     k_idx = np.arange(1, nterms + 1)
     ax_bar.bar(
-        k_idx - 0.15, lam, width=0.3, color="steelblue", alpha=0.8,
+        k_idx - 0.15,
+        lam,
+        width=0.3,
+        color="steelblue",
+        alpha=0.8,
         label="MeshKLE (numerical)",
     )
     ax_bar.bar(
-        k_idx + 0.15, lam_exact, width=0.3, color="darkorange", alpha=0.8,
+        k_idx + 0.15,
+        lam_exact,
+        width=0.3,
+        color="darkorange",
+        alpha=0.8,
         label="Analytical",
     )
     ax_bar.set_xlabel("Mode $k$", fontsize=12)
@@ -172,7 +216,8 @@ def plot_analytical_validation(
     ax_err.set_xlabel("Mode $k$", fontsize=12)
     ax_err.set_ylabel("Relative eigenvalue error", fontsize=12)
     ax_err.set_title(
-        f"MeshKLE accuracy  ({npts} mesh points)", fontsize=12,
+        f"MeshKLE accuracy  ({npts} mesh points)",
+        fontsize=12,
     )
     ax_err.set_xticks(k_idx)
     ax_err.set_yscale("log")
@@ -182,8 +227,17 @@ def plot_analytical_validation(
 # kle_mesh_and_data_driven.qmd — all echo:true → Convention B
 # ---------------------------------------------------------------------------
 
+
 def plot_mesh_kle_overview(
-    x, C, phi_mesh, nterms, w, ax_cov, ax_phi, ax_gram, fig=None,
+    x,
+    C,
+    phi_mesh,
+    nterms,
+    w,
+    ax_cov,
+    ax_phi,
+    ax_gram,
+    fig=None,
 ):
     """kle_mesh_and_data_driven.qmd -> fig-mesh-kle-overview
 
@@ -192,7 +246,11 @@ def plot_mesh_kle_overview(
     import matplotlib.pyplot as plt
 
     im = ax_cov.imshow(
-        C, extent=[0, 2, 2, 0], cmap="RdBu_r", vmin=0, vmax=1,
+        C,
+        extent=[0, 2, 2, 0],
+        cmap="RdBu_r",
+        vmin=0,
+        vmax=1,
     )
     if fig is not None:
         fig.colorbar(im, ax=ax_cov)
@@ -203,7 +261,10 @@ def plot_mesh_kle_overview(
     colors = plt.cm.tab10(np.linspace(0, 0.55, nterms))
     for k in range(nterms):
         ax_phi.plot(
-            x, phi_mesh[:, k], color=colors[k], label=f"$\\phi_{k+1}$",
+            x,
+            phi_mesh[:, k],
+            color=colors[k],
+            label=f"$\\phi_{k + 1}$",
         )
     ax_phi.axhline(0, color="k", lw=0.5)
     ax_phi.set_title("MeshKLE eigenfunctions", fontsize=12)
@@ -218,11 +279,16 @@ def plot_mesh_kle_overview(
 
 
 def plot_data_driven_eigenfunctions(
-    x, phi_mesh, phi_dd_list, N_samples_list, nterms, axes,
+    x,
+    phi_mesh,
+    phi_dd_list,
+    N_samples_list,
+    nterms,
+    axes,
 ):
     """kle_mesh_and_data_driven.qmd -> fig-data-driven-eigenfunctions
 
-    DataDrivenKLE eigenfunctions vs MeshKLE reference for several sample counts.
+    empirical_kle eigenfunctions vs MeshKLE reference for several sample counts.
     """
     import matplotlib.pyplot as plt
 
@@ -231,11 +297,20 @@ def plot_data_driven_eigenfunctions(
         for k in range(nterms):
             sign = np.sign(np.dot(phi_dd[:, k], phi_mesh[:, k]))
             ax.plot(
-                x, sign * phi_dd[:, k], color=colors[k], lw=1.5, alpha=0.9,
+                x,
+                sign * phi_dd[:, k],
+                color=colors[k],
+                lw=1.5,
+                alpha=0.9,
             )
         for k in range(nterms):
             ax.plot(
-                x, phi_mesh[:, k], color=colors[k], lw=2, ls="--", alpha=0.4,
+                x,
+                phi_mesh[:, k],
+                color=colors[k],
+                lw=2,
+                ls="--",
+                alpha=0.4,
             )
         ax.axhline(0, color="k", lw=0.5)
         ax.set_title(f"$N_s = {Ns}$ samples", fontsize=12)
@@ -244,8 +319,15 @@ def plot_data_driven_eigenfunctions(
 
 
 def plot_eigenvalue_convergence(
-    x, Ns_range, errors, nterms, phi_mesh,
-    phi_dd_w, phi_dd_no_w, ax_conv, ax_weights,
+    x,
+    Ns_range,
+    errors,
+    nterms,
+    phi_mesh,
+    phi_dd_w,
+    phi_dd_no_w,
+    ax_conv,
+    ax_weights,
 ):
     """kle_mesh_and_data_driven.qmd -> fig-eigenvalue-convergence
 
@@ -254,16 +336,22 @@ def plot_eigenvalue_convergence(
     # Relative eigenvalue error vs sample count
     for k in range(nterms):
         ax_conv.loglog(
-            Ns_range, errors[:, k], lw=1.8, label=f"$\\lambda_{k+1}$",
+            Ns_range,
+            errors[:, k],
+            lw=1.8,
+            label=f"$\\lambda_{k + 1}$",
         )
     ns_ref = np.array([100, 10000])
     ax_conv.loglog(
-        ns_ref, 0.3 / np.sqrt(ns_ref), "k--", lw=1,
+        ns_ref,
+        0.3 / np.sqrt(ns_ref),
+        "k--",
+        lw=1,
         label="$1/\\sqrt{N}$",
     )
     ax_conv.set_xlabel("Number of samples $N_s$", fontsize=12)
     ax_conv.set_ylabel("Relative eigenvalue error", fontsize=12)
-    ax_conv.set_title("DataDrivenKLE eigenvalue convergence", fontsize=12)
+    ax_conv.set_title("empirical_kle eigenvalue convergence", fontsize=12)
     ax_conv.legend(fontsize=9)
 
     # Effect of quadrature weights on first two eigenfunctions
@@ -271,23 +359,34 @@ def plot_eigenvalue_convergence(
         sign_w = np.sign(np.dot(phi_dd_w[:, k], phi_mesh[:, k]))
         sign_nw = np.sign(np.dot(phi_dd_no_w[:, k], phi_mesh[:, k]))
         ax_weights.plot(
-            x, sign_w * phi_dd_w[:, k], lw=2,
-            label=f"$\\phi_{k+1}$ with weights",
+            x,
+            sign_w * phi_dd_w[:, k],
+            lw=2,
+            label=f"$\\phi_{k + 1}$ with weights",
         )
         ax_weights.plot(
-            x, sign_nw * phi_dd_no_w[:, k], lw=2, ls="--",
-            label=f"$\\phi_{k+1}$ no weights",
+            x,
+            sign_nw * phi_dd_no_w[:, k],
+            lw=2,
+            ls="--",
+            label=f"$\\phi_{k + 1}$ no weights",
         )
     ax_weights.plot(x, phi_mesh[:, 0], "k:", lw=1.5, label="reference")
     ax_weights.set_xlabel("$x$", fontsize=12)
     ax_weights.set_title(
-        "Effect of quadrature weights  ($N_s=500$)", fontsize=12,
+        "Effect of quadrature weights  ($N_s=500$)",
+        fontsize=12,
     )
     ax_weights.legend(fontsize=9)
 
 
 def plot_mesh_convergence(
-    npts_list, eig_errors_rel, nterms, table_data, ax_conv, ax_table,
+    npts_list,
+    eig_errors_rel,
+    nterms,
+    table_data,
+    ax_conv,
+    ax_table,
 ):
     """kle_mesh_and_data_driven.qmd -> fig-mesh-convergence
 
@@ -295,8 +394,10 @@ def plot_mesh_convergence(
     """
     for k in range(nterms):
         ax_conv.loglog(
-            npts_list, eig_errors_rel[:, k], lw=1.8,
-            label=f"$\\lambda_{k+1}$",
+            npts_list,
+            eig_errors_rel[:, k],
+            lw=1.8,
+            label=f"$\\lambda_{k + 1}$",
         )
     # O(h^2) reference
     nref = np.array([npts_list[0], npts_list[-1]])
@@ -304,12 +405,15 @@ def plot_mesh_convergence(
     ax_conv.loglog(
         nref,
         0.5 * (h_ref / h_ref[0]) ** 2 * eig_errors_rel[0, 0],
-        "k--", lw=1, label="$O(h^2)$",
+        "k--",
+        lw=1,
+        label="$O(h^2)$",
     )
     ax_conv.set_xlabel("Number of mesh points $N$", fontsize=12)
     ax_conv.set_ylabel("Relative eigenvalue error", fontsize=12)
     ax_conv.set_title(
-        "MeshKLE convergence with mesh refinement", fontsize=12,
+        "MeshKLE convergence with mesh refinement",
+        fontsize=12,
     )
     ax_conv.legend(fontsize=9)
 
@@ -334,7 +438,11 @@ def plot_mesh_convergence(
 
 
 def plot_field_reconstruction(
-    x, f_true, K_list, reconstructions, ax_list,
+    x,
+    f_true,
+    K_list,
+    reconstructions,
+    ax_list,
 ):
     """kle_mesh_and_data_driven.qmd -> fig-field-reconstruction
 
@@ -344,7 +452,12 @@ def plot_field_reconstruction(
         ax.plot(x, f_true, "k-", lw=2, label="true field")
         ax.plot(x, f_recon, "r--", lw=1.8, label=f"$K={K}$ terms")
         ax.fill_between(
-            x, f_true, f_recon, alpha=0.2, color="red", label="error",
+            x,
+            f_true,
+            f_recon,
+            alpha=0.2,
+            color="red",
+            label="error",
         )
         rmse = np.sqrt(np.mean((f_true - f_recon) ** 2))
         ax.set_title(f"$K={K}$ terms  (RMSE={rmse:.3f})", fontsize=11)
@@ -358,8 +471,13 @@ def plot_field_reconstruction(
 #                echo:false → Convention A (1 function)
 # ---------------------------------------------------------------------------
 
+
 def plot_matern_kernels_paths(
-    x_plot, kernel_curves, sample_paths_list, path_labels, axes,
+    x_plot,
+    kernel_curves,
+    sample_paths_list,
+    path_labels,
+    axes,
 ):
     """kle_spde.qmd -> fig-matern-kernels-paths
 
@@ -374,9 +492,7 @@ def plot_matern_kernels_paths(
     ax.set_title(f"Matern kernels  ($\\ell={0.4}$)", fontsize=12)
     ax.legend(fontsize=9)
 
-    for ax_idx, (fields, label) in enumerate(
-        zip(sample_paths_list, path_labels)
-    ):
+    for ax_idx, (fields, label) in enumerate(zip(sample_paths_list, path_labels)):
         ax = axes[ax_idx + 1]
         nsamples = fields.shape[1]
         for s in range(nsamples):
@@ -386,9 +502,18 @@ def plot_matern_kernels_paths(
 
 
 def plot_spde_overview(
-    x_nodes, phi_spde, nterms, fields_spde, var_spde,
-    k_idx, lam_dense, lam_spde, ell_c,
-    ax_phi, ax_paths, ax_eig,
+    x_nodes,
+    phi_spde,
+    nterms,
+    fields_spde,
+    var_spde,
+    k_idx,
+    lam_dense,
+    lam_spde,
+    ell_c,
+    ax_phi,
+    ax_paths,
+    ax_eig,
 ):
     """kle_spde.qmd -> fig-spde-overview
 
@@ -400,8 +525,10 @@ def plot_spde_overview(
     for k in range(nterms):
         sign = np.sign(phi_spde[1, k])
         ax_phi.plot(
-            x_nodes, sign * phi_spde[:, k], color=colors[k],
-            label=f"$\\phi_{k+1}$",
+            x_nodes,
+            sign * phi_spde[:, k],
+            color=colors[k],
+            label=f"$\\phi_{k + 1}$",
         )
     ax_phi.axhline(0, color="k", lw=0.5)
     ax_phi.set_title("SPDE eigenfunctions", fontsize=12)
@@ -413,8 +540,11 @@ def plot_spde_overview(
         ax_paths.plot(x_nodes, fields_spde[:, s], lw=1.5, alpha=0.9)
     ax_paths.fill_between(
         x_nodes,
-        -2 * np.sqrt(var_spde), 2 * np.sqrt(var_spde),
-        alpha=0.15, color="gray", label="$\\pm 2\\sigma$",
+        -2 * np.sqrt(var_spde),
+        2 * np.sqrt(var_spde),
+        alpha=0.15,
+        color="gray",
+        label="$\\pm 2\\sigma$",
     )
     ax_paths.set_title(
         f"SPDE KLE sample paths  ($\\ell_c={ell_c}$, $K={nterms}$)",
@@ -424,22 +554,35 @@ def plot_spde_overview(
     ax_paths.legend(fontsize=10)
 
     ax_eig.semilogy(
-        k_idx, lam_dense, "bs-", lw=2, ms=7, label="MeshKLE (dense)",
+        k_idx,
+        lam_dense,
+        "bs-",
+        lw=2,
+        ms=7,
+        label="MeshKLE (dense)",
     )
     ax_eig.semilogy(
-        k_idx, lam_spde, "r^--", lw=2, ms=7, label="SPDE KLE",
+        k_idx,
+        lam_spde,
+        "r^--",
+        lw=2,
+        ms=7,
+        label="SPDE KLE",
     )
     ax_eig.set_xlabel("Mode $k$", fontsize=12)
     ax_eig.set_ylabel("$\\lambda_k$ (log scale)", fontsize=12)
     ax_eig.set_title(
-        f"Eigenvalue comparison  ($\\ell_c={ell_c}$)", fontsize=12,
+        f"Eigenvalue comparison  ($\\ell_c={ell_c}$)",
+        fontsize=12,
     )
     ax_eig.legend(fontsize=11)
     ax_eig.set_xticks(k_idx)
 
 
 def plot_boundary_artefacts(
-    domain_data, ell_c_fixed, axes,
+    domain_data,
+    ell_c_fixed,
+    axes,
 ):
     """kle_spde.qmd -> fig-boundary-artefacts
 
@@ -450,8 +593,7 @@ def plot_boundary_artefacts(
         ax.axhline(1.0, color="r", ls="--", lw=1.5, label="target $\\sigma^2=1$")
         ratio = domain_len / ell_c_fixed
         ax.set_title(
-            f"Domain $[0,{domain_len}]$\n"
-            f"Domain$/\\ell_c = {ratio:.0f}$",
+            f"Domain $[0,{domain_len}]$\nDomain$/\\ell_c = {ratio:.0f}$",
             fontsize=11,
         )
         ax.set_xlabel("$x$")
@@ -461,28 +603,52 @@ def plot_boundary_artefacts(
 
 
 def plot_memory_scaling(
-    N_vals, mem_dense, mem_sparse, cost_dense, cost_sparse,
-    x_s, fields_by_ell, ells, ax_scaling, ax_paths,
+    N_vals,
+    mem_dense,
+    mem_sparse,
+    cost_dense,
+    cost_sparse,
+    x_s,
+    fields_by_ell,
+    ells,
+    ax_scaling,
+    ax_paths,
 ):
     """kle_spde.qmd -> fig-memory-scaling
 
     Memory/cost scaling comparison and SPDE sample paths for several ell_c.
     """
     ax_scaling.loglog(
-        N_vals, mem_dense, "bs-", lw=2, ms=7,
+        N_vals,
+        mem_dense,
+        "bs-",
+        lw=2,
+        ms=7,
         label="Dense $C$  ($O(N^2)$)",
     )
     ax_scaling.loglog(
-        N_vals, mem_sparse, "r^--", lw=2, ms=7,
+        N_vals,
+        mem_sparse,
+        "r^--",
+        lw=2,
+        ms=7,
         label="Sparse SPDE $A$  ($O(N)$)",
     )
     ax_scaling.loglog(
-        N_vals, cost_dense / cost_dense[0] * mem_dense[0],
-        "b:", lw=1.5, alpha=0.5, label="Dense solve  ($O(N^2 K)$)",
+        N_vals,
+        cost_dense / cost_dense[0] * mem_dense[0],
+        "b:",
+        lw=1.5,
+        alpha=0.5,
+        label="Dense solve  ($O(N^2 K)$)",
     )
     ax_scaling.loglog(
-        N_vals, cost_sparse / cost_sparse[0] * mem_sparse[0],
-        "r:", lw=1.5, alpha=0.5, label="Sparse solve  ($O(NK)$)",
+        N_vals,
+        cost_sparse / cost_sparse[0] * mem_sparse[0],
+        "r:",
+        lw=1.5,
+        alpha=0.5,
+        label="Sparse solve  ($O(NK)$)",
     )
     ax_scaling.set_xlabel("Mesh size $N$", fontsize=12)
     ax_scaling.set_ylabel("Memory (MB) / relative cost", fontsize=12)
@@ -495,20 +661,31 @@ def plot_memory_scaling(
         for s in range(nsamples):
             lbl = f"$\\ell_c={ell_target}$" if s == 0 else None
             ax_paths.plot(
-                x_s, fields_t[:, s], color=color, lw=1.5, alpha=0.8,
+                x_s,
+                fields_t[:, s],
+                color=color,
+                lw=1.5,
+                alpha=0.8,
                 label=lbl,
             )
     ax_paths.set_xlabel("$x$", fontsize=12)
     ax_paths.set_title(
-        "SPDE sample paths for three correlation lengths", fontsize=12,
+        "SPDE sample paths for three correlation lengths",
+        fontsize=12,
     )
     ax_paths.legend(fontsize=10)
     ax_paths.axhline(0, color="k", lw=0.4)
 
 
 def plot_spde_parameters(
-    domain_sizes, max_errors, x_s, cov_by_ell, ells, mid_idx,
-    ax_conv, ax_cov,
+    domain_sizes,
+    max_errors,
+    x_s,
+    cov_by_ell,
+    ells,
+    mid_idx,
+    ax_conv,
+    ax_cov,
 ):
     """kle_spde.qmd -> fig-spde-parameters
 
@@ -520,24 +697,32 @@ def plot_spde_parameters(
     ax_conv.set_xlabel("Domain length $L$", fontsize=12)
     ax_conv.set_ylabel("Max relative eigenvalue error", fontsize=12)
     ax_conv.set_title(
-        "SPDE vs dense KLE convergence\n(first 5 modes)", fontsize=12,
+        "SPDE vs dense KLE convergence\n(first 5 modes)",
+        fontsize=12,
     )
     ax_conv.set_xticks(domain_sizes)
 
     for color, ell_target, cov_empirical in zip(
-        colors_ell, ells, cov_by_ell,
+        colors_ell,
+        ells,
+        cov_by_ell,
     ):
         ax_cov.plot(
-            x_s, cov_empirical, color=color, lw=2,
+            x_s,
+            cov_empirical,
+            color=color,
+            lw=2,
             label=f"$\\ell_c={ell_target}$",
         )
     ax_cov.axvline(x_s[mid_idx], color="k", ls=":", lw=1)
     ax_cov.set_xlabel("$x$", fontsize=12)
     ax_cov.set_ylabel(
-        "Empirical $C(x_{\\mathrm{mid}}, x)$", fontsize=12,
+        "Empirical $C(x_{\\mathrm{mid}}, x)$",
+        fontsize=12,
     )
     ax_cov.set_title(
-        "Empirical covariance from 2000 MC samples", fontsize=12,
+        "Empirical covariance from 2000 MC samples",
+        fontsize=12,
     )
     ax_cov.legend(fontsize=10)
 
@@ -545,33 +730,43 @@ def plot_spde_parameters(
 def plot_method_comparison(ax):
     """kle_spde.qmd -> fig-method-comparison
 
-    Summary comparison table of MeshKLE, DataDrivenKLE, SPDEMaternKLE.
+    Summary comparison table of MeshKLE, empirical_kle, SPDEMaternKLE.
     """
     ax.set_axis_off()
 
     rows = [
-        ["", "MeshKLE", "DataDrivenKLE", "SPDEMaternKLE"],
+        ["", "MeshKLE", "empirical_kle", "SPDEMaternKLE"],
         ["Memory", "$O(N^2)$", "$O(N \\cdot N_s)$", "$O(N)$ sparse"],
         [
-            "Eigensolve cost", "$O(N^2 K)$ dense",
-            "$O(N N_s K)$ SVD", "$O(NK)$ iterative",
+            "Eigensolve cost",
+            "$O(N^2 K)$ dense",
+            "$O(N N_s K)$ SVD",
+            "$O(NK)$ iterative",
         ],
         ["Known kernel needed", "Yes", "No", "No (Matern implicit)"],
         [
-            "Smoothness control", "Any kernel",
-            "Empirical", "$\\nu = \\alpha - d/2$",
+            "Smoothness control",
+            "Any kernel",
+            "Empirical",
+            "$\\nu = \\alpha - d/2$",
         ],
         [
-            "Boundary artefacts", "Minimal",
-            "None", "Yes (shrink with domain)",
+            "Boundary artefacts",
+            "Minimal",
+            "None",
+            "Yes (shrink with domain)",
         ],
         [
-            "Scales to large $N$?", "No ($N \\lesssim 5000$)",
-            "Moderate", "Yes",
+            "Scales to large $N$?",
+            "No ($N \\lesssim 5000$)",
+            "Moderate",
+            "Yes",
         ],
         [
-            "When to use", "Small mesh,\nknown kernel",
-            "Data available,\nno kernel", "Large mesh,\nMatern family",
+            "When to use",
+            "Small mesh,\nknown kernel",
+            "Data available,\nno kernel",
+            "Large mesh,\nMatern family",
         ],
     ]
 

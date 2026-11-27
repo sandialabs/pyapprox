@@ -34,6 +34,14 @@ so each row of W depends only on the same row of the data.
 - select_gamma_from_source: held-out gamma selection with the gamma loop
   inside the block loop, so a grid costs no ambient array per gamma
 
+Linear encoders over an expansion basis (``encoder``)
+-----------------------------------------------------
+Imported from the leaf module, not re-exported here.
+
+- ExpansionBasisProtocol: the mean and unweighted basis an encoder reads
+- KLEEncoder: projection onto such a basis, and decoding from it
+- fit_kle_encoder: fit a POD basis to snapshots and wrap it
+
 Utilities
 ---------
 - center_and_decompose: center snapshots and take their thin SVD

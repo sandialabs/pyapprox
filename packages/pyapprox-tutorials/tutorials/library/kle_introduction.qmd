@@ -280,5 +280,5 @@ more mesh points would reduce it further.
 | KLE coefficients $z_k$ | Independent $\mathcal{N}(0,1)$ random variables |
 | Truncation at $K$ terms | Controls accuracy; larger $\ell$ means fewer terms needed |
 
-Next: [KLE II](kle_mesh_and_data_driven.qmd) shows how `MeshKLE` and `DataDrivenKLE` compute these eigenpairs
+Next: [KLE II](kle_mesh_and_data_driven.qmd) shows how `MeshKLE` and `empirical_kle` compute these eigenpairs
 from a kernel function or from data samples respectively.

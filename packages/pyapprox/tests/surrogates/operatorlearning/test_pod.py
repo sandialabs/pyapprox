@@ -16,7 +16,6 @@ from pyapprox.multiindex.utils import (
 )
 from pyapprox.polynomials.univariate.factory import create_bases_1d
 from pyapprox.probability import UniformMarginal
-from pyapprox.randomfields.encoder import fit_kle_encoder
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
 )
@@ -36,6 +35,7 @@ from pyapprox.surrogates.operatorlearning import (
     orthonormalize_basis,
 )
 from pyapprox.surrogates.operatorlearning.domains import UniformGridDomain
+from pyapprox.surrogates.reduction.encoder import fit_kle_encoder
 from pyapprox.surrogates.reduction.monomial_manifold import (
     MonomialManifoldEncoder,
 )

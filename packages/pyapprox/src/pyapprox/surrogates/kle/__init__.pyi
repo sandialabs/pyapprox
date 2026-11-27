@@ -2,13 +2,11 @@
 # ruff: noqa
 from pyapprox.linalg.eigenvector_signs import adjust_sign_eig
 from pyapprox.randomfields.analytical import AnalyticalExponentialKLE1D
-from pyapprox.randomfields.data_driven_kle import DataDrivenKLE
 from pyapprox.randomfields.eigensolvers import DenseEigenSolver
 from pyapprox.randomfields.eigensolvers import KLEEigenSolverProtocol
 from pyapprox.randomfields.eigensolvers import PivotedCholeskyEigenSolver
 from pyapprox.randomfields.eigensolvers import RandomizedEigenSolver
-from pyapprox.randomfields.encoder import KLEEncoder
-from pyapprox.randomfields.encoder import fit_kle_encoder
+from pyapprox.randomfields.empirical_kle import empirical_kle
 from pyapprox.randomfields.galerkin_kle import GalerkinKLE
 from pyapprox.randomfields.io import load_kle
 from pyapprox.randomfields.io import load_nystrom_kle
@@ -23,4 +21,4 @@ from pyapprox.randomfields.periodic_random_field import PeriodicReiszGaussianRan
 from pyapprox.randomfields.precomputed_kle import PrecomputedKLE
 from pyapprox.randomfields.protocols import KLEProtocol
 from pyapprox.randomfields.spde_kle import SPDEMaternKLE
-__all__ = ['KLEProtocol', 'KLEEigenSolverProtocol', 'MeshKLE', 'GalerkinKLE', 'SPDEMaternKLE', 'DataDrivenKLE', 'NystromKLE', 'create_nystrom_kle', 'PrecomputedKLE', 'KLEEncoder', 'fit_kle_encoder', 'save_kle', 'load_kle', 'save_nystrom_kle', 'load_nystrom_kle', 'nystrom_kle_on_mesh', 'nystrom_kles_on_meshes', 'DenseEigenSolver', 'PivotedCholeskyEigenSolver', 'RandomizedEigenSolver', 'PeriodicReiszGaussianRandomField', 'adjust_sign_eig', 'AnalyticalExponentialKLE1D']
+__all__ = ['KLEProtocol', 'KLEEigenSolverProtocol', 'MeshKLE', 'GalerkinKLE', 'SPDEMaternKLE', 'NystromKLE', 'create_nystrom_kle', 'PrecomputedKLE', 'empirical_kle', 'save_kle', 'load_kle', 'save_nystrom_kle', 'load_nystrom_kle', 'nystrom_kle_on_mesh', 'nystrom_kles_on_meshes', 'DenseEigenSolver', 'PivotedCholeskyEigenSolver', 'RandomizedEigenSolver', 'PeriodicReiszGaussianRandomField', 'adjust_sign_eig', 'AnalyticalExponentialKLE1D']

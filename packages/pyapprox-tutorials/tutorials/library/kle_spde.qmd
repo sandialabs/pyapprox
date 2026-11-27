@@ -41,7 +41,7 @@ After completing this tutorial, you will be able to:
 - Build a sparse SPDE-based KLE from the eigenpairs of a bilaplacian precision
 - Compare SPDE eigenvalues against the dense kernel-based `MeshKLE`
 - Understand boundary artefacts and how they diminish as the domain grows
-- Choose between `MeshKLE`, `DataDrivenKLE`, and `SPDEMaternKLE` for a given problem
+- Choose between `MeshKLE`, `empirical_kle`, and `SPDEMaternKLE` for a given problem
 
 In [KLE I](kle_introduction.qmd) we introduced the KLE and in [KLE II](kle_mesh_and_data_driven.qmd) we compared
 kernel-based and data-driven approaches. Both rely on dense $O(N^2)$ matrices.
@@ -286,7 +286,7 @@ $\gtrsim 3\ell_c$ on each side, then discard the boundary buffer.
 The eigenvalue solve cost also differs significantly:
 
 - **`MeshKLE`**: Dense eigendecomposition costs $O(N^2 K)$ (or $O(N^3)$ for all modes)
-- **`DataDrivenKLE`**: SVD of the $N \times N_s$ sample matrix costs $O(N \cdot N_s \cdot K)$
+- **`empirical_kle`**: SVD of the $N \times N_s$ sample matrix costs $O(N \cdot N_s \cdot K)$
 - **`SPDEMaternKLE`**: Sparse generalized eigenvalue solve costs $O(N \cdot K)$ with iterative methods (e.g. ARPACK)
 
 ```{python}
@@ -403,7 +403,7 @@ plt.show()
 
 ```{python}
 #| label: fig-method-comparison
-#| fig-cap: "Summary comparison of the three KLE methods: `MeshKLE` (dense kernel), `DataDrivenKLE` (SVD of samples), and `SPDEMaternKLE` (sparse PDE operator)."
+#| fig-cap: "Summary comparison of the three KLE methods: `MeshKLE` (dense kernel), `empirical_kle` (SVD of samples), and `SPDEMaternKLE` (sparse PDE operator)."
 #| echo: false
 from pyapprox_tutorials.figures._kle import plot_method_comparison
 

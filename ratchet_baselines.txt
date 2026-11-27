@@ -39,6 +39,7 @@ moved:pyapprox.randomfields.basis_sinks=0
 moved:pyapprox.randomfields.basis_operator=0
 moved:pyapprox.randomfields.basis_lift=0
 moved:pyapprox.randomfields.truncation=0
+moved:pyapprox.randomfields.encoder=0
 superseded:pyapprox.pde.manufactured=29
 superseded:pyapprox.pde.galerkin.manufactured=11
 # Calls to superseded backend methods (pyapprox._superseded_ratchet).

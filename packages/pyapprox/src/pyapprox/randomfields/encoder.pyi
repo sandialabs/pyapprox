@@ -15,16 +15,18 @@ from pyapprox.linalg.inner_product import m_orthonormality_drift_from_blocks
 from pyapprox.linalg.lowrank.basis_operator import BasisOperatorProtocol
 from pyapprox.linalg.lowrank.basis_operator import as_basis_operator
 from pyapprox.linalg.lowrank.basis_sinks import BasisSinkProtocol
+from pyapprox.linalg.lowrank.pod import SnapshotBasis
+from pyapprox.linalg.lowrank.pod import fit_snapshot_basis
 from pyapprox.linalg.lowrank.snapshot_eigensolvers import SnapshotEigenSolverProtocol
 from pyapprox.linalg.lowrank.snapshot_sources import rows_per_block
-from pyapprox.randomfields.data_driven_kle import DataDrivenKLE
-from pyapprox.randomfields.protocols import KLEProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Array_co
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.randomfields.encoder import _BlockIterableBasis as _BlockIterableBasis
-from pyapprox.randomfields.encoder import _OperatorBackedKLE as _OperatorBackedKLE
-from pyapprox.randomfields.encoder import _ExponentiatingKLE as _ExponentiatingKLE
-from pyapprox.randomfields.encoder import KLEEncoder as KLEEncoder
-from pyapprox.randomfields.encoder import fit_kle_encoder as fit_kle_encoder
-__all__ = ['_BlockIterableBasis', '_OperatorBackedKLE', '_ExponentiatingKLE', 'KLEEncoder', 'fit_kle_encoder']
+from pyapprox.surrogates.reduction.encoder import ExpansionBasisProtocol as ExpansionBasisProtocol
+from pyapprox.surrogates.reduction.encoder import _BlockIterableBasis as _BlockIterableBasis
+from pyapprox.surrogates.reduction.encoder import _OperatorBackedKLE as _OperatorBackedKLE
+from pyapprox.surrogates.reduction.encoder import _ExponentiatingKLE as _ExponentiatingKLE
+from pyapprox.surrogates.reduction.encoder import KLEEncoder as KLEEncoder
+from pyapprox.surrogates.reduction.encoder import fit_kle_encoder as fit_kle_encoder
+from pyapprox.surrogates.reduction.encoder import FittedExpansionBasis as FittedExpansionBasis
+__all__ = ['ExpansionBasisProtocol', '_BlockIterableBasis', '_OperatorBackedKLE', '_ExponentiatingKLE', 'KLEEncoder', 'fit_kle_encoder', 'FittedExpansionBasis']

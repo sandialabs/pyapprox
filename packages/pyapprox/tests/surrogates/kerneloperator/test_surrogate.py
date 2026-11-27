@@ -2,7 +2,6 @@ import numpy as np
 import pytest
 
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.randomfields.encoder import fit_kle_encoder
 from pyapprox.surrogates.kerneloperator.encoders.identity import (
     IdentityFunctionEncoder,
 )
@@ -12,6 +11,7 @@ from pyapprox.surrogates.kerneloperator.regressors.scalar_kernel import (
 from pyapprox.surrogates.kerneloperator.surrogate import (
     KernelOperatorSurrogate,
 )
+from pyapprox.surrogates.reduction.encoder import fit_kle_encoder
 
 
 class TestKernelOperatorSurrogate:
