@@ -57,7 +57,6 @@ from pyapprox.surrogates.affine.protocols.solver import (
     QuantileSolverProtocol,
     RegularizedSolverProtocol,
     SparseSolverProtocol,
-    WeightedSolverProtocol,
 )
 
 __all__ = [
@@ -97,7 +96,6 @@ __all__ = [
     "PCEStatisticsProtocol",
     "LinearSystemSolverProtocol",
     # Solver protocols
-    "WeightedSolverProtocol",
     "SparseSolverProtocol",
     "RegularizedSolverProtocol",
     "QuantileSolverProtocol",

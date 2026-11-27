@@ -4,7 +4,7 @@ This module defines protocols for solvers that find coefficients
 for basis expansions by solving linear systems: Φc = y.
 """
 
-from typing import Generic, Protocol, runtime_checkable
+from typing import Generic, Optional, Protocol, runtime_checkable
 
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -21,7 +21,9 @@ class LinearSystemSolverProtocol(Protocol, Generic[Array]):
         """Return the computational backend."""
         ...
 
-    def solve(self, basis_matrix: Array, values: Array) -> Array:
+    def solve(
+        self, basis_matrix: Array, values: Array, weights: Optional[Array] = None
+    ) -> Array:
         """Solve for coefficients.
 
         Parameters
@@ -30,26 +32,13 @@ class LinearSystemSolverProtocol(Protocol, Generic[Array]):
             Basis matrix Φ. Shape: (nsamples, nterms)
         values : Array
             Target values y. Shape: (nsamples, nqoi)
+        weights : Array, optional
+            Sample weights. Shape: (nsamples,). None means unweighted.
 
         Returns
         -------
         Array
             Coefficients c. Shape: (nterms, nqoi)
-        """
-        ...
-
-
-@runtime_checkable
-class WeightedSolverProtocol(Protocol, Generic[Array]):  # type: ignore[misc]
-    """Protocol for solvers that support sample weights."""
-
-    def set_weights(self, weights: Array) -> None:
-        """Set sample weights.
-
-        Parameters
-        ----------
-        weights : Array
-            Sample weights. Shape: (nsamples,)
         """
         ...
 

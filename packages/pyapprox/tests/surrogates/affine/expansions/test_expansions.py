@@ -25,7 +25,9 @@ from pyapprox.surrogates.affine.expansions import (
     create_pce_from_marginals,
     pce_statistics,
 )
-from pyapprox.surrogates.affine.solvers import LeastSquaresSolver
+from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
+    LeastSquaresFitter,
+)
 
 # Tests are organized into separate files:
 # - test_solvers.py: Linear system solvers (LeastSquares, Ridge, OMP, etc.)
@@ -196,7 +198,7 @@ class TestBasisExpansion:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y, (1, -1))
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Create new expansion with same coefficients
         new_exp = exp.with_params(exp.get_coefficients())
@@ -249,7 +251,7 @@ class TestBasisExpansionFitting:
         # Values shape: (nqoi, nsamples) = (1, nsamples)
         values = bkd.reshape(x**2 + x * y, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         test_samples = bkd.asarray(np.random.uniform(-1, 1, (2, 20)))
@@ -259,18 +261,18 @@ class TestBasisExpansionFitting:
 
         bkd.assert_allclose(predicted, expected, rtol=1e-10, atol=1e-10)
 
-    def test_fit_with_solver(self, bkd):
-        """Test fitting with explicit solver."""
+    def test_fit_with_unit_weights(self, bkd):
+        """Fitting with unit weights recovers a linear function."""
         basis = self._create_basis(bkd, nvars=2, max_level=2)
-        solver = LeastSquaresSolver(bkd)
-        exp = BasisExpansion(basis, bkd, nqoi=1, solver=solver)
+        exp = BasisExpansion(basis, bkd, nqoi=1)
 
         nsamples = 30
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y, (1, -1))
 
-        exp.fit(samples, values)
+        weights = bkd.ones((nsamples,))
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values, weights).surrogate()
 
         test_samples = bkd.asarray(np.random.uniform(-1, 1, (2, 10)))
         x_test, y_test = test_samples[0, :], test_samples[1, :]
@@ -306,7 +308,7 @@ class TestHermiteBasisExpansion:
         x = samples[0, :]
         values = bkd.reshape(x**2 - 1.0, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples from the same distribution
         np.random.seed(123)
@@ -329,7 +331,7 @@ class TestHermiteBasisExpansion:
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x**2 + y**2 + x * y, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)
@@ -352,7 +354,7 @@ class TestHermiteBasisExpansion:
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x**3 + x**2 * y + x * y**2, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test
         np.random.seed(123)
@@ -406,7 +408,7 @@ class TestLaguerreBasisExpansion:
         x = samples[0, :]
         values = bkd.reshape(x**2 - 2.0 * x + 1.0, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)
@@ -429,7 +431,7 @@ class TestLaguerreBasisExpansion:
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x**2 + y**2 + x * y - 2.0, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)
@@ -485,7 +487,7 @@ class TestJacobiBasisExpansion:
         x = samples[0, :]
         values = bkd.reshape(x**2 + x, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)
@@ -510,7 +512,7 @@ class TestJacobiBasisExpansion:
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x**2 + y**2 + x * y, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)
@@ -539,7 +541,7 @@ class TestJacobiBasisExpansion:
             x = samples[0, :]
             values = bkd.reshape(x**2 - 0.5, (1, -1))
 
-            exp.fit(samples, values)
+            exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
             # Test
             np.random.seed(123)
@@ -600,7 +602,7 @@ class TestChebyshevBasisExpansion:
         x = samples[0, :]
         values = bkd.reshape(x**2 + 0.5 * x, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)
@@ -623,7 +625,7 @@ class TestChebyshevBasisExpansion:
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x**2 + y**2 + x * y, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test
         np.random.seed(123)
@@ -646,7 +648,7 @@ class TestChebyshevBasisExpansion:
         x = samples[0, :]
         values = bkd.reshape(x**2 - 0.3 * x, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)
@@ -669,7 +671,7 @@ class TestChebyshevBasisExpansion:
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x**2 + x * y + y**2, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test
         np.random.seed(123)
@@ -735,7 +737,7 @@ class TestMonomialBasisExpansion:
         x = samples[0, :]
         values = bkd.reshape(x**2 + 2.0 * x + 1.0, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)
@@ -758,7 +760,7 @@ class TestMonomialBasisExpansion:
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x**2 + y**2 + x * y, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)
@@ -781,7 +783,7 @@ class TestMonomialBasisExpansion:
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x**3 + x**2 * y + x * y**2, (1, -1))
 
-        exp.fit(samples, values)
+        exp = LeastSquaresFitter(bkd).fit(exp, samples, values).surrogate()
 
         # Test
         np.random.seed(123)
@@ -866,7 +868,7 @@ class TestPolynomialChaosExpansion:
         # Values shape: (nqoi, nsamples) = (1, nsamples)
         values = bkd.reshape(1.0 + x + y + x * y, (1, -1))
 
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         # Analytical statistics for this function:
         # Mean = E[1 + x + y + xy] = 1 + 0 + 0 + 0 = 1
@@ -921,7 +923,7 @@ class TestPCESobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y + x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         total_indices = pce.total_sobol_indices()
 
@@ -940,7 +942,7 @@ class TestPCESobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y + x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         main_indices = pce.main_effect_sobol_indices()
 
@@ -956,7 +958,7 @@ class TestPCESobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + 2 * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         main_indices = pce.main_effect_sobol_indices()
         total_indices = pce.total_sobol_indices()
@@ -985,7 +987,7 @@ class TestPCEStatisticsFunctions:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y + x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         # Compare function outputs to method outputs
         bkd.assert_allclose(pce_statistics.mean(pce), pce.mean())
@@ -1046,7 +1048,7 @@ class TestMixedBasisExpansion:
         samples[2, :] = z
         values = bkd.reshape(x**2 + y + z, (1, -1))
 
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         # Test on new samples
         np.random.seed(123)

@@ -17,12 +17,15 @@ from pyapprox.generative.flowmatching.evolving_vf import (
 )
 from pyapprox.generative.flowmatching.fitters.least_squares import (
     LeastSquaresFitter,
+    PerSliceLeastSquaresFitter,
 )
 from pyapprox.generative.flowmatching.linear_path import LinearPath
 from pyapprox.generative.flowmatching.quad_data import FlowMatchingQuadData
+from pyapprox.optimization.linear import LeastSquaresSolver
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 def _gauss_hermite_quad(bkd, n):
@@ -100,8 +103,7 @@ class TestIdentityInterpolator:
         for mu in [0.0, 1.0, 2.0]:
             states.append(factory.build(pts + mu, wts))
 
-        interp = IdentityInterpolator(bkd)
-        interp.fit(bkd.asarray(t_vals), states)
+        interp = IdentityInterpolator(bkd.asarray(t_vals), states, bkd)
 
         assert interp.n_states() == 3
         retrieved = interp(0.5)
@@ -114,38 +116,47 @@ class TestIdentityInterpolator:
         factory = StieltjesBasisFactory(nterms, bkd)
         state = factory.build(pts, wts)
 
-        interp = IdentityInterpolator(bkd)
-        interp.fit(bkd.asarray([0.5]), [state])
+        interp = IdentityInterpolator(bkd.asarray([0.5]), [state], bkd)
 
         with pytest.raises(ValueError, match="not found"):
             interp(0.9)
 
+    def test_mismatched_lengths_raise(self, bkd) -> None:
+        """One state per time value is required."""
+        pts, wts = _gauss_hermite_quad(bkd, 10)
+        state = StieltjesBasisFactory(3, bkd).build(pts, wts)
+        with pytest.raises(ValueError, match="entries but states"):
+            IdentityInterpolator(bkd.asarray([0.2, 0.5]), [state], bkd)
 
-def _build_evolving_gaussian_setup(bkd, mu_target, sigma_target, nterms,
-                                   n_t=8, n_x=15, n_legendre=1):
+
+def _build_evolving_gaussian_setup(
+    bkd, mu_target, sigma_target, nterms, n_t=8, n_x=15, n_legendre=1
+):
     """Build StieltjesFlowVF for N(0,1) -> N(mu, sigma^2) transport.
 
     Uses tensor product quad: Uniform t x Gauss-Hermite x0, paired
     x1 = sigma * x0 + mu.
     """
     # Quad over (t, x0)
-    quad_marginals = [UniformMarginal(0.0, 1.0, bkd),
-                      GaussianMarginal(0.0, 1.0, bkd)]
+    quad_marginals = [UniformMarginal(0.0, 1.0, bkd), GaussianMarginal(0.0, 1.0, bkd)]
     quad_bases_1d = create_bases_1d(quad_marginals, bkd)
     quad_basis = OrthonormalPolynomialBasis(quad_bases_1d, bkd)
     quad_pts, quad_wts = quad_basis.tensor_product_quadrature([n_t, n_x])
 
-    t_all = quad_pts[0:1, :]   # (1, n_quad)
+    t_all = quad_pts[0:1, :]  # (1, n_quad)
     x0_all = quad_pts[1:2, :]  # (1, n_quad)
     x1_all = sigma_target * x0_all + mu_target
 
     path = LinearPath(bkd)
     quad_data = FlowMatchingQuadData(
-        t=t_all, x0=x0_all, x1=x1_all, weights=quad_wts, bkd=bkd,
+        t=t_all,
+        x0=x0_all,
+        x1=x1_all,
+        weights=quad_wts,
+        bkd=bkd,
     )
 
-    vf = build_stieltjes_flow_vf(quad_data, path, nterms, bkd,
-                                 n_legendre=n_legendre)
+    vf = build_stieltjes_flow_vf(quad_data, path, nterms, bkd, n_legendre=n_legendre)
     return vf, path, quad_data
 
 
@@ -154,7 +165,12 @@ class TestStieltjesFlowVF:
         """Basis matrix has correct shape."""
         nterms = 4
         vf, _, qd = _build_evolving_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=4, n_x=8,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=4,
+            n_x=8,
         )
         phi = vf.basis_matrix(bkd.vstack([qd.t(), qd.x0()]))
         assert phi.shape == (qd.n_quad(), nterms)
@@ -163,7 +179,12 @@ class TestStieltjesFlowVF:
         """Check dimension queries."""
         nterms = 5
         vf, _, _ = _build_evolving_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=4, n_x=8,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=4,
+            n_x=8,
         )
         assert vf.nterms() == nterms
         assert vf.nvars() == 2
@@ -173,7 +194,12 @@ class TestStieltjesFlowVF:
         """get/set coefficients roundtrip."""
         nterms = 3
         vf, _, _ = _build_evolving_gaussian_setup(
-            bkd, 0.0, 1.0, nterms, n_t=4, n_x=8,
+            bkd,
+            0.0,
+            1.0,
+            nterms,
+            n_t=4,
+            n_x=8,
         )
         coef = bkd.ones((nterms, 1))
         vf.set_coefficients(coef)
@@ -183,7 +209,12 @@ class TestStieltjesFlowVF:
         """HyperParameterList syncs with coefficients."""
         nterms = 3
         vf, _, _ = _build_evolving_gaussian_setup(
-            bkd, 0.0, 1.0, nterms, n_t=4, n_x=8,
+            bkd,
+            0.0,
+            1.0,
+            nterms,
+            n_t=4,
+            n_x=8,
         )
         hl = vf.hyp_list()
         vals = bkd.ones((nterms,)) * 2.0
@@ -196,15 +227,19 @@ class TestStieltjesFlowVF:
         """Jacobian batch has correct shape."""
         nterms = 4
         vf, path, qd = _build_evolving_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=4, n_x=8,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=4,
+            n_x=8,
         )
         # Fit so coefficients are non-trivial
         x_t = path.interpolate(qd.t(), qd.x0(), qd.x1())
         vf_input = bkd.vstack([qd.t(), x_t])
-        u_t = path.target_field(qd.t(), qd.x0(), qd.x1())
-        vf.fit(vf_input, u_t)
+        fitted = LeastSquaresFitter(bkd).fit(vf, path, qd).surrogate()
 
-        jac = vf.jacobian_batch(vf_input)
+        jac = fitted.jacobian_batch(vf_input)
         n = vf_input.shape[1]
         assert jac.shape == (n, 1, 2)
 
@@ -214,7 +249,12 @@ class TestGaussianTransportEvolving:
         """Gaussian VF is affine in x_t, so loss should be near zero."""
         nterms = 4
         vf, path, qd = _build_evolving_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=8, n_x=15,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=8,
+            n_x=15,
         )
         result = LeastSquaresFitter(bkd).fit(vf, path, qd)
         assert result.training_loss() < 1e-8, (
@@ -224,8 +264,10 @@ class TestGaussianTransportEvolving:
     def test_insufficient_points_raises(self, bkd) -> None:
         """Raise when too few points per t value."""
         # Build quad with only 3 points per t but request nterms=5
-        quad_marginals = [UniformMarginal(0.0, 1.0, bkd),
-                          GaussianMarginal(0.0, 1.0, bkd)]
+        quad_marginals = [
+            UniformMarginal(0.0, 1.0, bkd),
+            GaussianMarginal(0.0, 1.0, bkd),
+        ]
         quad_bases_1d = create_bases_1d(quad_marginals, bkd)
         quad_basis = OrthonormalPolynomialBasis(quad_bases_1d, bkd)
         quad_pts, quad_wts = quad_basis.tensor_product_quadrature([4, 3])
@@ -236,7 +278,11 @@ class TestGaussianTransportEvolving:
 
         path = LinearPath(bkd)
         qd = FlowMatchingQuadData(
-            t=t_all, x0=x0_all, x1=x1_all, weights=quad_wts, bkd=bkd,
+            t=t_all,
+            x0=x0_all,
+            x1=x1_all,
+            weights=quad_wts,
+            bkd=bkd,
         )
 
         with pytest.raises(ValueError, match="Insufficient points"):
@@ -248,7 +294,13 @@ class TestLegendreTimeExpansion:
         """n_legendre=1 produces same basis matrix as original shared-coef."""
         nterms = 4
         vf1, _, qd = _build_evolving_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=4, n_x=8, n_legendre=1,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=4,
+            n_x=8,
+            n_legendre=1,
         )
         path = LinearPath(bkd)
         x_t = path.interpolate(qd.t(), qd.x0(), qd.x1())
@@ -262,7 +314,13 @@ class TestLegendreTimeExpansion:
         # Build a second VF with n_legendre=3 and check its first
         # n_basis columns match (they correspond to psi_0 = const).
         vf3, _, _ = _build_evolving_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=4, n_x=8, n_legendre=3,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=4,
+            n_x=8,
+            n_legendre=3,
         )
         phi3 = vf3.basis_matrix(vf_input)
         assert phi3.shape == (qd.n_quad(), nterms * 3)
@@ -284,7 +342,13 @@ class TestLegendreTimeExpansion:
         """Gaussian transport: both n_legendre=1 and =4 achieve loss < 1e-8."""
         nterms = 4
         vf, path, qd = _build_evolving_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=8, n_x=15, n_legendre=n_leg,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=8,
+            n_x=15,
+            n_legendre=n_leg,
         )
         result = LeastSquaresFitter(bkd).fit(vf, path, qd)
         assert result.training_loss() < 1e-8, (
@@ -300,18 +364,36 @@ class TestIdentityInterpolatorPerSlice:
         factory = StieltjesBasisFactory(nterms, bkd)
         states = [factory.build(pts, wts), factory.build(pts + 1.0, wts)]
 
-        interp = IdentityInterpolator(bkd)
-        interp.fit(bkd.asarray([0.3, 0.7]), states)
+        interp = IdentityInterpolator(bkd.asarray([0.3, 0.7]), states, bkd)
 
         with pytest.raises(ValueError, match="not found"):
             interp(0.5)
 
 
-def _build_per_slice_gaussian_setup(bkd, mu_target, sigma_target, nterms,
-                                    n_t=8, n_x=15):
+class _RecordingSolver:
+    """Least-squares solver that records each call's rows and weights."""
+
+    def __init__(self, bkd: Backend[Array]) -> None:
+        self._inner = LeastSquaresSolver(bkd)
+        self._calls: list[tuple[int, Array]] = []
+
+    def calls(self) -> list[tuple[int, Array]]:
+        return self._calls
+
+    def solve(
+        self, basis_matrix: Array, values: Array, weights: Array | None = None
+    ) -> Array:
+        if weights is None:
+            raise AssertionError("per-slice fitter must pass weights")
+        self._calls.append((basis_matrix.shape[0], weights))
+        return self._inner.solve(basis_matrix, values, weights)
+
+
+def _build_per_slice_gaussian_setup(
+    bkd, mu_target, sigma_target, nterms, n_t=8, n_x=15
+):
     """Build per-slice StieltjesFlowVF for Gaussian transport."""
-    quad_marginals = [UniformMarginal(0.0, 1.0, bkd),
-                      GaussianMarginal(0.0, 1.0, bkd)]
+    quad_marginals = [UniformMarginal(0.0, 1.0, bkd), GaussianMarginal(0.0, 1.0, bkd)]
     quad_bases_1d = create_bases_1d(quad_marginals, bkd)
     quad_basis = OrthonormalPolynomialBasis(quad_bases_1d, bkd)
     quad_pts, quad_wts = quad_basis.tensor_product_quadrature([n_t, n_x])
@@ -322,11 +404,19 @@ def _build_per_slice_gaussian_setup(bkd, mu_target, sigma_target, nterms,
 
     path = LinearPath(bkd)
     quad_data = FlowMatchingQuadData(
-        t=t_all, x0=x0_all, x1=x1_all, weights=quad_wts, bkd=bkd,
+        t=t_all,
+        x0=x0_all,
+        x1=x1_all,
+        weights=quad_wts,
+        bkd=bkd,
     )
 
     vf = build_stieltjes_flow_vf(
-        quad_data, path, nterms, bkd, per_slice=True,
+        quad_data,
+        path,
+        nterms,
+        bkd,
+        per_slice=True,
     )
     return vf, path, quad_data
 
@@ -337,11 +427,16 @@ class TestPerSliceStrategy:
         nterms = 4
         n_t, n_x = 8, 15
         vf, path, qd = _build_per_slice_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=n_t, n_x=n_x,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=n_t,
+            n_x=n_x,
         )
 
         # Fit via LeastSquaresFitter (weighted)
-        result = LeastSquaresFitter(bkd).fit(vf, path, qd)
+        result = PerSliceLeastSquaresFitter(bkd).fit(vf, path, qd)
         fitted_vf = result.surrogate()
 
         # Evaluate at training points
@@ -352,17 +447,20 @@ class TestPerSliceStrategy:
         v_pred = fitted_vf(vf_input)
         # Per-slice with GH quadrature should give very low error
         err = bkd.to_float(bkd.max(bkd.abs(v_pred - u_t)))
-        assert err < 1e-8, (
-            f"Per-slice velocity error {err:.2e} too large"
-        )
+        assert err < 1e-8, f"Per-slice velocity error {err:.2e} too large"
 
     def test_per_slice_training_loss_near_zero(self, bkd) -> None:
         """Per-slice Gaussian transport achieves near-zero training loss."""
         nterms = 4
         vf, path, qd = _build_per_slice_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=8, n_x=15,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=8,
+            n_x=15,
         )
-        result = LeastSquaresFitter(bkd).fit(vf, path, qd)
+        result = PerSliceLeastSquaresFitter(bkd).fit(vf, path, qd)
         assert result.training_loss() < 1e-8, (
             f"Per-slice loss {result.training_loss():.2e} >= 1e-8"
         )
@@ -371,9 +469,14 @@ class TestPerSliceStrategy:
         """Per-slice jacobian has correct shape."""
         nterms = 4
         vf, path, qd = _build_per_slice_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=4, n_x=8,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=4,
+            n_x=8,
         )
-        result = LeastSquaresFitter(bkd).fit(vf, path, qd)
+        result = PerSliceLeastSquaresFitter(bkd).fit(vf, path, qd)
         fitted_vf = result.surrogate()
 
         x_t = path.interpolate(qd.t(), qd.x0(), qd.x1())
@@ -382,11 +485,56 @@ class TestPerSliceStrategy:
         n = vf_input.shape[1]
         assert jac.shape == (n, 1, 2)
 
+    def test_injected_solver_gets_each_slice_and_its_weights(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """The injected solver is called once per time node.
+
+        Each call receives that slice's rows and the slice's combined
+        weights (uniform time weight, so the quadrature weights), and the
+        fit matches the default solver's.
+        """
+        nterms = 4
+        n_t, n_x = 4, 8
+        vf, path, qd = _build_per_slice_gaussian_setup(
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=n_t,
+            n_x=n_x,
+        )
+        solver = _RecordingSolver(bkd)
+        result = PerSliceLeastSquaresFitter(bkd, solver).fit(vf, path, qd)
+
+        assert len(solver.calls()) == n_t
+        t_row = qd.t()[0, :]
+        for t_val, (nrows, weights) in zip(
+            bkd.to_numpy(vf.time_nodes()), solver.calls()
+        ):
+            indices = bkd.where(bkd.abs(t_row - float(t_val)) < 1e-12)[0]
+            assert nrows == n_x
+            bkd.assert_allclose(weights, qd.weights()[indices], rtol=1e-12)
+
+        default = PerSliceLeastSquaresFitter(bkd).fit(vf, path, qd)
+        x_t = path.interpolate(qd.t(), qd.x0(), qd.x1())
+        vf_input = bkd.vstack([qd.t(), x_t])
+        bkd.assert_allclose(
+            result.surrogate()(vf_input),
+            default.surrogate()(vf_input),
+            rtol=1e-12,
+        )
+
     def test_per_slice_basis_matrix_raises(self, bkd) -> None:
         """Per-slice strategy raises on basis_matrix()."""
         nterms = 3
         vf, _, _ = _build_per_slice_gaussian_setup(
-            bkd, 0.0, 1.0, nterms, n_t=4, n_x=8,
+            bkd,
+            0.0,
+            1.0,
+            nterms,
+            n_t=4,
+            n_x=8,
         )
         with pytest.raises(NotImplementedError, match="PerSliceStrategy"):
             vf.basis_matrix(bkd.zeros((2, 5)))
@@ -395,7 +543,12 @@ class TestPerSliceStrategy:
         """Per-slice strategy raises on hyp_list()."""
         nterms = 3
         vf, _, _ = _build_per_slice_gaussian_setup(
-            bkd, 0.0, 1.0, nterms, n_t=4, n_x=8,
+            bkd,
+            0.0,
+            1.0,
+            nterms,
+            n_t=4,
+            n_x=8,
         )
         with pytest.raises(NotImplementedError, match="PerSliceStrategy"):
             vf.hyp_list()
@@ -404,9 +557,14 @@ class TestPerSliceStrategy:
         """Per-slice strategy raises when evaluated at non-training t."""
         nterms = 4
         vf, path, qd = _build_per_slice_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=8, n_x=15,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=8,
+            n_x=15,
         )
-        result = LeastSquaresFitter(bkd).fit(vf, path, qd)
+        result = PerSliceLeastSquaresFitter(bkd).fit(vf, path, qd)
         fitted_vf = result.surrogate()
 
         t_mid = 0.37
@@ -423,7 +581,13 @@ class TestPerSliceStrategy:
         n_t, n_x = 8, 15
         # Build Kronecker VF (default)
         vf_kron, path, qd = _build_evolving_gaussian_setup(
-            bkd, 2.0, 0.5, nterms, n_t=n_t, n_x=n_x, n_legendre=1,
+            bkd,
+            2.0,
+            0.5,
+            nterms,
+            n_t=n_t,
+            n_x=n_x,
+            n_legendre=1,
         )
         result_kron = LeastSquaresFitter(bkd).fit(vf_kron, path, qd)
 

@@ -8,6 +8,7 @@ from typing import (
     Iterator,
     Optional,
     Protocol,
+    TypeVar,
     runtime_checkable,
 )
 
@@ -145,16 +146,23 @@ class TorchVFProtocol(Protocol):
 
     def __call__(self, samples: "torch.Tensor") -> "torch.Tensor": ...
 
-    def forward_torch(
-        self, vf_input: "torch.Tensor"
-    ) -> "torch.Tensor": ...
+    def forward_torch(self, vf_input: "torch.Tensor") -> "torch.Tensor": ...
 
     def parameters(self) -> "Iterator[torch.nn.Parameter]": ...
 
 
+VF_contra = TypeVar("VF_contra", contravariant=True)
+
+
 @runtime_checkable
-class FlowMatchingFitterProtocol(Protocol, Generic[Array]):
-    """Protocol for flow matching fitters."""
+class FlowMatchingFitterProtocol(Protocol, Generic[Array, VF_contra]):
+    """Protocol for flow matching fitters.
+
+    ``VF_contra`` is the vector-field type a fitter accepts: each fitter
+    states what it needs from a VF (a global basis matrix, per-slice
+    bases, trainable parameters), so fitters are swapped by passing a
+    different one, never by the VF fitting itself.
+    """
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
@@ -162,7 +170,7 @@ class FlowMatchingFitterProtocol(Protocol, Generic[Array]):
 
     def fit(
         self,
-        vf: object,
+        vf: VF_contra,
         path: ProbabilityPathProtocol[Array],
         quad_data: FlowMatchingQuadData[Array],
         time_weight: Optional[TimeWeightProtocol[Array]] = None,
@@ -171,8 +179,8 @@ class FlowMatchingFitterProtocol(Protocol, Generic[Array]):
 
         Parameters
         ----------
-        vf : object
-            Vector field (e.g. BasisExpansion) to fit. Deep-cloned internally.
+        vf : VF_contra
+            Vector field to fit. Deep-cloned internally.
         path : ProbabilityPathProtocol[Array]
             Probability path defining interpolation.
         quad_data : FlowMatchingQuadData[Array]

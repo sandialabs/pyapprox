@@ -41,8 +41,9 @@ class LeastSquaresFitter(Generic[Array]):
         expansion: BasisExpansionProtocol[Array],
         samples: Array,
         values: Array,
+        weights: Optional[Array] = None,
     ) -> DirectSolverResult[Array, BasisExpansionProtocol[Array]]:
-        """Fit via least squares: min_c ||Phi c - y||_2^2
+        """Fit via least squares: min_c sum_i w_i ||(Phi c)_i - y_i||_2^2
 
         Parameters
         ----------
@@ -52,6 +53,8 @@ class LeastSquaresFitter(Generic[Array]):
             Input samples. Shape: (nvars, nsamples)
         values : Array
             Target values. Shape: (nqoi, nsamples) or (nsamples,) for nqoi=1.
+        weights : Array, optional
+            Sample weights w_i. Shape: (nsamples,). None means w_i = 1.
 
         Returns
         -------
@@ -67,7 +70,7 @@ class LeastSquaresFitter(Generic[Array]):
 
         # Solve using existing solver
         # Solver expects: basis_matrix (nsamples, nterms), values (nsamples, nqoi)
-        params = self._solver.solve(Phi, values.T)  # (nterms, nqoi)
+        params = self._solver.solve(Phi, values.T, weights)  # (nterms, nqoi)
 
         # Create fitted expansion (immutable pattern)
         fitted_expansion = expansion.with_params(params)

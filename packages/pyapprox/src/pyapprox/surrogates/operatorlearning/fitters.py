@@ -28,7 +28,6 @@ from typing import Generic, List, Optional, Sequence
 from pyapprox.optimization.linear import LeastSquaresSolver
 from pyapprox.surrogates.affine.protocols.solver import (
     LinearSystemSolverProtocol,
-    WeightedSolverProtocol,
 )
 from pyapprox.surrogates.kerneloperator.protocols import (
     FunctionEncoderProtocol,
@@ -311,8 +310,7 @@ class IterativeOperatorFitResult(Generic[Array]):
 
     def __repr__(self) -> str:
         return (
-            f"{self.__class__.__name__}(fun={self.fun():.3e}, "
-            f"success={self.success()})"
+            f"{self.__class__.__name__}(fun={self.fun():.3e}, success={self.success()})"
         )
 
 
@@ -345,7 +343,7 @@ class WeightedLeastSquaresOperatorFitter(Generic[Array]):
         Computational backend.
     solver : LinearSystemSolverProtocol[Array], optional
         The linear solver. Defaults to unregularized least squares.
-        Must satisfy ``WeightedSolverProtocol`` if weights are used.
+        ``fit`` passes its weights to each ``solve`` call.
     allow_proxy : bool
         Fit against a non-isometric output encoder anyway, accepting
         the coefficient residual as an approximation of the field
@@ -376,9 +374,7 @@ class WeightedLeastSquaresOperatorFitter(Generic[Array]):
         self._output_encoder = output_encoder
         self._allow_proxy = allow_proxy
         self._bkd = bkd
-        self._solver = (
-            LeastSquaresSolver(bkd) if solver is None else solver
-        )
+        self._solver = LeastSquaresSolver(bkd) if solver is None else solver
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
@@ -462,8 +458,7 @@ class WeightedLeastSquaresOperatorFitter(Generic[Array]):
         """
         require_coefficient_error_is_field_error(
             self._output_encoder,
-            f"{type(self).__name__} minimizes a coefficient residual, "
-            f"which",
+            f"{type(self).__name__} minimizes a coefficient residual, which",
             self._allow_proxy,
         )
         if not is_linear_in_params(latent_map):
@@ -488,22 +483,11 @@ class WeightedLeastSquaresOperatorFitter(Generic[Array]):
             )
         if weights is not None and weights.shape != (nsamples,):
             raise ValueError(
-                f"weights has wrong shape {weights.shape}, expected "
-                f"({nsamples},)"
+                f"weights has wrong shape {weights.shape}, expected ({nsamples},)"
             )
 
-        if weights is not None:
-            if not isinstance(self._solver, WeightedSolverProtocol):
-                raise TypeError(
-                    f"weights were supplied but "
-                    f"{type(self._solver).__name__} does not satisfy "
-                    f"WeightedSolverProtocol, so they would be silently "
-                    f"ignored"
-                )
-            self._solver.set_weights(weights)
-
         basis_matrix = latent_map.basis_matrix(coefs_in)
-        params = self._solver.solve(basis_matrix, coefs_out.T)
+        params = self._solver.solve(basis_matrix, coefs_out.T, weights)
         surrogate = OperatorSurrogate(
             self._input_encoder,
             self._output_encoder,

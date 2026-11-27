@@ -161,8 +161,6 @@ from pyapprox.surrogates.affine.protocols import (
     RegularizedSolverProtocol,
     SparseSolverProtocol,
     TensorProductBasisProtocol,
-    # Solver protocols
-    WeightedSolverProtocol,
 )
 from pyapprox.surrogates.affine.solvers import (
     BasisPursuitDenoisingSolver,
@@ -216,7 +214,6 @@ __all__ = [
     "PCEStatisticsProtocol",
     "LinearSystemSolverProtocol",
     # Solver protocols
-    "WeightedSolverProtocol",
     "SparseSolverProtocol",
     "RegularizedSolverProtocol",
     "QuantileSolverProtocol",

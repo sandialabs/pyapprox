@@ -11,7 +11,6 @@ from pyapprox.surrogates.affine.protocols import (
     BasisHasHessianProtocol,
     BasisHasJacobianProtocol,
     BasisProtocol,
-    LinearSystemSolverProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
@@ -34,8 +33,11 @@ class BasisExpansion(Generic[Array]):
         Computational backend.
     nqoi : int
         Number of quantities of interest. Default: 1.
-    solver : LinearSystemSolverProtocol[Array], optional
-        Solver for fitting. If None, uses least squares.
+
+    An expansion does not fit itself: a fitter (for example
+    ``pyapprox.surrogates.affine.expansions.fitters.least_squares.
+    LeastSquaresFitter``) computes coefficients from ``basis_matrix`` and
+    returns ``with_params(coef)``.
     """
 
     def __init__(
@@ -43,12 +45,10 @@ class BasisExpansion(Generic[Array]):
         basis: BasisProtocol[Array],
         bkd: Backend[Array],
         nqoi: int = 1,
-        solver: Optional[LinearSystemSolverProtocol[Array]] = None,
     ):
         self._basis = basis
         self._bkd = bkd
         self._nqoi = nqoi
-        self._solver = solver
 
         # Initialize coefficients to zeros
         self._coef: Array = self._bkd.zeros((basis.nterms(), nqoi))
@@ -175,7 +175,6 @@ class BasisExpansion(Generic[Array]):
             basis=self._basis,
             bkd=self._bkd,
             nqoi=self._nqoi,
-            solver=self._solver,
         )
         new_expansion.set_coefficients(params)
         return new_expansion
@@ -280,13 +279,14 @@ class BasisExpansion(Generic[Array]):
             # So param p corresponds to term i=p//nqoi and qoi q=p%nqoi
             nterms = self.nterms()
             nparams = nterms * self._nqoi
-            full_jac = self._bkd.zeros((nsamples, self._nqoi, nparams))
-            for i in range(nterms):
-                for q in range(self._nqoi):
-                    # Param index for coefficient c_{i,q}
-                    param_idx = i * self._nqoi + q
-                    # d(f_q)/d(c_{i,q}) = φ_i(x)
-                    full_jac[:, q, param_idx] = basis_vals[:, i]
+            # d(f_q)/d(c_{i,r}) = φ_i(x) δ_{qr}: broadcast to axes
+            # (sample, q, i, r) and flatten (i, r) to i*nqoi + r.
+            eye = self._bkd.eye(self._nqoi, dtype=basis_vals.dtype)
+            full_jac = self._bkd.reshape(
+                self._bkd.reshape(basis_vals, (nsamples, 1, nterms, 1))
+                * self._bkd.reshape(eye, (1, self._nqoi, 1, self._nqoi)),
+                (nsamples, self._nqoi, nparams),
+            )
             # Select only active columns
             return full_jac[:, :, active_indices]
 
@@ -477,43 +477,6 @@ class BasisExpansion(Generic[Array]):
         hess = result[0, 0, :, :]  # (nvars, nvars)
 
         return hess @ vec  # (nvars, 1)
-
-    def fit(
-        self,
-        samples: Array,
-        values: Array,
-        solver: Optional[LinearSystemSolverProtocol[Array]] = None,
-    ) -> None:
-        """Fit expansion to data.
-
-        Parameters
-        ----------
-        samples : Array
-            Training sample points. Shape: (nvars, nsamples)
-        values : Array
-            Training values. Shape: (nqoi, nsamples) or (nsamples,) for nqoi=1.
-        solver : LinearSystemSolverProtocol[Array], optional
-            Solver to use. If None, uses solver from initialization.
-        """
-        if values.ndim == 1:
-            values = self._bkd.reshape(values, (1, -1))
-
-        if values.shape[0] != self._nqoi:
-            raise ValueError(f"Expected {self._nqoi} QoIs, got {values.shape[0]}")
-
-        active_solver = solver if solver is not None else self._solver
-        if active_solver is None:
-            # Use default least squares
-            from pyapprox.optimization.linear import LeastSquaresSolver
-
-            active_solver = LeastSquaresSolver(self._bkd)
-
-        # Evaluate basis at training samples
-        basis_matrix = self._basis(samples)  # (nsamples, nterms)
-
-        # Solve for coefficients: solver expects (nsamples, nqoi)
-        coef = active_solver.solve(basis_matrix, values.T)
-        self.set_coefficients(coef)
 
     def __repr__(self) -> str:
         return (

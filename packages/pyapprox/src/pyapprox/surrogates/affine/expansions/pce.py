@@ -6,7 +6,7 @@ orthonormal with respect to the input probability measure.
 """
 
 import copy
-from typing import Any, Generic, List, Optional, Union
+from typing import Any, Generic, List, Union
 
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
@@ -29,7 +29,6 @@ from pyapprox.surrogates.affine.expansions.pce_arithmetic import (
     _multiply_multivariate_orthonormal_polynomial_expansions,
 )
 from pyapprox.surrogates.affine.protocols import (
-    LinearSystemSolverProtocol,
     PhysicalDomainBasis1DProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
@@ -84,8 +83,6 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
         Computational backend.
     nqoi : int
         Number of quantities of interest. Default: 1.
-    solver : LinearSystemSolverProtocol[Array], optional
-        Solver for fitting.
 
     Examples
     --------
@@ -107,13 +104,12 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
         basis: OrthonormalPolynomialBasis[Array],
         bkd: Backend[Array],
         nqoi: int = 1,
-        solver: Optional[LinearSystemSolverProtocol[Array]] = None,
     ):
         if not isinstance(basis, OrthonormalPolynomialBasis):
             raise TypeError(
                 f"basis must be OrthonormalPolynomialBasis, got {type(basis).__name__}"
             )
-        super().__init__(basis, bkd, nqoi, solver)
+        super().__init__(basis, bkd, nqoi)
         self._ortho: OrthonormalPolynomialBasis[Array] = basis
 
     def _ortho_basis(self) -> OrthonormalPolynomialBasis[Array]:
@@ -129,9 +125,7 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
         indices = self.get_indices()
         # Constant term has all zeros
         index_sums = self._bkd.sum(indices, axis=0)
-        const_mask = self._bkd.equal(
-            index_sums, self._bkd.zeros(index_sums.shape)
-        )
+        const_mask = self._bkd.equal(index_sums, self._bkd.zeros(index_sums.shape))
         const_indices = self._bkd.nonzero(const_mask)
         if len(const_indices[0]) == 0:
             raise ValueError("Basis does not contain constant term")
@@ -214,18 +208,18 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
         # Avoid division by zero
         var_safe = self._bkd.where(var > 0, var, self._bkd.ones_like(var))
 
-        total_indices = self._bkd.zeros((self.nvars(), self.nqoi()))
-
+        rows = []
         for dd in range(self.nvars()):
             # Terms that depend on variable dd
             depends_on_dd = indices[dd, :] > 0
             # Sum of squared coefficients for those terms
             coef_sq = coef**2
-            mask = self._bkd.asarray(depends_on_dd, dtype=self._bkd.real_dtype())
+            mask = self._bkd.asarray(depends_on_dd, dtype=coef.dtype)
             contribution = self._bkd.sum(
                 coef_sq * self._bkd.reshape(mask, (-1, 1)), axis=0
             )
-            total_indices[dd, :] = contribution / var_safe
+            rows.append(contribution / var_safe)
+        total_indices = self._bkd.stack(rows, axis=0)
 
         # Set to zero where variance is zero
         total_indices = self._bkd.where(
@@ -253,8 +247,7 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
         # Avoid division by zero
         var_safe = self._bkd.where(var > 0, var, self._bkd.ones_like(var))
 
-        main_indices = self._bkd.zeros((self.nvars(), self.nqoi()))
-
+        rows = []
         for dd in range(self.nvars()):
             # Terms that depend ONLY on variable dd (no interactions)
             depends_on_dd = indices[dd, :] > 0
@@ -264,11 +257,12 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
             main_effect_terms = depends_on_dd & other_vars_zero
 
             coef_sq = coef**2
-            mask = self._bkd.asarray(main_effect_terms, dtype=self._bkd.real_dtype())
+            mask = self._bkd.asarray(main_effect_terms, dtype=coef.dtype)
             contribution = self._bkd.sum(
                 coef_sq * self._bkd.reshape(mask, (-1, 1)), axis=0
             )
-            main_indices[dd, :] = contribution / var_safe
+            rows.append(contribution / var_safe)
+        main_indices = self._bkd.stack(rows, axis=0)
 
         # Set to zero where variance is zero
         main_indices = self._bkd.where(
@@ -344,9 +338,7 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
             self.get_coefficients(),
             sign * other.get_coefficients(),
         ]
-        new_indices, new_coeffs = _add_polynomials(
-            self._bkd, indices_list, coeffs_list
-        )
+        new_indices, new_coeffs = _add_polynomials(self._bkd, indices_list, coeffs_list)
         return self._copy_with_expansion(new_indices, new_coeffs)
 
     def _add_constant(self, constant: float) -> "PolynomialChaosExpansion[Array]":
@@ -408,8 +400,7 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
     def _power(self, order: int) -> "PolynomialChaosExpansion[Array]":
         if not isinstance(order, int):
             raise TypeError(
-                "Power order must be an integer, "
-                f"got {type(order).__name__}"
+                f"Power order must be an integer, got {type(order).__name__}"
             )
         if order < 0:
             raise ValueError(f"Power order must be non-negative, got {order}")
@@ -489,7 +480,6 @@ def create_pce(
     bkd: Backend[Array],
     pnorm: float = 1.0,
     nqoi: int = 1,
-    solver: Optional[LinearSystemSolverProtocol[Array]] = None,
 ) -> PolynomialChaosExpansion[Array]:
     """Create a PCE with hyperbolic index set.
 
@@ -506,8 +496,6 @@ def create_pce(
         p-norm for hyperbolic index selection. Default: 1.0 (total degree).
     nqoi : int
         Number of quantities of interest. Default: 1.
-    solver : LinearSystemSolverProtocol[Array], optional
-        Solver for fitting.
 
     Returns
     -------
@@ -517,7 +505,7 @@ def create_pce(
     nvars = len(bases_1d)
     indices = compute_hyperbolic_indices(nvars, max_level, pnorm, bkd)
     basis = OrthonormalPolynomialBasis(bases_1d, bkd, indices)
-    return PolynomialChaosExpansion(basis, bkd, nqoi, solver)
+    return PolynomialChaosExpansion(basis, bkd, nqoi)
 
 
 def get_basis_from_marginal(
@@ -563,7 +551,6 @@ def create_pce_from_marginals(
     bkd: Backend[Array],
     pnorm: float = 1.0,
     nqoi: int = 1,
-    solver: Optional[LinearSystemSolverProtocol[Array]] = None,
 ) -> PolynomialChaosExpansion[Array]:
     """Create PCE from marginal distributions.
 
@@ -583,8 +570,6 @@ def create_pce_from_marginals(
         p-norm for hyperbolic index selection. Default: 1.0
     nqoi : int
         Number of quantities of interest. Default: 1
-    solver : LinearSystemSolverProtocol, optional
-        Solver for fitting.
 
     Returns
     -------
@@ -592,4 +577,4 @@ def create_pce_from_marginals(
         PCE with physical-domain polynomial bases.
     """
     bases_1d = [get_basis_from_marginal(m, bkd) for m in marginals]
-    return create_pce(bases_1d, max_level, bkd, pnorm, nqoi, solver)
+    return create_pce(bases_1d, max_level, bkd, pnorm, nqoi)

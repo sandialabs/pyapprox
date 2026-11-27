@@ -14,6 +14,9 @@ from pyapprox.surrogates.affine.expansions import (
     create_pce,
     pce_statistics,
 )
+from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
+    LeastSquaresFitter,
+)
 
 
 class TestPCEMeanVariance:
@@ -73,7 +76,7 @@ class TestPCEMeanVariance:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y + x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         std = pce.std()
         var = pce.variance()
@@ -92,7 +95,7 @@ class TestPCEMeanVariance:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(1.0 + x + y + x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         mean = pce.mean()
         var = pce.variance()
@@ -122,7 +125,7 @@ class TestPCECovariance:
                 bkd.reshape(x * y, (1, -1)),
             ]
         )
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         cov = pce.covariance()
         var = pce.variance()
@@ -174,7 +177,7 @@ class TestSobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y + x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         total_indices = pce.total_sobol_indices()
 
@@ -193,7 +196,7 @@ class TestSobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y + x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         main_indices = pce.main_effect_sobol_indices()
 
@@ -212,7 +215,7 @@ class TestSobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + 2 * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         main_indices = pce.main_effect_sobol_indices()
         total_indices = pce.total_sobol_indices()
@@ -240,7 +243,7 @@ class TestSobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + 2 * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         main_indices = pce.main_effect_sobol_indices()
 
@@ -266,7 +269,7 @@ class TestInteractionSobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         # Interaction index S_{0,1} should be 0
         interaction = pce_statistics.interaction_sobol_indices(pce, [(0, 1)])
@@ -281,7 +284,7 @@ class TestInteractionSobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         # Interaction index S_{0,1} should be ~1 (all variance from interaction)
         interaction = pce_statistics.interaction_sobol_indices(pce, [(0, 1)])
@@ -303,7 +306,7 @@ class TestInteractionSobolIndices:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y + x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         main_indices = pce.main_effect_sobol_indices()
         interaction = pce_statistics.interaction_sobol_indices(pce, [(0, 1)])
@@ -329,7 +332,7 @@ class TestPCEStatisticsFunctions:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, nsamples)))
         x, y = samples[0, :], samples[1, :]
         values = bkd.reshape(x + y + x * y, (1, -1))
-        pce.fit(samples, values)
+        pce = LeastSquaresFitter(bkd).fit(pce, samples, values).surrogate()
 
         # Compare function outputs to method outputs
         bkd.assert_allclose(pce_statistics.mean(pce), pce.mean())

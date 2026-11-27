@@ -308,13 +308,13 @@ class TestWeightedSolving(SolverTestBase):
             ]
         )
 
-        solver1 = LeastSquaresSolver(self.bkd)
-        solver1.set_weights(weights_uniform)
-        coef1 = solver1.solve(A, y)
+        solver = LeastSquaresSolver(self.bkd)
+        coef1 = solver.solve(A, y, weights_uniform)
+        coef2 = solver.solve(A, y, weights_nonuniform)
 
-        solver2 = LeastSquaresSolver(self.bkd)
-        solver2.set_weights(weights_nonuniform)
-        coef2 = solver2.solve(A, y)
+        # The solver holds no weights: an unweighted solve after a
+        # weighted one matches the uniform-weight solution.
+        self.bkd.assert_allclose(solver.solve(A, y), coef1, rtol=1e-12)
 
         # Solutions should be different
         diff = float(self.bkd.norm(coef1 - coef2))

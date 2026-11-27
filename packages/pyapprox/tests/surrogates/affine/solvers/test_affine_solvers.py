@@ -319,13 +319,9 @@ class TestWeightedSolving:
             ]
         )
 
-        solver1 = LeastSquaresSolver(bkd)
-        solver1.set_weights(weights_uniform)
-        coef1 = solver1.solve(A, y)
-
-        solver2 = LeastSquaresSolver(bkd)
-        solver2.set_weights(weights_nonuniform)
-        coef2 = solver2.solve(A, y)
+        solver = LeastSquaresSolver(bkd)
+        coef1 = solver.solve(A, y, weights_uniform)
+        coef2 = solver.solve(A, y, weights_nonuniform)
 
         # Solutions should be different
         diff = float(bkd.norm(coef1 - coef2))

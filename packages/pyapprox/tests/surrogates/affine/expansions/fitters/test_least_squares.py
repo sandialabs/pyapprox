@@ -23,16 +23,19 @@ from pyapprox.surrogates.affine.expansions.fitters import (
     DirectSolverResult,
     LeastSquaresFitter,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class TestLeastSquaresFitter:
     """Base test class."""
 
     @pytest.fixture(autouse=True)
-    def _seed(self):
+    def _seed(self) -> None:
         np.random.seed(42)
 
-    def _create_expansion(self, bkd, nvars: int, max_level: int, nqoi: int = 1):
+    def _create_expansion(
+        self, bkd: Backend[Array], nvars: int, max_level: int, nqoi: int = 1
+    ) -> BasisExpansion[Array]:
         """Create test expansion."""
         marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(nvars)]
         bases_1d = create_bases_1d(marginals, bkd)
@@ -40,7 +43,7 @@ class TestLeastSquaresFitter:
         basis = OrthonormalPolynomialBasis(bases_1d, bkd, indices)
         return BasisExpansion(basis, bkd, nqoi=nqoi)
 
-    def test_fit_returns_direct_solver_result(self, bkd) -> None:
+    def test_fit_returns_direct_solver_result(self, bkd: Backend[Array]) -> None:
         """Fit returns DirectSolverResult."""
         expansion = self._create_expansion(bkd, nvars=2, max_level=3)
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, 20)))
@@ -51,7 +54,7 @@ class TestLeastSquaresFitter:
 
         assert isinstance(result, DirectSolverResult)
 
-    def test_result_params_shape(self, bkd) -> None:
+    def test_result_params_shape(self, bkd: Backend[Array]) -> None:
         """Result params have correct shape."""
         expansion = self._create_expansion(bkd, nvars=2, max_level=3, nqoi=2)
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, 20)))
@@ -62,7 +65,7 @@ class TestLeastSquaresFitter:
 
         assert result.params().shape == (expansion.nterms(), 2)
 
-    def test_handles_1d_values(self, bkd) -> None:
+    def test_handles_1d_values(self, bkd: Backend[Array]) -> None:
         """Fitter handles 1D values array."""
         expansion = self._create_expansion(bkd, nvars=2, max_level=3)
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, 50)))
@@ -80,20 +83,24 @@ class TestLeastSquaresFitter:
 
         bkd.assert_allclose(predicted, expected, rtol=1e-10, atol=1e-10)
 
-    def test_matches_expansion_fit_method(self, bkd) -> None:
-        """Fitter gives same result as expansion.fit()."""
-        expansion_old = self._create_expansion(bkd, nvars=2, max_level=3)
-        expansion_new = self._create_expansion(bkd, nvars=2, max_level=3)
+    def test_weighted_matches_normal_equations(self, bkd: Backend[Array]) -> None:
+        """Weighted fit solves (Phi^T W Phi) c = Phi^T W y."""
+        expansion = self._create_expansion(bkd, nvars=2, max_level=3, nqoi=2)
+        samples = bkd.asarray(np.random.uniform(-1, 1, (2, 40)))
+        values = bkd.asarray(np.random.randn(2, 40))
+        weights = bkd.asarray(np.random.uniform(0.1, 2.0, (40,)))
+
+        result = LeastSquaresFitter(bkd).fit(expansion, samples, values, weights)
+
+        phi = expansion.basis_matrix(samples)
+        w_phi = bkd.reshape(weights, (-1, 1)) * phi
+        expected = bkd.solve(phi.T @ w_phi, w_phi.T @ values.T)
+        bkd.assert_allclose(result.params(), expected, rtol=1e-12)
+
+    def test_weights_wrong_shape_raises(self, bkd: Backend[Array]) -> None:
+        """Weights of the wrong shape are rejected."""
+        expansion = self._create_expansion(bkd, nvars=2, max_level=2)
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, 20)))
         values = bkd.asarray(np.random.randn(1, 20))
-
-        # Old way
-        expansion_old.fit(samples, values)
-        old_coef = expansion_old.get_coefficients()
-
-        # New way
-        fitter = LeastSquaresFitter(bkd)
-        result = fitter.fit(expansion_new, samples, values)
-        new_coef = result.params()
-
-        bkd.assert_allclose(new_coef, old_coef, rtol=1e-10)
+        with pytest.raises(ValueError, match="weights has shape"):
+            LeastSquaresFitter(bkd).fit(expansion, samples, values, bkd.ones((19,)))

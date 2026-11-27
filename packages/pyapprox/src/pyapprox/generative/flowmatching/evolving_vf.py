@@ -3,16 +3,22 @@
 At each training time t_k, an orthonormal polynomial basis is built from
 the marginal distribution of x_t via the Stieltjes/Lanczos algorithm.
 
-Two coefficient fitting strategies are supported:
+Two coefficient strategies are supported:
 
 - **Kronecker** (default when ``per_slice=False``): Global Legendre time
-  expansion ``v(x, t) = sum_{n,j} c_{nj} phi_n^t(x) psi_j(t)``.
-- **Per-slice** (default when ``per_slice=True``): Independent lstsq at
-  each training t_k, with Lagrange interpolation of coefficients for
-  non-training t values.
+  expansion ``v(x, t) = sum_{n,j} c_{nj} phi_n^t(x) psi_j(t)``, fitted
+  by ``fitters.least_squares.LeastSquaresFitter`` through
+  ``basis_matrix`` and ``set_coefficients``.
+- **Per-slice** (default when ``per_slice=True``): independent
+  coefficients at each training t_k, fitted by
+  ``fitters.least_squares.PerSliceLeastSquaresFitter`` through
+  ``slice_basis_matrix`` and ``set_slice_coefficients``. Evaluation is
+  valid only at the training t_k.
+
+The vector field does not fit itself.
 """
 
-from typing import Generic, Optional, Protocol, Union, runtime_checkable
+from typing import Generic, Optional, Protocol, Sequence, Union, runtime_checkable
 
 from pyapprox.generative.flowmatching.basis_factory import (
     StieltjesBasisFactory,
@@ -31,9 +37,6 @@ from pyapprox.generative.flowmatching.quad_data import (
 )
 from pyapprox.polynomials.univariate import create_basis_1d
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.protocols import (
-    LinearSystemSolverProtocol,
-)
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
     HyperParameter,
@@ -43,29 +46,44 @@ from pyapprox.util.hyperparameter import (
 BasisInterpolator = IdentityInterpolator[Array]
 
 
-def _make_legendre_basis(n_legendre: int, bkd: Backend[Array]):
+class _TimeBasisProtocol(Protocol, Generic[Array]):
+    """The Legendre time basis, as the Kronecker strategy evaluates it."""
+
+    def __call__(self, samples: Array) -> Array:
+        """Evaluate at samples of shape (1, n); returns (n, nterms)."""
+        ...
+
+
+def _make_legendre_basis(
+    n_legendre: int, bkd: Backend[Array]
+) -> _TimeBasisProtocol[Array]:
     """Create orthonormal Legendre basis on [0, 1] with n_legendre terms."""
     basis = create_basis_1d(UniformMarginal(0.0, 1.0, bkd), bkd)
     basis.set_nterms(n_legendre)
     return basis
 
 
+def _scatter_slices(
+    blocks: Sequence[Array], index_blocks: Sequence[Array], bkd: Backend[Array]
+) -> Array:
+    """Join per-slice row blocks back into the original sample order.
+
+    ``blocks[k]`` holds the rows for samples ``index_blocks[k]``; together
+    the index blocks partition ``range(n)``.
+    """
+    rows = bkd.concatenate(list(blocks), axis=0)
+    order = bkd.argsort(bkd.concatenate(list(index_blocks), axis=0))
+    return rows[order]
+
+
 # ------------------------------------------------------------------ #
 #  Coefficient strategy protocol and implementations                  #
 # ------------------------------------------------------------------ #
 
+
 @runtime_checkable
 class CoefficientStrategy(Protocol[Array]):
-    """Protocol for coefficient fitting strategies."""
-
-    def fit(
-        self,
-        interpolator: BasisInterpolator[Array],
-        samples: Array,
-        values: Array,
-        bkd: Backend[Array],
-        solver: Optional[LinearSystemSolverProtocol[Array]],
-    ) -> None: ...
+    """Protocol for coefficient evaluation strategies."""
 
     def evaluate(
         self,
@@ -85,9 +103,10 @@ class CoefficientStrategy(Protocol[Array]):
 
 
 class PerSliceStrategy(Generic[Array]):
-    """Independent lstsq fit at each training t_k.
+    """Independent coefficients at each training t_k.
 
-    Evaluation is only valid at the exact training time nodes.
+    Evaluation is only valid at the exact training time nodes. The
+    coefficients are set by a fitter through ``set_slice_coefficients``.
     """
 
     def __init__(self, bkd: Backend[Array]) -> None:
@@ -97,72 +116,54 @@ class PerSliceStrategy(Generic[Array]):
         self._n_basis: int = 0
         self._nqoi: int = 0
 
-    def fit(
-        self,
-        interpolator: BasisInterpolator[Array],
-        samples: Array,
-        values: Array,
-        bkd: Backend[Array],
-        solver: Optional[LinearSystemSolverProtocol[Array]] = None,
-    ) -> None:
-        """Independent lstsq at each unique t."""
-        t_row = samples[0, :]
-        x_row = samples[1:2, :]
-        if values.ndim == 1:
-            values = bkd.reshape(values, (1, -1))
+    def set_slice_coefficients(self, t_nodes: Array, coefs: Sequence[Array]) -> None:
+        """Set one coefficient block per time node.
 
-        # Extract global weights from solver if available
-        global_weights = solver._weights if solver is not None else None
+        Parameters
+        ----------
+        t_nodes : Array
+            Time nodes, shape ``(n_t,)``.
+        coefs : Sequence[Array]
+            ``coefs[k]`` has shape ``(n_basis, nqoi)`` for ``t_nodes[k]``.
 
-        unique_t = bkd.unique(t_row)
-        slice_coefs: list[Array] = []
+        Raises
+        ------
+        ValueError
+            If the counts differ or no blocks are given.
+        """
+        if len(coefs) == 0 or t_nodes.shape[0] != len(coefs):
+            raise ValueError(
+                f"need one coefficient block per time node, got "
+                f"{len(coefs)} blocks for {t_nodes.shape[0]} nodes"
+            )
+        self._t_nodes = t_nodes
+        self._slice_coefs = list(coefs)
+        self._n_basis = coefs[0].shape[0]
+        self._nqoi = coefs[0].shape[1]
 
-        for ii in range(len(unique_t)):
-            t_k = unique_t[ii]
-            mask = bkd.abs(t_row - t_k) < 1e-12
-            indices = bkd.where(mask)[0]
-            t_val = bkd.to_float(t_k)
-
-            state = interpolator(t_val)
-            phi = state.eval(x_row[:, indices])    # (n_k, n_basis)
-            u = values[:, indices].T               # (n_k, nqoi)
-
-            if solver is not None:
-                from pyapprox.optimization.linear import LeastSquaresSolver
-                solver_k = LeastSquaresSolver(bkd)
-                if global_weights is not None:
-                    solver_k.set_weights(global_weights[indices])
-                c_k = solver_k.solve(phi, u)
-            else:
-                from pyapprox.optimization.linear import LeastSquaresSolver
-                solver_k = LeastSquaresSolver(bkd)
-                c_k = solver_k.solve(phi, u)
-
-            slice_coefs.append(c_k)
-
-        self._t_nodes = bkd.asarray(
-            [bkd.to_float(unique_t[ii]) for ii in range(len(unique_t))]
-        )
-        self._slice_coefs = slice_coefs
-        self._n_basis = slice_coefs[0].shape[0]
-        self._nqoi = slice_coefs[0].shape[1]
+    def _require_fitted(self) -> tuple[Array, list[Array]]:
+        if self._t_nodes is None or self._slice_coefs is None:
+            raise RuntimeError(
+                "PerSliceStrategy has no coefficients; fit it with "
+                "PerSliceLeastSquaresFitter first"
+            )
+        return self._t_nodes, self._slice_coefs
 
     def _get_coefs(self, t_val: float, bkd: Backend[Array]) -> Array:
         """Get coefficients at t_val via exact snapshot lookup.
 
         Raises ValueError if t_val does not match any training node.
         """
-        assert self._t_nodes is not None
-        assert self._slice_coefs is not None
+        t_nodes, slice_coefs = self._require_fitted()
 
-        diffs = bkd.abs(self._t_nodes - t_val)
+        diffs = bkd.abs(t_nodes - t_val)
         idx = int(bkd.to_float(bkd.argmin(diffs)))
         if bkd.to_float(diffs[idx]) < 1e-12:
-            return self._slice_coefs[idx]
+            return slice_coefs[idx]
 
         raise ValueError(
             f"PerSliceStrategy: t={t_val} does not match any training "
-            f"snapshot (nearest is {bkd.to_float(self._t_nodes[idx])}, "
+            f"snapshot (nearest is {bkd.to_float(t_nodes[idx])}, "
             f"gap={bkd.to_float(diffs[idx]):.2e}). "
             f"Evaluation is only valid at training time nodes."
         )
@@ -193,8 +194,7 @@ class PerSliceStrategy(Generic[Array]):
 
     def get_slice_coefs(self) -> list[Array]:
         """Return per-slice coefficient list."""
-        assert self._slice_coefs is not None
-        return self._slice_coefs
+        return self._require_fitted()[1]
 
     def n_basis(self) -> int:
         return self._n_basis
@@ -223,9 +223,7 @@ class KroneckerStrategy(Generic[Array]):
         t_2d = self._bkd.reshape(t_vals, (1, -1))
         return self._legendre(t_2d)
 
-    def _kronecker_block(
-        self, phi: Array, psi: Array, n_k: int
-    ) -> Array:
+    def _kronecker_block(self, phi: Array, psi: Array, n_k: int) -> Array:
         bkd = self._bkd
         return bkd.reshape(
             bkd.reshape(phi, (n_k, self._n_basis, 1))
@@ -252,41 +250,23 @@ class KroneckerStrategy(Generic[Array]):
             psi = self._eval_legendre(t_row)
             return self._kronecker_block(phi, psi, n_quad)
 
-        result = bkd.zeros((n_quad, self._n_total))
         unique_t = bkd.unique(t_row)
+        blocks: list[Array] = []
+        index_blocks: list[Array] = []
 
-        for ii in range(len(unique_t)):
+        for ii in range(unique_t.shape[0]):
             t_val = bkd.to_float(unique_t[ii])
             mask = bkd.abs(t_row - unique_t[ii]) < 1e-12
             indices = bkd.where(mask)[0]
-            n_k = len(indices)
+            n_k = indices.shape[0]
 
             state = interpolator(t_val)
             phi_slice = state.eval(x_row[:, indices])
             psi_slice = self._eval_legendre(t_row[indices])
-            block = self._kronecker_block(phi_slice, psi_slice, n_k)
-            result[indices, :] = block
+            blocks.append(self._kronecker_block(phi_slice, psi_slice, n_k))
+            index_blocks.append(indices)
 
-        return result
-
-    def fit(
-        self,
-        interpolator: BasisInterpolator[Array],
-        samples: Array,
-        values: Array,
-        bkd: Backend[Array],
-        solver: Optional[LinearSystemSolverProtocol[Array]] = None,
-    ) -> None:
-        """Fit via global Kronecker lstsq."""
-        if values.ndim == 1:
-            values = bkd.reshape(values, (1, -1))
-
-        if solver is None:
-            from pyapprox.optimization.linear import LeastSquaresSolver
-            solver = LeastSquaresSolver(bkd)
-
-        basis_mat = self.basis_matrix(interpolator, samples, bkd)
-        self._coef = solver.solve(basis_mat, values.T)
+        return _scatter_slices(blocks, index_blocks, bkd)
 
     def evaluate(
         self,
@@ -339,9 +319,7 @@ class KroneckerStrategy(Generic[Array]):
         return self._n_legendre
 
 
-CoefficientStrategyType = Union[
-    PerSliceStrategy[Array], KroneckerStrategy[Array]
-]
+CoefficientStrategyType = Union[PerSliceStrategy[Array], KroneckerStrategy[Array]]
 
 
 class StieltjesFlowVF(Generic[Array]):
@@ -436,8 +414,7 @@ class StieltjesFlowVF(Generic[Array]):
         if isinstance(self._strategy, KroneckerStrategy):
             if coef.shape != (self._n_total, self._nqoi):
                 raise ValueError(
-                    f"Expected shape ({self._n_total}, {self._nqoi}), "
-                    f"got {coef.shape}"
+                    f"Expected shape ({self._n_total}, {self._nqoi}), got {coef.shape}"
                 )
             self._strategy.set_coefficients(coef)
         self._coef = coef
@@ -474,9 +451,7 @@ class StieltjesFlowVF(Generic[Array]):
         """Sync coefficients from hyp_list values."""
         if self._hyp_list is not None:
             values = self._hyp_list.get_values()
-            self._coef = self._bkd.reshape(
-                values, (self._n_total, self._nqoi)
-            )
+            self._coef = self._bkd.reshape(values, (self._n_total, self._nqoi))
             if isinstance(self._strategy, KroneckerStrategy):
                 self._strategy.set_coefficients(self._coef)
 
@@ -532,10 +507,14 @@ class StieltjesFlowVF(Generic[Array]):
         if self._nqoi == 1:
             return self._bkd.reshape(Phi, (ns, 1, -1))[:, :, active]
         nparams = self._n_total * self._nqoi
-        full_jac = self._bkd.zeros((ns, self._nqoi, nparams))
-        for i in range(self._n_total):
-            for q in range(self._nqoi):
-                full_jac[:, q, i * self._nqoi + q] = Phi[:, i]
+        # d(v_q)/d(c_{i,r}) = Phi_i δ_{qr}: broadcast to axes
+        # (sample, q, i, r) and flatten (i, r) to i*nqoi + r.
+        eye = self._bkd.eye(self._nqoi, dtype=Phi.dtype)
+        full_jac = self._bkd.reshape(
+            self._bkd.reshape(Phi, (ns, 1, self._n_total, 1))
+            * self._bkd.reshape(eye, (1, self._nqoi, 1, self._nqoi)),
+            (ns, self._nqoi, nparams),
+        )
         return full_jac[:, :, active]
 
     def __call__(self, vf_input: Array) -> Array:
@@ -554,7 +533,6 @@ class StieltjesFlowVF(Generic[Array]):
         bkd = self._bkd
         t_row = vf_input[0, :]
         x_row = vf_input[1:2, :]
-        n = vf_input.shape[1]
 
         # Fast path: single t
         if bkd.to_float(bkd.max(bkd.abs(t_row - t_row[0]))) < 1e-12:
@@ -563,44 +541,63 @@ class StieltjesFlowVF(Generic[Array]):
             return self._strategy.evaluate(t_val, state, x_row, bkd)
 
         # General path: multiple unique t values
-        result = bkd.zeros((self._nqoi, n))
         unique_t = bkd.unique(t_row)
-        for ii in range(len(unique_t)):
+        blocks: list[Array] = []
+        index_blocks: list[Array] = []
+        for ii in range(unique_t.shape[0]):
             t_val = bkd.to_float(unique_t[ii])
             mask = bkd.abs(t_row - unique_t[ii]) < 1e-12
             indices = bkd.where(mask)[0]
             state = self._get_state(t_val)
-            result[:, indices] = self._strategy.evaluate(
-                t_val, state, x_row[:, indices], bkd,
+            # evaluate returns (nqoi, n_k); scatter its transpose by rows
+            blocks.append(
+                self._strategy.evaluate(t_val, state, x_row[:, indices], bkd).T
             )
-        return result
+            index_blocks.append(indices)
+        return _scatter_slices(blocks, index_blocks, bkd).T
 
-    def fit(
-        self,
-        samples: Array,
-        values: Array,
-        solver: Optional[LinearSystemSolverProtocol[Array]] = None,
-    ) -> None:
-        """Fit coefficients via least squares.
+    def time_nodes(self) -> Array:
+        """Return the training time nodes, shape ``(n_t,)``."""
+        return self._interp.t_values()
 
-        Delegates to the coefficient strategy.
+    def slice_basis_matrix(self, t_val: float, x_row: Array) -> Array:
+        """Spatial basis matrix at training time ``t_val``.
 
         Parameters
         ----------
-        samples : Array
-            VF input, shape ``(2, n_quad)``.
-        values : Array
-            Target values, shape ``(nqoi, n_quad)`` or ``(n_quad,)``.
-        solver : LinearSystemSolverProtocol, optional
-            If None, uses default ``LeastSquaresSolver``.
-        """
-        self._strategy.fit(self._interp, samples, values, self._bkd, solver)
+        t_val : float
+            A training time node.
+        x_row : Array
+            Spatial samples, shape ``(1, n_k)``.
 
-        # Sync internal _coef for Kronecker backward compat
-        if isinstance(self._strategy, KroneckerStrategy):
-            self._coef = self._strategy.get_coefficients()
-            if self._hyp_list is not None:
-                self._hyp_list.set_values(self._bkd.flatten(self._coef))
+        Returns
+        -------
+        Array
+            Shape ``(n_k, n_basis)``.
+        """
+        return self._get_state(t_val).eval(x_row)
+
+    def set_slice_coefficients(self, t_nodes: Array, coefs: Sequence[Array]) -> None:
+        """Set per-slice coefficients (``PerSliceStrategy`` only).
+
+        Parameters
+        ----------
+        t_nodes : Array
+            Time nodes, shape ``(n_t,)``.
+        coefs : Sequence[Array]
+            ``coefs[k]`` has shape ``(n_basis, nqoi)``.
+
+        Raises
+        ------
+        NotImplementedError
+            If the strategy is not ``PerSliceStrategy``.
+        """
+        if not isinstance(self._strategy, PerSliceStrategy):
+            raise NotImplementedError(
+                "set_slice_coefficients() needs PerSliceStrategy; fit a "
+                "KroneckerStrategy VF with LeastSquaresFitter instead."
+            )
+        self._strategy.set_slice_coefficients(t_nodes, coefs)
 
     def jacobian_batch(self, vf_input: Array) -> Array:
         """Jacobian of VF output w.r.t. ``(t, x)``.
@@ -622,35 +619,42 @@ class StieltjesFlowVF(Generic[Array]):
         bkd = self._bkd
         t_row = vf_input[0, :]
         x_row = vf_input[1:2, :]
-        n = vf_input.shape[1]
 
         # Fast path: single t
         if bkd.to_float(bkd.max(bkd.abs(t_row - t_row[0]))) < 1e-12:
             t_val = bkd.to_float(t_row[0])
             state = self._get_state(t_val)
             dvdx = self._strategy.evaluate_deriv(
-                t_val, state, x_row, bkd,
+                t_val,
+                state,
+                x_row,
+                bkd,
             )  # (n, nqoi)
-            result = bkd.zeros((n, self._nqoi, 2))
-            result[:, :, 1] = dvdx
-            return result
+            return bkd.stack([bkd.zeros_like(dvdx), dvdx], axis=2)
 
         # General path: multiple unique t values
-        result = bkd.zeros((n, self._nqoi, 2))
         unique_t = bkd.unique(t_row)
+        blocks: list[Array] = []
+        index_blocks: list[Array] = []
 
-        for ii in range(len(unique_t)):
+        for ii in range(unique_t.shape[0]):
             t_val = bkd.to_float(unique_t[ii])
             mask = bkd.abs(t_row - unique_t[ii]) < 1e-12
             indices = bkd.where(mask)[0]
 
             state = self._get_state(t_val)
-            dvdx = self._strategy.evaluate_deriv(
-                t_val, state, x_row[:, indices], bkd,
+            blocks.append(
+                self._strategy.evaluate_deriv(
+                    t_val,
+                    state,
+                    x_row[:, indices],
+                    bkd,
+                )
             )  # (n_k, nqoi)
-            result[indices, :, 1] = dvdx
+            index_blocks.append(indices)
 
-        return result
+        dvdx = _scatter_slices(blocks, index_blocks, bkd)  # (n, nqoi)
+        return bkd.stack([bkd.zeros_like(dvdx), dvdx], axis=2)
 
 
 def build_stieltjes_flow_vf(
@@ -748,8 +752,7 @@ def build_stieltjes_flow_vf(
 
     t_arr = bkd.asarray(t_vals_list)
 
-    interp: BasisInterpolator[Array] = IdentityInterpolator(bkd)
-    interp.fit(t_arr, states)
+    interp: BasisInterpolator[Array] = IdentityInterpolator(t_arr, states, bkd)
 
     if per_slice:
         strategy: CoefficientStrategyType[Array] = PerSliceStrategy(bkd)
