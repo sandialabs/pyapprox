@@ -128,6 +128,9 @@ from pyapprox.inverse.conjugate.gaussian import (
 )
 from pyapprox.inverse.variational.elbo import make_discrete_group_elbo
 from pyapprox.inverse.variational.fitter import VariationalFitter
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
 from pyapprox.inverse.variational.summary import (
     IdentityTransform,
     MeanAggregation,
@@ -298,7 +301,7 @@ print(f"Joint quadrature points: {K} groups x {nsamples} base = "
 
 ```{python}
 # Optimize
-fitter = VariationalFitter(bkd)
+fitter = VariationalFitter(bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8))
 result = fitter.fit(elbo)
 
 print(f"Negative ELBO: {result.neg_elbo():.4f}")

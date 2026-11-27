@@ -34,6 +34,9 @@ from pyapprox.inverse.variational.summary import (
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gaussian import (
     ConditionalGaussian,
@@ -68,6 +71,7 @@ from pyapprox.util.backends.protocols import Backend
 from tests._helpers.markers import slow_test
 
 # TODO: make sure all code uses bkd.fun not np.fun
+
 
 def _make_expansion(bkd: Backend, degree: int, coeff: float = 0.0) -> BasisExpansion:
     """Create a BasisExpansion with given degree (1D input, 1 QoI).
@@ -413,7 +417,9 @@ class TestAmortizedTorchOnly:
             bkd,
         )
         train_labels, bar_y_mid, bar_y_scale = _compute_normalized_labels(
-            all_obs, summary, bkd,
+            all_obs,
+            summary,
+            bkd,
         )
 
         # --- Build per-group likelihoods ---
@@ -464,7 +470,9 @@ class TestAmortizedTorchOnly:
         )
 
         # --- Optimize ---
-        fitter = VariationalFitter(bkd)
+        fitter = VariationalFitter(
+            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+        )
         np.random.seed(0)
         init_guess = bkd.asarray(
             np.random.randn(elbo.nvars(), 1) * 0.01,

@@ -285,9 +285,7 @@ class TestGaussianConjugateRecoveryBase:
             bkd.flatten(exact_var_few)[0]
         )
 
-        assert float(bkd.flatten(vi_var_many)[0]) < float(
-            bkd.flatten(vi_var_few)[0]
-        )
+        assert float(bkd.flatten(vi_var_many)[0]) < float(bkd.flatten(vi_var_few)[0])
 
 
 class TestBetaBernoulliRecoveryBase:
@@ -343,7 +341,9 @@ class TestBetaBernoulliRecoveryBase:
             bkd,
         )
 
-        fitter = VariationalFitter(bkd)
+        fitter = VariationalFitter(
+            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+        )
         fitter.fit(elbo)
 
         # Extract recovered alpha/beta

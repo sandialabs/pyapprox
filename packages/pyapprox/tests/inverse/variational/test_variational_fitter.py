@@ -76,11 +76,12 @@ def _make_simple_elbo(bkd):
 
 
 class TestVariationalFitterBase:
-
     def test_fit_returns_vi_result(self, bkd) -> None:
         """fit() returns VIFitResult with correct types and shapes."""
         elbo, _ = _make_simple_elbo(bkd)
-        fitter = VariationalFitter(bkd)
+        fitter = VariationalFitter(
+            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+        )
         result = fitter.fit(elbo)
 
         assert isinstance(result, VIFitResult)
@@ -92,7 +93,9 @@ class TestVariationalFitterBase:
     def test_fit_default_init_guess_zeros(self, bkd) -> None:
         """When init_guess=None, zeros are used."""
         elbo, _ = _make_simple_elbo(bkd)
-        fitter = VariationalFitter(bkd)
+        fitter = VariationalFitter(
+            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+        )
         result = fitter.fit(elbo)
 
         expected = bkd.zeros((elbo.nvars(), 1))
@@ -102,7 +105,9 @@ class TestVariationalFitterBase:
     def test_fit_custom_init_guess(self, bkd) -> None:
         """Explicit init_guess is recorded in result."""
         elbo, _ = _make_simple_elbo(bkd)
-        fitter = VariationalFitter(bkd)
+        fitter = VariationalFitter(
+            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+        )
         init = bkd.full((elbo.nvars(), 1), 0.1)
         result = fitter.fit(elbo, init_guess=init)
 
@@ -117,6 +122,11 @@ class TestVariationalFitterBase:
 
         assert isinstance(result, VIFitResult)
 
+    def test_non_optimizer_raises(self, numpy_bkd) -> None:
+        """An optimizer lacking copy/bind/minimize is rejected at construction."""
+        with pytest.raises(TypeError, match="VIOptimizerProtocol"):
+            VariationalFitter(numpy_bkd, "trust-constr")  # type: ignore[arg-type]
+
     def test_bounds_method_on_elbo(self, bkd) -> None:
         """elbo.bounds() returns correct shape matching hyp_list bounds."""
         elbo, var_dist = _make_simple_elbo(bkd)
@@ -130,7 +140,9 @@ class TestVariationalFitterBase:
     def test_fit_pushes_params(self, bkd) -> None:
         """After fit, var_dist params match result.optimized_params()."""
         elbo, var_dist = _make_simple_elbo(bkd)
-        fitter = VariationalFitter(bkd)
+        fitter = VariationalFitter(
+            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+        )
         result = fitter.fit(elbo)
 
         active_vals = var_dist.hyp_list().get_active_values()
@@ -149,7 +161,9 @@ class TestVariationalFitterBase:
         new_bounds = bkd.stack([lower, upper], axis=1)
         hp.set_bounds(new_bounds)
 
-        fitter = VariationalFitter(bkd)
+        fitter = VariationalFitter(
+            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+        )
         result = fitter.fit(elbo)
 
         bounds = elbo.bounds()
@@ -164,7 +178,9 @@ class TestVariationalFitterBase:
     def test_repr(self, bkd) -> None:
         """VIFitResult.__repr__ produces a string."""
         elbo, _ = _make_simple_elbo(bkd)
-        fitter = VariationalFitter(bkd)
+        fitter = VariationalFitter(
+            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+        )
         result = fitter.fit(elbo)
 
         r = repr(result)

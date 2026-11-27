@@ -5,16 +5,44 @@ variational distribution's hyp_list, bind an optimizer, minimize,
 and push optimal params back into the distribution.
 """
 
-from typing import Generic, Optional
+from typing import Generic, Optional, Protocol, Self, runtime_checkable
 
 from pyapprox.inverse.variational.elbo import ELBOObjective
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
-)
-from pyapprox.optimization.minimize.scipy.scipy_result import (
-    ScipyOptimizerResultWrapper,
-)
-from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.backends.protocols import Array, Array_co, Backend
+
+
+@runtime_checkable
+class VIOptimizationResultProtocol(Protocol, Generic[Array_co]):
+    """The result of minimizing an ELBO, as the fitter reads it."""
+
+    def fun(self) -> float:
+        """Return the objective value at the optimum."""
+        ...
+
+    def success(self) -> bool:
+        """Return whether the optimization succeeded."""
+        ...
+
+    def optima(self) -> Array_co:
+        """Return the optimal parameters. Shape: (nvars, 1)"""
+        ...
+
+
+@runtime_checkable
+class VIOptimizerProtocol(Protocol, Generic[Array]):
+    """An optimizer template the fitter copies, binds and runs per fit."""
+
+    def copy(self) -> Self:
+        """Return an unbound copy with the same options."""
+        ...
+
+    def bind(self, objective: ELBOObjective[Array], bounds: Array) -> Self:
+        """Bind to an objective and bounds of shape (nvars, 2)."""
+        ...
+
+    def minimize(self, init_guess: Array) -> VIOptimizationResultProtocol[Array]:
+        """Minimize from an initial guess of shape (nvars, 1)."""
+        ...
 
 
 class VIFitResult(Generic[Array]):
@@ -28,7 +56,7 @@ class VIFitResult(Generic[Array]):
         Variational parameters before optimization, shape ``(nvars, 1)``.
     optimized_params : Array
         Variational parameters after optimization, shape ``(nvars, 1)``.
-    optimization_result : ScipyOptimizerResultWrapper[Array]
+    optimization_result : VIOptimizationResultProtocol[Array]
         The raw optimization result.
     """
 
@@ -37,7 +65,7 @@ class VIFitResult(Generic[Array]):
         neg_elbo: float,
         initial_params: Array,
         optimized_params: Array,
-        optimization_result: ScipyOptimizerResultWrapper[Array],
+        optimization_result: VIOptimizationResultProtocol[Array],
     ) -> None:
         self._neg_elbo = neg_elbo
         self._initial_params = initial_params
@@ -56,7 +84,7 @@ class VIFitResult(Generic[Array]):
         """Return variational parameters after optimization."""
         return self._optimized_params
 
-    def optimization_result(self) -> ScipyOptimizerResultWrapper[Array]:
+    def optimization_result(self) -> VIOptimizationResultProtocol[Array]:
         """Return the raw optimization result."""
         return self._opt_result
 
@@ -82,29 +110,31 @@ class VariationalFitter(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    optimizer : Optional[BindableOptimizerProtocol[Array]]
-        Pre-configured optimizer template. If None, uses a default
-        ScipyTrustConstrOptimizer with maxiter=500 and gtol=1e-8.
-        The optimizer is cloned via ``.copy()`` for each ``fit()`` call
-        to avoid shared state.
+    optimizer : VIOptimizerProtocol[Array]
+        Pre-configured optimizer template. It is cloned via ``.copy()``
+        for each ``fit()`` call to avoid shared state.
 
     Examples
     --------
-    >>> fitter = VariationalFitter(bkd)
-    >>> result = fitter.fit(elbo)
-    >>> print(result.neg_elbo())
-
-    >>> # With custom optimizer
-    >>> opt = ScipyTrustConstrOptimizer(maxiter=1000, gtol=1e-10)
-    >>> fitter = VariationalFitter(bkd, optimizer=opt)
+    >>> from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ...     ScipyTrustConstrOptimizer,
+    ... )
+    >>> opt = ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+    >>> fitter = VariationalFitter(bkd, opt)
     >>> result = fitter.fit(elbo, init_guess=my_guess)
+    >>> print(result.neg_elbo())
     """
 
     def __init__(
         self,
         bkd: Backend[Array],
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: VIOptimizerProtocol[Array],
     ) -> None:
+        if not isinstance(optimizer, VIOptimizerProtocol):
+            raise TypeError(
+                "optimizer must satisfy VIOptimizerProtocol, got "
+                f"{type(optimizer).__name__}"
+            )
         self._bkd = bkd
         self._optimizer = optimizer
 
@@ -139,19 +169,7 @@ class VariationalFitter(Generic[Array]):
 
         bounds = elbo.bounds()
 
-        if self._optimizer is not None:
-            optimizer = self._optimizer.copy()
-        else:
-            from pyapprox.optimization.minimize.scipy.trust_constr import (
-                ScipyTrustConstrOptimizer,
-            )
-
-            optimizer = ScipyTrustConstrOptimizer(
-                maxiter=500,
-                gtol=1e-8,
-                verbosity=0,
-            )
-
+        optimizer = self._optimizer.copy()
         optimizer.bind(elbo, bounds)
         opt_result = optimizer.minimize(init_guess)
 

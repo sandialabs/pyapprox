@@ -425,7 +425,7 @@ elbo_beta = make_single_problem_elbo(
     base_samples_beta, weights_beta, bkd,
 )
 
-fitter_beta = VariationalFitter(bkd)
+fitter_beta = VariationalFitter(bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8))
 result_beta = fitter_beta.fit(elbo_beta)
 
 # Extract recovered parameters

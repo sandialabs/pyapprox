@@ -218,6 +218,9 @@ from pyapprox.probability.likelihood.gaussian import (
 )
 from pyapprox.inverse.variational.elbo import make_single_problem_elbo
 from pyapprox.inverse.variational.fitter import VariationalFitter
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
 
 # Step 1: Variational distribution q(z) = N(mu_z, sigma_z^2)
 # We work in standardized space z = (E - mu_prior) / sigma_prior
@@ -256,7 +259,7 @@ print(f"Variational parameters to optimize: {elbo.nvars()}")
 
 ```{python}
 # Step 3: Optimize
-fitter = VariationalFitter(bkd)
+fitter = VariationalFitter(bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8))
 result = fitter.fit(elbo)
 
 # Extract fitted parameters and transform back to physical E space
