@@ -5,7 +5,11 @@ import numpy as np
 import pytest
 
 from pyapprox.kernels.matern import Matern52Kernel
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
+from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
 from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
     DeepGaussianProcess,
 )
@@ -13,6 +17,7 @@ from pyapprox.surrogates.gaussianprocess.deep.layer import DGPLayer
 from pyapprox.surrogates.gaussianprocess.deep.propagator import (
     LayerPropagator,
 )
+from pyapprox.surrogates.gaussianprocess.deep_gp_loss import DGPELBOLoss
 from pyapprox.surrogates.gaussianprocess.fitters.deep_gp_fitter import (
     DGPMaximumLikelihoodFitter,
 )
@@ -29,13 +34,21 @@ from pyapprox.surrogates.gaussianprocess.likelihoods.gaussian import (
     GaussianLikelihood,
 )
 from pyapprox.surrogates.gaussianprocess.mean_functions import ZeroMean
+from pyapprox.util.backends.protocols import Array, Backend
 
 
-def _make_layer(bkd, nvars=1, num_inducing=5, noise_std=0.1,
-                with_likelihood=True, fixed=False, seed=42):
+def _make_layer(
+    bkd: Backend[Array],
+    nvars: int = 1,
+    num_inducing: int = 5,
+    noise_std: float = 0.1,
+    with_likelihood: bool = True,
+    fixed: bool = False,
+    seed: int = 42,
+) -> DGPLayer[Array]:
     rng = np.random.RandomState(seed)
-    kernel = Matern52Kernel(
-        lenscale=[1.0] * nvars,
+    kernel: Matern52Kernel[Array] = Matern52Kernel(
+        lenscale=bkd.asarray([1.0] * nvars),
         lenscale_bounds=(0.1, 10.0),
         nvars=nvars,
         bkd=bkd,
@@ -235,6 +248,43 @@ class TestTorchAdamOptimizer:
         nll_torch = _fit_with(TorchAdamOptimizer)
 
         assert abs(nll_generic - nll_torch) / abs(nll_generic) < 1e-4
+
+
+def _dgp_loss(bkd: Backend[Array]) -> DGPELBOLoss[Array]:
+    """The ELBO loss of a one-layer deep GP fit to sin(x) at 10 points,
+    built afresh so each run starts from the same hyperparameters."""
+    dag = nx.DiGraph()
+    dag.add_node(0)
+    layer = _make_layer(bkd, nvars=1, num_inducing=4, seed=10)
+    dgp = DeepGaussianProcess(dag, {0: layer}, LayerPropagator(bkd), bkd)
+    X = bkd.array(np.random.RandomState(0).randn(1, 10))
+    return DGPELBOLoss(dgp, {0: (X, bkd.sin(X))}, n_propagation=1)
+
+
+def _dgp_start(loss: DGPELBOLoss[Array]) -> Array:
+    values = loss.hyp_list().get_active_values()
+    return loss.bkd().reshape(values, (values.shape[0], 1))
+
+
+class TestBackendAdamOnDeepGP:
+    def test_matches_todays_adam(self, torch_bkd: Backend[Array]) -> None:
+        """200 steps at lr 1e-2 through the loss's autograd gradient: the
+        same fit as ``AdamOptimizer``."""
+        bkd = torch_bkd
+        old_loss = _dgp_loss(bkd)
+        old: AdamOptimizer[Array] = AdamOptimizer(lr=1e-2, maxiter=200)
+        old.bind(old_loss, old_loss.hyp_list().get_active_bounds())
+        old_x = old.minimize(_dgp_start(old_loss)).optima()
+        loss = _dgp_loss(bkd)
+        result = BackendAdam(bkd, lr=1e-2, maxiter=200).minimize(
+            Formulation(BackendObjective(loss), loss.hyp_list().get_active_bounds()),
+            Iterate(_dgp_start(loss)),
+        )
+        assert result.success() and result.nit() == 200
+        bkd.assert_allclose(loss(result.optima()), old_loss(old_x), rtol=1e-4)
+        bkd.assert_allclose(
+            bkd.asarray([result.fun()]), loss(result.optima())[0], rtol=1e-12
+        )
 
 
 class TestDGPFitterChain:
