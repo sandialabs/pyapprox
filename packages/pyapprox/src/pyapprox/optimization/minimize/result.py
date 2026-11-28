@@ -1,19 +1,25 @@
 """Generic optimizer result satisfying OptimizerResultProtocol."""
 
-from typing import Generic
+from typing import Generic, Never, Optional, Tuple
 
-from pyapprox.util.backends.protocols import Array
+from typing_extensions import TypeVar
+
+from pyapprox.optimization.iterate import Iterate
+
+V = TypeVar("V")
+# Never by default: a result built without multipliers has none.
+M_co = TypeVar("M_co", covariant=True, default=Never)
 
 
-class OptimizerResult(Generic[Array]):
-    """Backend-generic optimizer result.
+class OptimizerResult(Generic[V, M_co]):
+    """Optimizer result for any design space.
 
     Satisfies ``OptimizerResultProtocol`` without depending on scipy.
 
     Parameters
     ----------
-    optima : Array
-        Optimal parameter vector, shape (nvars, 1).
+    optima : V
+        Optimal design vector; for backend arrays, shape (nvars, 1).
     fun : float
         Objective value at the optimum.
     success : bool
@@ -22,21 +28,26 @@ class OptimizerResult(Generic[Array]):
         Termination message.
     nit : int
         Number of iterations performed.
+    multipliers : tuple, optional
+        One multiplier block per constraint, in the formulation's order;
+        None when the method gives none.
     """
 
     def __init__(
         self,
-        optima: Array,
+        optima: V,
         fun: float,
         success: bool,
         message: str = "",
         nit: int = 0,
+        multipliers: Optional[Tuple[M_co, ...]] = None,
     ) -> None:
         self._optima = optima
         self._fun = fun
         self._success = success
         self._message = message
         self._nit = nit
+        self._multipliers = multipliers
 
     def fun(self) -> float:
         return self._fun
@@ -44,7 +55,7 @@ class OptimizerResult(Generic[Array]):
     def success(self) -> bool:
         return self._success
 
-    def optima(self) -> Array:
+    def optima(self) -> V:
         return self._optima
 
     def message(self) -> str:
@@ -52,6 +63,14 @@ class OptimizerResult(Generic[Array]):
 
     def nit(self) -> int:
         return self._nit
+
+    def multipliers(self) -> Optional[Tuple[M_co, ...]]:
+        """One block per constraint, or None when the method gives none."""
+        return self._multipliers
+
+    def iterate(self) -> Iterate[V, M_co]:
+        """Where the run ended: the start of a following run."""
+        return Iterate(self._optima, self._multipliers)
 
     def __repr__(self) -> str:
         return (

@@ -1,0 +1,100 @@
+"""SciPy's L-BFGS-B over a formulation's points."""
+
+from typing import Any, Dict, Generic, Optional, TypeVar
+
+from scipy.optimize import minimize as scipy_minimize
+
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.result import OptimizerResult
+from pyapprox.optimization.minimize.scipy.point_adapters import (
+    IntermediateResultCallback,
+    ValueAndGradient,
+    scipy_bounds,
+)
+from pyapprox.optimization.minimize.scipy.run_protocols import (
+    IterationCallbackProtocol,
+    NumpyCoordinatesProtocol,
+)
+
+V = TypeVar("V")
+A = TypeVar("A")
+C = TypeVar("C")
+M = TypeVar("M")
+
+
+class ScipyLBFGSB(Generic[V, A]):
+    """L-BFGS-B, for objectives with at most box bounds.
+
+    Holds only options, so one instance serves any number of runs.
+
+    Parameters
+    ----------
+    coordinates : NumpyCoordinatesProtocol
+        The NumPy map of the design space.
+    maxiter, ftol, gtol : optional
+        SciPy's options of the same names; SciPy's defaults when None.
+    """
+
+    def __init__(
+        self,
+        coordinates: NumpyCoordinatesProtocol[V, A],
+        *,
+        maxiter: Optional[int] = None,
+        ftol: Optional[float] = None,
+        gtol: Optional[float] = None,
+    ) -> None:
+        if not isinstance(coordinates, NumpyCoordinatesProtocol):
+            raise TypeError(
+                "coordinates must satisfy NumpyCoordinatesProtocol, got "
+                f"{type(coordinates).__name__}"
+            )
+        self._coordinates = coordinates
+        options = {"maxiter": maxiter, "ftol": ftol, "gtol": gtol}
+        self._options: Dict[str, Any] = {
+            key: value for key, value in options.items() if value is not None
+        }
+
+    def minimize(
+        self,
+        formulation: Formulation[V, A, C],
+        start: Iterate[V, M],
+        *,
+        callback: Optional[IterationCallbackProtocol[V]] = None,
+    ) -> OptimizerResult[V, M]:
+        """Minimize from ``start``.
+
+        Raises
+        ------
+        ValueError
+            If ``formulation`` has constraints, its bounds are inverted, or
+            ``start`` does not fit it.
+        """
+        if formulation.constraints:
+            raise ValueError(
+                "L-BFGS-B handles box bounds only; the formulation has "
+                f"{len(formulation.constraints)} constraints"
+            )
+        formulation.check_start(start)
+        coordinates = self._coordinates
+        fun = ValueAndGradient(formulation.objective, coordinates)
+        result = scipy_minimize(
+            fun,
+            coordinates.to_numpy(start.x),
+            method="L-BFGS-B",
+            jac=fun.has_gradient(),
+            bounds=scipy_bounds(formulation, coordinates),
+            options=self._options,
+            callback=(
+                None
+                if callback is None
+                else IntermediateResultCallback(callback, coordinates)
+            ),
+        )
+        return OptimizerResult(
+            coordinates.from_numpy(result.x),
+            float(result.fun),
+            bool(result.success),
+            str(result.message),
+            int(result.nit),
+        )

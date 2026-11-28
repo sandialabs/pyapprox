@@ -1,22 +1,29 @@
 """What to minimize, and subject to what."""
 
 from dataclasses import dataclass
-from typing import Generic, Optional, Tuple, TypeVar
+from typing import Generic, Never, Optional, Tuple
 
+from typing_extensions import TypeVar
+
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.points import PointObjectiveProtocol
 
 V = TypeVar("V")
 A = TypeVar("A")
-C = TypeVar("C")
+# Never by default: a formulation built without constraints has none, and
+# still fits an optimizer that accepts constraints of some type.
+C_co = TypeVar("C_co", covariant=True, default=Never)
+M = TypeVar("M")
 
 
 @dataclass(frozen=True)
-class Formulation(Generic[V, A, C]):
+class Formulation(Generic[V, A, C_co]):
     """An objective with its bounds and constraints.
 
     The type parameters are inferred from the fields: ``V`` and ``A`` are
-    the objective's design-space vector and scalar types, ``C`` the
-    constraint type. Each optimizer checks that it accepts ``C``.
+    the objective's design-space vector and scalar types, ``C_co`` the
+    constraint type (``Never`` without constraints). Each optimizer checks
+    that it accepts ``C_co``.
 
     Attributes
     ----------
@@ -42,7 +49,7 @@ class Formulation(Generic[V, A, C]):
 
     objective: PointObjectiveProtocol[V, A]
     bounds: Optional[V] = None
-    constraints: Tuple[C, ...] = ()
+    constraints: Tuple[C_co, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.objective, PointObjectiveProtocol):
@@ -61,3 +68,27 @@ class Formulation(Generic[V, A, C]):
                 raise ValueError(
                     f"bounds must have two columns (lower, upper), got {ncols}"
                 )
+
+    def check_start(self, start: Iterate[V, M]) -> None:
+        """Refuse a start that does not fit this formulation.
+
+        Raises
+        ------
+        TypeError
+            If ``start`` is not an ``Iterate``.
+        ValueError
+            If ``start.x`` is not one column of the design space, or its
+            multipliers are not one block per constraint.
+        """
+        if not isinstance(start, Iterate):
+            raise TypeError(f"start must be an Iterate, got {type(start).__name__}")
+        # The space refuses a vector with the wrong number of rows.
+        ncols = self.objective.space().ncols(start.x)
+        if ncols != 1:
+            raise ValueError(f"start.x must be one column, got {ncols}")
+        multipliers = start.multipliers
+        if multipliers is not None and len(multipliers) != len(self.constraints):
+            raise ValueError(
+                f"start has {len(multipliers)} multiplier blocks for "
+                f"{len(self.constraints)} constraints"
+            )

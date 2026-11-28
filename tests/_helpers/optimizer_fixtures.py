@@ -64,9 +64,7 @@ class QuadraticWithJacobianAndHVP(QuadraticWithJacobian[Array]):
         super().__init__(bkd, center)
         self.nhvp_calls = 0
         self.foreign_vec_dtypes: List[Any] = []
-        self._derivs = Derivatives.second_order(
-            jacobian=self.jacobian, hvp=self.hvp
-        )
+        self._derivs = Derivatives.second_order(jacobian=self.jacobian, hvp=self.hvp)
 
     def hvp(self, sample: Array, vec: Array) -> Array:
         self.nhvp_calls += 1
@@ -75,12 +73,57 @@ class QuadraticWithJacobianAndHVP(QuadraticWithJacobian[Array]):
         return vec * 2.0
 
 
+class Rosenbrock(Generic[Array]):
+    """The n-variable Rosenbrock function, minimum 0 at x = (1, ..., 1),
+    with an analytic jacobian and hvp written in backend operations."""
+
+    def __init__(self, bkd: Backend[Array], nvars: int) -> None:
+        self._bkd = bkd
+        self._nvars = nvars
+        self._derivs = Derivatives.second_order(jacobian=self.jacobian, hvp=self.hvp)
+
+    def derivatives(self) -> Derivatives[Array]:
+        return self._derivs
+
+    def bkd(self) -> Backend[Array]:
+        return self._bkd
+
+    def nvars(self) -> int:
+        return self._nvars
+
+    def nqoi(self) -> int:
+        return 1
+
+    def __call__(self, samples: Array) -> Array:
+        lo, hi = samples[:-1], samples[1:]
+        terms = 100.0 * (hi - lo**2) ** 2 + (1.0 - lo) ** 2
+        return self._bkd.sum(terms, axis=0)[None, :]
+
+    def jacobian(self, sample: Array) -> Array:
+        bkd = self._bkd
+        lo, hi = sample[:-1, 0], sample[1:, 0]
+        first = -400.0 * lo * (hi - lo**2) - 2.0 * (1.0 - lo)
+        second = 200.0 * (hi - lo**2)
+        grad = bkd.concatenate([first, bkd.zeros((1,))]) + bkd.concatenate(
+            [bkd.zeros((1,)), second]
+        )
+        return grad[None, :]
+
+    def hvp(self, sample: Array, vec: Array) -> Array:
+        bkd = self._bkd
+        lo, hi = sample[:-1, 0], sample[1:, 0]
+        vlo, vhi = vec[:-1, 0], vec[1:, 0]
+        diag = 1200.0 * lo**2 - 400.0 * hi + 2.0
+        off = -400.0 * lo
+        hv = bkd.concatenate([diag * vlo + off * vhi, bkd.zeros((1,))])
+        hv = hv + bkd.concatenate([bkd.zeros((1,)), off * vlo + 200.0 * vhi])
+        return hv[:, None]
+
+
 class SumConstraint(Generic[Array]):
     """Constraint lb <= sum_i x_i <= ub — value only."""
 
-    def __init__(
-        self, bkd: Backend[Array], nvars: int, lb: float, ub: float
-    ) -> None:
+    def __init__(self, bkd: Backend[Array], nvars: int, lb: float, ub: float) -> None:
         self._bkd = bkd
         self._nvars = nvars
         # constraint bounds are 1D (nqoi,) per the existing convention
@@ -114,9 +157,7 @@ class SumConstraint(Generic[Array]):
 class SumConstraintWithJacobian(SumConstraint[Array]):
     """Adds the analytic (constant) jacobian."""
 
-    def __init__(
-        self, bkd: Backend[Array], nvars: int, lb: float, ub: float
-    ) -> None:
+    def __init__(self, bkd: Backend[Array], nvars: int, lb: float, ub: float) -> None:
         super().__init__(bkd, nvars, lb, ub)
         self.njacobian_calls = 0
         self._derivs = Derivatives.first_order(jacobian=self.jacobian)
@@ -130,9 +171,7 @@ class SumConstraintWithJacobianAndWHVP(SumConstraintWithJacobian[Array]):
     """Adds the (zero) weighted Hessian-vector product of a linear map and
     records the dtypes of incoming vec/weights (int8-probe regression)."""
 
-    def __init__(
-        self, bkd: Backend[Array], nvars: int, lb: float, ub: float
-    ) -> None:
+    def __init__(self, bkd: Backend[Array], nvars: int, lb: float, ub: float) -> None:
         super().__init__(bkd, nvars, lb, ub)
         self.nwhvp_calls = 0
         self.foreign_dtypes: List[Any] = []

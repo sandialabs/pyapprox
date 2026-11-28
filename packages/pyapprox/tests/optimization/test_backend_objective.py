@@ -20,6 +20,7 @@ from pyapprox.optimization.points import (
 )
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
+from tests._helpers.optimizer_fixtures import Rosenbrock
 
 VALUE = Needs()
 VALUE_GRAD = Needs(gradient=True)
@@ -57,51 +58,8 @@ class Quadratic(Generic[Array]):
         return Derivatives.second_order(self.jacobian, self.hvp)
 
 
-class Rosenbrock(Generic[Array]):
-    """The 3-variable Rosenbrock function with an analytic jacobian and
-    hvp, and a value written with backend operations only."""
-
-    def __init__(self, bkd: Backend[Array]) -> None:
-        self._bkd = bkd
-
-    def bkd(self) -> Backend[Array]:
-        return self._bkd
-
-    def nvars(self) -> int:
-        return 3
-
-    def nqoi(self) -> int:
-        return 1
-
-    def __call__(self, samples: Array) -> Array:
-        lo, hi = samples[:-1], samples[1:]
-        terms = 100.0 * (hi - lo**2) ** 2 + (1.0 - lo) ** 2
-        return self._bkd.sum(terms, axis=0)[None, :]
-
-    def jacobian(self, sample: Array) -> Array:
-        x = sample[:, 0]
-        bkd = self._bkd
-        lo, hi = x[:-1], x[1:]
-        first = -400.0 * lo * (hi - lo**2) - 2.0 * (1.0 - lo)
-        second = 200.0 * (hi - lo**2)
-        grad = bkd.concatenate([first, bkd.zeros((1,))]) + bkd.concatenate(
-            [bkd.zeros((1,)), second]
-        )
-        return grad[None, :]
-
-    def hvp(self, sample: Array, vec: Array) -> Array:
-        x, v = sample[:, 0], vec[:, 0]
-        bkd = self._bkd
-        lo, hi = x[:-1], x[1:]
-        vlo, vhi = v[:-1], v[1:]
-        diag = 1200.0 * lo**2 - 400.0 * hi + 2.0
-        off = -400.0 * lo
-        hv = bkd.concatenate([diag * vlo + off * vhi, bkd.zeros((1,))])
-        hv = hv + bkd.concatenate([bkd.zeros((1,)), off * vlo + 200.0 * vhi])
-        return hv[:, None]
-
-    def derivatives(self) -> Derivatives[Array]:
-        return Derivatives.second_order(self.jacobian, self.hvp)
+def _rosenbrock(bkd: Backend[Array]) -> Rosenbrock[Array]:
+    return Rosenbrock(bkd, 3)
 
 
 TestFunction = Callable[[Backend[Array]], Union[Quadratic[Array], Rosenbrock[Array]]]
@@ -111,7 +69,7 @@ def _sample(bkd: Backend[Array]) -> Array:
     return bkd.asarray([[0.3], [-0.7], [1.2]])
 
 
-@pytest.mark.parametrize("cls", [Quadratic, Rosenbrock])
+@pytest.mark.parametrize("cls", [Quadratic, _rosenbrock])
 class TestBackendPoint:
     def test_matches_bundle(
         self, bkd: Backend[Array], cls: TestFunction[Array]
@@ -149,7 +107,7 @@ def test_derivative_checker(bkd: Backend[Array]) -> None:
     """On Rosenbrock: a quadratic's Hessian is constant, so its finite
     differences sit at rounding error and the ratio says nothing."""
     checker = DerivativeChecker(
-        PointObjectiveFunction(BackendObjective(Rosenbrock(bkd)), bkd)
+        PointObjectiveFunction(BackendObjective(Rosenbrock(bkd, 3)), bkd)
     )
     errors = checker.check_derivatives(_sample(bkd))
     assert bkd.to_float(checker.error_ratio(errors[0])) <= 1e-6
