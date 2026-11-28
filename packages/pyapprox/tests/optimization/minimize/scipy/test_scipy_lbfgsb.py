@@ -1,13 +1,10 @@
 """ScipyLBFGSB over points: today's optima, one point per SciPy ``fun``
 call, the library's iterates passed to callbacks, and its refusals."""
 
-from typing import Generic, List
-
 import pytest
 
 from pyapprox.functions.needs import Needs
-from pyapprox.linalg.backend_dense import BackendVectorSpace
-from pyapprox.optimization.backend_objective import BackendObjective, BackendPoint
+from pyapprox.optimization.backend_objective import BackendObjective
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.constraints.linear import (
@@ -15,44 +12,15 @@ from pyapprox.optimization.minimize.constraints.linear import (
 )
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.optimization.minimize.scipy.lbfgsb import LBFGSBOptimizer
-from pyapprox.optimization.minimize.scipy.run_protocols import IterationInfo
 from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
-from pyapprox.optimization.points import PointCapabilities
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.optimizer_fixtures import (
+    CallbackRecorder,
+    CountingObjective,
     QuadraticNoDerivatives,
     QuadraticWithJacobian,
     Rosenbrock,
 )
-
-
-class CountingObjective(Generic[Array]):
-    """A backend objective that records the needs of every point opened."""
-
-    def __init__(self, inner: BackendObjective[Array]) -> None:
-        self._inner = inner
-        self.opened: List[Needs] = []
-
-    def space(self) -> BackendVectorSpace[Array]:
-        return self._inner.space()
-
-    def capabilities(self) -> PointCapabilities:
-        return self._inner.capabilities()
-
-    def at(self, x: Array, needs: Needs) -> BackendPoint[Array]:
-        self.opened.append(needs)
-        return self._inner.at(x, needs)
-
-
-class Recorder(Generic[Array]):
-    """A callback keeping every report."""
-
-    def __init__(self) -> None:
-        self.infos: List[IterationInfo[Array]] = []
-
-    def __call__(self, info: IterationInfo[Array]) -> None:
-        self.infos.append(info)
-
 
 BOX = [[-2.0, 2.0], [-2.0, 2.0]]
 
@@ -102,7 +70,7 @@ class TestScipyLBFGSB:
         assert set(counting.opened) == {Needs(gradient=True)}
 
     def test_callback_gets_library_iterates(self, bkd: Backend[Array]) -> None:
-        recorder: Recorder[Array] = Recorder()
+        recorder: CallbackRecorder[Array] = CallbackRecorder()
         result = ScipyLBFGSB(BackendCoordinates(bkd)).minimize(
             Formulation(BackendObjective(Rosenbrock(bkd, 2)), bkd.asarray(BOX)),
             Iterate(bkd.asarray([[-1.2], [1.0]])),

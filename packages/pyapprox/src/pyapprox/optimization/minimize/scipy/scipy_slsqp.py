@@ -1,37 +1,32 @@
 """SciPy's SLSQP over a formulation's points."""
 
 import warnings
-from typing import Any, Dict, Generic, Optional, TypeVar, Union
+from typing import Any, Dict, Generic, Optional, TypeVar
 
 from scipy.optimize import minimize as scipy_minimize
 
-from pyapprox.functions.protocols.constraint import NonlinearConstraintProtocol
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.constraints.protocols import (
-    LinearConstraintProtocol,
-)
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.scipy.point_adapters import (
-    IterateCallback,
-    ValueAndGradient,
+    ScipyIterateCallback,
+    ScipyValueAndGradient,
     scipy_bounds,
 )
 from pyapprox.optimization.minimize.scipy.run_protocols import (
     IterationCallbackProtocol,
     NumpyCoordinatesProtocol,
+    ScipyConstraint,
 )
 from pyapprox.optimization.minimize.scipy.slsqp import (
     _convert_constraints_for_slsqp,
 )
 from pyapprox.util.backends.protocols import Array
 
-V = TypeVar("V")
-A = TypeVar("A")
 M = TypeVar("M")
 
 
-class ScipySLSQP(Generic[V, A]):
+class ScipySLSQP(Generic[Array]):
     """SLSQP, for objectives with bounds and linear or nonlinear
     constraints.
 
@@ -40,6 +35,9 @@ class ScipySLSQP(Generic[V, A]):
     are separate SciPy callables with no shared-iterate contract, so a
     constraint whose value and jacobian share a solve pays it twice.
     SLSQP cannot start from given multipliers and reports none.
+
+    The design space is backend columns, as today's constraints are
+    backend-array functions.
 
     Parameters
     ----------
@@ -51,7 +49,7 @@ class ScipySLSQP(Generic[V, A]):
 
     def __init__(
         self,
-        coordinates: NumpyCoordinatesProtocol[V, A],
+        coordinates: NumpyCoordinatesProtocol[Array, Array],
         *,
         maxiter: Optional[int] = None,
         ftol: Optional[float] = None,
@@ -69,15 +67,11 @@ class ScipySLSQP(Generic[V, A]):
 
     def minimize(
         self,
-        formulation: Formulation[
-            V,
-            A,
-            Union[NonlinearConstraintProtocol[Array], LinearConstraintProtocol[Array]],
-        ],
-        start: Iterate[V, M],
+        formulation: Formulation[Array, Array, ScipyConstraint[Array]],
+        start: Iterate[Array, M],
         *,
-        callback: Optional[IterationCallbackProtocol[V]] = None,
-    ) -> OptimizerResult[V, M]:
+        callback: Optional[IterationCallbackProtocol[Array]] = None,
+    ) -> OptimizerResult[Array]:
         """Minimize from ``start``; starting multipliers are ignored, with
         a warning.
 
@@ -97,7 +91,7 @@ class ScipySLSQP(Generic[V, A]):
                 stacklevel=2,
             )
         coordinates = self._coordinates
-        fun = ValueAndGradient(formulation.objective, coordinates)
+        fun = ScipyValueAndGradient(formulation.objective, coordinates)
         result = scipy_minimize(
             fun,
             coordinates.to_numpy(start.x),
@@ -107,7 +101,9 @@ class ScipySLSQP(Generic[V, A]):
             constraints=_convert_constraints_for_slsqp(formulation.constraints),
             options=self._options,
             callback=(
-                None if callback is None else IterateCallback(callback, coordinates)
+                None
+                if callback is None
+                else ScipyIterateCallback(callback, coordinates)
             ),
         )
         return OptimizerResult(

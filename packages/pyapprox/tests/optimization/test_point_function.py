@@ -1,7 +1,7 @@
 """A point objective read as a function: values per column, a bundle that
 follows the points' capabilities, and a fresh point per evaluation."""
 
-from typing import Generic, List
+from typing import Generic
 
 import pytest
 
@@ -10,11 +10,10 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
 )
 from pyapprox.functions.derivatives import Derivatives
 from pyapprox.functions.needs import Needs
-from pyapprox.linalg.backend_dense import BackendVectorSpace
-from pyapprox.optimization.backend_objective import BackendObjective, BackendPoint
+from pyapprox.optimization.backend_objective import BackendObjective
 from pyapprox.optimization.point_function import PointObjectiveFunction
-from pyapprox.optimization.points import PointCapabilities
 from pyapprox.util.backends.protocols import Array, Backend
+from tests._helpers.optimizer_fixtures import CountingObjective
 
 
 class Cubic(Generic[Array]):
@@ -48,24 +47,6 @@ class Cubic(Generic[Array]):
 
     def derivatives(self) -> Derivatives[Array]:
         return self._derivatives
-
-
-class CountingObjective(Generic[Array]):
-    """Wraps a backend objective and records every point it opens."""
-
-    def __init__(self, inner: BackendObjective[Array]) -> None:
-        self._inner = inner
-        self.opened: List[Needs] = []
-
-    def space(self) -> BackendVectorSpace[Array]:
-        return self._inner.space()
-
-    def capabilities(self) -> PointCapabilities:
-        return self._inner.capabilities()
-
-    def at(self, x: Array, needs: Needs) -> BackendPoint[Array]:
-        self.opened.append(needs)
-        return self._inner.at(x, needs)
 
 
 class TestPointObjectiveFunction:

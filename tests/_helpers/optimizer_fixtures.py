@@ -6,9 +6,14 @@ a ``derivatives()`` bundle, exercised purely via the public
 bind()/minimize() API.
 """
 
-from typing import Any, Generic, List
+from typing import Any, Generic, List, Tuple
 
 from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.needs import Needs
+from pyapprox.linalg.backend_dense import BackendVectorSpace
+from pyapprox.optimization.backend_objective import BackendObjective, BackendPoint
+from pyapprox.optimization.minimize.scipy.run_protocols import IterationInfo
+from pyapprox.optimization.points import PointCapabilities
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -118,6 +123,100 @@ class Rosenbrock(Generic[Array]):
         hv = bkd.concatenate([diag * vlo + off * vhi, bkd.zeros((1,))])
         hv = hv + bkd.concatenate([bkd.zeros((1,)), off * vlo + 200.0 * vhi])
         return hv[:, None]
+
+
+class CountingObjective(Generic[Array]):
+    """A backend objective that records the needs of every point opened."""
+
+    def __init__(self, inner: BackendObjective[Array]) -> None:
+        self._inner = inner
+        self.opened: List[Needs] = []
+
+    def space(self) -> BackendVectorSpace[Array]:
+        return self._inner.space()
+
+    def capabilities(self) -> PointCapabilities:
+        return self._inner.capabilities()
+
+    def at(self, x: Array, needs: Needs) -> BackendPoint[Array]:
+        self.opened.append(needs)
+        return self._inner.at(x, needs)
+
+
+class CallbackRecorder(Generic[Array]):
+    """An iteration callback keeping every report."""
+
+    def __init__(self) -> None:
+        self.infos: List[IterationInfo[Array]] = []
+
+    def __call__(self, info: IterationInfo[Array]) -> None:
+        self.infos.append(info)
+
+
+class _VersionedPoint(Generic[Array]):
+    """A point of ``VersionedObjective``: refuses derivatives once a later
+    point has moved the model, as a solve-backed point does."""
+
+    def __init__(
+        self, owner: "VersionedObjective[Array]", inner: BackendPoint[Array]
+    ) -> None:
+        self._owner, self._inner = owner, inner
+        self._version = owner.version()
+
+    def x(self) -> Array:
+        return self._inner.x()
+
+    def is_current(self) -> bool:
+        return self._version == self._owner.version()
+
+    def _refuse_stale(self) -> None:
+        if not self.is_current():
+            raise ValueError("stale point: the model moved since it was opened")
+
+    def value(self) -> Array:
+        self._refuse_stale()
+        return self._inner.value()
+
+    def gradient(self) -> Array:
+        self._refuse_stale()
+        return self._inner.gradient()
+
+    def hvp(self, vecs: Array) -> Array:
+        self._refuse_stale()
+        return self._inner.hvp(vecs)
+
+
+class VersionedObjective(Generic[Array]):
+    """A backend objective whose model moves on every point opened, so only
+    the newest point is current: the staleness of a PDE-backed objective.
+
+    ``reopens`` counts Hessian points opened at an iterate a Hessian point
+    was already opened at (an x comparison, acceptable in a test).
+    """
+
+    def __init__(self, inner: BackendObjective[Array], bkd: Backend[Array]) -> None:
+        self._inner, self._bkd = inner, bkd
+        self._version = 0
+        self._hvp_xs: List[Tuple[float, ...]] = []
+        self.reopens = 0
+
+    def version(self) -> int:
+        return self._version
+
+    def space(self) -> BackendVectorSpace[Array]:
+        return self._inner.space()
+
+    def capabilities(self) -> PointCapabilities:
+        return self._inner.capabilities()
+
+    def at(self, x: Array, needs: Needs) -> _VersionedPoint[Array]:
+        self._version += 1
+        if needs.hvp:
+            key = tuple(float(v) for v in self._bkd.to_numpy(x[:, 0]))
+            if key in self._hvp_xs:
+                self.reopens += 1
+            self._hvp_xs.append(key)
+        return _VersionedPoint(self, self._inner.at(x, needs))
 
 
 class SumConstraint(Generic[Array]):

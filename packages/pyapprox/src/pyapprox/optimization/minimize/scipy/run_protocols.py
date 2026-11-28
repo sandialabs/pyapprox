@@ -2,10 +2,16 @@
 and an observer of each iteration."""
 
 from dataclasses import dataclass
-from typing import Generic, Optional, Protocol, TypeVar, runtime_checkable
+from typing import Generic, Optional, Protocol, TypeVar, Union, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
+
+from pyapprox.functions.protocols.constraint import NonlinearConstraintProtocol
+from pyapprox.optimization.minimize.constraints.protocols import (
+    LinearConstraintProtocol,
+)
+from pyapprox.util.backends.protocols import Array
 
 V = TypeVar("V")
 A_contra = TypeVar("A_contra", contravariant=True)
@@ -46,6 +52,13 @@ class IterationInfo(Generic[V]):
     x: V
     nit: int
     value: Optional[float]
+
+
+ScipyConstraint = Union[
+    NonlinearConstraintProtocol[Array], LinearConstraintProtocol[Array]
+]
+"""A constraint the SciPy adapters accept: today's backend-array
+constraints, linear or nonlinear."""
 
 
 @runtime_checkable

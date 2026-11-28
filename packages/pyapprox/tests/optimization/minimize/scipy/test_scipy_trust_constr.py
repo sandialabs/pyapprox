@@ -1,0 +1,175 @@
+"""ScipyTrustConstr over points: today's optima, Hessian products through
+a held point that is reopened after rejected steps, multipliers in the
+formulation's order, and its refusals."""
+
+import pytest
+
+from pyapprox.functions.needs import Needs
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.constraints.linear import (
+    PyApproxLinearConstraint,
+)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
+from pyapprox.util.backends.protocols import Array, Backend
+from tests._helpers.optimizer_fixtures import (
+    CallbackRecorder,
+    CountingObjective,
+    QuadraticWithJacobian,
+    QuadraticWithJacobianAndHVP,
+    Rosenbrock,
+    SumConstraintWithJacobian,
+    VersionedObjective,
+)
+
+BOX = [[-2.0, 2.0], [-2.0, 2.0]]
+INF = float("inf")
+
+
+class TestScipyTrustConstr:
+    def test_matches_todays_optimizer_on_rosenbrock(self, bkd: Backend[Array]) -> None:
+        bounds = bkd.asarray(BOX)
+        x0 = bkd.asarray([[-1.2], [1.0]])
+        # Today's optimizer infers its array type only from bind().
+        today: ScipyTrustConstrOptimizer[Array] = ScipyTrustConstrOptimizer(
+            gtol=1e-10, maxiter=1000
+        )
+        old = today.bind(Rosenbrock(bkd, 2), bounds).minimize(x0)
+        new = ScipyTrustConstr(
+            BackendCoordinates(bkd), gtol=1e-10, maxiter=1000
+        ).minimize(
+            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bounds), Iterate(x0)
+        )
+        assert new.success()
+        bkd.assert_allclose(new.optima(), old.optima(), rtol=1e-8)
+        bkd.assert_allclose(new.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-5)
+
+    def test_reopens_after_rejected_steps(self, bkd: Backend[Array]) -> None:
+        """A large first trust region makes trust-constr reject steps and
+        keep applying the Hessian at the old iterate while the model has
+        moved; the products reopen there instead of reading stale state."""
+        objective = VersionedObjective(BackendObjective(Rosenbrock(bkd, 2)), bkd)
+        result = ScipyTrustConstr(
+            BackendCoordinates(bkd), gtol=1e-10, maxiter=1000, initial_tr_radius=10.0
+        ).minimize(
+            Formulation(objective, bkd.asarray(BOX)),
+            Iterate(bkd.asarray([[-1.2], [1.0]])),
+        )
+        assert objective.reopens > 0
+        assert result.success()
+        bkd.assert_allclose(result.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-5)
+
+    def test_constrained_with_stale_points(self, bkd: Backend[Array]) -> None:
+        """Bounds and an inequality: the interior-point path, on a model
+        that makes every older point stale."""
+        # min |x - (2, 2)|^2 s.t. x0 + x1 <= 1: optimum (0.5, 0.5).
+        objective = VersionedObjective(
+            BackendObjective(QuadraticWithJacobianAndHVP(bkd, [2.0, 2.0])), bkd
+        )
+        result = ScipyTrustConstr(
+            BackendCoordinates(bkd), gtol=1e-10, initial_tr_radius=10.0
+        ).minimize(
+            Formulation(
+                objective,
+                bkd.asarray(BOX),
+                (SumConstraintWithJacobian(bkd, 2, -INF, 1.0),),
+            ),
+            Iterate(bkd.asarray([[0.0], [0.0]])),
+        )
+        bkd.assert_allclose(result.optima(), bkd.asarray([[0.5], [0.5]]), atol=1e-5)
+
+    def test_multipliers_in_formulation_order(self, bkd: Backend[Array]) -> None:
+        """A nonlinear constraint before a linear one (which SciPy's
+        converter would put first): each block belongs to its constraint
+        and satisfies stationarity, grad f + sum_i J_i^T v_i = 0."""
+        # min |x|^2 s.t. x0 + x1 >= 1 (active) and -10 <= x0 - x1 <= 10.
+        nonlinear = SumConstraintWithJacobian(bkd, 2, 1.0, INF)
+        linear = PyApproxLinearConstraint(
+            bkd.asarray([[1.0, -1.0]]), bkd.asarray([-10.0]), bkd.asarray([10.0]), bkd
+        )
+        result = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-10).minimize(
+            Formulation(
+                BackendObjective(QuadraticWithJacobianAndHVP(bkd, [0.0, 0.0])),
+                bkd.asarray(BOX),
+                (nonlinear, linear),
+            ),
+            # Strictly inside the box: an interior-point start on a bound
+            # with keep_feasible makes no progress.
+            Iterate(bkd.asarray([[1.5], [1.5]])),
+        )
+        x = result.optima()
+        bkd.assert_allclose(x, bkd.asarray([[0.5], [0.5]]), atol=1e-5)
+        multipliers = result.multipliers()
+        assert multipliers is not None and len(multipliers) == 2
+        assert multipliers[0].shape == (1, 1) and multipliers[1].shape == (1, 1)
+        stationarity = (
+            2.0 * x
+            + bkd.ones((2, 1)) * multipliers[0][0, 0]
+            + bkd.asarray([[1.0], [-1.0]]) * multipliers[1][0, 0]
+        )
+        bkd.assert_allclose(stationarity, bkd.zeros((2, 1)), atol=1e-5)
+        bkd.assert_allclose(multipliers[1], bkd.zeros((1, 1)), atol=1e-5)
+
+    def test_without_hvp_opens_no_hessian_points(self, bkd: Backend[Array]) -> None:
+        """Points without Hessian products: the adapter passes hess=None
+        (SciPy then approximates the Hessian itself) and every point it
+        opens asks for the value and gradient only."""
+        counting = CountingObjective(
+            BackendObjective(QuadraticWithJacobian(bkd, [1.0, -0.5]))
+        )
+        result = ScipyTrustConstr(BackendCoordinates(bkd)).minimize(
+            Formulation(counting, bkd.asarray(BOX)),
+            Iterate(bkd.asarray([[0.0], [0.0]])),
+        )
+        assert counting.opened and set(counting.opened) == {Needs(gradient=True)}
+        bkd.assert_allclose(result.optima(), bkd.asarray([[1.0], [-0.5]]), atol=1e-5)
+        assert result.multipliers() is None
+
+    def test_with_hvp_opens_hessian_points(self, numpy_bkd: Backend[Array]) -> None:
+        bkd = numpy_bkd
+        counting = CountingObjective(BackendObjective(Rosenbrock(bkd, 2)))
+        ScipyTrustConstr(BackendCoordinates(bkd)).minimize(
+            Formulation(counting, bkd.asarray(BOX)),
+            Iterate(bkd.asarray([[-1.2], [1.0]])),
+        )
+        assert Needs(value=False, hvp=True) in counting.opened
+
+    def test_callback_gets_library_iterates(self, bkd: Backend[Array]) -> None:
+        recorder: CallbackRecorder[Array] = CallbackRecorder()
+        result = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-10).minimize(
+            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bkd.asarray(BOX)),
+            Iterate(bkd.asarray([[-1.2], [1.0]])),
+            callback=recorder,
+        )
+        infos = recorder.infos
+        assert [info.nit for info in infos] == list(range(1, len(infos) + 1))
+        bkd.assert_allclose(infos[-1].x, result.optima(), rtol=1e-12)
+
+    def test_warns_on_starting_multipliers(self, numpy_bkd: Backend[Array]) -> None:
+        bkd = numpy_bkd
+        formulation = Formulation(
+            BackendObjective(QuadraticWithJacobianAndHVP(bkd, [0.0, 0.0])),
+            bkd.asarray(BOX),
+            (SumConstraintWithJacobian(bkd, 2, 1.0, INF),),
+        )
+        start = Iterate(bkd.asarray([[2.0], [2.0]]), (bkd.ones((1, 1)),))
+        with pytest.warns(UserWarning, match="multipliers"):
+            ScipyTrustConstr(BackendCoordinates(bkd)).minimize(formulation, start)
+
+    def test_refuses_inverted_bounds(self, numpy_bkd: Backend[Array]) -> None:
+        bkd = numpy_bkd
+        with pytest.raises(ValueError, match="exceeds"):
+            ScipyTrustConstr(BackendCoordinates(bkd)).minimize(
+                Formulation(
+                    BackendObjective(QuadraticWithJacobian(bkd, [0.0, 0.0])),
+                    bkd.asarray([[1.0, -1.0], [-1.0, 1.0]]),
+                ),
+                Iterate(bkd.asarray([[0.0], [0.0]])),
+            )

@@ -1,8 +1,6 @@
 """ScipySLSQP over points: today's optima with linear and nonlinear
 constraints, x-only callbacks, and a warning for starting multipliers."""
 
-from typing import Generic, List
-
 import pytest
 
 from pyapprox.optimization.backend_objective import BackendObjective
@@ -12,26 +10,16 @@ from pyapprox.optimization.minimize.constraints.linear import (
     PyApproxLinearConstraint,
 )
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
-from pyapprox.optimization.minimize.scipy.run_protocols import IterationInfo
 from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.optimizer_fixtures import (
+    CallbackRecorder,
     QuadraticWithJacobian,
     SumConstraintWithJacobian,
 )
 
 BOX = [[-5.0, 5.0], [-5.0, 5.0]]
-
-
-class Recorder(Generic[Array]):
-    """A callback keeping every report."""
-
-    def __init__(self) -> None:
-        self.infos: List[IterationInfo[Array]] = []
-
-    def __call__(self, info: IterationInfo[Array]) -> None:
-        self.infos.append(info)
 
 
 class TestScipySLSQP:
@@ -74,7 +62,7 @@ class TestScipySLSQP:
         bkd.assert_allclose(result.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-6)
 
     def test_callback_gets_x_only(self, bkd: Backend[Array]) -> None:
-        recorder: Recorder[Array] = Recorder()
+        recorder: CallbackRecorder[Array] = CallbackRecorder()
         result = ScipySLSQP(BackendCoordinates(bkd), ftol=1e-12).minimize(
             Formulation(
                 BackendObjective(QuadraticWithJacobian(bkd, [1.0, -0.5])),

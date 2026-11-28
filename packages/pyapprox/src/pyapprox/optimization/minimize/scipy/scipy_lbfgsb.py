@@ -8,8 +8,8 @@ from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.scipy.point_adapters import (
-    IntermediateResultCallback,
-    ValueAndGradient,
+    ScipyIntermediateResultCallback,
+    ScipyValueAndGradient,
     scipy_bounds,
 )
 from pyapprox.optimization.minimize.scipy.run_protocols import (
@@ -61,7 +61,7 @@ class ScipyLBFGSB(Generic[V, A]):
         start: Iterate[V, M],
         *,
         callback: Optional[IterationCallbackProtocol[V]] = None,
-    ) -> OptimizerResult[V, M]:
+    ) -> OptimizerResult[V]:
         """Minimize from ``start``.
 
         Raises
@@ -77,7 +77,7 @@ class ScipyLBFGSB(Generic[V, A]):
             )
         formulation.check_start(start)
         coordinates = self._coordinates
-        fun = ValueAndGradient(formulation.objective, coordinates)
+        fun = ScipyValueAndGradient(formulation.objective, coordinates)
         result = scipy_minimize(
             fun,
             coordinates.to_numpy(start.x),
@@ -88,7 +88,7 @@ class ScipyLBFGSB(Generic[V, A]):
             callback=(
                 None
                 if callback is None
-                else IntermediateResultCallback(callback, coordinates)
+                else ScipyIntermediateResultCallback(callback, coordinates)
             ),
         )
         return OptimizerResult(
