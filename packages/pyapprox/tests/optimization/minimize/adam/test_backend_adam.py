@@ -126,12 +126,14 @@ class TestBackendAdam:
             BackendAdam(bkd).minimize(Formulation(objective), _start(bkd))
 
     def test_refuses_constraints(self, numpy_bkd: Backend[Array]) -> None:
+        """An untyped caller's constraints are refused at run time (mypy
+        refuses them from typed callers)."""
         bkd = numpy_bkd
         formulation = Formulation(
             _quadratic(bkd), constraints=(SumConstraint(bkd, 2, 1.0, 1.0),)
         )
         with pytest.raises(ValueError, match="box bounds only"):
-            BackendAdam(bkd).minimize(formulation, _start(bkd))
+            BackendAdam(bkd).minimize(formulation, _start(bkd))  # type: ignore[arg-type]
 
     def test_refuses_inverted_bounds(self, numpy_bkd: Backend[Array]) -> None:
         bkd = numpy_bkd

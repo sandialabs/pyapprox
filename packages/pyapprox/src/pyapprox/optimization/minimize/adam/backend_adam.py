@@ -13,7 +13,6 @@ from pyapprox.optimization.minimize.iteration import (
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.util.backends.protocols import Array, Backend
 
-C = TypeVar("C")
 M = TypeVar("M")
 
 _VALUE = Needs()
@@ -98,7 +97,7 @@ class BackendAdam(Generic[Array]):
 
     def minimize(
         self,
-        formulation: Formulation[Array, Array, C],
+        formulation: Formulation[Array, Array],
         start: Iterate[Array, M],
         *,
         callback: Optional[IterationCallbackProtocol[Array]] = None,
@@ -111,6 +110,8 @@ class BackendAdam(Generic[Array]):
             If ``formulation`` has constraints, its objective gives no
             gradient, its bounds are inverted, or ``start`` does not fit it.
         """
+        # The signature takes only unconstrained formulations, so mypy
+        # refuses constraints; this refuses them from untyped callers.
         if formulation.constraints:
             raise ValueError(
                 "Adam handles box bounds only; the formulation has "

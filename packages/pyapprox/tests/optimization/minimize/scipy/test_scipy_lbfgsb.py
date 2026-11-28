@@ -107,7 +107,7 @@ class TestScipyLBFGSB:
         )
         with pytest.raises(ValueError, match="box bounds only"):
             ScipyLBFGSB(BackendCoordinates(bkd)).minimize(
-                Formulation(
+                Formulation(  # type: ignore[arg-type]
                     BackendObjective(QuadraticWithJacobian(bkd, [0.0, 0.0])),
                     constraints=(constraint,),
                 ),

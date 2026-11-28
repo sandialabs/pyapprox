@@ -19,7 +19,6 @@ from pyapprox.optimization.minimize.scipy.run_protocols import (
 
 V = TypeVar("V")
 A = TypeVar("A")
-C = TypeVar("C")
 M = TypeVar("M")
 
 
@@ -57,7 +56,7 @@ class ScipyLBFGSB(Generic[V, A]):
 
     def minimize(
         self,
-        formulation: Formulation[V, A, C],
+        formulation: Formulation[V, A],
         start: Iterate[V, M],
         *,
         callback: Optional[IterationCallbackProtocol[V]] = None,
@@ -70,6 +69,8 @@ class ScipyLBFGSB(Generic[V, A]):
             If ``formulation`` has constraints, its bounds are inverted, or
             ``start`` does not fit it.
         """
+        # The signature takes only unconstrained formulations, so mypy
+        # refuses constraints; this refuses them from untyped callers.
         if formulation.constraints:
             raise ValueError(
                 "L-BFGS-B handles box bounds only; the formulation has "
