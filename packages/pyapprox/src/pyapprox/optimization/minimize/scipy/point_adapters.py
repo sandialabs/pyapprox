@@ -6,7 +6,7 @@ per call serves both; trust-constr's ``hess(x)`` returns an operator whose
 products share one point at ``x``. Nothing compares iterates.
 """
 
-from typing import Generic, Tuple, TypeVar, Union
+from typing import Generic, Optional, Tuple, TypeVar, Union
 
 import numpy as np
 from numpy.typing import NDArray
@@ -61,6 +61,23 @@ class ScipyValueAndGradient(Generic[V, A]):
         if not self._has_gradient:
             return value
         return value, coordinates.to_numpy(point.gradient())
+
+
+class ScipyValue(Generic[V, A]):
+    """``func`` of SciPy's derivative-free methods: one value-only point
+    per call."""
+
+    def __init__(
+        self,
+        objective: PointObjectiveProtocol[V, A],
+        coordinates: NumpyCoordinatesProtocol[V, A],
+    ) -> None:
+        self._objective, self._coordinates = objective, coordinates
+
+    def __call__(self, x: NDArray[np.float64]) -> float:
+        coordinates = self._coordinates
+        point = self._objective.at(coordinates.from_numpy(x), _VALUE)
+        return coordinates.scalar_to_float(point.value())
 
 
 class ScipyHessianProduct(Generic[V, A]):
@@ -171,3 +188,62 @@ def scipy_bounds(
     if np.any(lower > upper):
         raise ValueError("a lower bound exceeds its upper bound")
     return Bounds(lower, upper, keep_feasible=keep_feasible)
+
+
+def scipy_search_bounds(
+    formulation: Formulation[V, A, C],
+    coordinates: NumpyCoordinatesProtocol[V, A],
+    search_box: Optional[V],
+) -> Bounds:
+    """The finite box a global method searches: the formulation's bounds
+    intersected with ``search_box`` (a block of two columns, lower then
+    upper, of the design space), when given.
+
+    The box belongs to the method, not the problem: the formulation keeps
+    its own bounds for any run that follows.
+
+    Raises
+    ------
+    ValueError
+        If a lower bound exceeds its upper bound in either, or the box
+        searched is infinite in some variable or empty.
+    """
+    bounds = scipy_bounds(formulation, coordinates)
+    lower, upper = np.asarray(bounds.lb), np.asarray(bounds.ub)
+    if search_box is not None:
+        space = formulation.objective.space()
+        ncols = space.ncols(search_box)
+        if ncols != 2:
+            raise ValueError(
+                f"search_box must have two columns (lower, upper), got {ncols}"
+            )
+        box_lower = coordinates.to_numpy(space.column(search_box, 0))
+        box_upper = coordinates.to_numpy(space.column(search_box, 1))
+        if np.any(box_lower > box_upper):
+            raise ValueError("a lower bound of search_box exceeds its upper bound")
+        lower, upper = np.maximum(lower, box_lower), np.minimum(upper, box_upper)
+    if not (np.all(np.isfinite(lower)) and np.all(np.isfinite(upper))):
+        raise ValueError(
+            "this method searches a finite box, but a bound is infinite; give "
+            "search_box to set the box searched"
+        )
+    if np.any(lower > upper):
+        raise ValueError(
+            "search_box does not intersect the formulation's bounds in every variable"
+        )
+    return Bounds(lower, upper)
+
+
+def check_start_in_box(x: NDArray[np.float64], box: Bounds) -> None:
+    """Refuse a start outside the box a global method searches.
+
+    Raises
+    ------
+    ValueError
+        If ``x`` lies outside ``box``.
+    """
+    if np.any(x < box.lb) or np.any(x > box.ub):
+        raise ValueError(
+            "the start lies outside the box searched (the formulation's bounds "
+            "intersected with search_box)"
+        )
