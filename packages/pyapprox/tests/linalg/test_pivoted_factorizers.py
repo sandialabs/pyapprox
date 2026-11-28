@@ -6,7 +6,7 @@ class TestPivotedLUFactorizer:
 
     def test_factorize_basic(self, bkd) -> None:
         """Test basic LU factorization."""
-        from pyapprox.linalg import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
 
         A = bkd.asarray([[4.0, 3.0], [6.0, 3.0]])
         factorizer = PivotedLUFactorizer(bkd, A)
@@ -18,7 +18,7 @@ class TestPivotedLUFactorizer:
 
     def test_factorize_recovers_matrix(self, bkd) -> None:
         """Test that L @ U recovers permuted original matrix."""
-        from pyapprox.linalg import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
 
         A = bkd.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 10.0]])
         factorizer = PivotedLUFactorizer(bkd, A)
@@ -32,7 +32,7 @@ class TestPivotedLUFactorizer:
 
     def test_incremental_factorization(self, bkd) -> None:
         """Test incremental update of factorization."""
-        from pyapprox.linalg import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
 
         A = bkd.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 10.0]])
         factorizer = PivotedLUFactorizer(bkd, A)
@@ -53,7 +53,7 @@ class TestPivotedLUFactorizer:
 
     def test_initial_pivots(self, bkd) -> None:
         """Test factorization with initial pivots specified."""
-        from pyapprox.linalg import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
 
         A = bkd.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 10.0]])
         init_pivots = bkd.asarray([1], dtype=bkd.index_dtype())
@@ -71,7 +71,7 @@ class TestPivotedLUFactorizer:
         in order (0, 1, 2, ...), the factorizer should produce the same
         L and U as the backend's lu function applied to the reordered matrix.
         """
-        from pyapprox.linalg import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
 
         # Original matrix
         A = bkd.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 10.0]])
@@ -98,7 +98,7 @@ class TestPivotedQRFactorizer:
 
     def test_select_points(self, bkd) -> None:
         """Test selecting points via QR factorization."""
-        from pyapprox.linalg import PivotedQRFactorizer
+        from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 
         # Create basis matrix
         basis_mat = bkd.asarray(
@@ -114,7 +114,7 @@ class TestPivotedQRFactorizer:
 
     def test_select_all_points(self, bkd) -> None:
         """Test selecting all points from candidate set."""
-        from pyapprox.linalg import PivotedQRFactorizer
+        from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 
         basis_mat = bkd.asarray(
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
@@ -134,7 +134,7 @@ class TestPivotedQRFactorizer:
         the backend's qr on the reordered matrix should give the same R
         (up to sign of rows).
         """
-        from pyapprox.linalg import PivotedQRFactorizer
+        from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 
         # Create a matrix where pivoting matters
         basis_mat = bkd.asarray(

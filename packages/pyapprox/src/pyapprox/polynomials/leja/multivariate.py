@@ -11,7 +11,8 @@ Key classes:
 
 from typing import Generic, Optional
 
-from pyapprox.linalg import PivotedLUFactorizer, PivotedQRFactorizer
+from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 from pyapprox.util.backends.protocols import Array, Backend
 
 from .protocols import LejaBasisProtocol, LejaWeightingProtocol

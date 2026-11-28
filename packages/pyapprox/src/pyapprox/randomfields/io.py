@@ -363,7 +363,7 @@ def load_nystrom_kle(
         Passed to the returned basis for
         :meth:`~pyapprox.randomfields.nystrom_kle.NystromKLE.eigenvectors_at`.
         It is an evaluation setting, not part of the basis, so it is not
-        stored; pass a :class:`~pyapprox.linalg.ByteBudgetBlocking`
+        stored; pass a :class:`~pyapprox.linalg.row_blocking.ByteBudgetBlocking`
         to evaluate on a large point set within a memory bound.
 
     Returns

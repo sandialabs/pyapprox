@@ -10,7 +10,7 @@ from typing import Callable, Generic, Optional
 
 import numpy as np
 
-from pyapprox.linalg import randomized_symmetric_eigendecomposition
+from pyapprox.linalg.randomized import randomized_symmetric_eigendecomposition
 from pyapprox.probability.gaussian import DenseCholeskyMultivariateGaussian
 from pyapprox.probability.protocols import SqrtCovarianceOperatorProtocol
 from pyapprox.util.backends.protocols import Array, Backend

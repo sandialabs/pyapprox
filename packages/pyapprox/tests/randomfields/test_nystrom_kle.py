@@ -29,7 +29,7 @@ from pyapprox.kernels.matern import (
     SquaredExponentialKernel,
 )
 from pyapprox.kernels.protocols import KernelProtocol
-from pyapprox.linalg import (
+from pyapprox.linalg.row_blocking import (
     ByteBudgetBlocking,
     FixedRowBlocking,
     NoBlocking,
