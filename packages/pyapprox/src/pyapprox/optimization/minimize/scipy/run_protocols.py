@@ -41,15 +41,17 @@ class IterationInfo(Generic[V]):
 
     Attributes
     ----------
-    x : V
-        The library's current iterate.
+    x : V, optional
+        The library's current iterate, when the library exposes it in the
+        design space (ROL does not while it optimizes over a reduced space
+        for projected linear equalities).
     nit : int
         Iterations completed, counting from 1.
     value : float, optional
-        The objective at ``x``, when the library reports it.
+        The objective at the iterate, when the library reports it.
     """
 
-    x: V
+    x: Optional[V]
     nit: int
     value: Optional[float]
 

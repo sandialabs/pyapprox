@@ -74,7 +74,7 @@ class TestScipySLSQP:
         infos = recorder.infos
         assert infos and all(info.value is None for info in infos)
         assert [info.nit for info in infos] == list(range(1, len(infos) + 1))
-        bkd.assert_allclose(infos[-1].x, result.optima(), atol=1e-8)
+        bkd.assert_allclose(recorder.iterates()[-1], result.optima(), atol=1e-8)
 
     def test_warns_on_starting_multipliers(self, numpy_bkd: Backend[Array]) -> None:
         bkd = numpy_bkd

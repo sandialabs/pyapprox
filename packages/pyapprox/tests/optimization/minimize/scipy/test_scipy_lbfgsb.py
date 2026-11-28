@@ -79,12 +79,13 @@ class TestScipyLBFGSB:
         infos = recorder.infos
         assert [info.nit for info in infos] == list(range(1, len(infos) + 1))
         assert len(infos) == result.nit()
-        bkd.assert_allclose(infos[-1].x, result.optima(), rtol=1e-12)
-        for info in infos:
+        iterates = recorder.iterates()
+        bkd.assert_allclose(iterates[-1], result.optima(), rtol=1e-12)
+        for info, x in zip(infos, iterates):
             assert info.value is not None
             bkd.assert_allclose(
                 bkd.asarray([info.value]),
-                Rosenbrock(bkd, 2)(info.x)[0],
+                Rosenbrock(bkd, 2)(x)[0],
                 rtol=1e-12,
             )
 

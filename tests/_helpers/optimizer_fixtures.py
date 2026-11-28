@@ -152,6 +152,13 @@ class CallbackRecorder(Generic[Array]):
     def __call__(self, info: IterationInfo[Array]) -> None:
         self.infos.append(info)
 
+    def iterates(self) -> List[Array]:
+        """Every report's iterate; fails the test when a report has none."""
+        iterates = [info.x for info in self.infos]
+        present = [x for x in iterates if x is not None]
+        assert len(present) == len(iterates), "a report carries no iterate"
+        return present
+
 
 class _VersionedPoint(Generic[Array]):
     """A point of ``VersionedObjective``: refuses derivatives once a later

@@ -150,7 +150,7 @@ class TestScipyTrustConstr:
         )
         infos = recorder.infos
         assert [info.nit for info in infos] == list(range(1, len(infos) + 1))
-        bkd.assert_allclose(infos[-1].x, result.optima(), rtol=1e-12)
+        bkd.assert_allclose(recorder.iterates()[-1], result.optima(), rtol=1e-12)
 
     def test_warns_on_starting_multipliers(self, numpy_bkd: Backend[Array]) -> None:
         bkd = numpy_bkd

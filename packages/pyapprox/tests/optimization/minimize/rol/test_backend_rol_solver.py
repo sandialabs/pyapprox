@@ -34,7 +34,6 @@ from tests._helpers.optimizer_fixtures import (  # noqa: E402
     QuadraticNoDerivatives,
     QuadraticWithJacobian,
     Rosenbrock,
-    SumConstraintWithJacobian,
     VersionedObjective,
 )
 
@@ -45,7 +44,6 @@ CENTER = [1.0, 2.0, -0.5]
 def _params(step: str = "", iteration_limit: int = 0) -> pyrol.ParameterList:
     params = BackendRolSolver.default_parameters()
     if step:
-        params["Step"] = pyrol.ParameterList()
         params["Step"]["Type"] = step
     if iteration_limit:
         params["Status Test"] = pyrol.ParameterList()
@@ -155,7 +153,7 @@ class TestBackendRolSolver:
         )
         infos = recorder.infos
         assert [info.nit for info in infos] == list(range(1, result.nit() + 1))
-        bkd.assert_allclose(infos[-1].x, result.optima(), rtol=1e-12)
+        bkd.assert_allclose(recorder.iterates()[-1], result.optima(), rtol=1e-12)
         last = infos[-1].value
         assert last is not None
         bkd.assert_allclose(bkd.asarray([last]), bkd.asarray([result.fun()]))
@@ -186,18 +184,6 @@ class TestBackendRolSolver:
                     BackendObjective(Rosenbrock(bkd, 2)),
                     bkd.asarray([[1.0, -1.0], [-1.0, 1.0]]),
                 ),
-                Iterate(bkd.asarray([[0.0], [0.0]])),
-            )
-
-    def test_refuses_constraints(self, numpy_bkd: Backend[Array]) -> None:
-        bkd = numpy_bkd
-        formulation = Formulation(
-            BackendObjective(Rosenbrock(bkd, 2)),
-            constraints=(SumConstraintWithJacobian(bkd, 2, 1.0, 1.0),),
-        )
-        with pytest.raises(ValueError, match="constraints"):
-            BackendRolSolver(bkd).minimize(
-                formulation,  # type: ignore[arg-type]
                 Iterate(bkd.asarray([[0.0], [0.0]])),
             )
 
