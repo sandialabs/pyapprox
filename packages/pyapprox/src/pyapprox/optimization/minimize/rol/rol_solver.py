@@ -21,6 +21,10 @@ from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.constraints.protocols import (
     LinearConstraintProtocol,
 )
+from pyapprox.optimization.minimize.iteration import (
+    IterationCallbackProtocol,
+    IterationInfo,
+)
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.rol.rol_constraint import BackendRolConstraint
 from pyapprox.optimization.minimize.rol.rol_linear import (
@@ -32,10 +36,6 @@ from pyapprox.optimization.minimize.rol.rol_linear import (
 )
 from pyapprox.optimization.minimize.rol.rol_objective import BackendRolObjective
 from pyapprox.optimization.minimize.rol.rol_vector import BackendRolVector
-from pyapprox.optimization.minimize.scipy.run_protocols import (
-    IterationCallbackProtocol,
-    IterationInfo,
-)
 from pyapprox.util.backends.protocols import Array, Backend
 
 M = TypeVar("M")

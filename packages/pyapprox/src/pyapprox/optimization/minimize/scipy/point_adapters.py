@@ -15,9 +15,11 @@ from scipy.sparse.linalg import LinearOperator
 
 from pyapprox.functions.needs import Needs
 from pyapprox.optimization.formulation import Formulation
-from pyapprox.optimization.minimize.scipy.run_protocols import (
+from pyapprox.optimization.minimize.iteration import (
     IterationCallbackProtocol,
     IterationInfo,
+)
+from pyapprox.optimization.minimize.scipy.run_protocols import (
     NumpyCoordinatesProtocol,
 )
 from pyapprox.optimization.point_hessian import PointHessian

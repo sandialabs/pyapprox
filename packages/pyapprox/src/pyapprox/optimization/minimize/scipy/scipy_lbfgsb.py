@@ -6,6 +6,7 @@ from scipy.optimize import minimize as scipy_minimize
 
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.iteration import IterationCallbackProtocol
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.scipy.point_adapters import (
     ScipyIntermediateResultCallback,
@@ -13,7 +14,6 @@ from pyapprox.optimization.minimize.scipy.point_adapters import (
     scipy_bounds,
 )
 from pyapprox.optimization.minimize.scipy.run_protocols import (
-    IterationCallbackProtocol,
     NumpyCoordinatesProtocol,
 )
 

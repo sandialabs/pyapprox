@@ -1,8 +1,7 @@
 """What the SciPy adapters are given: the NumPy map of the design space,
-and an observer of each iteration."""
+and the constraints they accept."""
 
-from dataclasses import dataclass
-from typing import Generic, Optional, Protocol, TypeVar, Union, runtime_checkable
+from typing import Protocol, TypeVar, Union, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
@@ -35,36 +34,8 @@ class NumpyCoordinatesProtocol(Protocol[V, A_contra]):
         ...
 
 
-@dataclass(frozen=True)
-class IterationInfo(Generic[V]):
-    """What the library reports after an iteration.
-
-    Attributes
-    ----------
-    x : V, optional
-        The library's current iterate, when the library exposes it in the
-        design space (ROL does not while it optimizes over a reduced space
-        for projected linear equalities).
-    nit : int
-        Iterations completed, counting from 1.
-    value : float, optional
-        The objective at the iterate, when the library reports it.
-    """
-
-    x: Optional[V]
-    nit: int
-    value: Optional[float]
-
-
 ScipyConstraint = Union[
     NonlinearConstraintProtocol[Array], LinearConstraintProtocol[Array]
 ]
 """A constraint the SciPy adapters accept: today's backend-array
 constraints, linear or nonlinear."""
-
-
-@runtime_checkable
-class IterationCallbackProtocol(Protocol[V]):
-    """Observes a run after each iteration; it cannot stop the run."""
-
-    def __call__(self, info: IterationInfo[V]) -> None: ...

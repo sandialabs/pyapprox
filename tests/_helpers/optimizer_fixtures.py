@@ -12,7 +12,7 @@ from pyapprox.functions.derivatives import Derivatives
 from pyapprox.functions.needs import Needs
 from pyapprox.linalg.backend_dense import BackendVectorSpace
 from pyapprox.optimization.backend_objective import BackendObjective, BackendPoint
-from pyapprox.optimization.minimize.scipy.run_protocols import IterationInfo
+from pyapprox.optimization.minimize.iteration import IterationInfo
 from pyapprox.optimization.points import PointCapabilities
 from pyapprox.util.backends.protocols import Array, Backend
 
