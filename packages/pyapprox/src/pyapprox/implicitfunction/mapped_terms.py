@@ -9,7 +9,8 @@ derivatives and curvatures read, so the term's own code serves the mapped
 one and no stack vector is touched here.
 
 :class:`Rows` places a term's values in rows of a taller value, which
-stacks functionals one above another (:func:`row_blocks`).
+stacks functionals one above another (:func:`row_blocks`); :class:`Summed`
+adds a term's values into one entry.
 """
 
 from typing import Generic, List, Optional, Protocol, Sequence, TypeVar
@@ -85,6 +86,38 @@ def row_blocks(bkd: Backend[A], sizes: Sequence[int]) -> List[Rows[A]]:
         blocks.append(Rows(bkd, start, size, total))
         start += size
     return blocks
+
+
+class Summed(Generic[A]):
+    r"""The sum of a value's ``size`` entries, as a value map: :math:`P =
+    \mathbf{1}^\top`, so ``out`` adds the rows into one entry and ``back``
+    gives each of the ``size`` entries the one weight.
+
+    Raises
+    ------
+    ValueError
+        If ``size`` is not positive; from :meth:`nqoi`, for a term of
+        another size.
+    """
+
+    def __init__(self, bkd: Backend[A], size: int) -> None:
+        if size < 1:
+            raise ValueError(f"size must be positive, got {size}")
+        self._bkd, self._size = bkd, size
+
+    def out(self, value: A) -> A:
+        """The sum of the rows of ``value``, column by column."""
+        return self._bkd.sum(value, axis=0, keepdims=True)
+
+    def back(self, weights: A) -> A:
+        """``weights``, one row, repeated in each of the ``size`` rows (by
+        broadcasting, so an autograd graph through ``weights`` is kept)."""
+        return self._bkd.ones((self._size, 1)) * weights
+
+    def nqoi(self, inner: int) -> int:
+        if inner != self._size:
+            raise ValueError(f"Summed of {self._size} entries given a term of {inner}")
+        return 1
 
 
 class MappedLinearization(Generic[X, A]):
