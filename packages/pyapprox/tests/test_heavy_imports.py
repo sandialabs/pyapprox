@@ -22,6 +22,8 @@ fixing one means deleting its entry, and a new one fails with its chain.
 """
 
 import ast
+import subprocess
+import sys
 from collections import deque
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Set, Tuple
@@ -214,3 +216,22 @@ def test_known_heavy_list_is_current(
 ) -> None:
     fixed = sorted(KNOWN_HEAVY[dep] - set(reached[dep]))
     assert not fixed, f"no longer reached; delete from KNOWN_HEAVY[{dep!r}]: {fixed}"
+
+
+@pytest.mark.parametrize(
+    "package",
+    ["pyapprox.inverse.variational", "pyapprox.probability", "pyapprox.inverse"],
+)
+def test_package_import_loads_no_plotting_or_graph_library(package: str) -> None:
+    """Importing these packages runs in a fresh interpreter without
+    loading matplotlib or networkx: plotting modules are imported inside
+    the methods that plot, and no package __init__ re-exports a plotting
+    module or a sub-package that imports networkx."""
+    code = (
+        f"import sys; import {package}; "
+        "print(sorted(m for m in ('matplotlib', 'networkx') if m in sys.modules))"
+    )
+    loaded = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert loaded == "[]", f"importing {package} loads {loaded}"

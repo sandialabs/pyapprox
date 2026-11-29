@@ -7,6 +7,12 @@ This module provides tools for Bayesian inverse problems including:
 - Gaussian pushforward for uncertainty propagation
 - Log unnormalized posterior for MAP estimation and MCMC
 - MCMC samplers (Metropolis-Hastings, HMC)
+- Gaussian Bayesian networks
+- Variational inference
+
+Import from the subpackages' leaf modules; this package re-exports
+nothing, so importing one subpackage does not import the others (the
+Bayesian networks import networkx).
 
 Subpackages
 -----------
@@ -22,12 +28,18 @@ posterior
     Log unnormalized posterior utilities.
 sampling
     MCMC samplers.
+bayesnet
+    Gaussian Bayesian networks.
+variational
+    Variational inference.
 
 Examples
 --------
 >>> import numpy as np
 >>> from pyapprox.util.backends.numpy import NumpyBkd
->>> from pyapprox.inverse import DenseGaussianConjugatePosterior
+>>> from pyapprox.inverse.conjugate.gaussian import (
+...     DenseGaussianConjugatePosterior,
+... )
 
 Solve a linear inverse problem with Gaussian conjugate prior:
 
@@ -44,106 +56,3 @@ Solve a linear inverse problem with Gaussian conjugate prior:
 >>> solver.compute(observations)
 >>> posterior_mean = solver.posterior_mean()
 """
-
-# Protocols
-# Bayesian networks
-from .bayesnet import (
-    GaussianFactor,
-    GaussianNetwork,
-    cond_prob_variable_elimination,
-)
-
-# Conjugate prior solvers
-from .conjugate import (
-    BetaConjugatePosterior,
-    DenseGaussianConjugatePosterior,
-    DirichletConjugatePosterior,
-)
-
-# Laplace approximation
-from .laplace import (
-    ApplyNegLogLikelihoodHessian,
-    DenseLaplacePosterior,
-    LowRankLaplacePosterior,
-    PriorConditionedHessianMatVec,
-)
-
-# Posterior utilities
-from .posterior import (
-    LogUnNormalizedPosterior,
-)
-from .protocols import (
-    ConjugatePosteriorProtocol,
-    GaussianConjugatePosteriorProtocol,
-    GaussianPushforwardProtocol,
-    HessianMatVecOperatorProtocol,
-    LaplacePosteriorProtocol,
-    LogUnNormalizedPosteriorProtocol,
-    ObservationOperatorProtocol,
-    ObservationOperatorWithHessianProtocol,
-    ObservationOperatorWithJacobianProtocol,
-)
-
-# Pushforward
-from .pushforward import (
-    DenseGaussianPrediction,
-    GaussianPushforward,
-)
-
-# Sampling
-from .sampling import (
-    AdaptiveMetropolisSampler,
-    DelayedRejectionAdaptiveMetropolis,
-    HamiltonianMonteCarlo,
-    MCMCDiagnostics,
-    MCMCResult,
-    MetropolisHastingsSampler,
-    autocorrelation,
-    compute_diagnostics,
-    effective_sample_size,
-    integrated_autocorrelation_time,
-    rhat,
-)
-
-__all__ = [
-    # Protocols
-    "ConjugatePosteriorProtocol",
-    "GaussianConjugatePosteriorProtocol",
-    "ObservationOperatorProtocol",
-    "ObservationOperatorWithJacobianProtocol",
-    "ObservationOperatorWithHessianProtocol",
-    "LaplacePosteriorProtocol",
-    "HessianMatVecOperatorProtocol",
-    "LogUnNormalizedPosteriorProtocol",
-    "GaussianPushforwardProtocol",
-    # Conjugate prior solvers
-    "DenseGaussianConjugatePosterior",
-    "BetaConjugatePosterior",
-    "DirichletConjugatePosterior",
-    # Pushforward
-    "GaussianPushforward",
-    "DenseGaussianPrediction",
-    # Laplace approximation
-    "ApplyNegLogLikelihoodHessian",
-    "PriorConditionedHessianMatVec",
-    "DenseLaplacePosterior",
-    "LowRankLaplacePosterior",
-    # Posterior utilities
-    "LogUnNormalizedPosterior",
-    # Sampling
-    "MetropolisHastingsSampler",
-    "AdaptiveMetropolisSampler",
-    "HamiltonianMonteCarlo",
-    "DelayedRejectionAdaptiveMetropolis",
-    "MCMCResult",
-    "autocorrelation",
-    "effective_sample_size",
-    "integrated_autocorrelation_time",
-    "rhat",
-    "MCMCDiagnostics",
-    "compute_diagnostics",
-    # Bayesian networks
-    "GaussianFactor",
-    "GaussianNetwork",
-    "cond_prob_variable_elimination",
-]

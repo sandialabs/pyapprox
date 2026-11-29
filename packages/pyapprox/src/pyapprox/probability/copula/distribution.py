@@ -11,9 +11,9 @@ from typing import Generic, List, Optional
 
 import numpy as np
 
-from pyapprox.functions.plot.plot1d import Plotter1D
-from pyapprox.functions.plot.plot2d_rectangular import (
-    Plotter2DRectangularDomain,
+from pyapprox.functions.marginalize import (
+    DimensionReducerProtocol,
+    QuadratureFactoryProtocol,
 )
 from pyapprox.probability.copula.protocols import CopulaProtocol
 from pyapprox.probability.protocols.distribution import MarginalProtocol
@@ -135,13 +135,13 @@ class CopulaDistribution(Generic[Array]):
         nsamples = samples.shape[1]
 
         # Apply PIT: u_i = F_i(x_i)
-        u = self._bkd.zeros((self._nvars, nsamples))
         marginal_logpdf_sum = self._bkd.zeros((1, nsamples))
-
+        u_rows = []
         for i, marginal in enumerate(self._marginals):
             row_2d = self._bkd.reshape(samples[i], (1, -1))
-            u[i] = marginal.cdf(row_2d)[0]
+            u_rows.append(marginal.cdf(row_2d))
             marginal_logpdf_sum = marginal_logpdf_sum + marginal.logpdf(row_2d)
+        u = self._bkd.concatenate(u_rows, axis=0)
 
         # Copula log-density
         copula_logpdf = self._copula.logpdf(u)
@@ -166,12 +166,11 @@ class CopulaDistribution(Generic[Array]):
         u = self._copula.sample(nsamples)
 
         # Apply inverse PIT: x_i = F_i^{-1}(u_i)
-        x = self._bkd.zeros((self._nvars, nsamples))
-        for i, marginal in enumerate(self._marginals):
-            u_row = self._bkd.reshape(u[i], (1, -1))
-            x[i] = marginal.invcdf(u_row)[0]
-
-        return x
+        x_rows = [
+            marginal.invcdf(self._bkd.reshape(u[i], (1, -1)))
+            for i, marginal in enumerate(self._marginals)
+        ]
+        return self._bkd.concatenate(x_rows, axis=0)
 
     def nqoi(self) -> int:
         """Return the number of quantities of interest (always 1 for PDF)."""
@@ -252,8 +251,8 @@ class CopulaDistribution(Generic[Array]):
     def plotter(
         self,
         plot_limits: Optional[Array] = None,
-        reducer: Optional[object] = None,
-        quad_factory: Optional[object] = None,
+        reducer: Optional[DimensionReducerProtocol[Array]] = None,
+        quad_factory: Optional[QuadratureFactoryProtocol[Array]] = None,
         variable_names: Optional[List[str]] = None,
     ) -> object:
         """
@@ -301,6 +300,12 @@ class CopulaDistribution(Generic[Array]):
                 "Must provide plot_limits because distribution is unbounded"
             )
         if self._nvars <= 2:
+            # Plotting modules import matplotlib; only plotting needs them.
+            from pyapprox.functions.plot.plot1d import Plotter1D
+            from pyapprox.functions.plot.plot2d_rectangular import (
+                Plotter2DRectangularDomain,
+            )
+
             if plot_limits is None:
                 plot_limits = self._bkd.flatten(self.domain())
             if self._nvars == 1:

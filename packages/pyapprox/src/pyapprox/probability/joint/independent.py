@@ -11,10 +11,6 @@ import numpy as np
 
 from pyapprox.functions.derivatives import Derivatives
 from pyapprox.functions.marginalize import DimensionReducerProtocol
-from pyapprox.functions.plot.plot1d import Plotter1D
-from pyapprox.functions.plot.plot2d_rectangular import (
-    Plotter2DRectangularDomain,
-)
 from pyapprox.probability.protocols.distribution import (
     MarginalHasLogpdfJacobianProtocol,
     MarginalHasLogpdfParamJacobianProtocol,
@@ -81,8 +77,7 @@ class IndependentJoint(Generic[Array]):
         """
         self._hyp_list: Optional[HyperParameterList[Array]] = None
         hyp_marginals = [
-            m for m in self._marginals
-            if isinstance(m, MarginalWithHypListProtocol)
+            m for m in self._marginals if isinstance(m, MarginalWithHypListProtocol)
         ]
         if len(hyp_marginals) == len(self._marginals):
             combined = hyp_marginals[0].hyp_list()
@@ -148,9 +143,7 @@ class IndependentJoint(Generic[Array]):
 
     def _capture_param_jacobian_marginals(self) -> None:
         """Capture the parameter-jacobian capability once at construction."""
-        param_jac_marginals: List[
-            MarginalHasLogpdfParamJacobianProtocol[Array]
-        ] = []
+        param_jac_marginals: List[MarginalHasLogpdfParamJacobianProtocol[Array]] = []
         for m in self._marginals:
             if isinstance(m, MarginalHasLogpdfParamJacobianProtocol):
                 param_jac_marginals.append(m)
@@ -261,9 +254,7 @@ class IndependentJoint(Generic[Array]):
         """
         return self._marginals[index]
 
-    def rvs(
-        self, nsamples: int, *, rng: Optional[np.random.Generator] = None
-    ) -> Array:
+    def rvs(self, nsamples: int, *, rng: Optional[np.random.Generator] = None) -> Array:
         """
         Generate random samples from the joint distribution.
 
@@ -621,6 +612,12 @@ class IndependentJoint(Generic[Array]):
                 "Must provide plot_limits because distribution is unbounded"
             )
         if self._nvars <= 2:
+            # Plotting modules import matplotlib; only plotting needs them.
+            from pyapprox.functions.plot.plot1d import Plotter1D
+            from pyapprox.functions.plot.plot2d_rectangular import (
+                Plotter2DRectangularDomain,
+            )
+
             if plot_limits is None:
                 plot_limits = self._bkd.flatten(self.domain())
             if self._nvars == 1:
@@ -763,8 +760,7 @@ class IndependentJoint(Generic[Array]):
         marginals = self._pdf_jac_marginals
         if marginals is None:
             raise RuntimeError(
-                "pdf jacobian is unavailable; check derivatives() before "
-                "calling"
+                "pdf jacobian is unavailable; check derivatives() before calling"
             )
         jac_values = []
         for i, jac_marginal in enumerate(marginals):
@@ -809,8 +805,7 @@ class IndependentJoint(Generic[Array]):
         marginals = self._pdf_jac_marginals
         if marginals is None:
             raise RuntimeError(
-                "pdf jacobian_batch is unavailable; check derivatives() "
-                "before calling"
+                "pdf jacobian_batch is unavailable; check derivatives() before calling"
             )
         # Compute Jacobian for each variable using product rule
         jac_list = []
