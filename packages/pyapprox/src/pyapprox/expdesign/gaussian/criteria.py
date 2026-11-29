@@ -24,7 +24,9 @@ of :math:`\Gamma` supplies :math:`\partial f / \partial\Gamma`, which
 
 from typing import Generic, Optional, Tuple
 
-from pyapprox.inverse.joint_gaussian import LinearGaussianObservation
+from pyapprox.expdesign.protocols.gaussian_criterion import (
+    RelaxedGaussianObservationProtocol,
+)
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -52,14 +54,14 @@ class AOptimal(Generic[Array]):
     def __init__(self, target_map: Optional[Array] = None) -> None:
         self._map = target_map
 
-    def value(self, observation: LinearGaussianObservation[Array]) -> Array:
+    def value(self, observation: RelaxedGaussianObservationProtocol[Array]) -> Array:
         """``tr(C Gamma C^T)``. Shape: (1,)"""
         bkd = observation.bkd()
         mapped = _mapped(bkd, observation.covariance(), self._map)
         return bkd.reshape(bkd.trace(mapped), (1,))
 
     def gradient(
-        self, observation: LinearGaussianObservation[Array]
+        self, observation: RelaxedGaussianObservationProtocol[Array]
     ) -> Tuple[Array, Array]:
         """From ``d tr(C Gamma C^T) / d Gamma = C^T C``."""
         bkd = observation.bkd()
@@ -92,11 +94,13 @@ class DOptimal(Generic[Array]):
     def __init__(self, target_map: Optional[Array] = None) -> None:
         self._map = target_map
 
-    def _mapped_cov(self, observation: LinearGaussianObservation[Array]) -> Array:
+    def _mapped_cov(
+        self, observation: RelaxedGaussianObservationProtocol[Array]
+    ) -> Array:
         observation.check_target_rank()
         return _mapped(observation.bkd(), observation.covariance(), self._map)
 
-    def value(self, observation: LinearGaussianObservation[Array]) -> Array:
+    def value(self, observation: RelaxedGaussianObservationProtocol[Array]) -> Array:
         """``log det(C Gamma C^T)``. Shape: (1,)"""
         bkd = observation.bkd()
         sign, logdet = bkd.slogdet(self._mapped_cov(observation))
@@ -109,7 +113,7 @@ class DOptimal(Generic[Array]):
         return bkd.reshape(logdet, (1,))
 
     def gradient(
-        self, observation: LinearGaussianObservation[Array]
+        self, observation: RelaxedGaussianObservationProtocol[Array]
     ) -> Tuple[Array, Array]:
         """From ``d log det(C Gamma C^T) / d Gamma = C^T (C Gamma C^T)^{-1} C``."""
         bkd = observation.bkd()
@@ -131,12 +135,12 @@ class ExpectedInformationGain(Generic[Array]):
     ``N <= n_t + 1`` is refused.
     """
 
-    def value(self, observation: LinearGaussianObservation[Array]) -> Array:
+    def value(self, observation: RelaxedGaussianObservationProtocol[Array]) -> Array:
         """``-EIG``. Shape: (1,)"""
         return -0.5 * (observation.logdet_zz() - observation.logdet_zz_given_t())
 
     def gradient(
-        self, observation: LinearGaussianObservation[Array]
+        self, observation: RelaxedGaussianObservationProtocol[Array]
     ) -> Tuple[Array, Array]:
         """``-(grad log det A_w - grad log det A_w|t) / 2`` in ``w`` and ``nu``."""
         dw_zz, dnu_zz = observation.logdet_zz_gradient()
