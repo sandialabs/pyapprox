@@ -83,16 +83,18 @@ from pyapprox.statest.allocation import MCAllocator, CVAllocator
 from pyapprox.statest.plotting import (
     plot_allocation, plot_estimator_variance_reductions,
 )
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 
 bkd = NumpyBkd()
 np.random.seed(42)
 
 # SLSQP is more robust than the default trust-constr optimizer for ACV
 # allocation; the allocations are optimized on a torch copy, with autograd
-# jacobians
-optimizer = ScipySLSQPOptimizer(maxiter=200)
-allocator_factory = ViaAutodiffAllocatorFactory(TorchBkd(), optimizer=optimizer)
+# jacobians, so the optimizer works on the torch backend's arrays
+torch_bkd = TorchBkd()
+optimizer = ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=200)
+allocator_factory = ViaAutodiffAllocatorFactory(torch_bkd, optimizer=optimizer)
 
 benchmark = PolynomialEnsembleBenchmark(bkd, nmodels=5)
 models    = benchmark.problem().models()        # f_0 (HF) ... f_4 (cheapest)
@@ -505,8 +507,8 @@ constraint boundary. Fix: pass an SLSQP optimizer to the allocator factory.
 
 ```{python}
 # Pass optimizer to the allocator factory
-slsqp = ScipySLSQPOptimizer(maxiter=200)
-slsqp_factory = ViaAutodiffAllocatorFactory(TorchBkd(), optimizer=slsqp)
+slsqp = ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=200)
+slsqp_factory = ViaAutodiffAllocatorFactory(torch_bkd, optimizer=slsqp)
 
 # Use with ACVSearch
 search_slsqp = ACVSearch(stat, costs, allocator_factory=slsqp_factory)

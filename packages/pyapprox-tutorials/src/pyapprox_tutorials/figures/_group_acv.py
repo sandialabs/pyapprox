@@ -8,7 +8,8 @@ import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.statest import (
     GMFEstimator,
     KnownMean,
@@ -307,7 +308,6 @@ def _optimized_panel(ax, bkd, benchmark, target_costs):
     stat = MultiOutputMean(nqoi, bkd)
     stat.set_pilot_quantities(cov)
     ri_zeros = bkd.zeros(M, dtype=int)
-    optimizer = ScipySLSQPOptimizer(maxiter=200)
 
     def variance_at(est_type, target_cost):
         tc = float(target_cost)
@@ -327,8 +327,10 @@ def _optimized_panel(ax, bkd, benchmark, target_costs):
 
             template = GMFEstimator(stat, costs, recursion_index=ri_zeros)
             # Optimized on a torch copy, with autograd jacobians
+            torch_bkd = TorchBkd()
+            optimizer = ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=200)
             result = ACVAllocatorViaAutodiff(
-                template, TorchBkd(), optimizer=optimizer
+                template, torch_bkd, optimizer=optimizer
             ).allocate(tc)
             return bkd.to_float(FittedACVEstimator(template, result).covariance()[0, 0])
         elif est_type == "GACV-IS":
@@ -391,8 +393,8 @@ _LOG_INEQ_CONFIG = AllocationProblemConfig(
 )
 
 
-def _slsqp():
-    return ScipySLSQPOptimizer(maxiter=1000, ftol=1e-10)
+def _slsqp(bkd):
+    return ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-10)
 
 
 def _gacv_is_variance(cov, costs, nqoi, nmodels, target_cost):
@@ -406,7 +408,7 @@ def _gacv_is_variance(cov, costs, nqoi, nmodels, target_cost):
     template = GroupACVEstimatorIS(stat, costs, model_subsets=subsets)
     result = GroupACVAllocationOptimizer(
         template,
-        optimizer=_slsqp(),
+        optimizer=_slsqp(bkd),
         problem_config=_LOG_INEQ_CONFIG,
     ).optimize(target_cost)
     fitted = FittedGroupACVEstimator(template, result)
@@ -481,7 +483,7 @@ def plot_sample_allocation(axes, target_cost=500.0):
     template = GroupACVEstimatorIS(stat, costs, model_subsets=subsets)
     result = GroupACVAllocationOptimizer(
         template,
-        optimizer=_slsqp(),
+        optimizer=_slsqp(bkd),
         problem_config=_LOG_INEQ_CONFIG,
     ).optimize(float(target_cost), round_nsamples=False)
 
@@ -572,7 +574,6 @@ def plot_sample_allocation(axes, target_cost=500.0):
         "ACVMF": "#8E44AD",
         "GACV-IS": "#27AE60",
     }
-    optimizer = ScipySLSQPOptimizer(maxiter=200)
 
     all_npm = {}
     for name, est in estimators.items():
@@ -585,9 +586,11 @@ def plot_sample_allocation(axes, target_cost=500.0):
             from pyapprox.util.backends.torch import TorchBkd
 
             # Optimized on a torch copy, with autograd jacobians
-            res = ACVAllocatorViaAutodiff(
-                est, TorchBkd(), optimizer=optimizer
-            ).allocate(float(target_cost))
+            torch_bkd = TorchBkd()
+            optimizer = ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=200)
+            res = ACVAllocatorViaAutodiff(est, torch_bkd, optimizer=optimizer).allocate(
+                float(target_cost)
+            )
             n_per_model = bkd.to_numpy(res.nsamples_per_model).astype(float)
         else:
             n_per_model = npm
@@ -684,7 +687,7 @@ def plot_multistat_reduction(axes, target_cost=500.0):
             costs,
             GroupACVEstimatorIS,
             candidate_subsets=model_subsets,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=_LOG_INEQ_CONFIG,
         )
         result = fitter.fit(float(target_cost))
@@ -699,7 +702,7 @@ def plot_multistat_reduction(axes, target_cost=500.0):
         template = GroupACVEstimatorIS(stat, costs, model_subsets=model_subsets)
         result = GroupACVAllocationOptimizer(
             template,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=_LOG_INEQ_CONFIG,
         ).optimize(float(target_cost), round_nsamples=False)
         nps = bkd.asarray(result.npartition_samples, dtype=float)
@@ -997,7 +1000,7 @@ def _mixed_optimized_panel(ax, bkd, benchmark, target_costs):
             )
             result = GroupACVAllocationOptimizer(
                 template,
-                optimizer=_slsqp(),
+                optimizer=_slsqp(bkd),
                 problem_config=_LOG_INEQ_CONFIG,
             ).optimize(float(tc))
             fitted = FittedGroupACVEstimator(template, result)
@@ -1048,7 +1051,7 @@ def _mixed_summary_panel(ax, bkd, benchmark, fixed_budget=100.0):
         )
         result = GroupACVAllocationOptimizer(
             template,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=_LOG_INEQ_CONFIG,
         ).optimize(float(fixed_budget))
         fitted = FittedGroupACVEstimator(template, result)
@@ -1142,7 +1145,7 @@ def plot_mixed_allocation_shift(ax, target_cost=100.0):
         )
         result = GroupACVAllocationOptimizer(
             est,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=_LOG_INEQ_CONFIG,
         ).optimize(float(target_cost))
         nps = bkd.to_numpy(result.npartition_samples).astype(float)
@@ -1246,7 +1249,7 @@ def plot_allocation_target_mismatch(axes, target_cost=500.0):
         template = GroupACVEstimatorIS(stat_alloc, costs, model_subsets=all_subsets)
         result = GroupACVAllocationOptimizer(
             template,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=_LOG_INEQ_CONFIG,
         ).optimize(float(target_cost), round_nsamples=False)
         return bkd.asarray(result.npartition_samples, dtype=bkd.real_dtype())
@@ -1257,7 +1260,7 @@ def plot_allocation_target_mismatch(axes, target_cost=500.0):
             costs,
             GroupACVEstimatorIS,
             candidate_subsets=all_subsets,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=_LOG_INEQ_CONFIG,
         )
         result = fitter.fit(float(target_cost))
@@ -1429,7 +1432,7 @@ def plot_known_stats_multistat(axes, target_cost=500.0):
             costs,
             GroupACVEstimatorIS,
             candidate_subsets=all_subsets,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=_LOG_INEQ_CONFIG,
             known_quantities=kq,
         )

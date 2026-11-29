@@ -31,15 +31,14 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from pyapprox.optimization.minimize.chained.chained_optimizer import (
-    ChainedOptimizer,
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
+    ScipyDifferentialEvolution,
 )
-from pyapprox.optimization.minimize.scipy.diffevol import (
-    ScipyDifferentialEvolutionOptimizer,
-)
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.statest.groupacv import (
     GroupACVAllocationOptimizer,
@@ -161,7 +160,10 @@ def _wrap_chained_for_capture(chained_opt, captured: Dict):
 # Optimizer factories (parameterized by tol/maxiter)
 # ---------------------------------------------------------------------------
 def _make_optimizer_factories(
-    tol: float = 1e-6, maxiter: int = 1000, de_maxiter: int = 100,
+    bkd: NumpyBkd,
+    tol: float = 1e-6,
+    maxiter: int = 1000,
+    de_maxiter: int = 100,
 ) -> tuple:
     """Build optimizer factory functions with given tolerances.
 
@@ -169,22 +171,26 @@ def _make_optimizer_factories(
     """
 
     def _de_global():
-        return ScipyDifferentialEvolutionOptimizer(
-            maxiter=de_maxiter, polish=False, seed=1, tol=tol,
-            raise_on_failure=False,
+        return ScipyDifferentialEvolution(
+            BackendCoordinates(bkd),
+            maxiter=de_maxiter,
+            polish=False,
+            seed=1,
+            tol=tol,
         )
 
     def _local_slsqp():
-        return ScipySLSQPOptimizer(maxiter=maxiter, ftol=tol)
+        return ScipySLSQP(BackendCoordinates(bkd), maxiter=maxiter, ftol=tol)
 
     def _local_trust_constr():
-        return ScipyTrustConstrOptimizer(maxiter=maxiter, gtol=tol)
+        return ScipyTrustConstr(BackendCoordinates(bkd), maxiter=maxiter, gtol=tol)
 
     def _local_rol():
-        from pyapprox.optimization.minimize.rol.rol_optimizer import (
-            ROLOptimizer,
+        from pyapprox.optimization.minimize.rol.rol_solver import (
+            BackendRolSolver,
         )
-        return ROLOptimizer(verbosity=0, fast_vector=True)
+
+        return BackendRolSolver(bkd)
 
     local_optimizers: Dict[str, Callable] = {
         "slsqp": _local_slsqp,
@@ -208,10 +214,10 @@ def _make_optimizer_factories(
 
 # Check ROL availability at import time for reporting
 try:
-    from pyapprox.optimization.minimize.rol.rol_optimizer import ROLOptimizer
-    ROLOptimizer(verbosity=0)
+    import pyrol  # noqa: F401
+
     _ROL_AVAILABLE = True
-except (ImportError, RuntimeError):
+except ImportError:
     _ROL_AVAILABLE = False
 
 
@@ -270,8 +276,14 @@ def _compute_estimator_variance(stat, costs, bkd, npartition_samples):
 # Trial runners
 # ---------------------------------------------------------------------------
 def _run_local_trial(
-    stat, costs, bkd, optimizer_factory, optimizer_name,
-    config, config_name, target_cost,
+    stat,
+    costs,
+    bkd,
+    optimizer_factory,
+    optimizer_name,
+    config,
+    config_name,
+    target_cost,
 ) -> TrialResult:
     subsets = get_model_subsets(len(costs), bkd)
     est = GroupACVEstimatorIS(stat, costs, model_subsets=subsets)
@@ -331,13 +343,20 @@ def _run_local_trial(
 
 
 def _run_de_trial(
-    stat, costs, bkd, local_factory, de_factory, optimizer_name,
-    config, config_name, target_cost,
+    stat,
+    costs,
+    bkd,
+    local_factory,
+    de_factory,
+    optimizer_name,
+    config,
+    config_name,
+    target_cost,
 ) -> TrialResult:
     subsets = get_model_subsets(len(costs), bkd)
     est = GroupACVEstimatorIS(stat, costs, model_subsets=subsets)
 
-    chained = ChainedOptimizer(de_factory(), local_factory())
+    chained = Chained(de_factory(), local_factory())
     captured: Dict = {}
     _wrap_chained_for_capture(chained, captured)
 
@@ -398,7 +417,11 @@ def _run_de_trial(
 
 
 def _run_spd_trial(
-    stat, costs, bkd, target_cost, solver_kwargs,
+    stat,
+    costs,
+    bkd,
+    target_cost,
+    solver_kwargs,
 ) -> TrialResult:
     subsets = get_model_subsets(len(costs), bkd)
     est = MLBLUEEstimator(stat, costs, model_subsets=subsets)
@@ -444,13 +467,21 @@ def _run_spd_trial(
 
 
 def _run_mean_guided_trial(
-    stat, costs, bkd, optimizer_factory, optimizer_name,
-    config, config_name, target_cost,
+    stat,
+    costs,
+    bkd,
+    optimizer_factory,
+    optimizer_name,
+    config,
+    config_name,
+    target_cost,
 ) -> TrialResult:
     subsets = get_model_subsets(len(costs), bkd)
 
     fitter = MeanGuidedSubsetFitter(
-        stat, costs, GroupACVEstimatorIS,
+        stat,
+        costs,
+        GroupACVEstimatorIS,
         candidate_subsets=subsets,
         optimizer=optimizer_factory(),
         problem_config=config,
@@ -549,8 +580,8 @@ def run_sweep(
     bkd = NumpyBkd()
     costs, stat = _setup_problem(bkd, stat_name=stat_name)
 
-    local_optimizers, de_global_factory, spd_solver_kwargs = (
-        _make_optimizer_factories(tol=tol, maxiter=maxiter, de_maxiter=de_maxiter)
+    local_optimizers, de_global_factory, spd_solver_kwargs = _make_optimizer_factories(
+        bkd, tol=tol, maxiter=maxiter, de_maxiter=de_maxiter
     )
 
     def _run_or_cached(key, runner):
@@ -567,9 +598,9 @@ def run_sweep(
     results: List[TrialResult] = []
 
     for target_cost in target_costs:
-        print(f"\n{'='*80}")
+        print(f"\n{'=' * 80}")
         print(f" target_cost = {target_cost:.0f}")
-        print(f"{'='*80}")
+        print(f"{'=' * 80}")
 
         if "local" in set_names:
             print("\n  [LOCAL] (from default init guess)")
@@ -580,14 +611,19 @@ def run_sweep(
                     if cfg_name not in ALL_CONFIGS:
                         continue
                     key = f"local|{opt_name}|{cfg_name}|{target_cost}"
-                    trial = _run_or_cached(key, lambda o=opt_name, c=cfg_name: (
-                        _run_local_trial(
-                            stat, costs, bkd,
+                    trial = _run_or_cached(
+                        key,
+                        lambda o=opt_name, c=cfg_name: _run_local_trial(
+                            stat,
+                            costs,
+                            bkd,
                             local_optimizers[o],
-                            o, ALL_CONFIGS[c],
-                            c, target_cost,
-                        )
-                    ))
+                            o,
+                            ALL_CONFIGS[c],
+                            c,
+                            target_cost,
+                        ),
+                    )
                     results.append(trial)
 
         if "de" in set_names:
@@ -599,33 +635,40 @@ def run_sweep(
                     if cfg_name not in ALL_CONFIGS:
                         continue
                     key = f"de|{opt_name}|{cfg_name}|{target_cost}"
-                    trial = _run_or_cached(key, lambda o=opt_name, c=cfg_name: (
-                        _run_de_trial(
-                            stat, costs, bkd,
+                    trial = _run_or_cached(
+                        key,
+                        lambda o=opt_name, c=cfg_name: _run_de_trial(
+                            stat,
+                            costs,
+                            bkd,
                             local_optimizers[o],
                             de_global_factory,
-                            o, ALL_CONFIGS[c],
-                            c, target_cost,
-                        )
-                    ))
+                            o,
+                            ALL_CONFIGS[c],
+                            c,
+                            target_cost,
+                        ),
+                    )
                     results.append(trial)
 
         if run_spd:
             print("\n  [SPD] (convex SDP reference)")
             key = f"spd|spd|convex_sdp|{target_cost}"
             try:
-                trial = _run_or_cached(key, lambda: (
-                    _run_spd_trial(
+                trial = _run_or_cached(
+                    key,
+                    lambda: _run_spd_trial(
                         stat, costs, bkd, target_cost, spd_solver_kwargs
-                    )
-                ))
+                    ),
+                )
                 results.append(trial)
             except ImportError as e:
                 print(f"    SPD skipped: {e}")
 
         if run_mean_guided and stat_name == "mean":
-            print("\n  [MEAN-GUIDED] skipped (no-op for Mean stat; "
-                  "use --stat variance)")
+            print(
+                "\n  [MEAN-GUIDED] skipped (no-op for Mean stat; use --stat variance)"
+            )
 
         if run_mean_guided and stat_name != "mean":
             print("\n  [MEAN-GUIDED] (mean screening -> reduced target-stat solve)")
@@ -636,14 +679,19 @@ def run_sweep(
                     if cfg_name not in ALL_CONFIGS:
                         continue
                     key = f"meanguided|{opt_name}|{cfg_name}|{target_cost}"
-                    trial = _run_or_cached(key, lambda o=opt_name, c=cfg_name: (
-                        _run_mean_guided_trial(
-                            stat, costs, bkd,
+                    trial = _run_or_cached(
+                        key,
+                        lambda o=opt_name, c=cfg_name: _run_mean_guided_trial(
+                            stat,
+                            costs,
+                            bkd,
                             local_optimizers[o],
-                            o, ALL_CONFIGS[c],
-                            c, target_cost,
-                        )
-                    ))
+                            o,
+                            ALL_CONFIGS[c],
+                            c,
+                            target_cost,
+                        ),
+                    )
                     results.append(trial)
 
     return results
@@ -688,13 +736,20 @@ def plot_results(results: List[TrialResult], stat=None, costs=None, bkd=None):
 
     # Marker by optimizer, color by config
     optimizer_markers = {
-        "slsqp": "o", "trustconstr": "s", "rol": "D", "spd": "*",
+        "slsqp": "o",
+        "trustconstr": "s",
+        "rol": "D",
+        "spd": "*",
     }
     config_colors = {
-        "none/ineq": "C0", "none/eq": "C1",
-        "constraint_only/ineq": "C2", "constraint_only/eq": "C3",
-        "full/ineq": "C4", "full/eq": "C5",
-        "log/ineq": "C6", "log/eq": "C8",
+        "none/ineq": "C0",
+        "none/eq": "C1",
+        "constraint_only/ineq": "C2",
+        "constraint_only/eq": "C3",
+        "full/ineq": "C4",
+        "full/eq": "C5",
+        "log/ineq": "C6",
+        "log/eq": "C8",
         "convex_sdp": "C7",
     }
     set_edge = {"local": "black", "de": "red", "spd": "green", "meanguided": "orange"}
@@ -720,53 +775,92 @@ def plot_results(results: List[TrialResult], stat=None, costs=None, bkd=None):
             edge = set_edge.get(r.set_name, "black")
             size = 120 if r.set_name == "spd" else 60
             ax.scatter(
-                r.wall_time_s, r.estimator_variance,
-                marker=marker, c=color, edgecolors=edge,
-                s=size, linewidths=1.5, zorder=3,
+                r.wall_time_s,
+                r.estimator_variance,
+                marker=marker,
+                c=color,
+                edgecolors=edge,
+                s=size,
+                linewidths=1.5,
+                zorder=3,
             )
 
         # MC reference line
         if stat is not None and costs is not None and bkd is not None:
             mc_var = _mc_variance(stat, costs, bkd, tc)
-            ax.axhline(mc_var, color="black", linestyle=":", linewidth=1,
-                        alpha=0.6, label="MC (single-fidelity)")
+            ax.axhline(
+                mc_var,
+                color="black",
+                linestyle=":",
+                linewidth=1,
+                alpha=0.6,
+                label="MC (single-fidelity)",
+            )
 
         ax.grid(True, alpha=0.3)
 
     # Build legend from all unique optimizer/config/set combos
     from matplotlib.lines import Line2D
+
     legend_elements = []
     for opt_name, marker in optimizer_markers.items():
         if any(r.optimizer_name == opt_name for r in successful):
             legend_elements.append(
-                Line2D([0], [0], marker=marker, color="gray",
-                       linestyle="none", markersize=8,
-                       label=f"opt: {opt_name}")
+                Line2D(
+                    [0],
+                    [0],
+                    marker=marker,
+                    color="gray",
+                    linestyle="none",
+                    markersize=8,
+                    label=f"opt: {opt_name}",
+                )
             )
     for cfg_name, color in config_colors.items():
         if any(r.config_name == cfg_name for r in successful):
             legend_elements.append(
-                Line2D([0], [0], marker="o", color=color,
-                       linestyle="none", markersize=8,
-                       label=f"cfg: {cfg_name}")
+                Line2D(
+                    [0],
+                    [0],
+                    marker="o",
+                    color=color,
+                    linestyle="none",
+                    markersize=8,
+                    label=f"cfg: {cfg_name}",
+                )
             )
     for sn, edge in set_edge.items():
         if any(r.set_name == sn for r in successful):
             legend_elements.append(
-                Line2D([0], [0], marker="o", color="lightgray",
-                       markeredgecolor=edge, linestyle="none",
-                       markersize=8, markeredgewidth=2,
-                       label=f"set: {sn}")
+                Line2D(
+                    [0],
+                    [0],
+                    marker="o",
+                    color="lightgray",
+                    markeredgecolor=edge,
+                    linestyle="none",
+                    markersize=8,
+                    markeredgewidth=2,
+                    label=f"set: {sn}",
+                )
             )
     if stat is not None:
         legend_elements.append(
-            Line2D([0], [0], color="black", linestyle=":",
-                   linewidth=1, label="MC (single-fidelity)")
+            Line2D(
+                [0],
+                [0],
+                color="black",
+                linestyle=":",
+                linewidth=1,
+                label="MC (single-fidelity)",
+            )
         )
     fig1.legend(
-        handles=legend_elements, loc="lower center",
+        handles=legend_elements,
+        loc="lower center",
         ncol=min(len(legend_elements), 6),
-        bbox_to_anchor=(0.5, -0.02), fontsize=8,
+        bbox_to_anchor=(0.5, -0.02),
+        fontsize=8,
     )
     fig1.tight_layout(rect=[0, 0.08, 1, 0.95])
 
@@ -780,7 +874,10 @@ def plot_results(results: List[TrialResult], stat=None, costs=None, bkd=None):
 
         # Group by budget
         fig2, axes2 = plt.subplots(
-            2, ncols, figsize=(6 * ncols, 8), squeeze=False,
+            2,
+            ncols,
+            figsize=(6 * ncols, 8),
+            squeeze=False,
         )
         fig2.suptitle("Iteration Count and Cost per Iteration", fontsize=14)
 
@@ -818,9 +915,12 @@ def plot_results(results: List[TrialResult], stat=None, costs=None, bkd=None):
     # --- Figure 3: Variance vs budget (decay rate check) ---
     if len(target_costs) > 1:
         from collections import defaultdict
+
         set_linestyle = {"local": "-", "de": "--", "spd": ":", "meanguided": "-."}
         set_marker_edge = {
-            "local": None, "de": "white", "spd": None,
+            "local": None,
+            "de": "white",
+            "spd": None,
             "meanguided": "orange",
         }
 
@@ -846,16 +946,30 @@ def plot_results(results: List[TrialResult], stat=None, costs=None, bkd=None):
             marker = optimizer_markers.get(trials[0].optimizer_name, "^")
             ls = set_linestyle.get(sn, "-")
             mec = set_marker_edge.get(sn)
-            ax3.plot(tcs, vs, marker=marker, color=color, linestyle=ls,
-                     markeredgecolor=mec, label=key,
-                     linewidth=1.5, markersize=6)
+            ax3.plot(
+                tcs,
+                vs,
+                marker=marker,
+                color=color,
+                linestyle=ls,
+                markeredgecolor=mec,
+                label=key,
+                linewidth=1.5,
+                markersize=6,
+            )
 
         # MC (single-fidelity) reference line
         tc_arr = np.array(sorted(target_costs))
         if stat is not None and costs is not None and bkd is not None:
             mc_vars = [_mc_variance(stat, costs, bkd, tc) for tc in tc_arr]
-            ax3.plot(tc_arr, mc_vars, "k:", linewidth=2, alpha=0.7,
-                     label="MC (single-fidelity)")
+            ax3.plot(
+                tc_arr,
+                mc_vars,
+                "k:",
+                linewidth=2,
+                alpha=0.7,
+                label="MC (single-fidelity)",
+            )
 
         ax3.legend(fontsize=7, loc="best")
         ax3.grid(True, alpha=0.3)
@@ -904,7 +1018,8 @@ def print_summary(results: List[TrialResult]):
     for tc in target_costs:
         for sn in ["local", "de", "spd"]:
             subset = [
-                r for r in results
+                r
+                for r in results
                 if r.target_cost == tc and r.set_name == sn and r.success
             ]
             if not subset:
@@ -927,7 +1042,7 @@ def print_summary(results: List[TrialResult]):
     # Failures
     failures = [r for r in results if not r.success]
     if failures:
-        print(f"\n{'='*130}")
+        print(f"\n{'=' * 130}")
         print(f"FAILURES ({len(failures)}):")
         print("-" * 130)
         for r in failures:
@@ -945,55 +1060,77 @@ def parse_args():
         description="Compare GroupACV allocation optimizers."
     )
     parser.add_argument(
-        "--stat", type=str, default="mean",
+        "--stat",
+        type=str,
+        default="mean",
         help="Statistic type: mean or variance (default: mean)",
     )
     parser.add_argument(
-        "--optimizers", type=str, default=None,
+        "--optimizers",
+        type=str,
+        default=None,
         help="Comma-separated optimizer names: slsqp,trustconstr,rol",
     )
     parser.add_argument(
-        "--configs", type=str, default=None,
+        "--configs",
+        type=str,
+        default=None,
         help="Comma-separated config names: none/ineq,full/eq,...",
     )
     parser.add_argument(
-        "--budgets", type=str, default=None,
+        "--budgets",
+        type=str,
+        default=None,
         help="Comma-separated target costs: 50,500,5000",
     )
     parser.add_argument(
-        "--sets", type=str, default=None,
+        "--sets",
+        type=str,
+        default=None,
         help="Comma-separated set names: local,de (default: both)",
     )
     parser.add_argument(
-        "--tol", type=float, default=1e-6,
+        "--tol",
+        type=float,
+        default=1e-6,
         help="Optimizer tolerance (default: 1e-6)",
     )
     parser.add_argument(
-        "--maxiter", type=int, default=1000,
+        "--maxiter",
+        type=int,
+        default=1000,
         help="Max iterations for local optimizers (default: 1000)",
     )
     parser.add_argument(
-        "--de-maxiter", type=int, default=100,
+        "--de-maxiter",
+        type=int,
+        default=100,
         help="Max iterations for DE global optimizer (default: 100)",
     )
     parser.add_argument(
-        "--no-spd", action="store_true",
+        "--no-spd",
+        action="store_true",
         help="Skip the SPD (CLARABEL) convex reference",
     )
     parser.add_argument(
-        "--mean-guided", action="store_true",
+        "--mean-guided",
+        action="store_true",
         help="Run MeanGuidedSubsetFitter (two-stage: mean screening + target solve)",
     )
     parser.add_argument(
-        "--no-plot", action="store_true",
+        "--no-plot",
+        action="store_true",
         help="Skip plotting (text output only)",
     )
     parser.add_argument(
-        "--clear-cache", action="store_true",
+        "--clear-cache",
+        action="store_true",
         help="Discard cached results and re-run everything",
     )
     parser.add_argument(
-        "--cache-file", type=str, default=None,
+        "--cache-file",
+        type=str,
+        default=None,
         help=f"Path to cache file (default: {_DEFAULT_CACHE})",
     )
     return parser.parse_args()

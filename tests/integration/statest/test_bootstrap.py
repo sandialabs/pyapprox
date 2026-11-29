@@ -39,13 +39,14 @@ from tests._helpers.markers import slow_test, slower_test
 
 def _allocate_with_slsqp(est, target_cost: float):
     """Allocate using SLSQP optimizer (more robust for larger problems)."""
-    from pyapprox.optimization.minimize.scipy.slsqp import (
-        ScipySLSQPOptimizer,
+    from pyapprox.optimization.minimize.scipy.coordinates import (
+        BackendCoordinates,
     )
+    from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
     from pyapprox.statest.acv.allocation import default_allocator_factory
     from pyapprox.statest.acv.base import FittedACVEstimator
 
-    optimizer = ScipySLSQPOptimizer(maxiter=500)
+    optimizer = ScipySLSQP(BackendCoordinates(est.bkd()), maxiter=500)
     allocator = default_allocator_factory(est, optimizer=optimizer)
     result = allocator.allocate(target_cost)
     if not result.success:

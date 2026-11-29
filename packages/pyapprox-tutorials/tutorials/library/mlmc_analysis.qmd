@@ -281,9 +281,8 @@ MLMC-OPT — can outperform standard MLMC.
 from pyapprox.statest import GRDEstimator
 from pyapprox.statest.acv.allocation import ACVAllocatorViaAutodiff
 from pyapprox.util.backends.torch import TorchBkd
-from pyapprox.optimization.minimize.scipy.slsqp import (
-    ScipySLSQPOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox_tutorials.figures._hierarchy import plot_mlmc_vs_opt
 
 stat_true = MultiOutputMean(nqoi, bkd)
@@ -295,11 +294,13 @@ mlmc_fitted_cmp = FittedACVEstimator(
     mlmc_est, default_allocator_factory(mlmc_est).allocate(P_cmp))
 mlmc_var = float(mlmc_fitted_cmp.covariance()[0, 0])
 
-acv_optimizer = ScipySLSQPOptimizer(maxiter=200)
+# Optimized on a torch copy, with autograd jacobians, so the optimizer works
+# on the torch backend's arrays
+torch_bkd = TorchBkd()
+acv_optimizer = ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=200)
 ri_mlmc = bkd.asarray(np.arange(M), dtype=int)  # [0, 1, 2, 3]
 acv_est = GRDEstimator(stat_true, bkd.asarray(costs), recursion_index=ri_mlmc)
-# Optimized on a torch copy, with autograd jacobians
-acv_allocator = ACVAllocatorViaAutodiff(acv_est, TorchBkd(), optimizer=acv_optimizer)
+acv_allocator = ACVAllocatorViaAutodiff(acv_est, torch_bkd, optimizer=acv_optimizer)
 acv_fitted = FittedACVEstimator(acv_est, acv_allocator.allocate(P_cmp))
 acv_var = float(acv_fitted.covariance()[0, 0])
 

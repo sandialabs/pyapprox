@@ -372,7 +372,8 @@ from pyapprox.statest.groupacv.allocation import GroupACVAllocationOptimizer
 from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
 from pyapprox.statest import KnownMean, KnownVariance
 from pyapprox.statest.statistics import MultiOutputVariance
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 
 log_ineq = AllocationProblemConfig(
     variable_scaling="log", budget_constraint_form="inequality",
@@ -382,7 +383,7 @@ known_quantities = ensemble.known_quantities()
 pce_var_np = bkd.to_numpy(pce.variance())
 
 target_costs = np.array([50.0, 200.0, 1000.0])
-optimizer = ScipySLSQPOptimizer(maxiter=1000, ftol=1e-6)
+optimizer = ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-6)
 
 def _optimize_mean(stat_obj, kq, tc):
     """Optimize GACV for a mean stat and return predicted variance."""

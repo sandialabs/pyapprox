@@ -122,6 +122,8 @@ The full derivation of the allocation problem lives in
 import numpy as np
 import matplotlib.pyplot as plt
 
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox_benchmarks.statest import PolynomialEnsembleBenchmark
 from pyapprox.statest.statistics import MultiOutputMean, MultiOutputVariance
@@ -134,7 +136,6 @@ from pyapprox.statest.groupacv import (
     get_model_subsets,
 )
 from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
 
 bkd = NumpyBkd()
 benchmark = PolynomialEnsembleBenchmark(bkd, nmodels=5)
@@ -166,7 +167,7 @@ log_ineq = AllocationProblemConfig(
 allocator = GroupACVAllocationOptimizer(
     template,
     # ftol=1e-10, not the SciPy default: see @sec-silent-stall
-    optimizer=ScipySLSQPOptimizer(maxiter=1000, ftol=1e-10),
+    optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-10),
     problem_config=log_ineq,
 )
 result = allocator.optimize(target_cost=500.0, round_nsamples=False)
@@ -198,7 +199,7 @@ solver converged but because the whole problem is that small.
 ```{python}
 loose = GroupACVAllocationOptimizer(
     GroupACVEstimatorIS(stat_mean, costs, model_subsets=subsets),
-    optimizer=ScipySLSQPOptimizer(maxiter=1000, ftol=1e-6),
+    optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-6),
     problem_config=AllocationProblemConfig(
         variable_scaling="none", budget_constraint_form="inequality"
     ),
@@ -253,7 +254,7 @@ from pyapprox.statest.groupacv import (
 
 allocator_trace = GroupACVAllocationOptimizer(
     template,
-    optimizer=ScipySLSQPOptimizer(maxiter=1000, ftol=1e-6),
+    optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-6),
     problem_config=log_ineq,
     objective=GroupACVTraceObjective(),  # default is GroupACVLogDetObjective
 )
@@ -669,7 +670,8 @@ that the answers differ, so no single knob addresses all three.
 
 ### If you inject your own optimizer, declare linear constraints as linear
 
-The allocator accepts any optimizer satisfying `BindableOptimizerProtocol`, and
+The allocator accepts any optimizer satisfying
+`GroupACVAllocationOptimizerProtocol` (a `minimize(formulation, start)` run), and
 a custom one introduces a failure mode the checks above will catch but not
 explain. Most constrained solvers keep **separate paths for linear and
 nonlinear constraints**. Handing an affine constraint to the nonlinear path is
@@ -761,7 +763,7 @@ three settings:
 | Setting | Library default | Recommended here |
 |---|---|---|
 | `variable_scaling` | `"none"` | `"log"` |
-| Optimizer | `ChainedOptimizer(differential evolution, trust-constr)` | `ScipySLSQPOptimizer` with explicit `ftol` |
+| Optimizer | `Chained(differential evolution, trust-constr)` | `ScipySLSQP` with explicit `ftol` |
 | `budget_constraint_form` | `"inequality"` | `"inequality"` (agrees) |
 
 So the out-of-the-box path runs `none` scaling under `trust-constr` — the
@@ -784,7 +786,7 @@ usually confirm rather than reject.
 ```python
 allocator = GroupACVAllocationOptimizer(
     template,
-    optimizer=ScipySLSQPOptimizer(maxiter=1000, ftol=1e-10),
+    optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-10),
     problem_config=AllocationProblemConfig(
         variable_scaling="log",
         budget_constraint_form="inequality",
@@ -816,7 +818,7 @@ Allocator choice by scenario:
 | Allocator fails despite reasonable setup          | Increase `maxiter` / tighten `ftol`; if still failing, file a bug report  |
 
 Two rules hold across all scenarios. Always pass an explicit
-`ScipySLSQPOptimizer` with an `ftol` chosen against your objective's magnitude
+`ScipySLSQP` with an `ftol` chosen against your objective's magnitude
 rather than relying on either default. And never treat `result.success` as
 sufficient — check that the returned allocation actually left the initial
 guess.
@@ -881,7 +883,7 @@ stat_var.set_pilot_quantities(cov_var, W_var)
 fitter = MeanGuidedSubsetFitter(
     stat_var, costs, GroupACVEstimatorIS,
     candidate_subsets=subsets,
-    optimizer=ScipySLSQPOptimizer(maxiter=1000, ftol=1e-6),
+    optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-6),
     problem_config=log_ineq,
 )
 guided = fitter.fit(target_cost=50.0, min_nhf_samples=1)

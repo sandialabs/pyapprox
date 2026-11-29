@@ -5,13 +5,13 @@ whatever the estimator's backend, so each test takes ``autodiff_bkd`` for
 the optimization and ``bkd`` for the estimator.
 """
 
-from typing import Any, Tuple
+from typing import Tuple
 
 import numpy as np
 import pytest
-from numpy.typing import NDArray
 
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.statest.acv.allocation import (
     ACVAllocator,
     ACVAllocatorViaAutodiff,
@@ -165,10 +165,12 @@ class TestACVAllocatorViaAutodiff:
         matches the allocation optimized with autograd."""
         est = _gmf_estimator(numpy_bkd)
         result = ACVAllocator(
-            est, optimizer=ScipySLSQPOptimizer[NDArray[Any]](maxiter=200)
+            est, optimizer=ScipySLSQP(BackendCoordinates(numpy_bkd), maxiter=200)
         ).allocate(1000.0)
         via_autodiff = ACVAllocatorViaAutodiff(
-            est, autodiff_bkd, optimizer=ScipySLSQPOptimizer[TargetArray](maxiter=200)
+            est,
+            autodiff_bkd,
+            optimizer=ScipySLSQP(BackendCoordinates(autodiff_bkd), maxiter=200),
         ).allocate(1000.0)
         numpy_bkd.assert_allclose(
             result.objective_value, via_autodiff.objective_value, rtol=1e-4
@@ -207,6 +209,31 @@ class TestViaAutodiffAllocatorFactory:
         """A backend without autodiff is refused at construction."""
         with pytest.raises(TypeError, match="AutodiffBackend"):
             ViaAutodiffAllocatorFactory(numpy_bkd)  # type: ignore[arg-type]
+
+    def test_refuses_a_non_optimizer(
+        self, bkd: Backend[Array], autodiff_bkd: AutodiffBackend[TargetArray]
+    ) -> None:
+        """Both the factory and the allocator refuse at construction."""
+        with pytest.raises(TypeError, match="ACVAllocationOptimizerProtocol"):
+            ViaAutodiffAllocatorFactory(autodiff_bkd, object())  # type: ignore[arg-type]
+        with pytest.raises(TypeError, match="ACVAllocationOptimizerProtocol"):
+            ACVAllocatorViaAutodiff(
+                _gmf_estimator(bkd),
+                autodiff_bkd,
+                optimizer=object(),  # type: ignore[arg-type]
+            )
+
+    def test_one_optimizer_serves_every_allocator(
+        self, numpy_bkd: NumpyBkd, autodiff_bkd: AutodiffBackend[TargetArray]
+    ) -> None:
+        """The factory's one optimizer allocates for every allocator it
+        makes, at several budgets."""
+        factory = ViaAutodiffAllocatorFactory(
+            autodiff_bkd, ScipySLSQP(BackendCoordinates(autodiff_bkd), maxiter=200)
+        )
+        for target_cost in (1000.0, 3000.0, 2000.0):
+            allocator = factory(_gmf_estimator(numpy_bkd))
+            assert allocator.allocate(target_cost).success
 
 
 class TestFittedACVEstimator:

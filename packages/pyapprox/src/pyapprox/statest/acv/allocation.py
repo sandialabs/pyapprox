@@ -25,17 +25,19 @@ from pyapprox.functions.autograd import (
     WithAutogradJacobian,
     WithAutogradJacobianConstraint,
 )
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
-)
-from pyapprox.optimization.minimize.result_protocol import (
-    OptimizerResultProtocol,
-)
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.statest.acv.base import ACVEstimator
 from pyapprox.statest.acv.optimization import (
     ACVLogDeterminantObjective,
     ACVObjective,
     ACVPartitionConstraint,
+)
+from pyapprox.statest.acv.optimizer_protocol import (
+    ACVAllocationOptimizerProtocol,
+    ACVOptimizationResultProtocol,
+    check_allocation_optimizer,
 )
 from pyapprox.statest.acv.result import ACVAllocationResult
 from pyapprox.statest.protocols import TargetArray
@@ -116,7 +118,7 @@ def _build_allocation_result(
         bkd.floor(continuous + 1e-8), dtype=bkd.index_dtype()
     )
     if bkd.to_int(npartition_samples[0]) < 1:
-        npartition_samples[0] = 1
+        npartition_samples = bkd.index_update(npartition_samples, 0, 1)
     nsamples_per_model = bkd.asarray(
         est._compute_nsamples_per_model(npartition_samples), dtype=bkd.index_dtype()
     )
@@ -169,57 +171,68 @@ class ACVAllocator(Allocator[Array]):
     ----------
     estimator : ACVEstimator
         The estimator to optimize allocation for.
-    optimizer : optional
-        Optimizer to use. If None, uses a chained optimizer: a few
-        differential-evolution generations, then trust-constr, which
-        approximates jacobians by finite differences when the backend
-        supplies none.
+    optimizer : ACVAllocationOptimizerProtocol, optional
+        The run that solves the allocation; it holds no per-solve state,
+        so one serves every allocation. If None, uses
+        :meth:`default_optimizer`.
     objective : optional
         Objective function. If None, uses ACVLogDeterminantObjective.
+
+    Raises
+    ------
+    TypeError
+        If ``optimizer`` does not satisfy ACVAllocationOptimizerProtocol.
     """
 
     def __init__(
         self,
         estimator: ACVEstimator[Array],
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[ACVAllocationOptimizerProtocol[Array]] = None,
         objective: Optional[ACVObjective[Array]] = None,
     ) -> None:
         self._est = estimator
         self._bkd: Backend[Array] = estimator._bkd
-        self._optimizer = optimizer
+        if optimizer is None:
+            optimizer = self.default_optimizer()
+        check_allocation_optimizer(optimizer)
+        self._optimizer: ACVAllocationOptimizerProtocol[Array] = optimizer
         self._objective = objective
 
-    def _get_optimizer(self) -> BindableOptimizerProtocol[Array]:
-        if self._optimizer is not None:
-            return self._optimizer
-        return self._default_optimizer()
+    def default_optimizer(self) -> ACVAllocationOptimizerProtocol[Array]:
+        """The optimizer used when none is given.
 
-    def _default_optimizer(self) -> BindableOptimizerProtocol[Array]:
-        from pyapprox.optimization.minimize.chained.chained_optimizer import (
-            ChainedOptimizer,
+        Returns
+        -------
+        ACVAllocationOptimizerProtocol
+            Three generations of differential evolution (SciPy's defaults
+            otherwise, without polishing the best member; a run that stops
+            at its generation limit reports failure and the refinement
+            still runs), then trust-constr with SciPy's defaults, which
+            approximates jacobians by finite differences when the backend
+            supplies none.
+        """
+        from pyapprox.optimization.minimize.chained.chained import Chained
+        from pyapprox.optimization.minimize.scipy.coordinates import (
+            BackendCoordinates,
         )
-        from pyapprox.optimization.minimize.scipy.diffevol import (
-            ScipyDifferentialEvolutionOptimizer,
+        from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
+            ScipyDifferentialEvolution,
         )
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
         )
 
-        return ChainedOptimizer(
-            ScipyDifferentialEvolutionOptimizer[Array](
-                maxiter=3, raise_on_failure=False
-            ),
-            ScipyTrustConstrOptimizer[Array](),
+        coordinates = BackendCoordinates(self._bkd)
+        return Chained(
+            ScipyDifferentialEvolution(coordinates, maxiter=3, polish=False),
+            ScipyTrustConstr(coordinates),
         )
 
-    def _get_objective(
-        self, optimizer: BindableOptimizerProtocol[Array]
-    ) -> ACVObjective[Array]:
+    def _get_objective(self) -> ACVObjective[Array]:
         if self._objective is not None:
             obj = self._objective
         else:
-            scaling = getattr(optimizer, "_scaling", 1)
-            obj = ACVLogDeterminantObjective(scaling=scaling, bkd=self._bkd)
+            obj = ACVLogDeterminantObjective(bkd=self._bkd)
         obj.set_estimator(self._est)
         return obj
 
@@ -241,11 +254,10 @@ class ACVAllocator(Allocator[Array]):
                 target_cost, "Budget too small for one sample per model"
             )
 
-        optimizer = self._get_optimizer()
-        objective = self._get_objective(optimizer)
+        objective = self._get_objective()
 
         try:
-            opt_result = self._run_optimization(target_cost, optimizer, objective)
+            opt_result = self._run_optimization(target_cost, objective)
         except Exception as e:
             return self._failure_result(target_cost, str(e))
 
@@ -261,9 +273,8 @@ class ACVAllocator(Allocator[Array]):
     def _run_optimization(
         self,
         target_cost: float,
-        optimizer: BindableOptimizerProtocol[Array],
         objective: ACVObjective[Array],
-    ) -> OptimizerResultProtocol[Array]:
+    ) -> ACVOptimizationResultProtocol[Array]:
         objective.set_target_cost(target_cost)
         constraint = ACVPartitionConstraint(self._est, target_cost)
         bounds = self._est.get_npartition_bounds(target_cost)
@@ -280,10 +291,12 @@ class ACVAllocator(Allocator[Array]):
                 bound_obj = WithAutogradJacobian(objective, self._bkd)
             if constraint.derivatives().jacobian is None:
                 bound_con = WithAutogradJacobianConstraint(constraint, self._bkd)
-        optimizer.bind(bound_obj, bounds, [bound_con])
         init_iterate = self._bkd.full((self._est._nmodels - 1, 1), 1.0)
         init_iterate = self._ensure_feasible_init(init_iterate, constraint, bounds)
-        return optimizer.minimize(init_iterate)
+        return self._optimizer.minimize(
+            Formulation(BackendObjective(bound_obj), bounds, (bound_con,)),
+            Iterate(init_iterate),
+        )
 
     def _ensure_feasible_init(
         self,
@@ -383,19 +396,25 @@ class ACVAllocatorViaAutodiff(Allocator[Array], Generic[Array, TargetArray]):
     autodiff_bkd : AutodiffBackend
         The backend the optimization runs on; its configured dtype and
         device govern the solve.
-    optimizer : optional
-        Optimizer on ``autodiff_bkd``'s arrays. If None, uses the default
-        of :class:`ACVAllocator`.
+    optimizer : ACVAllocationOptimizerProtocol, optional
+        Optimizer on ``autodiff_bkd``'s arrays. If None, uses
+        :meth:`ACVAllocator.default_optimizer`.
     objective : optional
         Objective on ``autodiff_bkd``'s arrays. If None, uses
         ACVLogDeterminantObjective.
+
+    Raises
+    ------
+    TypeError
+        If ``autodiff_bkd`` does not satisfy AutodiffBackend or
+        ``optimizer`` does not satisfy ACVAllocationOptimizerProtocol.
     """
 
     def __init__(
         self,
         estimator: ACVEstimator[Array],
         autodiff_bkd: AutodiffBackend[TargetArray],
-        optimizer: Optional[BindableOptimizerProtocol[TargetArray]] = None,
+        optimizer: Optional[ACVAllocationOptimizerProtocol[TargetArray]] = None,
         objective: Optional[ACVObjective[TargetArray]] = None,
     ) -> None:
         if not isinstance(autodiff_bkd, AutodiffBackend):
@@ -403,6 +422,8 @@ class ACVAllocatorViaAutodiff(Allocator[Array], Generic[Array, TargetArray]):
                 "autodiff_bkd must satisfy AutodiffBackend, got "
                 f"{type(autodiff_bkd).__name__}"
             )
+        if optimizer is not None:
+            check_allocation_optimizer(optimizer)
         self._est = estimator
         self._autodiff_bkd = autodiff_bkd
         self._optimizer = optimizer
@@ -532,7 +553,7 @@ class AnalyticalAllocator(Allocator[Array]):
 
 def default_allocator_factory(
     estimator: ACVEstimator[Array],
-    optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+    optimizer: Optional[ACVAllocationOptimizerProtocol[Array]] = None,
 ) -> Allocator[Array]:
     """Create appropriate allocator for estimator type.
 
@@ -547,10 +568,11 @@ def default_allocator_factory(
     ----------
     estimator : ACVEstimator
         The estimator to create an allocator for.
-    optimizer : optional
+    optimizer : ACVAllocationOptimizerProtocol, optional
         Optimizer to use for the optimization-based allocator, on the
-        estimator's backend. If None, uses the default chained optimizer.
-        Ignored when an analytical allocator is selected.
+        estimator's backend. If None, uses
+        :meth:`ACVAllocator.default_optimizer`. Ignored when an analytical
+        allocator is selected.
 
     Returns
     -------
@@ -577,22 +599,31 @@ class ViaAutodiffAllocatorFactory(Generic[TargetArray]):
     ----------
     autodiff_bkd : AutodiffBackend
         The backend the optimization runs on.
-    optimizer : optional
-        Optimizer on ``autodiff_bkd``'s arrays. If None, uses the default
-        chained optimizer. Ignored when an analytical allocator is
-        selected.
+    optimizer : ACVAllocationOptimizerProtocol, optional
+        Optimizer on ``autodiff_bkd``'s arrays; one serves every allocator
+        the factory makes. If None, uses
+        :meth:`ACVAllocator.default_optimizer`. Ignored when an analytical
+        allocator is selected.
+
+    Raises
+    ------
+    TypeError
+        If ``autodiff_bkd`` does not satisfy AutodiffBackend or
+        ``optimizer`` does not satisfy ACVAllocationOptimizerProtocol.
     """
 
     def __init__(
         self,
         autodiff_bkd: AutodiffBackend[TargetArray],
-        optimizer: Optional[BindableOptimizerProtocol[TargetArray]] = None,
+        optimizer: Optional[ACVAllocationOptimizerProtocol[TargetArray]] = None,
     ) -> None:
         if not isinstance(autodiff_bkd, AutodiffBackend):
             raise TypeError(
                 "autodiff_bkd must satisfy AutodiffBackend, got "
                 f"{type(autodiff_bkd).__name__}"
             )
+        if optimizer is not None:
+            check_allocation_optimizer(optimizer)
         self._autodiff_bkd = autodiff_bkd
         self._optimizer = optimizer
 

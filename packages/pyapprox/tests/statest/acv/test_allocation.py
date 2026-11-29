@@ -11,12 +11,27 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.chained.chained_optimizer import (
+    ChainedOptimizer,
+)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.diffevol import (
+    ScipyDifferentialEvolutionOptimizer,
+)
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+from pyapprox.optimization.minimize.scipy.trust_constr import (
+    ScipyTrustConstrOptimizer,
+)
 from pyapprox.statest.acv.allocation import (
     ACVAllocator,
     AnalyticalAllocator,
     AnalyticallyAllocatable,
     default_allocator_factory,
+)
+from pyapprox.statest.acv.optimization import (
+    ACVLogDeterminantObjective,
+    ACVPartitionConstraint,
 )
 from pyapprox.statest.acv.result import ACVAllocationResult
 from pyapprox.statest.acv.variants import (
@@ -149,10 +164,74 @@ class TestACVAllocatorOnOwnBackend:
         """
         est = _gmf_estimator(numpy_bkd)
         result = ACVAllocator(
-            est, optimizer=ScipySLSQPOptimizer[NDArray[Any]](maxiter=200)
+            est, optimizer=ScipySLSQP(BackendCoordinates(numpy_bkd), maxiter=200)
         ).allocate(1000.0)
         assert result.success
         assert isinstance(result.partition_ratios, np.ndarray)
+
+
+class TestACVAllocatorOptimizer:
+    """The injected optimizer: the default, reuse, and refusals."""
+
+    def test_default_matches_the_bound_optimizers(self, numpy_bkd: NumpyBkd) -> None:
+        """default_optimizer() is three generations of differential evolution
+        without polishing, then trust-constr, each with SciPy's defaults
+        otherwise: from the same random state it reaches the partition
+        ratios of the bind-then-minimize chain it replaces."""
+        bkd = numpy_bkd
+        target_cost = 1000.0
+        est = _gmf_estimator(bkd)
+        allocator = ACVAllocator(est)
+        assert isinstance(allocator.default_optimizer(), Chained)
+        np.random.seed(42)
+        result = allocator.allocate(target_cost)
+        assert result.success
+
+        objective: ACVLogDeterminantObjective[NDArray[Any]] = (
+            ACVLogDeterminantObjective(bkd=bkd)
+        )
+        objective.set_estimator(est)
+        objective.set_target_cost(target_cost)
+        constraint = ACVPartitionConstraint(est, target_cost)
+        start = bkd.full((est._nmodels - 1, 1), 1.0)
+        # The allocator starts from ones when they are feasible.
+        assert bkd.to_bool(bkd.all(constraint(start)[:, 0] >= constraint.lb()))
+        old = ChainedOptimizer(
+            ScipyDifferentialEvolutionOptimizer[NDArray[Any]](
+                maxiter=3, raise_on_failure=False
+            ),
+            ScipyTrustConstrOptimizer[NDArray[Any]](),
+        )
+        old.bind(objective, est.get_npartition_bounds(target_cost), [constraint])
+        np.random.seed(42)
+        expected = old.minimize(start)
+        bkd.assert_allclose(
+            result.partition_ratios, expected.optima()[:, 0], rtol=1e-10
+        )
+
+    def test_one_optimizer_serves_several_budgets(self, numpy_bkd: NumpyBkd) -> None:
+        """The optimizer holds no per-solve state: one instance allocates
+        several budgets as fresh instances do."""
+        bkd = numpy_bkd
+        shared = ScipySLSQP(BackendCoordinates(bkd), maxiter=200)
+        allocator = ACVAllocator(_gmf_estimator(bkd), optimizer=shared)
+        for target_cost in (1000.0, 5000.0, 2000.0):
+            result = allocator.allocate(target_cost)
+            fresh = ACVAllocator(
+                _gmf_estimator(bkd),
+                optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=200),
+            ).allocate(target_cost)
+            assert result.success and fresh.success
+            bkd.assert_allclose(
+                result.partition_ratios, fresh.partition_ratios, rtol=1e-12
+            )
+
+    def test_refuses_a_non_optimizer(self, numpy_bkd: NumpyBkd) -> None:
+        est = _gmf_estimator(numpy_bkd)
+        with pytest.raises(TypeError, match="ACVAllocationOptimizerProtocol"):
+            ACVAllocator(est, optimizer=object())  # type: ignore[arg-type]
+        with pytest.raises(TypeError, match="ACVAllocationOptimizerProtocol"):
+            default_allocator_factory(est, optimizer=object())  # type: ignore[arg-type]
 
 
 class TestAnalyticalAllocator:

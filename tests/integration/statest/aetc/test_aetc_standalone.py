@@ -1178,14 +1178,14 @@ class TestMSEMatchesLoss:
 
         # Use chained optimizer with relaxed settings for stability
         global_opt = ScipyDifferentialEvolution(
-            BackendCoordinates(bkd),
+            BackendCoordinates(self._bkd),
             maxiter=3,
             polish=False,
             seed=1,
             tol=1e-8,
         )
         local_opt = ScipyTrustConstr(
-            BackendCoordinates(bkd),
+            BackendCoordinates(self._bkd),
             gtol=1e-6,
             maxiter=1000,
         )

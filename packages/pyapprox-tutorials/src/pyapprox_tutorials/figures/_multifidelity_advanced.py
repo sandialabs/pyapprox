@@ -699,7 +699,8 @@ def plot_pacv_enumeration(ax):
 
     Predicted variance for all valid GMF recursion indices at budget P=100.
     """
-    from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+    from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+    from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
     from pyapprox.statest.acv.allocation import ViaAutodiffAllocatorFactory
     from pyapprox.statest.acv.base import FittedACVEstimator
     from pyapprox.statest.acv.search import ACVSearch
@@ -728,10 +729,11 @@ def plot_pacv_enumeration(ax):
     mc_fitted = MCAllocator(mc_est).allocate(100.0)
     mc_var = bkd.to_float(mc_fitted.covariance()[0, 0])
 
-    _slsqp = ScipySLSQPOptimizer(maxiter=200)
+    torch_bkd = TorchBkd()
+    _slsqp = ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=200)
     # Analytical cases get the closed form; the others are optimized with
     # SLSQP on a torch copy, with autograd jacobians.
-    _fast_allocator = ViaAutodiffAllocatorFactory(TorchBkd(), optimizer=_slsqp)
+    _fast_allocator = ViaAutodiffAllocatorFactory(torch_bkd, optimizer=_slsqp)
 
     search = ACVSearch(
         stat,

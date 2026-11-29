@@ -19,7 +19,8 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.statest.groupacv import (
     GroupACVAllocationOptimizer,
     GroupACVEstimatorIS,
@@ -33,6 +34,7 @@ from pyapprox.statest.groupacv import (
 from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
 from pyapprox.statest.statistics import MultiOutputMean, MultiOutputVariance
 from pyapprox.util.backends.numpy import NumpyBkd
+from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox_benchmarks.statest import (
     MultiOutputEnsembleBenchmark,
     PolynomialEnsembleBenchmark,
@@ -50,13 +52,16 @@ from pyapprox_benchmarks.statest import (
 # adding a distinction.
 _SCALING_CONFIGS = {
     "log": AllocationProblemConfig(
-        variable_scaling="log", budget_constraint_form="inequality",
+        variable_scaling="log",
+        budget_constraint_form="inequality",
     ),
     "none": AllocationProblemConfig(
-        variable_scaling="none", budget_constraint_form="inequality",
+        variable_scaling="none",
+        budget_constraint_form="inequality",
     ),
     "full": AllocationProblemConfig(
-        variable_scaling="full", budget_constraint_form="inequality",
+        variable_scaling="full",
+        budget_constraint_form="inequality",
     ),
 }
 
@@ -98,9 +103,9 @@ _DEFAULT_FTOL = 1e-10
 
 
 def _slsqp(
-    maxiter: int = 1000, ftol: float = _DEFAULT_FTOL
-) -> ScipySLSQPOptimizer:
-    return ScipySLSQPOptimizer(maxiter=maxiter, ftol=ftol)
+    bkd: Backend[Array], maxiter: int = 1000, ftol: float = _DEFAULT_FTOL
+) -> ScipySLSQP[Array]:
+    return ScipySLSQP(BackendCoordinates(bkd), maxiter=maxiter, ftol=ftol)
 
 
 def _setup_mean_problem(nmodels: int = 5) -> Tuple:
@@ -139,7 +144,10 @@ def _setup_variance_problem(
 
 
 def _run_groupacv_slsqp(
-    stat, costs, subsets, config: AllocationProblemConfig,
+    stat,
+    costs,
+    subsets,
+    config: AllocationProblemConfig,
     target_cost: float,
 ) -> Optional[float]:
     """Run SLSQP on GroupACVEstimatorIS with given config; return est variance.
@@ -148,7 +156,9 @@ def _run_groupacv_slsqp(
     """
     template = GroupACVEstimatorIS(stat, costs, model_subsets=subsets)
     allocator = GroupACVAllocationOptimizer(
-        template, optimizer=_slsqp(), problem_config=config,
+        template,
+        optimizer=_slsqp(stat.bkd()),
+        problem_config=config,
     )
     try:
         result = allocator.optimize(target_cost, round_nsamples=False)
@@ -163,7 +173,10 @@ def _run_groupacv_slsqp(
 
 
 def _run_mlblue_spd(
-    stat, costs, subsets, target_cost: float,
+    stat,
+    costs,
+    subsets,
+    target_cost: float,
     solver_name: Optional[str] = None,
 ) -> Optional[float]:
     """Run the MLBLUE SPD allocator; return est variance, or None on failure.
@@ -189,7 +202,10 @@ def _run_mlblue_spd(
 
 
 def _run_mean_guided(
-    stat, costs, subsets, target_cost: float,
+    stat,
+    costs,
+    subsets,
+    target_cost: float,
     config: Optional[AllocationProblemConfig] = None,
 ) -> Optional[Tuple[float, int]]:
     """Run MeanGuidedSubsetFitter; return (est_variance, partitions_pruned).
@@ -199,9 +215,11 @@ def _run_mean_guided(
     if config is None:
         config = _SCALING_CONFIGS["log"]
     fitter = MeanGuidedSubsetFitter(
-        stat, costs, GroupACVEstimatorIS,
+        stat,
+        costs,
+        GroupACVEstimatorIS,
         candidate_subsets=subsets,
-        optimizer=_slsqp(),
+        optimizer=_slsqp(stat.bkd()),
         problem_config=config,
     )
     try:
@@ -253,18 +271,24 @@ def plot_scaling_comparison(ax, budgets=(50.0, 100.0, 500.0, 1000.0, 5000.0)):
     for name in ["log", "none", "full"]:
         vs = config_results[name]
         ax.loglog(
-            budgets, vs,
+            budgets,
+            vs,
             color=_SCALING_COLORS[name],
             linestyle=_SCALING_STYLES[name],
             marker=_SCALING_MARKERS[name],
-            lw=1.8, ms=7,
+            lw=1.8,
+            ms=7,
             label=_SCALING_LABELS[name],
         )
 
     mc_vars = [_mc_variance(stat, costs, tc) for tc in budgets]
     ax.loglog(
-        budgets, mc_vars, color="#666666", linestyle=(0, (1, 1)),
-        lw=1.3, label="MC (single fidelity)",
+        budgets,
+        mc_vars,
+        color="#666666",
+        linestyle=(0, (1, 1)),
+        lw=1.3,
+        label="MC (single fidelity)",
     )
 
     ax.set_xlabel("Target cost $P$", fontsize=11)
@@ -325,7 +349,8 @@ def _measure_cvxopt_reference(
 
 
 def plot_spd_vs_slsqp(
-    ax, budgets=(50.0, 100.0, 500.0, 1000.0, 5000.0, 20000.0),
+    ax,
+    budgets=(50.0, 100.0, 500.0, 1000.0, 5000.0, 20000.0),
 ):
     """Compare MLBLUE SPD against SLSQP+log/ineq across budgets.
 
@@ -366,15 +391,12 @@ def plot_spd_vs_slsqp(
 
     budgets = list(budgets)
     slsqp_vars = [
-        _run_groupacv_slsqp(
-            stat, costs, subsets, _SCALING_CONFIGS["log"], tc
-        ) or np.nan
+        _run_groupacv_slsqp(stat, costs, subsets, _SCALING_CONFIGS["log"], tc) or np.nan
         for tc in budgets
     ]
     spd_vars = {
         "CLARABEL": [
-            _run_mlblue_spd(stat, costs, subsets, tc, solver_name="CLARABEL")
-            or np.nan
+            _run_mlblue_spd(stat, costs, subsets, tc, solver_name="CLARABEL") or np.nan
             for tc in budgets
         ],
         "CVXOPT": [_CVXOPT_REFERENCE.get(tc, np.nan) for tc in budgets],
@@ -384,18 +406,33 @@ def plot_spd_vs_slsqp(
     slsqp_arr = np.array(slsqp_vars, dtype=float)
 
     ax.loglog(
-        budgets, slsqp_arr, color="#2C7FB8", linestyle="-",
-        marker="o", ms=7, lw=2.0,
+        budgets,
+        slsqp_arr,
+        color="#2C7FB8",
+        linestyle="-",
+        marker="o",
+        ms=7,
+        lw=2.0,
         label="SLSQP + log/ineq (gradient solver)",
     )
     ax.loglog(
-        budgets, np.array(spd_vars["CVXOPT"], dtype=float),
-        color="#1B7837", linestyle="-.", marker="s", ms=6, lw=1.8,
+        budgets,
+        np.array(spd_vars["CVXOPT"], dtype=float),
+        color="#1B7837",
+        linestyle="-.",
+        marker="s",
+        ms=6,
+        lw=1.8,
         label="SPD (cvxpy / CVXOPT)",
     )
     ax.loglog(
-        budgets, spd_arr, color="#C0392B", linestyle="--",
-        marker="*", ms=12, lw=1.8,
+        budgets,
+        spd_arr,
+        color="#C0392B",
+        linestyle="--",
+        marker="*",
+        ms=12,
+        lw=1.8,
         label="SPD (cvxpy / CLARABEL)",
     )
 
@@ -423,9 +460,12 @@ def plot_spd_vs_slsqp(
         ax.annotate(
             rf"${ratio:.1f}\times$",
             xy=(tc, y_mid),
-            xytext=(6, 0), textcoords="offset points",
-            ha="left", va="center",
-            fontsize=9, color="#7B241C",
+            xytext=(6, 0),
+            textcoords="offset points",
+            ha="left",
+            va="center",
+            fontsize=9,
+            color="#7B241C",
         )
 
     ax.set_xlabel("Target cost $P$", fontsize=11)
@@ -443,7 +483,8 @@ def plot_spd_vs_slsqp(
 # group_acv_optimization.qmd -> fig-variance-rescue
 # ---------------------------------------------------------------------------
 def plot_variance_rescue(
-    axes, budgets=(10.0, 50.0, 100.0, 500.0, 1000.0, 5000.0),
+    axes,
+    budgets=(10.0, 50.0, 100.0, 500.0, 1000.0, 5000.0),
 ):
     """Two-panel demo of variance estimation under tight budgets.
 
@@ -476,8 +517,11 @@ def plot_variance_rescue(
     for tc in budgets:
         direct_vars.append(
             _run_groupacv_slsqp(
-                stat, costs, subsets,
-                _SCALING_CONFIGS["log"], tc,
+                stat,
+                costs,
+                subsets,
+                _SCALING_CONFIGS["log"],
+                tc,
             )
         )
         mg = _run_mean_guided(stat, costs, subsets, tc)
@@ -495,34 +539,48 @@ def plot_variance_rescue(
     guided_plot = [v if v is not None else np.nan for v in guided_vars]
 
     ax_var.loglog(
-        budgets, direct_plot, color="#C0392B", linestyle=":",
-        marker="x", ms=9, mew=2.0, lw=1.6,
+        budgets,
+        direct_plot,
+        color="#C0392B",
+        linestyle=":",
+        marker="x",
+        ms=9,
+        mew=2.0,
+        lw=1.6,
         label="Direct SLSQP + log/ineq",
     )
     ax_var.loglog(
-        budgets, guided_plot, color="#27AE60", linestyle="-",
-        marker="o", ms=7, lw=1.8,
+        budgets,
+        guided_plot,
+        color="#27AE60",
+        linestyle="-",
+        marker="o",
+        ms=7,
+        lw=1.8,
         label="Mean-guided fitter",
     )
 
     # Mark direct failures on the x-axis
-    failure_budgets = [
-        budgets[i] for i, v in enumerate(direct_vars) if v is None
-    ]
+    failure_budgets = [budgets[i] for i, v in enumerate(direct_vars) if v is None]
     if failure_budgets:
         ymin, ymax = ax_var.get_ylim()
         ax_var.scatter(
             failure_budgets,
             [ymin * 1.5] * len(failure_budgets),
-            marker="X", s=140, color="#C0392B",
-            edgecolor="black", lw=0.8,
-            zorder=5, label="Direct SLSQP failure",
+            marker="X",
+            s=140,
+            color="#C0392B",
+            edgecolor="black",
+            lw=0.8,
+            zorder=5,
+            label="Direct SLSQP failure",
         )
 
     ax_var.set_xlabel("Target cost $P$", fontsize=11)
     ax_var.set_ylabel(r"$\mathbb{V}[\hat{\sigma}_0^2]$", fontsize=11)
     ax_var.set_title(
-        "(a) Variance estimator: direct vs mean-guided", fontsize=11,
+        "(a) Variance estimator: direct vs mean-guided",
+        fontsize=11,
     )
     ax_var.legend(fontsize=9, loc="lower left")
     ax_var.grid(True, alpha=0.25, which="both")
@@ -531,22 +589,32 @@ def plot_variance_rescue(
     # Panel (b): active partitions after pruning
     ax_act = axes[1]
     active_counts = [
-        (nsubsets_total - p) if p is not None else 0
-        for p in pruned_counts
+        (nsubsets_total - p) if p is not None else 0 for p in pruned_counts
     ]
     bar_x = np.arange(len(budgets))
     bars = ax_act.bar(
-        bar_x, active_counts, color="#27AE60",
-        edgecolor="black", lw=0.6, alpha=0.85,
+        bar_x,
+        active_counts,
+        color="#27AE60",
+        edgecolor="black",
+        lw=0.6,
+        alpha=0.85,
     )
     ax_act.axhline(
-        nsubsets_total, color="#666666", linestyle=":", lw=1.2,
+        nsubsets_total,
+        color="#666666",
+        linestyle=":",
+        lw=1.2,
         label=rf"Candidate subsets ($2^M-1 = {nsubsets_total}$)",
     )
     for b, count in zip(bars, active_counts):
         ax_act.text(
-            b.get_x() + b.get_width() / 2, count + 0.5, str(count),
-            ha="center", va="bottom", fontsize=9,
+            b.get_x() + b.get_width() / 2,
+            count + 0.5,
+            str(count),
+            ha="center",
+            va="bottom",
+            fontsize=9,
         )
 
     ax_act.set_xticks(bar_x)
@@ -554,7 +622,8 @@ def plot_variance_rescue(
     ax_act.set_xlabel("Target cost $P$", fontsize=11)
     ax_act.set_ylabel("Active partitions", fontsize=11)
     ax_act.set_title(
-        "(b) Mean-guided pruning by budget", fontsize=11,
+        "(b) Mean-guided pruning by budget",
+        fontsize=11,
     )
     ax_act.set_ylim(0, nsubsets_total + 4)
     ax_act.legend(fontsize=9, loc="upper left")
@@ -593,20 +662,20 @@ def plot_trace_vs_logdet(axes, target_cost: float = 100.0):
 
     def _solve(objective_class):
         template = GroupACVEstimatorIS(
-            stat, costs, model_subsets=subsets,
+            stat,
+            costs,
+            model_subsets=subsets,
         )
         allocator = GroupACVAllocationOptimizer(
             template,
-            optimizer=_slsqp(maxiter=2000, ftol=1e-8),
+            optimizer=_slsqp(bkd, maxiter=2000, ftol=1e-8),
             problem_config=config,
             objective=objective_class(),
         )
         result = allocator.optimize(target_cost, round_nsamples=False)
         if not result.success:
             return None
-        nps = bkd.asarray(
-            result.npartition_samples, dtype=bkd.real_dtype()
-        )
+        nps = bkd.asarray(result.npartition_samples, dtype=bkd.real_dtype())
         est_cov = template._covariance_from_npartition_samples(nps)
         return np.asarray(bkd.to_numpy(est_cov))
 
@@ -614,8 +683,14 @@ def plot_trace_vs_logdet(axes, target_cost: float = 100.0):
     cov_L = _solve(GroupACVLogDetObjective)
     if cov_T is None or cov_L is None:
         for ax in axes:
-            ax.text(0.5, 0.5, "optimization failed",
-                    ha="center", va="center", transform=ax.transAxes)
+            ax.text(
+                0.5,
+                0.5,
+                "optimization failed",
+                ha="center",
+                va="center",
+                transform=ax.transAxes,
+            )
         return
 
     trace_T = float(np.trace(cov_T))
@@ -637,13 +712,20 @@ def plot_trace_vs_logdet(axes, target_cost: float = 100.0):
     edgecolors_t[winner_t] = "#222"
     linewidths_t[winner_t] = 2.4
     bars_t = ax_t.bar(
-        labels, vals_t, color=colors,
-        edgecolor=edgecolors_t, linewidth=linewidths_t,
+        labels,
+        vals_t,
+        color=colors,
+        edgecolor=edgecolors_t,
+        linewidth=linewidths_t,
     )
     for b, v in zip(bars_t, vals_t):
         ax_t.text(
-            b.get_x() + b.get_width() / 2, v, f"{v:.3e}",
-            ha="center", va="bottom", fontsize=9,
+            b.get_x() + b.get_width() / 2,
+            v,
+            f"{v:.3e}",
+            ha="center",
+            va="bottom",
+            fontsize=9,
         )
     ratio_t = vals_t[1 - winner_t] / vals_t[winner_t]
     ax_t.set_title(
@@ -665,14 +747,21 @@ def plot_trace_vs_logdet(axes, target_cost: float = 100.0):
     edgecolors_d[winner_d] = "#222"
     linewidths_d[winner_d] = 2.4
     bars_d = ax_d.bar(
-        labels, vals_d, color=colors,
-        edgecolor=edgecolors_d, linewidth=linewidths_d,
+        labels,
+        vals_d,
+        color=colors,
+        edgecolor=edgecolors_d,
+        linewidth=linewidths_d,
     )
     for b, v in zip(bars_d, vals_d):
         va = "bottom" if v >= 0 else "top"
         ax_d.text(
-            b.get_x() + b.get_width() / 2, v, f"{v:.3f}",
-            ha="center", va=va, fontsize=9,
+            b.get_x() + b.get_width() / 2,
+            v,
+            f"{v:.3f}",
+            ha="center",
+            va=va,
+            fontsize=9,
         )
     # Panel (a) reports a ratio, but the bars here are already logarithms,
     # so a ratio of them would depend on the units Cov is measured in. The
@@ -690,4 +779,3 @@ def plot_trace_vs_logdet(axes, target_cost: float = 100.0):
     ax_d.set_ylabel(r"$\log\det(\mathrm{Cov})$", fontsize=11)
     ax_d.grid(True, alpha=0.2, axis="y")
     ax_d.set_axisbelow(True)
-

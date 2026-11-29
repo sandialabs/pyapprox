@@ -12,6 +12,14 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pytest
 
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
+    ScipyDifferentialEvolution,
+)
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
 from pyapprox.statest.acv.base import FittedACVEstimator
 from pyapprox.statest.acv.search import ACVSearch
 from pyapprox.statest.acv.strategies import TreeDepthRecursionStrategy
@@ -532,22 +540,13 @@ class TestEstimatorVariances:
             )
 
             if isinstance(template, ACVEstimator):
-                from pyapprox.optimization.minimize.chained.chained_optimizer import (
-                    ChainedOptimizer,
-                )
-                from pyapprox.optimization.minimize.scipy.diffevol import (
-                    ScipyDifferentialEvolutionOptimizer,
-                )
-                from pyapprox.optimization.minimize.scipy.trust_constr import (
-                    ScipyTrustConstrOptimizer,
-                )
                 from pyapprox.statest.acv.allocation import default_allocator_factory
 
-                global_optimizer = ScipyDifferentialEvolutionOptimizer(
-                    maxiter=3, raise_on_failure=False
+                coordinates = BackendCoordinates(bkd)
+                optimizer = Chained(
+                    ScipyDifferentialEvolution(coordinates, maxiter=3, polish=False),
+                    ScipyTrustConstr(coordinates, maxiter=1000),
                 )
-                local_optimizer = ScipyTrustConstrOptimizer(maxiter=1000)
-                optimizer = ChainedOptimizer(global_optimizer, local_optimizer)
                 allocator = default_allocator_factory(template, optimizer=optimizer)
                 alloc_result = allocator.allocate(target_cost)
                 if not alloc_result.success:

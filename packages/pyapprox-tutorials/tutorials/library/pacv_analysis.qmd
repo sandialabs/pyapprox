@@ -133,7 +133,8 @@ from pyapprox.statest.acv.strategies import (
 )
 from pyapprox.statest.allocation import MCAllocator
 from pyapprox.statest.plotting import plot_allocation
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 
 bkd = NumpyBkd()
 np.random.seed(1)
@@ -150,8 +151,9 @@ stat.set_pilot_quantities(cov)
 # this small problem with M=3 LF models). Analytical cases get the closed
 # form; the others are optimized with SLSQP on a torch copy, with autograd
 # jacobians.
-_slsqp = ScipySLSQPOptimizer(maxiter=200)
-fast_allocator = ViaAutodiffAllocatorFactory(TorchBkd(), optimizer=_slsqp)
+torch_bkd = TorchBkd()
+_slsqp = ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=200)
+fast_allocator = ViaAutodiffAllocatorFactory(torch_bkd, optimizer=_slsqp)
 
 # MFMC (chain) and ACVMF (star) as GMF estimators
 ri_chain = (0, 1, 2)   # M=3 LF models

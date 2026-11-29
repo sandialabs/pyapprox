@@ -347,7 +347,8 @@ from pyapprox.statest.groupacv.allocation import GroupACVAllocationOptimizer
 from pyapprox.statest.groupacv.base import FittedGroupACVEstimator
 from pyapprox.statest.groupacv.utils import get_model_subsets
 from pyapprox.statest.statistics import MultiOutputMean
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
 
 bkd = NumpyBkd()
@@ -363,7 +364,13 @@ cov = benchmark.ensemble_covariance()
 stat = MultiOutputMean(nqoi, bkd)
 stat.set_pilot_quantities(cov)
 ri_zeros = bkd.zeros(M, dtype=int)
-optimizer = ScipySLSQPOptimizer(maxiter=1000, ftol=1e-10)
+# The GroupACV allocation runs on NumPy; the ACVMF allocation on a torch
+# copy, so its optimizer works on the torch backend's arrays
+optimizer = ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-10)
+torch_bkd = TorchBkd()
+torch_optimizer = ScipySLSQP(
+    BackendCoordinates(torch_bkd), maxiter=1000, ftol=1e-10
+)
 log_ineq_config = AllocationProblemConfig(
     variable_scaling="log",
     budget_constraint_form="inequality",
@@ -398,8 +405,9 @@ acvmf_t = GMFEstimator(stat, costs, recursion_index=ri_zeros)
 acvmf_e = FittedACVEstimator(
     acvmf_t,
     # Optimized on a torch copy, with autograd jacobians
-    ACVAllocatorViaAutodiff(acvmf_t, TorchBkd(), optimizer=optimizer).allocate(
-        target_cost))
+    ACVAllocatorViaAutodiff(
+        acvmf_t, torch_bkd, optimizer=torch_optimizer
+    ).allocate(target_cost))
 
 gacv_t = GroupACVEstimatorIS(
     stat, costs, model_subsets=get_model_subsets(nmodels, bkd))

@@ -417,9 +417,8 @@ from pyapprox.statest.acv import (
 from pyapprox.util.backends.torch import TorchBkd
 from pyapprox.statest.acv.base import FittedACVEstimator
 from pyapprox.statest.allocation import MCAllocator
-from pyapprox.optimization.minimize.scipy.slsqp import (
-    ScipySLSQPOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 
 bkd       = NumpyBkd()
 benchmark = PolynomialEnsembleBenchmark(bkd, nmodels=5)
@@ -435,9 +434,10 @@ stat.set_pilot_quantities(bkd.asarray(bkd.to_numpy(benchmark.ensemble_covariance
 target_cost = 100.0
 ri_zeros = bkd.zeros(M, dtype=int)
 
-optimizer = ScipySLSQPOptimizer(maxiter=200)
-# The ACV allocations are optimized on a torch copy, with autograd jacobians
+# The ACV allocations are optimized on a torch copy, with autograd jacobians,
+# so the optimizer works on the torch backend's arrays
 torch_bkd = TorchBkd()
+optimizer = ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=200)
 
 templates = {
     "MLMC":  MLMCEstimator(stat, costs),
@@ -474,7 +474,7 @@ against empirical variance from independent trials.
 
 variable  = benchmark.problem().prior()
 
-opt_verify = ScipySLSQPOptimizer(maxiter=200)
+opt_verify = ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=200)
 
 target_costs_sweep = [10, 100, 1000, 10000]
 n_trials = 200

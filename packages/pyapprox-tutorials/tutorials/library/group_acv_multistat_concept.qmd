@@ -338,7 +338,7 @@ mean+variance estimation typically need $N_p \approx 5$–$10\,(M+1)$ for stable
 $W$ and $B$ estimates.
 
 **Backend compatibility.** The optimization pathway for variance and mean+variance
-uses gradient-based methods (`ScipyTrustConstrOptimizer` or equivalent). Both
+uses gradient-based methods (`ScipyTrustConstr` or equivalent). Both
 NumPy and PyTorch backends are supported. Gradients are computed by autograd in
 the PyTorch backend and by finite differences (or analytic formulas where
 available) in the NumPy backend.
