@@ -100,7 +100,7 @@ class _RunStateProtocol(Protocol):
     iterateVec: pyrol.Vector
 
 
-class _IterationObserver(ROL.StatusTest_double_t, Generic[Array]):
+class RolIterationObserver(ROL.StatusTest_double_t, Generic[Array]):
     """A ROL status test that never stops the run and passes each completed
     iteration's state to a callback.
 
@@ -145,7 +145,9 @@ class _IterationObserver(ROL.StatusTest_double_t, Generic[Array]):
         return True
 
 
-def _setting(params: pyrol.ParameterList, path: Tuple[str, ...], name: str) -> object:
+def rol_setting(
+    params: pyrol.ParameterList, path: Tuple[str, ...], name: str
+) -> object:
     """The entry ``name`` of the sublist at ``path``, or None when absent."""
     entries = params
     for sublist in path:
@@ -158,13 +160,37 @@ def _setting(params: pyrol.ParameterList, path: Tuple[str, ...], name: str) -> o
     return value
 
 
+def rol_bound_columns(
+    bkd: Backend[Array], bounds: Optional[Array]
+) -> Optional[Tuple[Array, Array]]:
+    """A formulation's lower and upper bound columns, or None when there
+    are none or every bound is infinite.
+
+    Raises
+    ------
+    ValueError
+        If a lower bound exceeds its upper bound.
+    """
+    if bounds is None:
+        return None
+    lower, upper = bounds[:, 0:1], bounds[:, 1:2]
+    if bkd.to_bool(bkd.any(lower > upper)):
+        raise ValueError("a lower bound exceeds its upper bound")
+    if bkd.to_bool(bkd.all(bkd.isinf(bounds))):
+        return None
+    return lower, upper
+
+
 def _scaling_off(params: pyrol.ParameterList) -> bool:
     """Whether the augmented Lagrangian's problem scaling is off, so its
     multipliers are the problem's (ROL scales by default)."""
     return (
-        _setting(params, _AUGMENTED_LAGRANGIAN, "Use Default Problem Scaling") is False
-        and _setting(params, _AUGMENTED_LAGRANGIAN, "Objective Scaling") in (None, 1.0)
-        and _setting(params, _AUGMENTED_LAGRANGIAN, "Constraint Scaling") in (None, 1.0)
+        rol_setting(params, _AUGMENTED_LAGRANGIAN, "Use Default Problem Scaling")
+        is False
+        and rol_setting(params, _AUGMENTED_LAGRANGIAN, "Objective Scaling")
+        in (None, 1.0)
+        and rol_setting(params, _AUGMENTED_LAGRANGIAN, "Constraint Scaling")
+        in (None, 1.0)
     )
 
 
@@ -215,7 +241,7 @@ class BackendRolSolver(Generic[Array]):
     ) -> None:
         params = self.default_parameters() if parameters is None else parameters
         for flag in _INEXACT_FLAGS:
-            if _setting(params, ("General",), flag):
+            if rol_setting(params, ("General",), flag):
                 raise ValueError(
                     f'parameters turn on "General" / "{flag}": this solver '
                     "evaluates exactly"
@@ -245,18 +271,6 @@ class BackendRolSolver(Generic[Array]):
         scaling["Objective Scaling"] = 1.0
         scaling["Constraint Scaling"] = 1.0
         return params
-
-    def _bounds(self, bounds: Optional[Array]) -> Optional[Tuple[Array, Array]]:
-        """The lower and upper bound columns, or None when none is finite."""
-        if bounds is None:
-            return None
-        bkd = self._bkd
-        lower, upper = bounds[:, 0:1], bounds[:, 1:2]
-        if bkd.to_bool(bkd.any(lower > upper)):
-            raise ValueError("a lower bound exceeds its upper bound")
-        if bkd.to_bool(bkd.all(bkd.isinf(bounds))):
-            return None
-        return lower, upper
 
     def _is_equality(self, constraint: RolConstraint[Array]) -> bool:
         bkd = self._bkd
@@ -362,11 +376,11 @@ class BackendRolSolver(Generic[Array]):
         """
         formulation.check_start(start)
         bkd, params = self._bkd, self._parameters
-        bounds = self._bounds(formulation.bounds)
+        bounds = rol_bound_columns(bkd, formulation.bounds)
         constraints = formulation.constraints
         shape = self._linear.shape(self._counts(bounds is not None, constraints))
         kind = shape.kind
-        step = _setting(params, ("Step",), "Type")
+        step = rol_setting(params, ("Step",), "Type")
         if step is not None and step not in _STEP_TYPES[kind]:
             raise ValueError(
                 f'"Step" / "Type" {step!r} is not one ROL runs on a problem of '
@@ -410,7 +424,7 @@ class BackendRolSolver(Generic[Array]):
         if callback is None:
             solver.solve()
         else:
-            observer = _IterationObserver(callback, shape.iterates_in_design_space)
+            observer = RolIterationObserver(callback, shape.iterates_in_design_space)
             # True combines the observer with ROL's default status test,
             # which still decides when the run stops.
             solver.solve(observer, True)

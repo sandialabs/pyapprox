@@ -6,9 +6,10 @@ a ``derivatives()`` bundle, exercised purely via the public
 bind()/minimize() API.
 """
 
+import math
 from typing import Any, Generic, List, Tuple
 
-from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.derivatives import Derivatives, InexactSuite
 from pyapprox.functions.needs import Needs
 from pyapprox.linalg.backend_dense import BackendVectorSpace
 from pyapprox.optimization.backend_objective import BackendObjective, BackendPoint
@@ -76,6 +77,47 @@ class QuadraticWithJacobianAndHVP(QuadraticWithJacobian[Array]):
         if vec.dtype != self._bkd.real_dtype():
             self.foreign_vec_dtypes.append(vec.dtype)
         return vec * 2.0
+
+
+class InexactQuadratic(QuadraticWithJacobian[Array]):
+    """``QuadraticWithJacobian`` with an inexact suite whose error is set by
+    the tolerance: ``e(tol) = 0.5 min(tol, 1)``, added to the value as
+    ``e cos(5 sum_i x_i)`` and to every jacobian entry as ``e / (2 sqrt(n))``
+    (so the gradient error's norm is ``e / 2``). Records every tolerance
+    asked and counts the suite's calls.
+
+    ``with_jacobian=False`` leaves the suite's jacobian out.
+    """
+
+    def __init__(
+        self, bkd: Backend[Array], center: List[float], with_jacobian: bool = True
+    ) -> None:
+        super().__init__(bkd, center)
+        self.value_tols: List[float] = []
+        self.gradient_tols: List[float] = []
+        suite = InexactSuite(
+            value=self.inexact_value,
+            jacobian=self.inexact_jacobian if with_jacobian else None,
+        )
+        self._derivs = Derivatives.first_order(jacobian=self.jacobian).with_(
+            inexact=suite
+        )
+
+    @staticmethod
+    def error(tol: float) -> float:
+        """The size of the error at tolerance ``tol``."""
+        return 0.5 * min(tol, 1.0)
+
+    def inexact_value(self, sample: Array, tol: float) -> Array:
+        self.value_tols.append(tol)
+        bkd = self._bkd
+        wave = bkd.cos(5.0 * bkd.sum(sample, axis=0))[None, :]
+        return self(sample) + self.error(tol) * wave
+
+    def inexact_jacobian(self, sample: Array, tol: float) -> Array:
+        self.gradient_tols.append(tol)
+        shift = self.error(tol) / (2.0 * math.sqrt(self._nvars))
+        return self.jacobian(sample) + shift
 
 
 class Rosenbrock(Generic[Array]):
