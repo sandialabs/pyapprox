@@ -4,15 +4,21 @@ take ROL's tolerance, and the ``pyrol.Objective`` over them."""
 import functools
 from typing import Protocol, TypeVar, runtime_checkable
 
-import pyrol
-from pyrol.pyrol.ROL import UpdateType
-
 from pyapprox.optimization.minimize.rol.rol_update import (
     BackendVectorReader,
     HeldPoints,
 )
 from pyapprox.optimization.points import PointObjectiveProtocol
 from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.optional_deps import missing_dependency_message
+
+try:
+    import pyrol
+    from pyrol.pyrol.ROL import UpdateType
+except ImportError as err:
+    raise ImportError(
+        missing_dependency_message("rol-python", __name__, "rol")
+    ) from err
 
 V = TypeVar("V")
 V_co = TypeVar("V_co", covariant=True)

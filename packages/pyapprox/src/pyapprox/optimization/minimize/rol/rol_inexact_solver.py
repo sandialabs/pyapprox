@@ -2,9 +2,6 @@
 
 from typing import Dict, Generic, Optional, Tuple, TypeVar
 
-import pyrol
-from pyrol.pyrol import ROL
-
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.iteration import IterationCallbackProtocol
@@ -21,6 +18,15 @@ from pyapprox.optimization.minimize.rol.rol_solver import (
 )
 from pyapprox.optimization.minimize.rol.rol_vector import BackendRolVector
 from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.optional_deps import missing_dependency_message
+
+try:
+    import pyrol
+    from pyrol.pyrol import ROL
+except ImportError as err:
+    raise ImportError(
+        missing_dependency_message("rol-python", __name__, "rol")
+    ) from err
 
 M = TypeVar("M")
 

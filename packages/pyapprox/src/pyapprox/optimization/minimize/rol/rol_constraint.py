@@ -3,15 +3,21 @@
 import functools
 from typing import Generic, Optional
 
-import pyrol
-from pyrol.pyrol.ROL import UpdateType
-
 from pyapprox.functions.protocols.constraint import NonlinearConstraintProtocol
 from pyapprox.optimization.minimize.rol.rol_update import (
     BackendVectorReader,
     HeldPoints,
 )
 from pyapprox.util.backends.protocols import Array
+from pyapprox.util.optional_deps import missing_dependency_message
+
+try:
+    import pyrol
+    from pyrol.pyrol.ROL import UpdateType
+except ImportError as err:
+    raise ImportError(
+        missing_dependency_message("rol-python", __name__, "rol")
+    ) from err
 
 
 class _ConstraintPoint(Generic[Array]):

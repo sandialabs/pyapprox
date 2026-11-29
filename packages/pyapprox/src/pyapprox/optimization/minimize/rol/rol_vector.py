@@ -5,10 +5,16 @@ import math
 import operator
 from typing import Generic, List, Protocol
 
-import pyrol
-from pyrol.pyrol import ROL
-
 from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.optional_deps import missing_dependency_message
+
+try:
+    import pyrol
+    from pyrol.pyrol import ROL
+except ImportError as err:
+    raise ImportError(
+        missing_dependency_message("rol-python", __name__, "rol")
+    ) from err
 
 
 class _UnaryFunction(Protocol):

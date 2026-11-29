@@ -2,9 +2,6 @@
 
 import functools
 
-import pyrol
-from pyrol.pyrol.ROL import UpdateType
-
 from pyapprox.functions.needs import Needs
 from pyapprox.optimization.minimize.rol.rol_update import (
     BackendVectorReader,
@@ -12,6 +9,15 @@ from pyapprox.optimization.minimize.rol.rol_update import (
 )
 from pyapprox.optimization.points import PointObjectiveProtocol, PointProtocol
 from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.optional_deps import missing_dependency_message
+
+try:
+    import pyrol
+    from pyrol.pyrol.ROL import UpdateType
+except ImportError as err:
+    raise ImportError(
+        missing_dependency_message("rol-python", __name__, "rol")
+    ) from err
 
 
 class BackendRolObjective(pyrol.Objective, BackendVectorReader[Array]):

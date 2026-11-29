@@ -68,8 +68,12 @@ cvxpy = ["cvxpy>=1.4"]
 cvxopt = ["cvxpy[cvxopt]>=1.4"]
 # All PyPI-clean runtime extras (no lint, no rol, no test/docs tooling)
 runtime-extras = ["pyapprox[torch,fem,umbridge,numba,parallel,cvxpy]"]
-# Isolated — requires manual Trilinos ROL build, never in any rollup
-rol = ["rol-python"]
+# ROL (sandialabs/rol) through its pyrol bindings, published on PyPI as
+# rol-python. Only .dev pre-releases are published; the floor is the build
+# the ROL adapters were probed against (naming a .dev version lets pip take
+# pre-releases). Kept out of runtime-extras: the wheels' platform coverage
+# has not been checked.
+rol = ["rol-python>=2026.11.9.dev1945"]
 # Test infrastructure (no pyapprox-benchmarks — cycle broken by test relocation)
 test = [
     "pytest>=7.4",

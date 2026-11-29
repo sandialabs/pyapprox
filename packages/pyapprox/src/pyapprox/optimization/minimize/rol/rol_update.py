@@ -2,11 +2,17 @@
 
 from typing import Callable, Generic, Optional, TypeVar
 
-import pyrol
-from pyrol.pyrol.ROL import UpdateType
-
 from pyapprox.optimization.minimize.rol.rol_vector import BackendRolVector
 from pyapprox.util.backends.protocols import Array
+from pyapprox.util.optional_deps import missing_dependency_message
+
+try:
+    import pyrol
+    from pyrol.pyrol.ROL import UpdateType
+except ImportError as err:
+    raise ImportError(
+        missing_dependency_message("rol-python", __name__, "rol")
+    ) from err
 
 P = TypeVar("P")
 
