@@ -10,11 +10,14 @@ patterns. Instead, it requires direct nonlinear optimization.
 
 from typing import Generic, Optional
 
-import numpy as np
-
 from pyapprox.functions.derivatives import Derivatives
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.surrogates.affine.expansions.fitters.optimizer_protocol import (
+    FitterOptimizerProtocol,
+    check_fitter_optimizer,
+    default_fitter_optimizer,
 )
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     DirectSolverResult,
@@ -217,27 +220,32 @@ class EntropicFitter(Generic[Array]):
         Computational backend.
     strength : float, optional
         Strength parameter beta for the entropic loss. Default: 1.0.
-    gtol : float, optional
-        Gradient tolerance for optimizer. Default: 1e-8.
-    maxiter : int, optional
-        Maximum iterations for optimizer. Default: 1000.
-    verbosity : int, optional
-        Verbosity level for optimizer. Default: 0.
+    optimizer : FitterOptimizerProtocol[Array], optional
+        The run that minimizes the loss; it holds no per-fit state. If
+        None, :meth:`default_optimizer` (SciPy's trust-constr, maxiter
+        1000, gtol 1e-8).
     """
 
     def __init__(
         self,
         bkd: Backend[Array],
         strength: float = 1.0,
-        gtol: float = 1e-8,
-        maxiter: int = 1000,
-        verbosity: int = 0,
-    ):
+        optimizer: Optional[FitterOptimizerProtocol[Array]] = None,
+    ) -> None:
+        if optimizer is not None:
+            check_fitter_optimizer(optimizer)
         self._bkd = bkd
         self._strength = strength
-        self._gtol = gtol
-        self._maxiter = maxiter
-        self._verbosity = verbosity
+        self._optimizer = optimizer
+
+    def optimizer(self) -> Optional[FitterOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> FitterOptimizerProtocol[Array]:
+        """The run used when none is injected: SciPy's trust-constr,
+        maxiter 1000, gtol 1e-8."""
+        return default_fitter_optimizer(self._bkd)
 
     def strength(self) -> float:
         """Return the strength parameter beta."""
@@ -295,26 +303,22 @@ class EntropicFitter(Generic[Array]):
         # Create loss function
         loss = EntropicLoss(Phi, train_values, self._bkd, weights, self._strength)
 
-        # Create optimizer
-        optimizer = ScipyTrustConstrOptimizer[Array](
-            verbosity=self._verbosity,
-            maxiter=self._maxiter,
-            gtol=self._gtol,
-        )
-
         # Set up bounds (unbounded coefficients)
         bounds = self._bkd.stack(
             (
-                self._bkd.full((nterms,), -np.inf),
-                self._bkd.full((nterms,), np.inf),
+                self._bkd.full((nterms,), -float("inf")),
+                self._bkd.full((nterms,), float("inf")),
             ),
             axis=1,
         )
 
-        # Bind and minimize
-        optimizer.bind(loss, bounds)
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
+        )
         init_guess = self._bkd.ones((nterms, 1))
-        result = optimizer.minimize(init_guess)
+        result = optimizer.minimize(
+            Formulation(BackendObjective(loss), bounds, ()), Iterate(init_guess)
+        )
 
         # Extract coefficients: (nterms, 1)
         params = result.optima()

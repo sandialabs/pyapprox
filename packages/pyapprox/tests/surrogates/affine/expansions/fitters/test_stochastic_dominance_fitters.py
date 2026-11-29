@@ -23,6 +23,10 @@ from pyapprox.optimization.minimize.differentiable_approximations import (
     SmoothLogBasedLeftHeavisideFunction,
     SmoothLogBasedMaxFunction,
 )
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.probability.univariate.discrete import CustomDiscreteMarginal
@@ -38,6 +42,14 @@ from pyapprox.surrogates.affine.expansions.fitters.stochastic_dominance import (
     SSDFitter,
     StochasticDominanceConstraint,
 )
+from pyapprox.util.backends.protocols import Array, Backend
+
+
+def _trust_constr(
+    bkd: Backend[Array], maxiter: int = 1000, gtol: float = 1e-8
+) -> ScipyTrustConstr[Array]:
+    """Trust-constr with the fitters' default options unless overridden."""
+    return ScipyTrustConstr(BackendCoordinates(bkd), maxiter=maxiter, gtol=gtol)
 
 
 class TestStochasticDominanceFitters:
@@ -300,7 +312,7 @@ class TestStochasticDominanceFitters:
         samples = bkd.asarray(np.random.uniform(-1, 1, (1, 20)))
         values = bkd.asarray(np.random.randn(1, 20))
 
-        fitter = FSDFitter(bkd, eps=0.5, maxiter=50, verbosity=0)
+        fitter = FSDFitter(bkd, eps=0.5, optimizer=_trust_constr(bkd, maxiter=50))
         result = fitter.fit(expansion, samples, values)
 
         assert isinstance(result, DirectSolverResult)
@@ -311,7 +323,7 @@ class TestStochasticDominanceFitters:
         samples = bkd.asarray(np.random.uniform(-1, 1, (1, 20)))
         values = bkd.asarray(np.random.randn(1, 20))
 
-        fitter = FSDFitter(bkd, eps=0.5, maxiter=50)
+        fitter = FSDFitter(bkd, eps=0.5, optimizer=_trust_constr(bkd, maxiter=50))
         result = fitter.fit(expansion, samples, values)
 
         assert result.params().shape == (expansion.nterms(), 1)
@@ -322,7 +334,7 @@ class TestStochasticDominanceFitters:
         samples = bkd.asarray(np.random.uniform(-1, 1, (1, 20)))
         values_1d = bkd.asarray(np.random.randn(20))
 
-        fitter = FSDFitter(bkd, eps=0.5, maxiter=50)
+        fitter = FSDFitter(bkd, eps=0.5, optimizer=_trust_constr(bkd, maxiter=50))
         result = fitter.fit(expansion, samples, values_1d)
 
         assert result.params().shape[1] == 1
@@ -442,7 +454,7 @@ class TestStochasticDominanceFitters:
         )
 
         # Fit with FSD constraint using shift parameter for stability
-        fitter = FSDFitter(bkd, eps=5e-2, maxiter=1000)
+        fitter = FSDFitter(bkd, eps=5e-2, optimizer=_trust_constr(bkd, maxiter=1000))
         result = fitter.fit(expansion, train_samples, train_values.T)
 
         # Evaluate surrogate
@@ -483,7 +495,7 @@ class TestStochasticDominanceFitters:
         samples = bkd.asarray(np.random.uniform(-1, 1, (1, 20)))
         values = bkd.asarray(np.random.randn(1, 20))
 
-        fitter = SSDFitter(bkd, eps=0.5, maxiter=50, verbosity=0)
+        fitter = SSDFitter(bkd, eps=0.5, optimizer=_trust_constr(bkd, maxiter=50))
         result = fitter.fit(expansion, samples, values)
 
         assert isinstance(result, DirectSolverResult)
@@ -494,7 +506,7 @@ class TestStochasticDominanceFitters:
         samples = bkd.asarray(np.random.uniform(-1, 1, (1, 20)))
         values = bkd.asarray(np.random.randn(1, 20))
 
-        fitter = SSDFitter(bkd, eps=0.5, maxiter=50)
+        fitter = SSDFitter(bkd, eps=0.5, optimizer=_trust_constr(bkd, maxiter=50))
         result = fitter.fit(expansion, samples, values)
 
         assert result.params().shape == (expansion.nterms(), 1)
@@ -505,7 +517,7 @@ class TestStochasticDominanceFitters:
         samples = bkd.asarray(np.random.uniform(-1, 1, (1, 20)))
         values_1d = bkd.asarray(np.random.randn(20))
 
-        fitter = SSDFitter(bkd, eps=0.5, maxiter=50)
+        fitter = SSDFitter(bkd, eps=0.5, optimizer=_trust_constr(bkd, maxiter=50))
         result = fitter.fit(expansion, samples, values_1d)
 
         assert result.params().shape[1] == 1
@@ -546,7 +558,7 @@ class TestStochasticDominanceFitters:
         )
 
         # Fit with SSD constraint
-        fitter = SSDFitter(bkd, eps=5e-2, maxiter=1000)
+        fitter = SSDFitter(bkd, eps=5e-2, optimizer=_trust_constr(bkd, maxiter=1000))
         result = fitter.fit(expansion, train_samples, train_values.T)
 
         # Evaluate surrogate
@@ -581,8 +593,8 @@ class TestStochasticDominanceFitters:
         values = bkd.asarray(np.random.randn(1, nsamples))
 
         # Fit with both methods
-        fsd_fitter = FSDFitter(bkd, eps=0.3, maxiter=100)
-        ssd_fitter = SSDFitter(bkd, eps=0.3, maxiter=100)
+        fsd_fitter = FSDFitter(bkd, eps=0.3, optimizer=_trust_constr(bkd, maxiter=100))
+        ssd_fitter = SSDFitter(bkd, eps=0.3, optimizer=_trust_constr(bkd, maxiter=100))
 
         fsd_result = fsd_fitter.fit(expansion, samples, values)
         ssd_result = ssd_fitter.fit(expansion, samples, values)
@@ -608,7 +620,7 @@ class TestStochasticDominanceFitters:
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, 30)))
         values = bkd.asarray(np.random.randn(1, 30))
 
-        fitter = FSDFitter(bkd, eps=0.5, maxiter=50)
+        fitter = FSDFitter(bkd, eps=0.5, optimizer=_trust_constr(bkd, maxiter=50))
         result = fitter.fit(expansion, samples, values)
 
         # Evaluate at new points
@@ -631,7 +643,9 @@ class TestStochasticDominanceFitters:
         )
 
         # Fit with shift parameter (as used in legacy test)
-        fitter = FSDFitter(bkd, eps=5e-2, shift=5e-2, maxiter=1000)
+        fitter = FSDFitter(
+            bkd, eps=5e-2, shift=5e-2, optimizer=_trust_constr(bkd, maxiter=1000)
+        )
         result = fitter.fit(expansion, train_samples, train_values.T)
 
         # Result should be valid
@@ -651,7 +665,9 @@ class TestStochasticDominanceFitters:
         )
 
         # Fit with shift parameter
-        fitter = SSDFitter(bkd, eps=5e-2, shift=0.0, maxiter=1000)
+        fitter = SSDFitter(
+            bkd, eps=5e-2, shift=0.0, optimizer=_trust_constr(bkd, maxiter=1000)
+        )
         result = fitter.fit(expansion, train_samples, train_values.T)
 
         # Result should be valid
@@ -660,3 +676,76 @@ class TestStochasticDominanceFitters:
 
         # Predictions should have correct shape
         assert predictions.shape == (1, nsamples)
+
+
+class TestDominanceFitterOptimizer:
+    """FSDFitter and SSDFitter run an injected stateless optimizer."""
+
+    def _problem(
+        self, bkd: Backend[Array]
+    ) -> "tuple[BasisExpansion[Array], Array, Array]":
+        rng = np.random.RandomState(3)
+        marginals = [UniformMarginal(-1.0, 1.0, bkd)]
+        indices = compute_hyperbolic_indices(1, 2, 1.0, bkd)
+        basis = OrthonormalPolynomialBasis(
+            create_bases_1d(marginals, bkd), bkd, indices
+        )
+        expansion = BasisExpansion(basis, bkd, nqoi=1)
+        samples = bkd.asarray(rng.uniform(-1, 1, (1, 20)))
+        values = bkd.asarray(rng.randn(1, 20))
+        return expansion, samples, values
+
+    def test_default_satisfies_the_smoothed_constraints(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """The default's fit satisfies the smoothed dominance constraint it
+        was posed with (FSD: <= 0, SSD: >= 0) at every sample, whichever
+        optimizer ran."""
+        expansion, samples, values = self._problem(bkd)
+        nsamples = samples.shape[1]
+        weights = bkd.full((nsamples, 1), 1.0 / nsamples)
+        basis_matrix = expansion.basis_matrix(samples)
+
+        fsd = FSDFitter(bkd, eps=0.5)
+        assert fsd.optimizer() is None
+        fsd_constraint = StochasticDominanceConstraint(
+            basis_matrix,
+            values.T,
+            SmoothLogBasedLeftHeavisideFunction(bkd, 0.5),
+            bkd,
+            weights,
+        )
+        fsd_params = fsd.fit(expansion, samples, values).params()
+        # FSD is posed as g <= 0, within the optimizer's constraint tolerance
+        assert bkd.to_bool(bkd.all(fsd_constraint(fsd_params) <= 1e-6))
+
+        ssd = SSDFitter(bkd, eps=0.5)
+        assert ssd.optimizer() is None
+        ssd_constraint = StochasticDominanceConstraint(
+            basis_matrix, values.T, SmoothLogBasedMaxFunction(bkd, 0.5), bkd, weights
+        )
+        ssd_params = ssd.fit(expansion, samples, values).params()
+        # SSD is posed as g >= 0
+        assert bkd.to_bool(bkd.all(ssd_constraint(ssd_params) >= -1e-6))
+
+    def test_one_optimizer_serves_both(self, bkd: Backend[Array]) -> None:
+        """One injected optimizer runs FSD and SSD fits, matching fresh
+        defaults."""
+        optimizer = _trust_constr(bkd)
+        expansion, samples, values = self._problem(bkd)
+        for shared, fresh in (
+            (FSDFitter(bkd, optimizer=optimizer), FSDFitter(bkd)),
+            (SSDFitter(bkd, optimizer=optimizer), SSDFitter(bkd)),
+        ):
+            assert shared.optimizer() is optimizer
+            bkd.assert_allclose(
+                shared.fit(expansion, samples, values).params(),
+                fresh.fit(expansion, samples, values).params(),
+                rtol=1e-12,
+            )
+
+    def test_refuses_a_non_optimizer(self, numpy_bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="FitterOptimizerProtocol"):
+            FSDFitter(numpy_bkd, optimizer=object())  # type: ignore[arg-type]
+        with pytest.raises(TypeError, match="FitterOptimizerProtocol"):
+            SSDFitter(numpy_bkd, optimizer=object())  # type: ignore[arg-type]

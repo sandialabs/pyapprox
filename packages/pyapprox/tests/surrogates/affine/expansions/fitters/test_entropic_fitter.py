@@ -16,6 +16,10 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
@@ -27,6 +31,14 @@ from pyapprox.surrogates.affine.expansions.fitters.entropic import (
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     DirectSolverResult,
 )
+from pyapprox.util.backends.protocols import Array, Backend
+
+
+def _trust_constr(
+    bkd: Backend[Array], maxiter: int = 1000, gtol: float = 1e-8
+) -> ScipyTrustConstr[Array]:
+    """Trust-constr with the fitter's default options unless overridden."""
+    return ScipyTrustConstr(BackendCoordinates(bkd), maxiter=maxiter, gtol=gtol)
 
 
 class TestEntropicLoss:
@@ -274,7 +286,9 @@ class TestEntropicFitter:
 
         # Fit with entropic fitter (beta=1)
         beta = 1.0
-        fitter = EntropicFitter(bkd, strength=beta, gtol=1e-12)
+        fitter = EntropicFitter(
+            bkd, strength=beta, optimizer=_trust_constr(bkd, gtol=1e-12)
+        )
         result = fitter.fit(expansion, samples, values)
 
         # Compute residuals
@@ -312,7 +326,9 @@ class TestEntropicFitter:
 
         # Fit with entropic fitter (beta=2)
         beta = 2.0
-        fitter = EntropicFitter(bkd, strength=beta, gtol=1e-12)
+        fitter = EntropicFitter(
+            bkd, strength=beta, optimizer=_trust_constr(bkd, gtol=1e-12)
+        )
         result = fitter.fit(expansion, samples, values)
 
         # Compute residuals
@@ -328,3 +344,50 @@ class TestEntropicFitter:
             bkd.zeros((1,)),
             atol=1e-4,
         )
+
+
+class TestEntropicFitterOptimizer:
+    """EntropicFitter runs an injected stateless optimizer."""
+
+    def _problem(
+        self, bkd: Backend[Array]
+    ) -> "tuple[BasisExpansion[Array], Array, Array]":
+        rng = np.random.RandomState(7)
+        marginals = [UniformMarginal(-1.0, 1.0, bkd)]
+        indices = compute_hyperbolic_indices(1, 2, 1.0, bkd)
+        basis = OrthonormalPolynomialBasis(
+            create_bases_1d(marginals, bkd), bkd, indices
+        )
+        expansion = BasisExpansion(basis, bkd, nqoi=1)
+        samples = bkd.asarray(rng.uniform(-1, 1, (1, 60)))
+        values = bkd.asarray(rng.randn(1, 60))
+        return expansion, samples, values
+
+    def test_default_zeroes_the_entropic_risk(self, bkd: Backend[Array]) -> None:
+        """At the minimizer the entropic risk of the residuals is zero (the
+        constant term's stationarity condition), whichever optimizer ran."""
+        expansion, samples, values = self._problem(bkd)
+        fitter = EntropicFitter(bkd)
+        assert fitter.optimizer() is None
+        residuals = values - fitter.fit(expansion, samples, values)(samples)
+        risk = bkd.log(bkd.mean(bkd.exp(residuals)))
+        bkd.assert_allclose(bkd.reshape(risk, (1,)), bkd.zeros((1,)), atol=1e-6)
+
+    def test_one_optimizer_serves_several_fits(self, bkd: Backend[Array]) -> None:
+        """One injected optimizer fits twice and matches fresh defaults."""
+        optimizer = _trust_constr(bkd)
+        expansion, samples, values = self._problem(bkd)
+        for strength in (1.0, 2.0):
+            shared = EntropicFitter(bkd, strength=strength, optimizer=optimizer)
+            assert shared.optimizer() is optimizer
+            bkd.assert_allclose(
+                shared.fit(expansion, samples, values).params(),
+                EntropicFitter(bkd, strength=strength)
+                .fit(expansion, samples, values)
+                .params(),
+                rtol=1e-12,
+            )
+
+    def test_refuses_a_non_optimizer(self, numpy_bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="FitterOptimizerProtocol"):
+            EntropicFitter(numpy_bkd, optimizer=object())  # type: ignore[arg-type]

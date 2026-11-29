@@ -15,19 +15,22 @@ functions usable with gradient-based optimization.
 
 from typing import Generic, Optional
 
-import numpy as np
-
 from pyapprox.functions.derivatives import Derivatives
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.differentiable_approximations import (
     DifferentiableApproximationBase,
     SmoothLogBasedLeftHeavisideFunction,
     SmoothLogBasedMaxFunction,
 )
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
 from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
     LeastSquaresFitter,
+)
+from pyapprox.surrogates.affine.expansions.fitters.optimizer_protocol import (
+    FitterOptimizerProtocol,
+    check_fitter_optimizer,
+    default_fitter_optimizer,
 )
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     DirectSolverResult,
@@ -224,7 +227,7 @@ class StochasticDominanceConstraint(Generic[Array]):
 
         nconstraints = int(self._constraint_indices.shape[0])
         if lb is None:
-            self._lb = bkd.full((nconstraints,), -np.inf)
+            self._lb = bkd.full((nconstraints,), -float("inf"))
         else:
             self._lb = lb
         if ub is None:
@@ -233,10 +236,8 @@ class StochasticDominanceConstraint(Generic[Array]):
             self._ub = ub
 
         # Analytic jacobian and whvp are unconditional.
-        self._derivs: Derivatives[Array] = (
-            Derivatives.second_order_weighted(
-                jacobian=self.jacobian, whvp=self.whvp
-            )
+        self._derivs: Derivatives[Array] = Derivatives.second_order_weighted(
+            jacobian=self.jacobian, whvp=self.whvp
         )
 
     def derivatives(self) -> Derivatives[Array]:
@@ -442,12 +443,10 @@ class FSDFitter(Generic[Array]):
     shift : float, optional
         Shift parameter for Heaviside approximation. Default: 0.0.
         Can improve numerical stability near the transition region.
-    verbosity : int, optional
-        Verbosity level for optimizer. Default: 0.
-    maxiter : int, optional
-        Maximum iterations. Default: 1000.
-    gtol : float, optional
-        Gradient tolerance. Default: 1e-8.
+    optimizer : FitterOptimizerProtocol[Array], optional
+        The run that minimizes the loss under the dominance constraint;
+        it holds no per-fit state. If None, :meth:`default_optimizer`
+        (SciPy's trust-constr, maxiter 1000, gtol 1e-8).
     """
 
     def __init__(
@@ -455,16 +454,14 @@ class FSDFitter(Generic[Array]):
         bkd: Backend[Array],
         eps: float = 0.5,
         shift: float = 0.0,
-        verbosity: int = 0,
-        maxiter: int = 1000,
-        gtol: float = 1e-8,
-    ):
+        optimizer: Optional[FitterOptimizerProtocol[Array]] = None,
+    ) -> None:
+        if optimizer is not None:
+            check_fitter_optimizer(optimizer)
         self._bkd = bkd
         self._eps = eps
         self._shift = shift
-        self._verbosity = verbosity
-        self._maxiter = maxiter
-        self._gtol = gtol
+        self._optimizer = optimizer
 
     def bkd(self) -> Backend[Array]:
         """Return computational backend."""
@@ -477,6 +474,15 @@ class FSDFitter(Generic[Array]):
     def shift(self) -> float:
         """Return shift parameter."""
         return self._shift
+
+    def optimizer(self) -> Optional[FitterOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> FitterOptimizerProtocol[Array]:
+        """The run used when none is injected: SciPy's trust-constr,
+        maxiter 1000, gtol 1e-8."""
+        return default_fitter_optimizer(self._bkd)
 
     def fit(
         self,
@@ -526,11 +532,11 @@ class FSDFitter(Generic[Array]):
         # Compute initial guess using conservative least squares
         lstsq = LeastSquaresFitter(bkd)
         init_result = lstsq.fit(expansion, samples, values)
-        init_coef = bkd.copy(init_result.params())
-        # Shift to satisfy constraints initially
-        residuals = train_values - bkd.dot(Phi, init_coef)
+        lstsq_coef = init_result.params()
+        # Shift the constant term to satisfy constraints initially
+        residuals = train_values - bkd.dot(Phi, lstsq_coef)
         shift = bkd.max(residuals)
-        init_coef[0, 0] = init_coef[0, 0] + shift
+        init_coef = bkd.vstack([lstsq_coef[:1] + shift, lstsq_coef[1:]])
 
         # Create smooth Heaviside function
         smooth_heaviside = SmoothLogBasedLeftHeavisideFunction(
@@ -545,29 +551,26 @@ class FSDFitter(Generic[Array]):
             smooth_heaviside,
             bkd,
             weights,
-            lb=bkd.full((nsamples,), -np.inf),
+            lb=bkd.full((nsamples,), -float("inf")),
             ub=bkd.zeros((nsamples,)),
-        )
-
-        # Set up optimizer
-        optimizer = ScipyTrustConstrOptimizer[Array](
-            verbosity=self._verbosity,
-            maxiter=self._maxiter,
-            gtol=self._gtol,
         )
 
         # Set bounds (unbounded coefficients)
         bounds = bkd.stack(
             (
-                bkd.full((nterms,), -np.inf),
-                bkd.full((nterms,), np.inf),
+                bkd.full((nterms,), -float("inf")),
+                bkd.full((nterms,), float("inf")),
             ),
             axis=1,
         )
 
-        # Bind and minimize
-        optimizer.bind(objective, bounds, constraints=[constraint])
-        result = optimizer.minimize(init_coef)
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
+        )
+        result = optimizer.minimize(
+            Formulation(BackendObjective(objective), bounds, (constraint,)),
+            Iterate(init_coef),
+        )
 
         # Extract coefficients
         params = result.optima()
@@ -601,12 +604,10 @@ class SSDFitter(Generic[Array]):
     shift : float, optional
         Shift parameter for max approximation. Default: 0.0.
         Can improve numerical stability near the transition region.
-    verbosity : int, optional
-        Verbosity level for optimizer. Default: 0.
-    maxiter : int, optional
-        Maximum iterations. Default: 1000.
-    gtol : float, optional
-        Gradient tolerance. Default: 1e-8.
+    optimizer : FitterOptimizerProtocol[Array], optional
+        The run that minimizes the loss under the dominance constraint;
+        it holds no per-fit state. If None, :meth:`default_optimizer`
+        (SciPy's trust-constr, maxiter 1000, gtol 1e-8).
     """
 
     def __init__(
@@ -614,16 +615,14 @@ class SSDFitter(Generic[Array]):
         bkd: Backend[Array],
         eps: float = 0.5,
         shift: float = 0.0,
-        verbosity: int = 0,
-        maxiter: int = 1000,
-        gtol: float = 1e-8,
-    ):
+        optimizer: Optional[FitterOptimizerProtocol[Array]] = None,
+    ) -> None:
+        if optimizer is not None:
+            check_fitter_optimizer(optimizer)
         self._bkd = bkd
         self._eps = eps
         self._shift = shift
-        self._verbosity = verbosity
-        self._maxiter = maxiter
-        self._gtol = gtol
+        self._optimizer = optimizer
 
     def bkd(self) -> Backend[Array]:
         """Return computational backend."""
@@ -636,6 +635,15 @@ class SSDFitter(Generic[Array]):
     def shift(self) -> float:
         """Return shift parameter."""
         return self._shift
+
+    def optimizer(self) -> Optional[FitterOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> FitterOptimizerProtocol[Array]:
+        """The run used when none is injected: SciPy's trust-constr,
+        maxiter 1000, gtol 1e-8."""
+        return default_fitter_optimizer(self._bkd)
 
     def fit(
         self,
@@ -685,11 +693,11 @@ class SSDFitter(Generic[Array]):
         # Compute initial guess using conservative least squares
         lstsq = LeastSquaresFitter(bkd)
         init_result = lstsq.fit(expansion, samples, values)
-        init_coef = bkd.copy(init_result.params())
-        # Shift to satisfy constraints initially
-        residuals = train_values - bkd.dot(Phi, init_coef)
+        lstsq_coef = init_result.params()
+        # Shift the constant term to satisfy constraints initially
+        residuals = train_values - bkd.dot(Phi, lstsq_coef)
         shift = bkd.max(residuals)
-        init_coef[0, 0] = init_coef[0, 0] + shift
+        init_coef = bkd.vstack([lstsq_coef[:1] + shift, lstsq_coef[1:]])
 
         # Create smooth max function
         smooth_max = SmoothLogBasedMaxFunction(bkd, self._eps, shift=self._shift)
@@ -704,28 +712,25 @@ class SSDFitter(Generic[Array]):
             bkd,
             weights,
             lb=bkd.zeros((nsamples,)),
-            ub=bkd.full((nsamples,), np.inf),
-        )
-
-        # Set up optimizer
-        optimizer = ScipyTrustConstrOptimizer[Array](
-            verbosity=self._verbosity,
-            maxiter=self._maxiter,
-            gtol=self._gtol,
+            ub=bkd.full((nsamples,), float("inf")),
         )
 
         # Set bounds (unbounded coefficients)
         bounds = bkd.stack(
             (
-                bkd.full((nterms,), -np.inf),
-                bkd.full((nterms,), np.inf),
+                bkd.full((nterms,), -float("inf")),
+                bkd.full((nterms,), float("inf")),
             ),
             axis=1,
         )
 
-        # Bind and minimize
-        optimizer.bind(objective, bounds, constraints=[constraint])
-        result = optimizer.minimize(init_coef)
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
+        )
+        result = optimizer.minimize(
+            Formulation(BackendObjective(objective), bounds, (constraint,)),
+            Iterate(init_coef),
+        )
 
         # Extract coefficients
         params = result.optima()
