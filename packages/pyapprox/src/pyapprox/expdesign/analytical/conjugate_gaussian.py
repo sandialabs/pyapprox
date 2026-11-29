@@ -14,8 +14,6 @@ import math
 from abc import ABC, abstractmethod
 from typing import Generic, List, Optional, Tuple
 
-from scipy import stats
-
 from pyapprox.inverse.conjugate.gaussian import DenseGaussianConjugatePosterior
 from pyapprox.inverse.pushforward.gaussian import GaussianPushforward
 from pyapprox.probability.risk import LogNormalAnalyticalRiskMeasures
@@ -288,12 +286,12 @@ class ConjugateGaussianOEDDataAVaRQoIMeanAVaRDev(
         super().__init__(prior_mean, prior_cov, qoi_mat, bkd)
 
     def _compute_utility(self) -> float:
+        from scipy import stats
+
         # AVaR deviation = sigma * phi(Phi^{-1}(beta)) / (1 - beta)
         sigma = float(self._bkd.sqrt(self._post_pushforward.covariance()[0, 0]))
         return float(
-            sigma
-            * stats.norm.pdf(stats.norm.ppf(self._beta))
-            / (1.0 - self._beta)
+            sigma * stats.norm.pdf(stats.norm.ppf(self._beta)) / (1.0 - self._beta)
         )
 
 
@@ -434,9 +432,7 @@ class ConjugateGaussianOEDDataMeanQoIAVaRStdDev(
             sigmas.append(sigma_j)
 
         # Apply AVaR to the vector of sigmas with uniform weights
-        sigma_arr = self._bkd.reshape(
-            self._bkd.asarray(sigmas), (1, npred)
-        )
+        sigma_arr = self._bkd.reshape(self._bkd.asarray(sigmas), (1, npred))
         weights = self._bkd.full((1, npred), 1.0 / npred)
 
         avar = SampleAverageSmoothedAVaR(self._beta, self._bkd, delta=self._delta)
@@ -496,9 +492,7 @@ class ConjugateGaussianOEDForLogNormalDataMeanQoIMeanVariance(
 
     def _compute_utility(self) -> float:
         tau_hat = float((self._qoi_mat @ self._nu_vec)[0, 0])
-        sigma_hat_sq = float(
-            (self._qoi_mat @ self._Cmat @ self._qoi_mat.T)[0, 0]
-        )
+        sigma_hat_sq = float((self._qoi_mat @ self._Cmat @ self._qoi_mat.T)[0, 0])
         post_var = float(self._post_pushforward.covariance()[0, 0])
         factor = (math.exp(post_var) - 1.0) * math.exp(post_var)
         return factor * math.exp(2.0 * tau_hat + 2.0 * sigma_hat_sq)
@@ -607,9 +601,7 @@ class ConjugateGaussianOEDForLogNormalDataMeanQoIAVaRStdDev(
         self._qoi_quad_weights = qoi_quad_weights / bkd.sum(qoi_quad_weights)
         super().__init__(prior_mean, prior_cov, qoi_mat, bkd)
 
-    def _avar_tail_weights(
-        self, ranked: List[int]
-    ) -> List[Tuple[int, float]]:
+    def _avar_tail_weights(self, ranked: List[int]) -> List[Tuple[int, float]]:
         """Tail atoms and masses for AVaR of a weighted discrete distribution.
 
         Walk the descending-sorted atoms accumulating quadrature mass until
@@ -635,6 +627,8 @@ class ConjugateGaussianOEDForLogNormalDataMeanQoIAVaRStdDev(
         return tail
 
     def _compute_utility(self) -> float:
+        from scipy import stats
+
         bkd = self._bkd
         npred = self._qoi_mat.shape[0]
 
@@ -656,15 +650,10 @@ class ConjugateGaussianOEDForLogNormalDataMeanQoIAVaRStdDev(
             psi_j = self._qoi_mat[j : j + 1]
             x_j = float(bkd.to_numpy(self._qoi_mat[j, 1]))
             nu_j = float(bkd.to_numpy((psi_j @ nu_vec)[0, 0]))
-            sigma_tau_j_sq = float(
-                bkd.to_numpy((psi_j @ Cmat @ psi_j.T)[0, 0])
-            )
-            sigma_post_j_sq = float(
-                bkd.to_numpy((psi_j @ Sigma_star @ psi_j.T)[0, 0])
-            )
-            K_j = (
-                math.exp(sigma_post_j_sq / 2)
-                * math.sqrt(math.exp(sigma_post_j_sq) - 1)
+            sigma_tau_j_sq = float(bkd.to_numpy((psi_j @ Cmat @ psi_j.T)[0, 0]))
+            sigma_post_j_sq = float(bkd.to_numpy((psi_j @ Sigma_star @ psi_j.T)[0, 0]))
+            K_j = math.exp(sigma_post_j_sq / 2) * math.sqrt(
+                math.exp(sigma_post_j_sq) - 1
             )
             x_vals.append(x_j)
             nu_j_vals.append(nu_j)
@@ -678,8 +667,10 @@ class ConjugateGaussianOEDForLogNormalDataMeanQoIAVaRStdDev(
             p_vals = bkd.to_numpy(self._qoi_quad_weights)
             total = 0.0
             for j in range(npred):
-                total += float(p_vals[j]) * K_vals[j] * math.exp(
-                    nu_j_vals[j] + sigma_tau_j_sq_vals[j] / 2
+                total += (
+                    float(p_vals[j])
+                    * K_vals[j]
+                    * math.exp(nu_j_vals[j] + sigma_tau_j_sq_vals[j] / 2)
                 )
             return total
 
@@ -744,9 +735,7 @@ class ConjugateGaussianOEDForLogNormalDataMeanQoIAVaRStdDev(
                 rep = (t_lo + t_hi) / 2
 
             # Compute D_j ranking at representative point
-            log_D_at_rep = [
-                log_K_vals[j] + x_vals[j] * rep for j in range(npred)
-            ]
+            log_D_at_rep = [log_K_vals[j] + x_vals[j] * rep for j in range(npred)]
             # Sort descending by log_D; tail atoms and masses from the
             # cumulative quadrature-weight rule
             ranked = sorted(range(npred), key=lambda j: log_D_at_rep[j], reverse=True)
@@ -793,9 +782,7 @@ class ConjugateGaussianOEDForLogNormalDataMeanQoIAVaRStdDev(
 
             for j, tail_weight in tail_weighted:
                 cov_j1 = c_01 + x_vals[j] * c_11
-                base = K_vals[j] * math.exp(
-                    nu_j_vals[j] + sigma_tau_j_sq_vals[j] / 2
-                )
+                base = K_vals[j] * math.exp(nu_j_vals[j] + sigma_tau_j_sq_vals[j] / 2)
                 shift = cov_j1 / std_mu1
 
                 if t_lo is None:
@@ -855,21 +842,15 @@ class ConjugateGaussianOEDForLogNormalDataMeanStdDevQoIMeanStdDev(
         bkd = self._bkd
 
         # Posterior pushforward variance
-        sigma_post_sq = float(bkd.to_numpy(
-            self._post_pushforward.covariance()[0, 0]
-        ))
+        sigma_post_sq = float(bkd.to_numpy(self._post_pushforward.covariance()[0, 0]))
         exp_s_post = math.exp(sigma_post_sq)
         K = math.sqrt((exp_s_post - 1.0) * exp_s_post)
 
         # E[tau] and Var[tau] = psi^T C psi
-        tau_hat = float(bkd.to_numpy(
-            (self._qoi_mat @ self._nu_vec)[0, 0]
-        ))
-        s_sq = float(bkd.to_numpy(
-            (self._qoi_mat @ self._Cmat @ self._qoi_mat.T)[0, 0]
-        ))
+        tau_hat = float(bkd.to_numpy((self._qoi_mat @ self._nu_vec)[0, 0]))
+        s_sq = float(bkd.to_numpy((self._qoi_mat @ self._Cmat @ self._qoi_mat.T)[0, 0]))
 
         exp_mean = math.exp(tau_hat + s_sq / 2.0)
-        return K * exp_mean * (
-            1.0 + self._safety_factor * math.sqrt(math.exp(s_sq) - 1.0)
+        return (
+            K * exp_mean * (1.0 + self._safety_factor * math.sqrt(math.exp(s_sq) - 1.0))
         )

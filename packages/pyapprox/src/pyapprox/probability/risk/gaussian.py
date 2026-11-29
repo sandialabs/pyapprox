@@ -5,8 +5,6 @@ Provides closed-form formulas for various risk measures of univariate
 Gaussian random variables.
 """
 
-from scipy import stats
-
 
 class GaussianAnalyticalRiskMeasures:
     """
@@ -116,8 +114,8 @@ class GaussianAnalyticalRiskMeasures:
         "Calculating AVaR and bPOE for common probability distributions
         with application to portfolio optimization and density estimation"
         """
+        from scipy import stats
+
         return float(
-            self._mu + self._sigma * stats.norm.pdf(stats.norm.ppf(beta)) / (
-                1.0 - beta
-            )
+            self._mu + self._sigma * stats.norm.pdf(stats.norm.ppf(beta)) / (1.0 - beta)
         )

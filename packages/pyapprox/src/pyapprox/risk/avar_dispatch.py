@@ -14,7 +14,6 @@ from typing import Callable
 import numpy as np
 
 from pyapprox.risk.avar_compute import avar_jacobian_batch, avar_values_batch
-from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import package_available
 
@@ -26,7 +25,14 @@ JacobianImpl = Callable[
 
 
 def _is_numpy(bkd: Backend[Array]) -> bool:
-    """Check if the backend is NumPy."""
+    """Check if the backend is NumPy.
+
+    NumpyBkd is imported here, not at module level, so importing the
+    risk measures does not load the NumPy backend and SciPy's sparse
+    modules with it.
+    """
+    from pyapprox.util.backends.numpy import NumpyBkd
+
     return isinstance(bkd, NumpyBkd)
 
 

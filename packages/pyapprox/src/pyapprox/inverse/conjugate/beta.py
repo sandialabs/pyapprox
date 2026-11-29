@@ -12,13 +12,13 @@ Posterior: p | obs ~ Beta(alpha + sum(obs), beta + n - sum(obs))
 import math
 from typing import Any, Generic, Optional
 
-from scipy.special import betaln
-
 from pyapprox.util.backends.protocols import Array, Backend
 
 
 def _log_beta_function(a: float, b: float) -> float:
     """Compute log of Beta function B(a, b) = Gamma(a)Gamma(b)/Gamma(a+b)."""
+    from scipy.special import betaln
+
     return float(betaln(a, b))
 
 
@@ -109,23 +109,25 @@ class BetaConjugatePosterior(Generic[Array]):
         failures = n - successes
 
         # Posterior parameters
-        self._alpha_post = self._alpha_prior + successes
-        self._beta_post = self._beta_prior + failures
+        alpha_post = self._alpha_prior + successes
+        beta_post = self._beta_prior + failures
+        self._alpha_post = alpha_post
+        self._beta_post = beta_post
 
         # Compute evidence
-        self._compute_evidence(n, successes)
+        self._compute_evidence(alpha_post, beta_post)
 
-    def _compute_evidence(self, n: int, successes: float) -> None:
+    def _compute_evidence(self, alpha_post: float, beta_post: float) -> None:
         """
         Compute the model evidence.
 
         p(obs) = B(alpha + s, beta + f) / B(alpha, beta)
 
-        where s = successes, f = failures = n - s
+        where s = successes, f = failures = n - s, so alpha + s and
+        beta + f are the posterior parameters.
         """
-        log_evidence = (
-            _log_beta_function(self._alpha_post, self._beta_post)
-            - _log_beta_function(self._alpha_prior, self._beta_prior)
+        log_evidence = _log_beta_function(alpha_post, beta_post) - _log_beta_function(
+            self._alpha_prior, self._beta_prior
         )
         self._evidence = math.exp(log_evidence)
 
@@ -211,6 +213,7 @@ class BetaConjugatePosterior(Generic[Array]):
             Beta posterior distribution.
         """
         from scipy import stats
+
         if self._alpha_post is None:
             raise RuntimeError("Must call compute() first")
         return stats.beta(self._alpha_post, self._beta_post)
