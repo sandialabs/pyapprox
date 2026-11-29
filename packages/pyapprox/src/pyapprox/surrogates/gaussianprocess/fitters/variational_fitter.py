@@ -5,15 +5,19 @@ Uses VariationalGPELBOLoss for hyperparameter optimization.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Generic, Optional, cast
+from typing import TYPE_CHECKING, Generic, Optional
 
 if TYPE_CHECKING:
     from pyapprox.surrogates.gaussianprocess.variational import (
         VariationalGaussianProcess,
     )
 
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPHyperparameterOptimizerProtocol,
+    check_gp_optimizer,
 )
 from pyapprox.surrogates.gaussianprocess.fitters.results import (
     GPFitResult,
@@ -114,9 +118,11 @@ class VariationalGPMaximumLikelihoodFitter(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    optimizer : Optional[BindableOptimizerProtocol[Array]]
-        Optimizer for hyperparameter tuning. If None, uses default
-        ScipyTrustConstrOptimizer with maxiter=1000.
+    optimizer : Optional[GPHyperparameterOptimizerProtocol[Array]]
+        The run that tunes the hyperparameters; it holds no per-fit
+        state, so one serves every fit. If None, uses
+        :meth:`default_optimizer` (SciPy's trust-constr, at most 1000
+        iterations).
     output_transform : Optional[OutputAffineTransformProtocol[Array]]
         If provided, y_train is in original space and will be scaled.
     input_transform : Optional[InputAffineTransformProtocol[Array]]
@@ -126,10 +132,12 @@ class VariationalGPMaximumLikelihoodFitter(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[GPHyperparameterOptimizerProtocol[Array]] = None,
         output_transform: Optional[OutputAffineTransformProtocol[Array]] = None,
         input_transform: Optional[InputAffineTransformProtocol[Array]] = None,
     ):
+        if optimizer is not None:
+            check_gp_optimizer(optimizer)
         self._bkd = bkd
         self._optimizer = optimizer
         self._output_transform = output_transform
@@ -138,6 +146,22 @@ class VariationalGPMaximumLikelihoodFitter(Generic[Array]):
     def bkd(self) -> Backend[Array]:
         """Return computational backend."""
         return self._bkd
+
+    def optimizer(self) -> Optional[GPHyperparameterOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> GPHyperparameterOptimizerProtocol[Array]:
+        """The run used when none is injected: SciPy's trust-constr, at
+        most 1000 iterations."""
+        from pyapprox.optimization.minimize.scipy.coordinates import (
+            BackendCoordinates,
+        )
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
+        )
+
+        return ScipyTrustConstr(BackendCoordinates(self._bkd), maxiter=1000)
 
     def fit(
         self,
@@ -197,26 +221,17 @@ class VariationalGPMaximumLikelihoodFitter(Generic[Array]):
 
         bounds = clone.hyp_list().get_active_bounds()
 
-        optimizer: BindableOptimizerProtocol[Array]
-        if self._optimizer is not None:
-            optimizer = self._optimizer.copy()
-        else:
-            from pyapprox.optimization.minimize.scipy.trust_constr import (
-                ScipyTrustConstrOptimizer,
-            )
-
-            optimizer = cast(
-                BindableOptimizerProtocol[Array],
-                ScipyTrustConstrOptimizer(verbosity=0, maxiter=1000),
-            )
-
-        optimizer.bind(loss, bounds)
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
+        )
 
         init_guess = clone.hyp_list().get_active_values()
         if len(init_guess.shape) == 1:
             init_guess = self._bkd.reshape(init_guess, (len(init_guess), 1))
 
-        opt_result = optimizer.minimize(init_guess)
+        opt_result = optimizer.minimize(
+            Formulation(BackendObjective(loss), bounds), Iterate(init_guess)
+        )
 
         optimal_params = opt_result.optima()
         if len(optimal_params.shape) == 2:

@@ -2,6 +2,9 @@
 
 from typing import Generic, Optional, TypeVar
 
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPOptimizationResultProtocol,
+)
 from pyapprox.util.backends.protocols import Array
 
 S = TypeVar("S")
@@ -52,7 +55,7 @@ class GPOptimizedFitResult(Generic[Array, S]):
         Hyperparameter values before optimization.
     optimized_hyperparameters : Array
         Hyperparameter values after optimization.
-    optimization_result : object or None
+    optimization_result : Optional[GPOptimizationResultProtocol[Array]]
         The raw result from the optimizer, or None if no optimization
         was performed (all hyperparameters inactive).
     """
@@ -63,7 +66,7 @@ class GPOptimizedFitResult(Generic[Array, S]):
         neg_log_marginal_likelihood: Array,
         initial_hyperparameters: Array,
         optimized_hyperparameters: Array,
-        optimization_result: Optional[object],
+        optimization_result: Optional[GPOptimizationResultProtocol[Array]],
     ):
         self._surrogate = surrogate
         self._nll = neg_log_marginal_likelihood
@@ -87,6 +90,6 @@ class GPOptimizedFitResult(Generic[Array, S]):
         """Return hyperparameter values after optimization."""
         return self._optimized_hyps
 
-    def optimization_result(self) -> Optional[object]:
+    def optimization_result(self) -> Optional[GPOptimizationResultProtocol[Array]]:
         """Return the raw optimizer result, or None if no optimization."""
         return self._opt_result

@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING, Generic, List, Optional, Tuple
+from typing import Generic, List, Optional, Tuple
 
 from pyapprox.kernels.multioutput.protocols import (
     MultiOutputKernelProtocol,
 )
-from pyapprox.surrogates.gaussianprocess.fitters import (
+from pyapprox.surrogates.gaussianprocess.fitters.multioutput_fitter import (
     MultiOutputGPMaximumLikelihoodFitter,
+)
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPHyperparameterOptimizerProtocol,
+    GPOptimizationResultProtocol,
 )
 from pyapprox.surrogates.gaussianprocess.multioutput import (
     MultiOutputGP,
@@ -18,11 +22,6 @@ from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter.hyperparameter_list import (
     HyperParameterList,
 )
-
-if TYPE_CHECKING:
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
 
 
 class MultiOutputKernelLatentRegressor(Generic[Array]):
@@ -58,9 +57,7 @@ class MultiOutputKernelLatentRegressor(Generic[Array]):
                 f"kernel.noutputs() ({kernel.noutputs()}) must equal "
                 f"ncodes_out ({ncodes_out})"
             )
-        self._gp: MultiOutputGP[Array] = MultiOutputGP(
-            kernel, nugget
-        )
+        self._gp: MultiOutputGP[Array] = MultiOutputGP(kernel, nugget)
         self._ncodes_in = ncodes_in
         self._ncodes_out = ncodes_out
         self._bkd = bkd
@@ -80,9 +77,7 @@ class MultiOutputKernelLatentRegressor(Generic[Array]):
     def is_fitted(self) -> bool:
         return self._gp._is_fitted
 
-    def _to_list_format(
-        self, U: Array, V: Array
-    ) -> Tuple[List[Array], List[Array]]:
+    def _to_list_format(self, U: Array, V: Array) -> Tuple[List[Array], List[Array]]:
         X_list = [U] * self._ncodes_out
         y_list = [V[j : j + 1, :] for j in range(self._ncodes_out)]
         return X_list, y_list
@@ -116,16 +111,14 @@ class MultiOutputKernelLatentRegressor(Generic[Array]):
         self,
         U: Array,
         V: Array,
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
-    ) -> Tuple[Array, Array, Optional[object]]:
+        optimizer: Optional[GPHyperparameterOptimizerProtocol[Array]] = None,
+    ) -> Tuple[Array, Array, Optional[GPOptimizationResultProtocol[Array]]]:
         """Fit with hyperparameter optimization.
 
         Returns (initial_hyps, optimized_hyps, opt_result).
         """
         X_list, y_list = self._to_list_format(U, V)
-        fitter = MultiOutputGPMaximumLikelihoodFitter(
-            self._bkd, optimizer
-        )
+        fitter = MultiOutputGPMaximumLikelihoodFitter(self._bkd, optimizer)
         gp_result = fitter.fit(self._gp, X_list, y_list)
         self._gp = gp_result.surrogate()
         return (

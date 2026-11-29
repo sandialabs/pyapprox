@@ -1,6 +1,9 @@
 """Tests for GPMaximumLikelihoodFitter."""
 
+from typing import Optional
+
 import numpy as np
+import pytest
 
 from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.surrogates.gaussianprocess.exact import (
@@ -10,6 +13,10 @@ from pyapprox.surrogates.gaussianprocess.fitters import (
     GPMaximumLikelihoodFitter,
     GPOptimizedFitResult,
 )
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPHyperparameterOptimizerProtocol,
+)
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class TestGPMaximumLikelihoodFitter:
@@ -128,13 +135,81 @@ class TestGPMaximumLikelihoodFitter:
 
     def test_custom_optimizer(self, bkd) -> None:
         """Fitter accepts custom optimizer."""
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
+        from pyapprox.optimization.minimize.scipy.coordinates import (
+            BackendCoordinates,
+        )
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
         )
 
         self._setup_data(bkd)
         gp = self._make_gp(bkd)
-        optimizer = ScipyTrustConstrOptimizer(verbosity=0, maxiter=50)
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=50)
         fitter = GPMaximumLikelihoodFitter(bkd, optimizer=optimizer)
         result = fitter.fit(gp, self.X_train, self.y_train)
         assert result.surrogate().is_fitted()
+
+
+class TestGPMaximumLikelihoodFitterOptimizer:
+    """The injected run, and the default when none is injected."""
+
+    def _fit(
+        self,
+        bkd: Backend[Array],
+        optimizer: Optional[GPHyperparameterOptimizerProtocol[Array]] = None,
+    ) -> GPOptimizedFitResult[Array, ExactGaussianProcess[Array]]:
+        X = bkd.asarray(np.random.randn(2, 15))
+        y = bkd.sin(X[0:1, :] + X[1:2, :])
+        kernel: Matern52Kernel[Array] = Matern52Kernel(
+            bkd.asarray([1.0, 1.0]), (0.1, 10.0), 2, bkd
+        )
+        gp = ExactGaussianProcess(kernel, 2, bkd, nugget=0.1)
+        return GPMaximumLikelihoodFitter(bkd, optimizer=optimizer).fit(gp, X, y)
+
+    def test_default_is_trust_constr_with_1000_iterations(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """No injected optimizer: the fit equals one injected with the
+        documented default, SciPy's trust-constr at most 1000 iterations."""
+        from pyapprox.optimization.minimize.scipy.coordinates import (
+            BackendCoordinates,
+        )
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
+        )
+
+        fitter = GPMaximumLikelihoodFitter(bkd)
+        assert fitter.optimizer() is None
+        assert isinstance(fitter.default_optimizer(), ScipyTrustConstr)
+        np.random.seed(3)
+        default = self._fit(bkd)
+        np.random.seed(3)
+        injected = self._fit(
+            bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=1000)
+        )
+        bkd.assert_allclose(
+            default.optimized_hyperparameters(),
+            injected.optimized_hyperparameters(),
+            rtol=1e-12,
+        )
+        opt_result = default.optimization_result()
+        assert opt_result is not None and opt_result.success()
+
+    def test_result_reports_the_optimum(self, bkd: Backend[Array]) -> None:
+        """The stored optimizer result's optimum is the fitted GP's active
+        hyperparameters, and its value the fitted NLL."""
+        result = self._fit(bkd)
+        opt_result = result.optimization_result()
+        assert opt_result is not None
+        bkd.assert_allclose(
+            opt_result.optima()[:, 0], result.optimized_hyperparameters(), rtol=1e-12
+        )
+        bkd.assert_allclose(
+            bkd.asarray([opt_result.fun()]),
+            bkd.reshape(result.neg_log_marginal_likelihood(), (1,)),
+            rtol=1e-10,
+        )
+
+    def test_refuses_a_non_optimizer(self, numpy_bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="GPHyperparameterOptimizerProtocol"):
+            GPMaximumLikelihoodFitter(numpy_bkd, optimizer=object())  # type: ignore[arg-type]

@@ -20,7 +20,6 @@ from typing import (
 import networkx as nx
 
 from pyapprox.kernels.base import Kernel
-from pyapprox.optimization.minimize.protocols import BindableOptimizerProtocol
 from pyapprox.surrogates.gaussianprocess.deep.input_builder import (
     InputBuilder,
     RootBuilder,
@@ -30,6 +29,10 @@ from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.exact_nargp import ExactNARGPModel
 from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import (
     GPMaximumLikelihoodFitter,
+)
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPHyperparameterOptimizerProtocol,
+    check_gp_optimizer,
 )
 from pyapprox.surrogates.gaussianprocess.mean_functions import (
     MeanFunction,
@@ -93,10 +96,10 @@ class ExactNARGPFitter(Generic[Array]):
         with the appropriate input dimensionality.
     nvars : int
         Number of physical input variables (before augmentation).
-    optimizer : Optional[BindableOptimizerProtocol[Array]]
-        Optimizer for per-layer hyperparameter tuning. A fresh copy
-        is created for each layer. If None, uses the default from
-        GPMaximumLikelihoodFitter (ScipyTrustConstr).
+    optimizer : Optional[GPHyperparameterOptimizerProtocol[Array]]
+        The run that tunes each layer's hyperparameters; it holds no
+        per-fit state, so the one instance serves every layer. If None,
+        uses GPMaximumLikelihoodFitter's default (SciPy's trust-constr).
     nugget : float
         Numerical stability parameter for each GP. Default 1e-6.
     """
@@ -106,9 +109,11 @@ class ExactNARGPFitter(Generic[Array]):
         bkd: Backend[Array],
         kernel_factory: Callable[[int, Backend[Array]], Kernel[Array]],
         nvars: int,
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[GPHyperparameterOptimizerProtocol[Array]] = None,
         nugget: float = 1e-6,
     ) -> None:
+        if optimizer is not None:
+            check_gp_optimizer(optimizer)
         self._bkd = bkd
         self._kernel_factory = kernel_factory
         self._nvars = nvars
@@ -144,9 +149,7 @@ class ExactNARGPFitter(Generic[Array]):
             bldr = input_builders[node]
             if not parents_of:
                 return fitted_gps[node].predict(X)
-            pmeans: List[Array] = [
-                _predict_at_node(p, X) for p in parents_of
-            ]
+            pmeans: List[Array] = [_predict_at_node(p, X) for p in parents_of]
             h_aug = bldr.build(X, pmeans, self._bkd)
             return fitted_gps[node].predict(h_aug)
 
@@ -170,16 +173,22 @@ class ExactNARGPFitter(Generic[Array]):
                 h = builder.build(X_node, parent_means, self._bkd)
                 input_dim = self._nvars + len(parents)
                 mean_fn = ParentPassthroughMean(
-                    parent_start=self._nvars, bkd=self._bkd,
+                    parent_start=self._nvars,
+                    bkd=self._bkd,
                 )
 
             kernel = self._kernel_factory(input_dim, self._bkd)
             gp = ExactGaussianProcess(
-                kernel, input_dim, self._bkd, mean_fn, self._nugget,
+                kernel,
+                input_dim,
+                self._bkd,
+                mean_fn,
+                self._nugget,
             )
 
             fitter = GPMaximumLikelihoodFitter(
-                self._bkd, optimizer=self._optimizer,
+                self._bkd,
+                optimizer=self._optimizer,
             )
             result = fitter.fit(gp, h, y_node)
 

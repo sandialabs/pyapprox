@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, Generic, List, Optional
+from typing import Callable, Generic, List, Optional
 
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPHyperparameterOptimizerProtocol,
+    check_gp_optimizer,
+)
 from pyapprox.surrogates.kerneloperator.fitters.results import (
     KernelOperatorOptimizedFitResult,
 )
@@ -19,10 +23,6 @@ from pyapprox.surrogates.kerneloperator.surrogate import (
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
-if TYPE_CHECKING:
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
 
 class KernelOperatorMaximumLikelihoodFitter(Generic[Array]):
     """Fit a kernel operator surrogate with hyperparameter optimization.
@@ -48,27 +48,26 @@ class KernelOperatorMaximumLikelihoodFitter(Generic[Array]):
         Kernel satisfying KernelProtocol or MultiOutputKernelProtocol.
     nugget : float
         Nugget for numerical stability.
-    optimizer : BindableOptimizerProtocol or None
-        Optimizer for hyperparameter optimization. If None, uses default.
+    optimizer : Optional[GPHyperparameterOptimizerProtocol[Array]]
+        The run that tunes the regressor's hyperparameters; it holds no
+        per-fit state. If None, the regressor's GP fitter uses its default.
     """
 
     def __init__(
         self,
         bkd: Backend[Array],
         input_encoder_factories: List[
-            Callable[
-                [Array, Backend[Array]], FunctionEncoderProtocol[Array]
-            ]
+            Callable[[Array, Backend[Array]], FunctionEncoderProtocol[Array]]
         ],
         output_encoder_factories: List[
-            Callable[
-                [Array, Backend[Array]], FunctionEncoderProtocol[Array]
-            ]
+            Callable[[Array, Backend[Array]], FunctionEncoderProtocol[Array]]
         ],
         kernel: KernelLike[Array],
         nugget: float = 1e-6,
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[GPHyperparameterOptimizerProtocol[Array]] = None,
     ) -> None:
+        if optimizer is not None:
+            check_gp_optimizer(optimizer)
         self._bkd = bkd
         self._input_encoder_factories = input_encoder_factories
         self._output_encoder_factories = output_encoder_factories
@@ -102,15 +101,11 @@ class KernelOperatorMaximumLikelihoodFitter(Generic[Array]):
         """
         input_encoders: List[FunctionEncoderProtocol[Array]] = [
             factory(data, self._bkd)
-            for factory, data in zip(
-                self._input_encoder_factories, u_train_grids
-            )
+            for factory, data in zip(self._input_encoder_factories, u_train_grids)
         ]
         output_encoders: List[FunctionEncoderProtocol[Array]] = [
             factory(data, self._bkd)
-            for factory, data in zip(
-                self._output_encoder_factories, v_train_grids
-            )
+            for factory, data in zip(self._output_encoder_factories, v_train_grids)
         ]
 
         U_codes = self._bkd.concatenate(
@@ -128,8 +123,8 @@ class KernelOperatorMaximumLikelihoodFitter(Generic[Array]):
             self._kernel, ncodes_in, ncodes_out, self._bkd, self._nugget
         )
 
-        initial_hyps, optimized_hyps, opt_result = (
-            regressor.fit_with_optimizer(U_codes, V_codes, self._optimizer)
+        initial_hyps, optimized_hyps, opt_result = regressor.fit_with_optimizer(
+            U_codes, V_codes, self._optimizer
         )
 
         surrogate: KernelOperatorSurrogate[Array] = KernelOperatorSurrogate(

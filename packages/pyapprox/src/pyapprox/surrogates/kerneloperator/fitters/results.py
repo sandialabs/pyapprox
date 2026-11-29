@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import Generic, Optional
 
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPOptimizationResultProtocol,
+)
 from pyapprox.surrogates.kerneloperator.surrogate import (
     KernelOperatorSurrogate,
 )
@@ -55,7 +58,7 @@ class KernelOperatorOptimizedFitResult(Generic[Array]):
         Hyperparameter values before optimization.
     optimized_hyperparameters : Array
         Hyperparameter values after optimization.
-    optimization_result : object or None
+    optimization_result : Optional[GPOptimizationResultProtocol[Array]]
         Raw optimizer result, or None if no optimization was performed.
     """
 
@@ -65,7 +68,7 @@ class KernelOperatorOptimizedFitResult(Generic[Array]):
         neg_log_marginal_likelihood: Array,
         initial_hyperparameters: Array,
         optimized_hyperparameters: Array,
-        optimization_result: Optional[object],
+        optimization_result: Optional[GPOptimizationResultProtocol[Array]],
     ) -> None:
         self._surrogate = surrogate
         self._nll = neg_log_marginal_likelihood
@@ -89,7 +92,9 @@ class KernelOperatorOptimizedFitResult(Generic[Array]):
         """Return hyperparameter values after optimization."""
         return self._optimized_hyps
 
-    def optimization_result(self) -> Optional[object]:
+    def optimization_result(
+        self,
+    ) -> Optional[GPOptimizationResultProtocol[Array]]:
         """Return the raw optimizer result, or None if no optimization."""
         return self._opt_result
 

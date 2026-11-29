@@ -9,8 +9,9 @@ import numpy as np
 import pytest
 
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.surrogates.gaussianprocess import (
     ConstantMean,
@@ -50,9 +51,7 @@ class TestExactGPOptimization:
         params_before = bkd.to_numpy(gp.hyp_list().get_values()).copy()
 
         # Fitter should optimize hyperparameters automatically
-        result = GPMaximumLikelihoodFitter(bkd).fit(
-            gp, X_train, y_train
-        )
+        result = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train)
         gp = result.surrogate()
 
         # Get final hyperparameters
@@ -93,9 +92,7 @@ class TestExactGPOptimization:
         )
 
         # Fitter should optimize both kernel and mean parameters
-        result = GPMaximumLikelihoodFitter(bkd).fit(
-            gp, X_train, y_train
-        )
+        result = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train)
         gp = result.surrogate()
 
         # Should have 3 hyperparameters (2 length scales + 1 constant)
@@ -140,16 +137,12 @@ class TestExactGPOptimization:
 
         # First fit WITHOUT optimization to get baseline error
         gp.hyp_list().set_all_inactive()
-        result = GPMaximumLikelihoodFitter(bkd).fit(
-            gp, X_train, y_train
-        )
+        result = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train)
         gp = result.surrogate()
         mean_before = gp.predict(X_test)
         error_before = mean_before - y_test
         abs_error_before = bkd.abs(error_before)
-        mse_before = float(
-            bkd.sum(abs_error_before**2) / abs_error_before.shape[1]
-        )
+        mse_before = float(bkd.sum(abs_error_before**2) / abs_error_before.shape[1])
 
         # Reset hyperparameters and re-enable optimization
         # Note: kernel uses LogHyperParameter, so set_values expects log-space
@@ -160,9 +153,7 @@ class TestExactGPOptimization:
         gp.hyp_list().set_all_active()
 
         # Now fit WITH optimization
-        result = GPMaximumLikelihoodFitter(bkd).fit(
-            gp, X_train, y_train
-        )
+        result = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train)
         gp = result.surrogate()
 
         # Predict after optimization
@@ -172,8 +163,9 @@ class TestExactGPOptimization:
         mse_after = float(bkd.sum(abs_error_after**2) / abs_error_after.shape[1])
 
         # MSE should improve
-        assert mse_after <= mse_before * 1.1, \
+        assert mse_after <= mse_before * 1.1, (
             f"MSE got worse: {mse_before} -> {mse_after}"
+        )
 
     def test_fit_with_custom_optimizer(self, bkd) -> None:
         """Test fit() with custom optimizer via fitter."""
@@ -195,14 +187,14 @@ class TestExactGPOptimization:
         gp = ExactGaussianProcess(kernel, nvars, bkd, nugget=0.1)
 
         # Use custom optimizer via fitter
-        custom_optimizer = ScipyTrustConstrOptimizer(
-            maxiter=500, gtol=1e-8, verbosity=0
+        custom_optimizer = ScipyTrustConstr(
+            BackendCoordinates(bkd), maxiter=500, gtol=1e-8
         )
 
         # Fitter should use the custom optimizer
-        result = GPMaximumLikelihoodFitter(
-            bkd, optimizer=custom_optimizer
-        ).fit(gp, X_train, y_train)
+        result = GPMaximumLikelihoodFitter(bkd, optimizer=custom_optimizer).fit(
+            gp, X_train, y_train
+        )
         gp = result.surrogate()
 
         # Should still make predictions
@@ -235,9 +227,7 @@ class TestExactGPOptimization:
         params_before = bkd.to_numpy(gp.hyp_list().get_values()).copy()
 
         # Fitter should only store data (no optimization)
-        result = GPMaximumLikelihoodFitter(bkd).fit(
-            gp, X_train, y_train
-        )
+        result = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train)
         gp = result.surrogate()
 
         # Hyperparameters should NOT change
@@ -252,8 +242,9 @@ class TestExactGPOptimization:
         mean = gp.predict(X_test)
         assert mean.shape == (1, n_test)
 
-    def test_shared_optimizer_is_cloned(self, bkd) -> None:
-        """Test that optimizer is cloned so shared optimizer is safe."""
+    def test_one_optimizer_serves_every_fit(self, bkd) -> None:
+        """The optimizer holds no per-fit state, so one fitter (and one
+        optimizer) fits two GPs, and both reach the same hyperparameters."""
         np.random.seed(42)
         nvars = 2
         n_train = 10
@@ -268,9 +259,7 @@ class TestExactGPOptimization:
         X_test = bkd.array(X_test_np)
 
         # Create shared optimizer
-        shared_optimizer = ScipyTrustConstrOptimizer(
-            maxiter=500, verbosity=0
-        )
+        shared_optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500)
 
         # Create two GPs with same optimizer via shared fitter
         kernel1 = Matern52Kernel([2.0, 2.0], (0.1, 10.0), nvars, bkd)
@@ -279,21 +268,21 @@ class TestExactGPOptimization:
         kernel2 = Matern52Kernel([2.0, 2.0], (0.1, 10.0), nvars, bkd)
         gp2 = ExactGaussianProcess(kernel2, nvars, bkd, nugget=0.1)
 
-        # Fitter clones the optimizer internally
-        fitter = GPMaximumLikelihoodFitter(
-            bkd, optimizer=shared_optimizer
-        )
+        fitter = GPMaximumLikelihoodFitter(bkd, optimizer=shared_optimizer)
+        assert fitter.optimizer() is shared_optimizer
 
-        # Fitting gp1 should not affect gp2's optimizer
         result1 = fitter.fit(gp1, X_train, y_train)
         gp1 = result1.surrogate()
-
-        # The shared optimizer should still be unbound
-        assert not shared_optimizer.is_bound()
-
-        # gp2 should also be able to fit
         result2 = fitter.fit(gp2, X_train, y_train)
         gp2 = result2.surrogate()
+
+        # Same problem, same start: the second fit is not disturbed by the
+        # first.
+        bkd.assert_allclose(
+            result2.optimized_hyperparameters(),
+            result1.optimized_hyperparameters(),
+            rtol=1e-12,
+        )
 
         # Both should make predictions
         mean1 = gp1.predict(X_test)
@@ -303,16 +292,9 @@ class TestExactGPOptimization:
 
     def test_fitter_rejects_invalid_optimizer(self, bkd) -> None:
         """Test that fitter rejects an invalid optimizer."""
-        nvars = 2
-        kernel = Matern52Kernel([1.0, 1.0], (0.1, 10.0), nvars, bkd)
-        gp = ExactGaussianProcess(kernel, nvars, bkd, nugget=0.1)
-
-        X_train = bkd.array(np.random.randn(nvars, 5))
-        y_train = bkd.array(np.random.randn(1, 5))
-
-        # Should raise when fitting with an invalid optimizer
-        with pytest.raises((TypeError, AttributeError)):
+        # Refused at construction, before any fit
+        with pytest.raises(TypeError, match="GPHyperparameterOptimizerProtocol"):
             GPMaximumLikelihoodFitter(
                 bkd,
-                optimizer="not an optimizer",  # type: ignore
-            ).fit(gp, X_train, y_train)
+                optimizer="not an optimizer",  # type: ignore[arg-type]
+            )

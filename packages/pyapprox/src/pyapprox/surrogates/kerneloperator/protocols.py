@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typing import (
-    TYPE_CHECKING,
     Generic,
     Optional,
     Protocol,
@@ -16,15 +15,14 @@ from pyapprox.kernels.multioutput.protocols import (
     MultiOutputKernelProtocol,
 )
 from pyapprox.kernels.protocols import KernelProtocol
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPHyperparameterOptimizerProtocol,
+    GPOptimizationResultProtocol,
+)
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter.hyperparameter_list import (
     HyperParameterList,
 )
-
-if TYPE_CHECKING:
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
 
 # A kernel accepted by the operator-learning entry points. The two
 # protocols are kept distinct rather than merged because they declare
@@ -44,14 +42,11 @@ class FunctionEncoderProtocol(Protocol, Generic[Array]):
     are used here because an encoder need not be defined on a mesh.
     """
 
-    def bkd(self) -> Backend[Array]:
-        ...
+    def bkd(self) -> Backend[Array]: ...
 
-    def full_dim(self) -> int:
-        ...
+    def full_dim(self) -> int: ...
 
-    def latent_dim(self) -> int:
-        ...
+    def latent_dim(self) -> int: ...
 
     def encode(self, samples: Array) -> Array:
         """Full to latent. (full_dim, N) -> (latent_dim, N)."""
@@ -91,20 +86,15 @@ class StdDecodingEncoderProtocol(FunctionEncoderProtocol[Array], Protocol):
 class LatentRegressorProtocol(Protocol, Generic[Array]):
     """Latent-space regressor mapping input codes to output codes."""
 
-    def bkd(self) -> Backend[Array]:
-        ...
+    def bkd(self) -> Backend[Array]: ...
 
-    def ncodes_in(self) -> int:
-        ...
+    def ncodes_in(self) -> int: ...
 
-    def ncodes_out(self) -> int:
-        ...
+    def ncodes_out(self) -> int: ...
 
-    def hyp_list(self) -> HyperParameterList[Array]:
-        ...
+    def hyp_list(self) -> HyperParameterList[Array]: ...
 
-    def is_fitted(self) -> bool:
-        ...
+    def is_fitted(self) -> bool: ...
 
     def fit_internal(self, U: Array, V: Array) -> None:
         """Fit regressor. U: (ncodes_in, N), V: (ncodes_out, N)."""
@@ -118,18 +108,16 @@ class LatentRegressorProtocol(Protocol, Generic[Array]):
         """Predict std of output codes. (ncodes_in, N_test) -> (ncodes_out, N_test)."""
         ...
 
-    def neg_log_marginal_likelihood(self) -> Array:
-        ...
+    def neg_log_marginal_likelihood(self) -> Array: ...
 
-    def clone_unfitted(self) -> LatentRegressorProtocol[Array]:
-        ...
+    def clone_unfitted(self) -> LatentRegressorProtocol[Array]: ...
 
     def fit_with_optimizer(
         self,
         U: Array,
         V: Array,
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
-    ) -> Tuple[Array, Array, Optional[object]]:
+        optimizer: Optional[GPHyperparameterOptimizerProtocol[Array]] = None,
+    ) -> Tuple[Array, Array, Optional[GPOptimizationResultProtocol[Array]]]:
         """Fit with hyperparameter optimization.
 
         Returns (initial_hyps, optimized_hyps, opt_result).

@@ -3,25 +3,24 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING, Generic, Optional, Tuple
+from typing import Generic, Optional, Tuple
 
 from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.surrogates.gaussianprocess.exact import (
     ExactGaussianProcess,
 )
-from pyapprox.surrogates.gaussianprocess.fitters import (
+from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import (
     GPMaximumLikelihoodFitter,
+)
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPHyperparameterOptimizerProtocol,
+    GPOptimizationResultProtocol,
 )
 from pyapprox.surrogates.gaussianprocess.mean_functions import MeanFunction
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter.hyperparameter_list import (
     HyperParameterList,
 )
-
-if TYPE_CHECKING:
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
 
 
 class ScalarKernelLatentRegressor(Generic[Array]):
@@ -56,9 +55,7 @@ class ScalarKernelLatentRegressor(Generic[Array]):
         nugget: float = 1e-6,
         mean_function: Optional[MeanFunction[Array]] = None,
     ) -> None:
-        self._gp = ExactGaussianProcess(
-            kernel, ncodes_in, bkd, mean_function, nugget
-        )
+        self._gp = ExactGaussianProcess(kernel, ncodes_in, bkd, mean_function, nugget)
         self._ncodes_in = ncodes_in
         self._ncodes_out = ncodes_out
         self._bkd = bkd
@@ -102,8 +99,8 @@ class ScalarKernelLatentRegressor(Generic[Array]):
         self,
         U: Array,
         V: Array,
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
-    ) -> Tuple[Array, Array, Optional[object]]:
+        optimizer: Optional[GPHyperparameterOptimizerProtocol[Array]] = None,
+    ) -> Tuple[Array, Array, Optional[GPOptimizationResultProtocol[Array]]]:
         """Fit with hyperparameter optimization via GPMaximumLikelihoodFitter.
 
         Returns (initial_hyps, optimized_hyps, opt_result).
