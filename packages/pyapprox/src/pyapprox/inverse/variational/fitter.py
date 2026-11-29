@@ -11,6 +11,7 @@ from pyapprox.inverse.variational.elbo import ELBOObjective
 from pyapprox.optimization.backend_objective import BackendObjective
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.iteration import StopTestProtocol
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
 
 
@@ -26,6 +27,10 @@ class VIOptimizationResultProtocol(Protocol, Generic[Array_co]):
         """Return whether the optimization succeeded."""
         ...
 
+    def message(self) -> str:
+        """Return why the run ended (a stop test's ending says so)."""
+        ...
+
     def optima(self) -> Array_co:
         """Return the optimal parameters. Shape: (nvars, 1)"""
         ...
@@ -38,9 +43,14 @@ class VIOptimizerProtocol(Protocol, Generic[Array]):
     per-fit state, so one serves every fit."""
 
     def minimize(
-        self, formulation: Formulation[Array, Array], start: Iterate[Array]
+        self,
+        formulation: Formulation[Array, Array],
+        start: Iterate[Array],
+        *,
+        stop: Optional[StopTestProtocol[Array]] = None,
     ) -> VIOptimizationResultProtocol[Array]:
-        """Minimize from ``start``, a point of shape (nvars, 1)."""
+        """Minimize from ``start``, a point of shape (nvars, 1); ``stop``,
+        when given, can end the run after any iteration."""
         ...
 
 
@@ -147,6 +157,7 @@ class VariationalFitter(Generic[Array]):
         self,
         elbo: ELBOObjective[Array],
         init_guess: Optional[Array] = None,
+        stop: Optional[StopTestProtocol[Array]] = None,
     ) -> VIFitResult[Array]:
         """Minimize the ELBO and push optimal params into the distribution.
 
@@ -157,6 +168,10 @@ class VariationalFitter(Generic[Array]):
         init_guess : Optional[Array]
             Initial guess for variational parameters, shape
             ``(nvars, 1)``. If None, uses zeros.
+        stop : Optional[StopTestProtocol[Array]]
+            A stop test that can end the fit early, e.g.
+            ``VIConvergenceStopTest(monitor)``; the result then reports
+            ``success`` False and a message naming the stop test.
 
         Returns
         -------
@@ -169,7 +184,9 @@ class VariationalFitter(Generic[Array]):
         initial_params = self._bkd.array(init_guess)
 
         opt_result = self._optimizer.minimize(
-            Formulation(BackendObjective(elbo), elbo.bounds()), Iterate(init_guess)
+            Formulation(BackendObjective(elbo), elbo.bounds()),
+            Iterate(init_guess),
+            stop=stop,
         )
 
         # Push optimal params into the variational distribution

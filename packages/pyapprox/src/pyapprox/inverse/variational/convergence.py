@@ -1,17 +1,18 @@
 """VI convergence monitor and optimizer integration.
 
 Provides VIConvergenceMonitor for tracking optimization progress and
-running convergence checks, plus integration points for ROL (via
-StatusTest subclass) and scipy (via callback factory).
+running convergence checks, and VIConvergenceStopTest, the stop test
+through which any optimizer taking one ends a fit early.
 """
 
-from typing import Any, Callable, Generic, List, Optional
+from typing import Generic, List, Optional
 
 from pyapprox.inverse.variational.convergence_protocols import (
     ConvergenceCheckProtocol,
     ConvergenceCheckResult,
 )
-from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.optimization.minimize.iteration import IterationInfo
+from pyapprox.util.backends.protocols import Array
 
 
 class VIConvergenceMonitor(Generic[Array]):
@@ -131,75 +132,38 @@ class VIConvergenceMonitor(Generic[Array]):
         return self._elbo_history
 
 
-def make_rol_convergence_status_test(
-    monitor: VIConvergenceMonitor[Array],
-    bkd: Backend[Array],
-) -> object:
-    """Create a ROL StatusTest that delegates to a VIConvergenceMonitor.
+class VIConvergenceStopTest(Generic[Array]):
+    """A stop test (``StopTestProtocol``) driven by a VIConvergenceMonitor.
+
+    After each iteration it records the ELBO (the negated objective value)
+    with the monitor, runs the monitor's check when it is due, and says
+    stop once the monitor has triggered. Pass it as ``stop`` to any
+    optimizer that takes one, or to ``VariationalFitter.fit``.
 
     Parameters
     ----------
-    monitor : VIConvergenceMonitor
+    monitor : VIConvergenceMonitor[Array]
         The convergence monitor.
-    bkd : Backend
-        Computational backend.
-
-    Returns
-    -------
-    object
-        A ROL StatusTest instance.
-    """
-    import pyrol.pyrol
-
-    class _ROLStatusTest(pyrol.pyrol.ROL.StatusTest_double_t):
-        def __init__(
-            self,
-            mon: VIConvergenceMonitor[Array],
-            backend: Backend[Array],
-        ) -> None:
-            super().__init__()
-            self._monitor = mon
-            self._bkd = backend
-
-        def check(self, state: Any) -> bool:
-            params = self._bkd.asarray(state.iterateVec.array)[:, None]
-            elbo = -state.value
-            self._monitor.record_iteration(params, elbo)
-            if self._monitor.should_check():
-                self._monitor.run_check(params)
-            return not self._monitor.triggered
-
-    return _ROLStatusTest(monitor, bkd)
-
-
-def make_scipy_convergence_callback(
-    monitor: VIConvergenceMonitor[Array],
-    bkd: Backend[Array],
-) -> Callable[..., Any]:
-    """Create a scipy trust-constr callback from a VIConvergenceMonitor.
-
-    The returned callback has signature ``callback(x, state) -> bool``
-    where returning True stops the optimizer (``status=3``).
-
-    Parameters
-    ----------
-    monitor : VIConvergenceMonitor
-        The convergence monitor.
-    bkd : Backend
-        Computational backend.
-
-    Returns
-    -------
-    callable
-        Callback for ``scipy.optimize.minimize(..., callback=...)``.
     """
 
-    def callback(x: Any, state: Any) -> bool:
-        params = bkd.asarray(x)[:, None]
-        elbo = -float(state.fun)
-        monitor.record_iteration(params, elbo)
-        if monitor.should_check():
-            monitor.run_check(params)
-        return monitor.triggered
+    def __init__(self, monitor: VIConvergenceMonitor[Array]) -> None:
+        self._monitor = monitor
 
-    return callback
+    def __call__(self, info: IterationInfo[Array]) -> bool:
+        """Record the iteration; True once the monitor has triggered.
+
+        Raises
+        ------
+        ValueError
+            If the optimizer reported no iterate or no value.
+        """
+        if info.x is None or info.value is None:
+            raise ValueError(
+                "the VI stop test needs each iteration's iterate and value; "
+                f"iteration {info.nit} reported "
+                f"x={'none' if info.x is None else 'given'}, value={info.value}"
+            )
+        self._monitor.record_iteration(info.x, -info.value)
+        if self._monitor.should_check():
+            self._monitor.run_check(info.x)
+        return self._monitor.triggered

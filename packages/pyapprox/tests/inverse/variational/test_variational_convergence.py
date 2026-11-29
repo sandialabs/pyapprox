@@ -9,19 +9,21 @@ Tests cover:
 """
 
 import math
+from typing import Callable
 
 import numpy as np
 import pytest
 
 from pyapprox.inverse.variational.convergence import (
     VIConvergenceMonitor,
-    make_scipy_convergence_callback,
+    VIConvergenceStopTest,
 )
 from pyapprox.inverse.variational.convergence_protocols import (
     ConvergenceCheckProtocol,
     ConvergenceCheckResult,
 )
 from pyapprox.inverse.variational.elbo import make_single_problem_elbo
+from pyapprox.inverse.variational.fitter import VariationalFitter, VIOptimizerProtocol
 from pyapprox.inverse.variational.importance_diagnostics import (
     ImportanceWeightedCheck,
     ImportanceWeightedMetrics,
@@ -29,6 +31,11 @@ from pyapprox.inverse.variational.importance_diagnostics import (
     make_importance_check_from_elbo,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
+from pyapprox.optimization.minimize.iteration import (
+    IterationInfo,
+    StopTestProtocol,
+    stopped_message,
+)
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gaussian import ConditionalGaussian
 from pyapprox.probability.conditional.joint import (
@@ -39,7 +46,7 @@ from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
-from pyapprox.util.backends.protocols import Backend
+from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.markers import slow_test
 
 
@@ -74,9 +81,7 @@ def _make_gaussian_vi_setup(bkd, obs_value=2.0, noise_var=0.5, nsamples=100):
     prior_var = 1.0
     # Exact posterior: precision-weighted mean
     posterior_var = 1.0 / (1.0 / prior_var + 1.0 / noise_var)
-    posterior_mean = posterior_var * (
-        prior_mean / prior_var + obs_value / noise_var
-    )
+    posterior_mean = posterior_var * (prior_mean / prior_var + obs_value / noise_var)
 
     log_std = math.log(math.sqrt(posterior_var))
     cond = _make_cond_gaussian(bkd, mean=posterior_mean, log_stdev=log_std)
@@ -99,7 +104,12 @@ def _make_gaussian_vi_setup(bkd, obs_value=2.0, noise_var=0.5, nsamples=100):
     weights = bkd.full((1, nsamples), 1.0 / nsamples)
 
     elbo = make_single_problem_elbo(
-        cond, log_lik_fn, prior, base_samples, weights, bkd,
+        cond,
+        log_lik_fn,
+        prior,
+        base_samples,
+        weights,
+        bkd,
     )
 
     return {
@@ -161,9 +171,7 @@ class TestLogsumexp:
         """logsumexp should handle large values without overflow."""
         x = bkd.asarray([1000.0, 1001.0, 1002.0])
         result = _logsumexp(bkd, x)
-        expected = 1002.0 + math.log(
-            math.exp(-2) + math.exp(-1) + 1.0
-        )
+        expected = 1002.0 + math.log(math.exp(-2) + math.exp(-1) + 1.0)
         bkd.assert_allclose(
             bkd.reshape(result, (1,)),
             bkd.asarray([expected]),
@@ -196,9 +204,7 @@ class TestImportanceWeightedCheck:
             bkd,
             n_diagnostic_samples=30,
         )
-        params = bkd.asarray(
-            setup["cond"].hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(setup["cond"].hyp_list().get_active_values())[:, None]
         np.random.seed(123)
         log_w = check.compute_log_weights(params)
         assert log_w.shape == (30,)
@@ -214,9 +220,7 @@ class TestImportanceWeightedCheck:
             bkd,
             n_diagnostic_samples=50,
         )
-        params = bkd.asarray(
-            setup["cond"].hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(setup["cond"].hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         metrics = check.compute_metrics(params)
         assert isinstance(metrics, ImportanceWeightedMetrics)
@@ -236,9 +240,7 @@ class TestImportanceWeightedCheck:
             bkd,
             n_diagnostic_samples=500,
         )
-        params = bkd.asarray(
-            setup["cond"].hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(setup["cond"].hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         metrics = check.compute_metrics(params)
         # evidence_bound >= elbo_estimate (up to Monte Carlo noise)
@@ -255,9 +257,7 @@ class TestImportanceWeightedCheck:
             bkd,
             n_diagnostic_samples=50,
         )
-        params = bkd.asarray(
-            setup["cond"].hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(setup["cond"].hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         result = check.check(params, 0.01)
         assert isinstance(result, ConvergenceCheckResult)
@@ -277,9 +277,7 @@ class TestImportanceWeightedCheck:
             n_diagnostic_samples=50,
             gap_ratio_threshold=10.0,
         )
-        params = bkd.asarray(
-            setup["cond"].hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(setup["cond"].hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         result = check.check(params, 1e6)
         assert result.should_stop is False
@@ -297,9 +295,7 @@ class TestImportanceWeightedCheck:
             n_diagnostic_samples=200,
             gap_ratio_threshold=0.001,
         )
-        params = bkd.asarray(
-            setup["cond"].hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(setup["cond"].hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         result = check.check(params, 1e-15)
         assert result.should_stop is True
@@ -316,9 +312,7 @@ class TestImportanceWeightedCheck:
             bkd,
             n_diagnostic_samples=50,
         )
-        params = bkd.asarray(
-            setup["cond"].hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(setup["cond"].hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         result = check.check(params, 0.0)
         assert result.should_stop is False
@@ -337,9 +331,7 @@ class TestImportanceWeightedCheck:
             n_diagnostic_samples=1000,
         )
         # Use the exact posterior parameters
-        params = bkd.asarray(
-            setup["cond"].hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(setup["cond"].hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         metrics = check.compute_metrics(params)
         # Exact posterior should have high ESS
@@ -360,9 +352,7 @@ class TestImportanceWeightedCheck:
             bkd,
             n_diagnostic_samples=1000,
         )
-        params = bkd.asarray(
-            bad_cond.hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(bad_cond.hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         metrics = check.compute_metrics(params)
         assert metrics.ess_ratio < 0.3
@@ -389,9 +379,7 @@ class TestMakeImportanceCheckFromElbo:
             setup["log_prior_fn"],
             n_diagnostic_samples=50,
         )
-        params = bkd.asarray(
-            setup["cond"].hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(setup["cond"].hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         result = check.check(params, 0.01)
         assert isinstance(result, ConvergenceCheckResult)
@@ -408,7 +396,9 @@ class _DummyCheck:
         self._stop_after = stop_after
 
     def check(
-        self, params: object, recent_elbo_improvement: float,
+        self,
+        params: object,
+        recent_elbo_improvement: float,
     ) -> ConvergenceCheckResult:
         self._call_count += 1
         should_stop = self._call_count >= self._stop_after
@@ -506,69 +496,98 @@ class TestVIConvergenceMonitor:
 # --- Scipy callback tests ---
 
 
-class TestScipyCallback:
-    def test_callback_creation(self, numpy_bkd) -> None:
-        check = _DummyCheck()
-        monitor = VIConvergenceMonitor(check, check_every=5, min_iterations=5)
-        callback = make_scipy_convergence_callback(monitor, numpy_bkd)
-        assert callable(callback)
+class TestVIConvergenceStopTest:
+    def test_satisfies_the_stop_test_protocol(self, numpy_bkd: Backend[Array]) -> None:
+        monitor = VIConvergenceMonitor(_DummyCheck(), check_every=5, min_iterations=5)
+        assert isinstance(VIConvergenceStopTest(monitor), StopTestProtocol)
 
-    def test_callback_records_iterations(self, numpy_bkd) -> None:
-        check = _DummyCheck()
-        monitor = VIConvergenceMonitor(check, check_every=5, min_iterations=5)
-        callback = make_scipy_convergence_callback(monitor, numpy_bkd)
+    def test_records_the_elbo(self, numpy_bkd: Backend[Array]) -> None:
+        monitor = VIConvergenceMonitor(_DummyCheck(), check_every=5, min_iterations=5)
+        stop = VIConvergenceStopTest(monitor)
+        stop(IterationInfo(numpy_bkd.asarray([[0.1], [0.2]]), 1, -1.5))
+        assert monitor.elbo_history == [1.5]  # ELBO = -(-1.5)
 
-        # Simulate scipy calling callback
-        class _FakeState:
-            fun = -1.5  # negative ELBO
-
-        x = np.array([0.1, 0.2])
-        callback(x, _FakeState())
-        assert len(monitor.elbo_history) == 1
-        assert monitor.elbo_history[0] == 1.5  # ELBO = -(-1.5)
-
-    def test_callback_returns_false_normally(self, numpy_bkd) -> None:
-        check = _DummyCheck(stop_after=100)
-        monitor = VIConvergenceMonitor(check, check_every=5, min_iterations=5)
-        callback = make_scipy_convergence_callback(monitor, numpy_bkd)
-
-        class _FakeState:
-            fun = -1.0
-
-        x = np.array([0.1, 0.2])
-        result = callback(x, _FakeState())
-        assert result is False
-
-    def test_callback_returns_true_when_triggered(self, numpy_bkd) -> None:
-        check = _DummyCheck(stop_after=1)
-        monitor = VIConvergenceMonitor(check, check_every=5, min_iterations=5)
-        callback = make_scipy_convergence_callback(monitor, numpy_bkd)
-
-        class _FakeState:
-            fun = -1.0
-
-        x = np.array([0.1, 0.2])
-        # Run 5 iterations to pass min_iterations
-        for _ in range(4):
-            callback(x, _FakeState())
-        assert not monitor.triggered
-        # 5th iteration triggers check
-        result = callback(x, _FakeState())
-        assert result is True
+    def test_continues_until_triggered(self, numpy_bkd: Backend[Array]) -> None:
+        monitor = VIConvergenceMonitor(
+            _DummyCheck(stop_after=1), check_every=5, min_iterations=5
+        )
+        stop = VIConvergenceStopTest(monitor)
+        x = numpy_bkd.asarray([[0.1], [0.2]])
+        answers = [stop(IterationInfo(x, nit, -1.0)) for nit in range(1, 6)]
+        # The 5th iteration passes min_iterations and runs the check.
+        assert answers == [False] * 4 + [True]
         assert monitor.triggered is True
+
+    def test_refuses_a_report_without_iterate_or_value(
+        self, numpy_bkd: Backend[Array]
+    ) -> None:
+        monitor = VIConvergenceMonitor(_DummyCheck(), check_every=5, min_iterations=5)
+        stop = VIConvergenceStopTest(monitor)
+        with pytest.raises(ValueError, match="iterate and value"):
+            stop(IterationInfo(None, 1, -1.0))
+        with pytest.raises(ValueError, match="iterate and value"):
+            stop(IterationInfo(numpy_bkd.asarray([[0.1]]), 1, None))
 
 
 # --- Scipy optimizer integration ---
 
 
-class TestScipyOptimizerWithCallback:
-    @slow_test
-    def test_early_stopping_with_callback(self, bkd) -> None:
-        """Test that ScipyTrustConstrOptimizer stops early with callback."""
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
-        )
+def _trust_constr(bkd: Backend[Array]) -> VIOptimizerProtocol[Array]:
+    from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+    from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+        ScipyTrustConstr,
+    )
 
+    return ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500)
+
+
+def _rol(bkd: Backend[Array]) -> VIOptimizerProtocol[Array]:
+    """ROL's line search: on NumPy the ELBO gives no gradient, and a line
+    search runs on ROL's finite-difference gradient."""
+    pytest.importorskip("pyrol")
+    from pyapprox.optimization.minimize.rol.rol_solver import BackendRolSolver
+
+    params = BackendRolSolver.default_parameters()
+    params["Step"]["Type"] = "Line Search"
+    return BackendRolSolver(bkd, parameters=params)
+
+
+_OPTIMIZERS = [
+    pytest.param(_trust_constr, id="trust-constr"),
+    pytest.param(_rol, id="rol"),
+]
+
+
+class TestVariationalFitterEarlyStopping:
+    @pytest.mark.parametrize("make_optimizer", _OPTIMIZERS)
+    def test_stops_when_the_monitor_triggers(
+        self,
+        bkd: Backend[Array],
+        make_optimizer: Callable[[Backend[Array]], VIOptimizerProtocol[Array]],
+    ) -> None:
+        """A check that triggers at its first run (iteration 2, the first
+        due one) ends the fit after 2 iterations, reported as a stop."""
+        setup = _make_gaussian_vi_setup(bkd, nsamples=200)
+        monitor = VIConvergenceMonitor(
+            _DummyCheck(stop_after=1), check_every=2, min_iterations=2
+        )
+        result = VariationalFitter(bkd, make_optimizer(bkd)).fit(
+            setup["elbo"], stop=VIConvergenceStopTest(monitor)
+        )
+        opt_result = result.optimization_result()
+        assert monitor.triggered and len(monitor.elbo_history) == 2
+        assert not opt_result.success()
+        assert opt_result.message() == stopped_message(2)
+
+    @slow_test
+    @pytest.mark.parametrize("make_optimizer", _OPTIMIZERS)
+    def test_importance_weighted_check_through_the_fitter(
+        self,
+        bkd: Backend[Array],
+        make_optimizer: Callable[[Backend[Array]], VIOptimizerProtocol[Array]],
+    ) -> None:
+        """The real diagnostic: the monitor records every iteration the
+        optimizer reported, and a triggered monitor means a stopped fit."""
         setup = _make_gaussian_vi_setup(bkd, nsamples=200)
         check = ImportanceWeightedCheck(
             setup["cond"],
@@ -580,69 +599,15 @@ class TestScipyOptimizerWithCallback:
             n_diagnostic_samples=100,
             gap_ratio_threshold=0.0001,
         )
-        monitor = VIConvergenceMonitor(
-            check, check_every=5, min_iterations=5,
+        monitor = VIConvergenceMonitor(check, check_every=5, min_iterations=5)
+        result = VariationalFitter(bkd, make_optimizer(bkd)).fit(
+            setup["elbo"], stop=VIConvergenceStopTest(monitor)
         )
-        callback = make_scipy_convergence_callback(monitor, bkd)
-
-        optimizer = ScipyTrustConstrOptimizer(
-            maxiter=500, callback=callback,
-        )
-        optimizer.bind(setup["elbo"], setup["elbo"].bounds())
-        init_guess = bkd.zeros((setup["elbo"].nvars(), 1))
-        result = optimizer.minimize(init_guess)
-        # Should have completed (possibly early)
-        assert result.optima() is not None
-        # Monitor should have recorded some iterations
         assert len(monitor.elbo_history) > 0
-
-
-# --- ROL integration tests ---
-
-_HAS_PYROL = True
-try:
-    import pyrol  # noqa: F401
-except ImportError:
-    _HAS_PYROL = False
-
-
-@pytest.mark.skipif(not _HAS_PYROL, reason="pyrol not installed")
-class TestROLConvergenceStatusTest:
-    @slow_test
-    def test_rol_with_status_test(self, bkd) -> None:
-        """Test that ROLOptimizer accepts and uses a status_test."""
-        from pyapprox.inverse.variational.convergence import (
-            make_rol_convergence_status_test,
+        assert monitor.triggered == (
+            result.optimization_result().message()
+            == stopped_message(len(monitor.elbo_history))
         )
-        from pyapprox.optimization.minimize.rol.rol_optimizer import (
-            ROLOptimizer,
-        )
-
-        setup = _make_gaussian_vi_setup(bkd, nsamples=200)
-        check = ImportanceWeightedCheck(
-            setup["cond"],
-            setup["log_lik_fn"],
-            setup["log_prior_fn"],
-            setup["nlabel_dims"],
-            None,
-            bkd,
-            n_diagnostic_samples=100,
-            gap_ratio_threshold=0.0001,
-        )
-        monitor = VIConvergenceMonitor(
-            check, check_every=5, min_iterations=5,
-        )
-        status_test = make_rol_convergence_status_test(monitor, bkd)
-
-        optimizer = ROLOptimizer(
-            verbosity=0,
-            status_test=status_test,
-        )
-        optimizer.bind(setup["elbo"], setup["elbo"].bounds())
-        init_guess = bkd.zeros((setup["elbo"].nvars(), 1))
-        result = optimizer.minimize(init_guess)
-        assert result.optima() is not None
-        assert len(monitor.elbo_history) > 0
 
 
 # --- Multi-QoI joint distribution test ---
@@ -675,9 +640,7 @@ class TestImportanceWeightedCheckJoint:
             bkd,
             n_diagnostic_samples=100,
         )
-        params = bkd.asarray(
-            joint_cond.hyp_list().get_active_values()
-        )[:, None]
+        params = bkd.asarray(joint_cond.hyp_list().get_active_values())[:, None]
         np.random.seed(42)
         metrics = check.compute_metrics(params)
         assert isinstance(metrics, ImportanceWeightedMetrics)

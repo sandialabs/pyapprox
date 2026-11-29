@@ -15,8 +15,7 @@ parameter functions.
 
 from pyapprox.inverse.variational.convergence import (
     VIConvergenceMonitor,
-    make_rol_convergence_status_test,
-    make_scipy_convergence_callback,
+    VIConvergenceStopTest,
 )
 from pyapprox.inverse.variational.convergence_protocols import (
     ConvergenceCheckProtocol,
@@ -65,9 +64,8 @@ __all__ = [
     "ImportanceWeightedMetrics",
     "InexactELBOObjective",
     "VIConvergenceMonitor",
+    "VIConvergenceStopTest",
     "make_importance_check_from_elbo",
-    "make_rol_convergence_status_test",
-    "make_scipy_convergence_callback",
     "make_single_problem_elbo",
     "make_discrete_group_elbo",
     "make_inexact_single_problem_elbo",
