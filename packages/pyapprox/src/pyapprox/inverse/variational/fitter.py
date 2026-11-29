@@ -1,13 +1,16 @@
 """Fitter for variational inference via ELBO optimization.
 
 Encapsulates the optimize-and-push pattern: extract bounds from the
-variational distribution's hyp_list, bind an optimizer, minimize,
-and push optimal params back into the distribution.
+variational distribution's hyp_list, minimize the ELBO under them with an
+injected optimizer, and push optimal params back into the distribution.
 """
 
-from typing import Generic, Optional, Protocol, Self, runtime_checkable
+from typing import Generic, Optional, Protocol, runtime_checkable
 
 from pyapprox.inverse.variational.elbo import ELBOObjective
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
 
 
@@ -30,18 +33,14 @@ class VIOptimizationResultProtocol(Protocol, Generic[Array_co]):
 
 @runtime_checkable
 class VIOptimizerProtocol(Protocol, Generic[Array]):
-    """An optimizer template the fitter copies, binds and runs per fit."""
+    """The run the fitter makes: minimize the negative ELBO under the
+    variational parameters' bounds, of shape (nvars, 2). It holds no
+    per-fit state, so one serves every fit."""
 
-    def copy(self) -> Self:
-        """Return an unbound copy with the same options."""
-        ...
-
-    def bind(self, objective: ELBOObjective[Array], bounds: Array) -> Self:
-        """Bind to an objective and bounds of shape (nvars, 2)."""
-        ...
-
-    def minimize(self, init_guess: Array) -> VIOptimizationResultProtocol[Array]:
-        """Minimize from an initial guess of shape (nvars, 1)."""
+    def minimize(
+        self, formulation: Formulation[Array, Array], start: Iterate[Array]
+    ) -> VIOptimizationResultProtocol[Array]:
+        """Minimize from ``start``, a point of shape (nvars, 1)."""
         ...
 
 
@@ -111,15 +110,17 @@ class VariationalFitter(Generic[Array]):
     bkd : Backend[Array]
         Computational backend.
     optimizer : VIOptimizerProtocol[Array]
-        Pre-configured optimizer template. It is cloned via ``.copy()``
-        for each ``fit()`` call to avoid shared state.
+        The run each ``fit()`` makes.
 
     Examples
     --------
-    >>> from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ...     ScipyTrustConstrOptimizer,
+    >>> from pyapprox.optimization.minimize.scipy.coordinates import (
+    ...     BackendCoordinates,
     ... )
-    >>> opt = ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+    >>> from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ...     ScipyTrustConstr,
+    ... )
+    >>> opt = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
     >>> fitter = VariationalFitter(bkd, opt)
     >>> result = fitter.fit(elbo, init_guess=my_guess)
     >>> print(result.neg_elbo())
@@ -167,11 +168,9 @@ class VariationalFitter(Generic[Array]):
             init_guess = self._bkd.zeros((elbo.nvars(), 1))
         initial_params = self._bkd.array(init_guess)
 
-        bounds = elbo.bounds()
-
-        optimizer = self._optimizer.copy()
-        optimizer.bind(elbo, bounds)
-        opt_result = optimizer.minimize(init_guess)
+        opt_result = self._optimizer.minimize(
+            Formulation(BackendObjective(elbo), elbo.bounds()), Iterate(init_guess)
+        )
 
         # Push optimal params into the variational distribution
         elbo(opt_result.optima())

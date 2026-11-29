@@ -34,9 +34,8 @@ from pyapprox.inverse.variational.summary import (
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gaussian import (
     ConditionalGaussian,
@@ -471,7 +470,7 @@ class TestAmortizedTorchOnly:
 
         # --- Optimize ---
         fitter = VariationalFitter(
-            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+            bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
         )
         np.random.seed(0)
         init_guess = bkd.asarray(
@@ -654,7 +653,7 @@ class TestAmortizedTorchOnly:
         assert elbo.derivatives().jacobian is not None
         checker = DerivativeChecker(elbo)
         sample = bkd.zeros((elbo.nvars(), 1))
-        errors = checker.check_derivatives(sample, verbosity=0)
+        errors = checker.check_derivatives(sample)
         ratio = checker.error_ratio(errors[0])
         assert float(bkd.flatten(ratio)[0]) <= 1e-5
 
@@ -709,7 +708,7 @@ class TestAmortizedTorchOnly:
         assert elbo.derivatives().jacobian is not None
         checker = DerivativeChecker(elbo)
         sample = bkd.zeros((elbo.nvars(), 1))
-        errors = checker.check_derivatives(sample, verbosity=0)
+        errors = checker.check_derivatives(sample)
         ratio = checker.error_ratio(errors[0])
         assert float(bkd.flatten(ratio)[0]) <= 1e-5
 
@@ -771,7 +770,7 @@ class TestAmortizedTorchOnly:
         assert elbo.derivatives().jacobian is not None
         checker = DerivativeChecker(elbo)
         sample = bkd.zeros((elbo.nvars(), 1))
-        errors = checker.check_derivatives(sample, verbosity=0)
+        errors = checker.check_derivatives(sample)
         ratio = checker.error_ratio(errors[0])
         assert float(bkd.flatten(ratio)[0]) <= 1e-5
 

@@ -11,9 +11,8 @@ from pyapprox.inverse.variational.fitter import (
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gaussian import (
     ConditionalGaussian,
@@ -80,7 +79,7 @@ class TestVariationalFitterBase:
         """fit() returns VIFitResult with correct types and shapes."""
         elbo, _ = _make_simple_elbo(bkd)
         fitter = VariationalFitter(
-            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+            bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
         )
         result = fitter.fit(elbo)
 
@@ -94,7 +93,7 @@ class TestVariationalFitterBase:
         """When init_guess=None, zeros are used."""
         elbo, _ = _make_simple_elbo(bkd)
         fitter = VariationalFitter(
-            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+            bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
         )
         result = fitter.fit(elbo)
 
@@ -106,7 +105,7 @@ class TestVariationalFitterBase:
         """Explicit init_guess is recorded in result."""
         elbo, _ = _make_simple_elbo(bkd)
         fitter = VariationalFitter(
-            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+            bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
         )
         init = bkd.full((elbo.nvars(), 1), 0.1)
         result = fitter.fit(elbo, init_guess=init)
@@ -116,14 +115,14 @@ class TestVariationalFitterBase:
     def test_fit_custom_optimizer(self, bkd) -> None:
         """Pass a custom optimizer, verify fit() works."""
         elbo, _ = _make_simple_elbo(bkd)
-        opt = ScipyTrustConstrOptimizer(maxiter=100, gtol=1e-6)
+        opt = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=100, gtol=1e-6)
         fitter = VariationalFitter(bkd, optimizer=opt)
         result = fitter.fit(elbo)
 
         assert isinstance(result, VIFitResult)
 
     def test_non_optimizer_raises(self, numpy_bkd) -> None:
-        """An optimizer lacking copy/bind/minimize is rejected at construction."""
+        """An optimizer lacking minimize is rejected at construction."""
         with pytest.raises(TypeError, match="VIOptimizerProtocol"):
             VariationalFitter(numpy_bkd, "trust-constr")  # type: ignore[arg-type]
 
@@ -141,7 +140,7 @@ class TestVariationalFitterBase:
         """After fit, var_dist params match result.optimized_params()."""
         elbo, var_dist = _make_simple_elbo(bkd)
         fitter = VariationalFitter(
-            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+            bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
         )
         result = fitter.fit(elbo)
 
@@ -162,7 +161,7 @@ class TestVariationalFitterBase:
         hp.set_bounds(new_bounds)
 
         fitter = VariationalFitter(
-            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+            bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
         )
         result = fitter.fit(elbo)
 
@@ -179,7 +178,7 @@ class TestVariationalFitterBase:
         """VIFitResult.__repr__ produces a string."""
         elbo, _ = _make_simple_elbo(bkd)
         fitter = VariationalFitter(
-            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+            bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
         )
         result = fitter.fit(elbo)
 

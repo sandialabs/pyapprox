@@ -25,9 +25,8 @@ from pyapprox.inverse.variational.fitter import VariationalFitter
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.beta import ConditionalBeta
 from pyapprox.probability.conditional.gaussian import (
@@ -179,7 +178,9 @@ class TestGaussianConjugateRecoveryBase:
             bkd,
         )
 
-        optimizer = ScipyTrustConstrOptimizer(maxiter=maxiter, gtol=1e-8)
+        optimizer = ScipyTrustConstr(
+            BackendCoordinates(bkd), maxiter=maxiter, gtol=1e-8
+        )
         fitter = VariationalFitter(bkd, optimizer=optimizer)
         fitter.fit(elbo)
 
@@ -342,7 +343,7 @@ class TestBetaBernoulliRecoveryBase:
         )
 
         fitter = VariationalFitter(
-            bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8)
+            bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
         )
         fitter.fit(elbo)
 
@@ -432,7 +433,7 @@ class TestGaussianEquivalenceBase:
             weights,
             bkd,
         )
-        optimizer = ScipyTrustConstrOptimizer(maxiter=300, gtol=1e-8)
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=300, gtol=1e-8)
         fitter_single = VariationalFitter(bkd, optimizer=optimizer)
         fitter_single.fit(elbo_single)
         single_mean, single_stdev = _extract_gaussian_params(cond_single, bkd)

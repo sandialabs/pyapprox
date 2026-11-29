@@ -1,6 +1,5 @@
 """Tests for InexactELBOObjective and inexact ELBO factory functions."""
 
-
 import numpy as np
 import pytest
 
@@ -47,7 +46,9 @@ def _make_degree0_expansion(bkd: Backend, coeff: float = 0.0) -> BasisExpansion:
 
 
 def _make_cond_gaussian(
-    bkd: Backend, mean: float = 0.0, log_stdev: float = 0.0,
+    bkd: Backend,
+    mean: float = 0.0,
+    log_stdev: float = 0.0,
 ) -> ConditionalGaussian:
     """Create a ConditionalGaussian with constant mean and log_stdev."""
     mean_func = _make_degree0_expansion(bkd, mean)
@@ -169,15 +170,23 @@ class TestInexactELBONeutrality:
         # Standard ELBO
         cond_std = _make_cond_gaussian(bkd)
         elbo_std = make_single_problem_elbo(
-            cond_std, log_likelihood_fn, prior,
-            base_samples, base_weights_2d, bkd,
+            cond_std,
+            log_likelihood_fn,
+            prior,
+            base_samples,
+            base_weights_2d,
+            bkd,
         )
 
         # Inexact ELBO with FixedSampleStrategy
         cond_inex = _make_cond_gaussian(bkd)
         strategy = FixedSampleStrategy(base_samples, base_weights_1d, bkd)
         elbo_inex = make_inexact_single_problem_elbo(
-            cond_inex, log_likelihood_fn, prior, strategy, bkd,
+            cond_inex,
+            log_likelihood_fn,
+            prior,
+            strategy,
+            bkd,
         )
 
         params = bkd.zeros((elbo_std.nvars(), 1))
@@ -217,12 +226,8 @@ class TestInexactELBOWithMC:
         coarse = elbo.inexact_value(params, 1.0)
         fine = elbo.inexact_value(params, 0.01)
 
-        coarse_err = float(
-            bkd.to_numpy(bkd.abs(coarse - exact))[0, 0]
-        )
-        fine_err = float(
-            bkd.to_numpy(bkd.abs(fine - exact))[0, 0]
-        )
+        coarse_err = float(bkd.to_numpy(bkd.abs(coarse - exact))[0, 0])
+        fine_err = float(bkd.to_numpy(bkd.abs(fine - exact))[0, 0])
         # Fine should generally be closer to exact
         assert fine_err <= coarse_err + 1e-10
 
@@ -238,8 +243,9 @@ class TestInexactELBOConjugateRecovery:
             DenseGaussianConjugatePosterior,
         )
         from pyapprox.inverse.variational.fitter import VariationalFitter
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
+        from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
         )
         from pyapprox.probability.likelihood.gaussian import (
             DiagonalGaussianLogLikelihood,
@@ -256,7 +262,11 @@ class TestInexactELBOConjugateRecovery:
         prior_cov = bkd.asarray([[1.0]])
         noise_cov = bkd.asarray([[noise_var]])
         conjugate = DenseGaussianConjugatePosterior(
-            obs_matrix, prior_mean, prior_cov, noise_cov, bkd,
+            obs_matrix,
+            prior_mean,
+            prior_cov,
+            noise_cov,
+            bkd,
         )
         conjugate.compute(observations)
         exact_mean = bkd.flatten(conjugate.posterior_mean())
@@ -264,7 +274,8 @@ class TestInexactELBOConjugateRecovery:
 
         # VI setup
         var_dist = ConditionalIndependentJoint(
-            [_make_cond_gaussian(bkd)], bkd,
+            [_make_cond_gaussian(bkd)],
+            bkd,
         )
         prior = IndependentJoint([GaussianMarginal(0.0, 1.0, bkd)], bkd)
 
@@ -281,10 +292,14 @@ class TestInexactELBOConjugateRecovery:
         strategy = FixedSampleStrategy(base_samples, base_weights, bkd)
 
         elbo = make_inexact_single_problem_elbo(
-            var_dist, log_likelihood_fn, prior, strategy, bkd,
+            var_dist,
+            log_likelihood_fn,
+            prior,
+            strategy,
+            bkd,
         )
 
-        optimizer = ScipyTrustConstrOptimizer(maxiter=300, gtol=1e-8)
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=300, gtol=1e-8)
         fitter = VariationalFitter(bkd, optimizer=optimizer)
         fitter.fit(elbo)
 
@@ -292,10 +307,14 @@ class TestInexactELBOConjugateRecovery:
         vi_mean, vi_stdev = _extract_gaussian_params(cond, bkd)
 
         bkd.assert_allclose(
-            bkd.asarray([vi_mean]), exact_mean, atol=0.15,
+            bkd.asarray([vi_mean]),
+            exact_mean,
+            atol=0.15,
         )
         bkd.assert_allclose(
-            bkd.asarray([vi_stdev ** 2]), exact_var, rtol=0.3,
+            bkd.asarray([vi_stdev**2]),
+            exact_var,
+            rtol=0.3,
         )
 
     @slow_test
@@ -305,8 +324,9 @@ class TestInexactELBOConjugateRecovery:
             DenseGaussianConjugatePosterior,
         )
         from pyapprox.inverse.variational.fitter import VariationalFitter
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
+        from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
         )
         from pyapprox.probability.likelihood.gaussian import (
             DiagonalGaussianLogLikelihood,
@@ -323,7 +343,11 @@ class TestInexactELBOConjugateRecovery:
         prior_cov = bkd.asarray([[1.0]])
         noise_cov = bkd.asarray([[noise_var]])
         conjugate = DenseGaussianConjugatePosterior(
-            obs_matrix, prior_mean, prior_cov, noise_cov, bkd,
+            obs_matrix,
+            prior_mean,
+            prior_cov,
+            noise_cov,
+            bkd,
         )
         conjugate.compute(observations)
         exact_mean = bkd.flatten(conjugate.posterior_mean())
@@ -331,7 +355,8 @@ class TestInexactELBOConjugateRecovery:
 
         # VI setup
         var_dist = ConditionalIndependentJoint(
-            [_make_cond_gaussian(bkd)], bkd,
+            [_make_cond_gaussian(bkd)],
+            bkd,
         )
         prior = IndependentJoint([GaussianMarginal(0.0, 1.0, bkd)], bkd)
 
@@ -347,10 +372,14 @@ class TestInexactELBOConjugateRecovery:
         strategy = MonteCarloSAAStrategy(base_samples, bkd, scale_factor=1.0)
 
         elbo = make_inexact_single_problem_elbo(
-            var_dist, log_likelihood_fn, prior, strategy, bkd,
+            var_dist,
+            log_likelihood_fn,
+            prior,
+            strategy,
+            bkd,
         )
 
-        optimizer = ScipyTrustConstrOptimizer(maxiter=300, gtol=1e-8)
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=300, gtol=1e-8)
         fitter = VariationalFitter(bkd, optimizer=optimizer)
         fitter.fit(elbo)
 
@@ -359,12 +388,15 @@ class TestInexactELBOConjugateRecovery:
         vi_mean, vi_stdev = _extract_gaussian_params(cond, bkd)
 
         bkd.assert_allclose(
-            bkd.asarray([vi_mean]), exact_mean, atol=0.2,
+            bkd.asarray([vi_mean]),
+            exact_mean,
+            atol=0.2,
         )
         bkd.assert_allclose(
-            bkd.asarray([vi_stdev ** 2]), exact_var, rtol=0.4,
+            bkd.asarray([vi_stdev**2]),
+            exact_var,
+            rtol=0.4,
         )
-
 
     @slow_test
     def test_gaussian_2d_conjugate_sparse_grid_strategy(self, bkd) -> None:
@@ -374,8 +406,9 @@ class TestInexactELBOConjugateRecovery:
         )
         from pyapprox.inverse.variational.fitter import VariationalFitter
         from pyapprox.multiindex import LinearGrowthRule
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
+        from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
         )
         from pyapprox.probability.likelihood.gaussian import (
             DiagonalGaussianLogLikelihood,
@@ -401,7 +434,11 @@ class TestInexactELBOConjugateRecovery:
         prior_cov = bkd.eye(nlatent)
         noise_cov = noise_var * bkd.eye(nlatent)
         conjugate = DenseGaussianConjugatePosterior(
-            obs_matrix, prior_mean, prior_cov, noise_cov, bkd,
+            obs_matrix,
+            prior_mean,
+            prior_cov,
+            noise_cov,
+            bkd,
         )
         conjugate.compute(observations)
         exact_mean = bkd.flatten(conjugate.posterior_mean())
@@ -428,17 +465,25 @@ class TestInexactELBOConjugateRecovery:
         sg_factories = [GaussLagrangeFactory(std_normal, bkd)] * nlatent
         sg_tp_factory = TensorProductSubspaceFactory(bkd, sg_factories, growth)
         sg_rule = ParameterizedIsotropicSparseGridQuadratureRule(
-            bkd, sg_tp_factory,
+            bkd,
+            sg_tp_factory,
         )
         sg_strategy = QuadratureStrategy(
-            sg_rule, bkd, min_level=1, max_level=4,
+            sg_rule,
+            bkd,
+            min_level=1,
+            max_level=4,
         )
 
         elbo_sg = make_inexact_single_problem_elbo(
-            var_dist, log_likelihood_fn, prior, sg_strategy, bkd,
+            var_dist,
+            log_likelihood_fn,
+            prior,
+            sg_strategy,
+            bkd,
         )
 
-        optimizer = ScipyTrustConstrOptimizer(maxiter=300, gtol=1e-8)
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=300, gtol=1e-8)
         fitter = VariationalFitter(bkd, optimizer=optimizer)
         fitter.fit(elbo_sg)
 
@@ -448,17 +493,20 @@ class TestInexactELBOConjugateRecovery:
         for cond in conditionals:
             m, s = _extract_gaussian_params(cond, bkd)
             vi_means.append(m)
-            vi_vars.append(s ** 2)
+            vi_vars.append(s**2)
 
         # TODO: with sparse grid quadrature we should be able to use
         # tighter tolerances
         bkd.assert_allclose(
-            bkd.asarray(vi_means), exact_mean, atol=0.15,
+            bkd.asarray(vi_means),
+            exact_mean,
+            atol=0.15,
         )
         bkd.assert_allclose(
-            bkd.asarray(vi_vars), exact_var, rtol=0.3,
+            bkd.asarray(vi_vars),
+            exact_var,
+            rtol=0.3,
         )
-
 
 
 class TestInexactELBOTorch:
@@ -502,7 +550,7 @@ class TestInexactELBOTorch:
         elbo = _make_simple_inexact_elbo(bkd)
         checker = DerivativeChecker(elbo)
         sample = bkd.zeros((elbo.nvars(), 1))
-        errors = checker.check_derivatives(sample, verbosity=0)
+        errors = checker.check_derivatives(sample)
         ratio = checker.error_ratio(errors[0])
         assert float(bkd.flatten(ratio)[0]) <= 1e-5
 
@@ -544,7 +592,8 @@ class TestInexactDiscreteGroupELBO:
     def test_discrete_group_shape(self, bkd) -> None:
         """Discrete-group inexact ELBO returns correct shape."""
         cond = ConditionalIndependentJoint(
-            [_make_cond_gaussian(bkd)], bkd,
+            [_make_cond_gaussian(bkd)],
+            bkd,
         )
         prior = IndependentJoint([GaussianMarginal(0.0, 1.0, bkd)], bkd)
 
@@ -558,7 +607,11 @@ class TestInexactDiscreteGroupELBO:
         labels = bkd.asarray([[-1.0, 1.0]])  # 2 groups, 1 label dim
 
         elbo = make_inexact_discrete_group_elbo(
-            cond, [log_lik_0, log_lik_1], prior, strategy, bkd,
+            cond,
+            [log_lik_0, log_lik_1],
+            prior,
+            strategy,
+            bkd,
             labels=labels,
         )
 
@@ -569,7 +622,8 @@ class TestInexactDiscreteGroupELBO:
     def test_discrete_group_deterministic(self, bkd) -> None:
         """Discrete-group ELBO is deterministic."""
         cond = ConditionalIndependentJoint(
-            [_make_cond_gaussian(bkd)], bkd,
+            [_make_cond_gaussian(bkd)],
+            bkd,
         )
         prior = IndependentJoint([GaussianMarginal(0.0, 1.0, bkd)], bkd)
 
@@ -580,7 +634,11 @@ class TestInexactDiscreteGroupELBO:
         labels = bkd.asarray([[0.0]])
 
         elbo = make_inexact_discrete_group_elbo(
-            cond, [log_lik_0], prior, strategy, bkd,
+            cond,
+            [log_lik_0],
+            prior,
+            strategy,
+            bkd,
             labels=labels,
         )
 
@@ -597,11 +655,19 @@ class TestInexactDiscreteGroupELBO:
 
         with pytest.raises(ValueError, match="Either 'labels'"):
             make_inexact_discrete_group_elbo(
-                cond, [lambda z: z], prior, strategy, bkd,
+                cond,
+                [lambda z: z],
+                prior,
+                strategy,
+                bkd,
             )
 
         with pytest.raises(ValueError, match="Expected 2"):
             make_inexact_discrete_group_elbo(
-                cond, [lambda z: z, lambda z: z], prior, strategy, bkd,
+                cond,
+                [lambda z: z, lambda z: z],
+                prior,
+                strategy,
+                bkd,
                 labels=bkd.asarray([[0.0]]),  # 1 column, need 2
             )

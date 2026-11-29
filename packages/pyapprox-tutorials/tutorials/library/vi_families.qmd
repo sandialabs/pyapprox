@@ -177,9 +177,8 @@ from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.inverse.variational.elbo import make_single_problem_elbo
 from pyapprox.inverse.variational.fitter import VariationalFitter
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
 
 
 def _make_degree0_expansion(bkd, coeff=0.0):
@@ -228,7 +227,7 @@ elbo_diag = make_single_problem_elbo(
     var_dist_diag, log_lik_2d, vi_prior, base_samples, weights, bkd,
 )
 
-opt = ScipyTrustConstrOptimizer(maxiter=100, gtol=1e-8, verbosity=0)
+opt = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=100, gtol=1e-8)
 fitter = VariationalFitter(bkd, optimizer=opt)
 result_diag = fitter.fit(elbo_diag)
 
@@ -425,7 +424,7 @@ elbo_beta = make_single_problem_elbo(
     base_samples_beta, weights_beta, bkd,
 )
 
-fitter_beta = VariationalFitter(bkd, ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8))
+fitter_beta = VariationalFitter(bkd, ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8))
 result_beta = fitter_beta.fit(elbo_beta)
 
 # Extract recovered parameters
