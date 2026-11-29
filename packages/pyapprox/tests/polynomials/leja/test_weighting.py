@@ -3,7 +3,7 @@
 import pytest
 from scipy import stats
 
-from pyapprox.probability import ScipyContinuousMarginal
+from pyapprox.probability.univariate.scipy_continuous import ScipyContinuousMarginal
 
 
 class TestChristoffelWeighting:
@@ -108,9 +108,7 @@ class TestPDFWeighting:
         weights = weighting(samples, basis_values)
         assert weights.shape == (3, 1)
         # Uniform on [0, 1] has density 1 everywhere inside it.
-        bkd.assert_allclose(
-            weights[:, 0], bkd.asarray([1.0, 1.0, 1.0]), rtol=1e-12
-        )
+        bkd.assert_allclose(weights[:, 0], bkd.asarray([1.0, 1.0, 1.0]), rtol=1e-12)
 
     def test_rejects_samples_that_are_not_a_single_row(self, bkd) -> None:
         """Univariate weighting: anything but (1, nsamples) is a bug.
@@ -122,9 +120,7 @@ class TestPDFWeighting:
         from pyapprox.polynomials.leja import PDFWeighting
         from pyapprox.probability import UniformMarginal
 
-        weighting = PDFWeighting(
-            bkd, UniformMarginal(0.0, 1.0, bkd).pdf
-        )
+        weighting = PDFWeighting(bkd, UniformMarginal(0.0, 1.0, bkd).pdf)
         basis_values = bkd.asarray([[1.0], [1.0]])
         for bad in (
             bkd.asarray([0.1, 0.5]),
@@ -139,6 +135,4 @@ class TestPDFWeighting:
 
         weighting = PDFWeighting(bkd, lambda s: bkd.asarray([1.0]))
         with pytest.raises(ValueError, match="one value per sample"):
-            weighting(
-                bkd.asarray([[0.1, 0.5, 0.9]]), bkd.asarray([[1.0]])
-            )
+            weighting(bkd.asarray([[0.1, 0.5, 0.9]]), bkd.asarray([[1.0]]))

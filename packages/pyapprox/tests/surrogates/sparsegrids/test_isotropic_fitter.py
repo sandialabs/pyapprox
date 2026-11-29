@@ -234,7 +234,9 @@ class TestIsotropicFitter:
         """Test sparse grid interpolation via PCE with matching index set."""
         from scipy import stats
 
-        from pyapprox.probability import ScipyContinuousMarginal
+        from pyapprox.probability.univariate.scipy_continuous import (
+            ScipyContinuousMarginal,
+        )
         from pyapprox.surrogates.affine.expansions import (
             create_pce_from_marginals,
         )

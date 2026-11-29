@@ -14,7 +14,6 @@ Combined with the inverse normal CDF, this gives independent standard normals.
 from typing import Any, Callable, Generic, Optional
 
 import numpy as np
-from scipy import stats
 
 from pyapprox.linalg.rootfinding.bisection import (
     BisectionSearch,
@@ -74,6 +73,8 @@ class RosenblattTransform(Generic[Array]):
             self._bounds = bkd.asarray([[-5.0] * nvars, [5.0] * nvars])
         else:
             self._bounds = bounds
+
+        from scipy import stats
 
         self._standard_normal = stats.norm(0, 1)
 

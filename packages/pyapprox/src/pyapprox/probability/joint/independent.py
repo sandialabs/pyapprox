@@ -44,7 +44,9 @@ class IndependentJoint(Generic[Array]):
     >>> import numpy as np
     >>> from scipy.stats import norm, beta
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.probability.univariate import ScipyContinuousMarginal
+    >>> from pyapprox.probability.univariate.scipy_continuous import (
+    ...     ScipyContinuousMarginal,
+    ... )
     >>> bkd = NumpyBkd()
     >>> marginals = [
     ...     ScipyContinuousMarginal(norm(0, 1), bkd),

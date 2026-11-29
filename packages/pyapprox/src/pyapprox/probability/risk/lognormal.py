@@ -6,11 +6,9 @@ lognormal random variables.
 """
 
 import numpy as np
-from scipy import stats
-from scipy.special import erfinv
 
 
-#TODO: remove   # doctest: +ELLIPSIS
+# TODO: remove   # doctest: +ELLIPSIS
 class LogNormalAnalyticalRiskMeasures:
     """
     Analytical risk measures for univariate lognormal distributions.
@@ -34,6 +32,8 @@ class LogNormalAnalyticalRiskMeasures:
     """
 
     def __init__(self, mu: float, sigma: float) -> None:
+        from scipy import stats
+
         self._mu = mu
         self._sigma = sigma
         self._marginal = stats.lognorm(scale=np.exp(mu), s=sigma)
@@ -106,6 +106,9 @@ class LogNormalAnalyticalRiskMeasures:
         float
             Average Value at Risk.
         """
+        from scipy import stats
+        from scipy.special import erfinv
+
         mean = self.mean()
         if beta == 0:
             return mean
@@ -133,6 +136,8 @@ class LogNormalAnalyticalRiskMeasures:
             Conditional expectation contribution.
         """
         vals = np.zeros((eta.shape[0],))
+        from scipy import stats
+
         idx = np.where(eta > 0)[0]
         vals[idx] = (
             self.mean()
@@ -158,6 +163,8 @@ class LogNormalAnalyticalRiskMeasures:
             Conditional expectation contribution.
         """
         vals = np.full((eta.shape[0],), self.mean())
+        from scipy import stats
+
         idx = np.where(eta > 0)[0]
         vals[idx] = (
             self.mean()
@@ -201,8 +208,7 @@ class LogNormalAnalyticalRiskMeasures:
             SSD disutility values.
         """
         return np.asarray(
-            (1 - self._marginal.cdf(-eta))
-            * (eta + self._expectation_gte_eta(-eta))
+            (1 - self._marginal.cdf(-eta)) * (eta + self._expectation_gte_eta(-eta))
         )
 
     def kl_divergence(self, mu2: float, sigma2: float) -> float:

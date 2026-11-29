@@ -11,9 +11,9 @@ from pyapprox.probability.univariate import (
     BetaMarginal,
     GammaMarginal,
     GaussianMarginal,
-    ScipyContinuousMarginal,
     UniformMarginal,
 )
+from pyapprox.probability.univariate.scipy_continuous import ScipyContinuousMarginal
 
 # Marginal combination test cases: (name, marginal_types)
 # Each marginal_type is a tuple of (class, *args) for construction

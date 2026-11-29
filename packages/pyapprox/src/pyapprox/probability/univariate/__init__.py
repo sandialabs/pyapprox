@@ -20,10 +20,10 @@ SASNormalMarginal
     Sinh-arcsinh normal distribution with analytical implementation.
 UniformMarginal
     Uniform distribution with analytical implementation.
-ScipyContinuousMarginal
-    Wrapper for SciPy continuous distributions.
-ScipyDiscreteMarginal
-    Wrapper for SciPy discrete distributions.
+
+The SciPy wrappers ScipyContinuousMarginal and ScipyDiscreteMarginal are
+imported from their own modules (``.scipy_continuous``, ``.scipy_discrete``),
+so importing this package does not load scipy.stats.
 """
 
 from .beta import BetaMarginal
@@ -31,8 +31,6 @@ from .discrete import CustomDiscreteMarginal, DiscreteChebyshevMarginal
 from .gamma import GammaMarginal
 from .gaussian import GaussianMarginal
 from .sas_normal import SASNormalMarginal
-from .scipy_continuous import ScipyContinuousMarginal
-from .scipy_discrete import ScipyDiscreteMarginal
 from .uniform import UniformMarginal
 
 __all__ = [
@@ -43,6 +41,4 @@ __all__ = [
     "GaussianMarginal",
     "SASNormalMarginal",
     "UniformMarginal",
-    "ScipyContinuousMarginal",
-    "ScipyDiscreteMarginal",
 ]

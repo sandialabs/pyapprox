@@ -20,8 +20,8 @@ from pyapprox.probability.transforms import (
 )
 from pyapprox.probability.univariate import (
     GaussianMarginal,
-    ScipyContinuousMarginal,
 )
+from pyapprox.probability.univariate.scipy_continuous import ScipyContinuousMarginal
 from tests._helpers.markers import slow_test
 
 # TODO: should tests be split into files that mirror module structure

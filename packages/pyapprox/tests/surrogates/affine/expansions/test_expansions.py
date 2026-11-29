@@ -1099,7 +1099,7 @@ class TestMixedBasisExpansion:
         """Test create_pce_from_marginals with discrete distributions."""
         from scipy import stats
 
-        from pyapprox.probability.univariate import ScipyDiscreteMarginal
+        from pyapprox.probability.univariate.scipy_discrete import ScipyDiscreteMarginal
         from pyapprox.surrogates.affine.expansions.pce import (
             create_pce_from_marginals,
         )
@@ -1139,7 +1139,7 @@ class TestMixedBasisExpansion:
         """
         from scipy import stats
 
-        from pyapprox.probability.univariate import ScipyDiscreteMarginal
+        from pyapprox.probability.univariate.scipy_discrete import ScipyDiscreteMarginal
         from pyapprox.surrogates.affine.expansions.pce import (
             create_pce_from_marginals,
         )
@@ -1181,7 +1181,7 @@ class TestMixedBasisExpansion:
         """
         from scipy import stats
 
-        from pyapprox.probability.univariate import ScipyDiscreteMarginal
+        from pyapprox.probability.univariate.scipy_discrete import ScipyDiscreteMarginal
         from pyapprox.surrogates.affine.expansions.pce import (
             create_pce_from_marginals,
         )

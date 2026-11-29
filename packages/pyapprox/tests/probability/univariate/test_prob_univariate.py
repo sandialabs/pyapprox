@@ -7,13 +7,14 @@ from scipy import stats
 
 from pyapprox.probability.univariate import (
     GaussianMarginal,
-    ScipyContinuousMarginal,
-    ScipyDiscreteMarginal,
 )
+from pyapprox.probability.univariate.scipy_continuous import ScipyContinuousMarginal
+from pyapprox.probability.univariate.scipy_discrete import ScipyDiscreteMarginal
 from pyapprox.util.backends.numpy import NumpyBkd
 
 # TODO: This groups testing of multiple classes together. Should
 # they be spit into other files or new ones to mirrow module structure
+
 
 class TestGaussianMarginal:
     """Tests for GaussianMarginal."""

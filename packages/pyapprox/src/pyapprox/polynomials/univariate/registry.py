@@ -194,8 +194,10 @@ def _register_builtins() -> None:
         CustomDiscreteMarginal,
         GammaMarginal,
         GaussianMarginal,
-        ScipyDiscreteMarginal,
         UniformMarginal,
+    )
+    from pyapprox.probability.univariate.scipy_discrete import (
+        ScipyDiscreteMarginal,
     )
 
     # Analytical marginals (use polynomial + transform)

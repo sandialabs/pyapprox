@@ -15,7 +15,6 @@ from typing import Any, Generic, List, Tuple
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy import stats
 
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.util.backends.protocols import Array, Backend
@@ -71,6 +70,8 @@ class NatafTransform(Generic[Array]):
         self._marginals = marginals
         self._nvars = len(marginals)
         self._correlation = correlation
+
+        from scipy import stats
 
         self._standard_normal = stats.norm(0, 1)
 
@@ -374,7 +375,8 @@ class NatafTransform(Generic[Array]):
         return rho
 
     def _ensure_positive_definite(
-        self, matrix: NDArray[np.floating[Any]],
+        self,
+        matrix: NDArray[np.floating[Any]],
     ) -> NDArray[np.floating[Any]]:
         """Ensure matrix is positive definite by eigenvalue modification."""
         eigenvalues, eigenvectors = np.linalg.eigh(matrix)

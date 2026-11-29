@@ -27,9 +27,9 @@ from pyapprox.probability.univariate import (
     BetaMarginal,
     GammaMarginal,
     GaussianMarginal,
-    ScipyContinuousMarginal,
     UniformMarginal,
 )
+from pyapprox.probability.univariate.scipy_continuous import ScipyContinuousMarginal
 from tests._helpers.markers import slow_test, slower_test
 
 
@@ -586,9 +586,7 @@ class TestContinuousNumericOrthonormalPolynomial1D:
         Using Gauss quadrature from the polynomial itself.
         """
         marginal = BetaMarginal(3.0, 2.0, bkd)
-        poly = ContinuousNumericOrthonormalPolynomial1D(
-            marginal, bkd, nquad_points=100
-        )
+        poly = ContinuousNumericOrthonormalPolynomial1D(marginal, bkd, nquad_points=100)
         nterms = 6
         poly.set_nterms(nterms)
 

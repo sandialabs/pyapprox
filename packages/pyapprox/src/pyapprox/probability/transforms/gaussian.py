@@ -8,7 +8,6 @@ probability integral transform (CDF/inverse CDF).
 from typing import Generic, List, Tuple
 
 import numpy as np
-from scipy import stats
 
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.util.backends.protocols import Array, Backend
@@ -39,7 +38,9 @@ class GaussianTransform(Generic[Array]):
     >>> import numpy as np
     >>> from scipy.stats import uniform
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.probability.univariate import ScipyContinuousMarginal
+    >>> from pyapprox.probability.univariate.scipy_continuous import (
+    ...     ScipyContinuousMarginal,
+    ... )
     >>> bkd = NumpyBkd()
     >>> marginal = ScipyContinuousMarginal(uniform(0, 1), bkd)
     >>> transform = GaussianTransform(marginal, bkd)
@@ -57,6 +58,8 @@ class GaussianTransform(Generic[Array]):
                 f"GaussianTransform requires univariate marginal (nvars=1), "
                 f"got nvars={marginal.nvars()}"
             )
+        from scipy import stats
+
         self._bkd = bkd
         self._marginal = marginal
         # Standard normal for inverse CDF
@@ -253,7 +256,9 @@ class IndependentGaussianTransform(Generic[Array]):
     >>> import numpy as np
     >>> from scipy.stats import uniform, beta
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.probability.univariate import ScipyContinuousMarginal
+    >>> from pyapprox.probability.univariate.scipy_continuous import (
+    ...     ScipyContinuousMarginal,
+    ... )
     >>> bkd = NumpyBkd()
     >>> marginals = [
     ...     ScipyContinuousMarginal(uniform(0, 1), bkd),
@@ -273,6 +278,8 @@ class IndependentGaussianTransform(Generic[Array]):
         self._marginals = marginals
         self._nvars = len(marginals)
         self._transforms = [GaussianTransform(m, bkd) for m in marginals]
+        from scipy import stats
+
         self._standard_normal = stats.norm(0, 1)
 
     def bkd(self) -> Backend[Array]:

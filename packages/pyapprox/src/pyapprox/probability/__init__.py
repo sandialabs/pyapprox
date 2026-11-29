@@ -117,8 +117,6 @@ from .univariate import (
     DiscreteChebyshevMarginal,
     GammaMarginal,
     GaussianMarginal,
-    ScipyContinuousMarginal,
-    ScipyDiscreteMarginal,
     UniformMarginal,
 )
 
@@ -149,8 +147,6 @@ __all__ = [
     "GammaMarginal",
     "GaussianMarginal",
     "UniformMarginal",
-    "ScipyContinuousMarginal",
-    "ScipyDiscreteMarginal",
     # Multivariate Gaussian
     "GaussianLogPDFCore",
     "DenseCholeskyMultivariateGaussian",

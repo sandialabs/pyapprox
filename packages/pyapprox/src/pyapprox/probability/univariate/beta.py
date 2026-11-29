@@ -9,8 +9,6 @@ import math
 from typing import Any, Generic, Optional, Tuple
 
 import numpy as np
-from scipy import stats
-from scipy.special import roots_legendre
 
 from pyapprox.linalg.rootfinding.newton import (
     NewtonSolver,
@@ -66,6 +64,8 @@ class ScipyGaussLegendreQuadrature01(Generic[Array]):
         weights : Array
             Quadrature weights summing to 1, shape (npoints,).
         """
+        from scipy.special import roots_legendre
+
         # scipy returns points in [-1, 1] and weights that sum to 2
         points_11, weights_11 = roots_legendre(npoints)
 
@@ -81,9 +81,7 @@ class ScipyGaussLegendreQuadrature01(Generic[Array]):
         )
 
 
-def _boundary_split(
-    probs: Array, bkd: Backend[Array]
-) -> Tuple[Array, Array, Array]:
+def _boundary_split(probs: Array, bkd: Backend[Array]) -> Tuple[Array, Array, Array]:
     """Indices where ``probs`` is 0, where it is 1, and everywhere else.
 
     The rest is "neither 0 nor 1", NaN included, so an inverse CDF can map
@@ -92,8 +90,10 @@ def _boundary_split(
     at0 = bkd.equal(probs, 0.0)
     at1 = bkd.equal(probs, 1.0)
     # The two masks are disjoint, so this is 1 exactly where neither holds.
-    neither = 1.0 - bkd.asarray(at0, dtype=bkd.real_dtype()) - bkd.asarray(
-        at1, dtype=bkd.real_dtype()
+    neither = (
+        1.0
+        - bkd.asarray(at0, dtype=bkd.real_dtype())
+        - bkd.asarray(at1, dtype=bkd.real_dtype())
     )
     return (
         bkd.where(at0)[0],
@@ -242,11 +242,15 @@ class BetaMarginal(Generic[Array]):
         # Setup Newton solver for inverse CDF
         self._setup_newton_solver()
 
+        from scipy import stats
+
         # Store scipy distribution for initial guess and rvs
         # Use loc=lb, scale=ub-lb for bounded Beta
         self._scipy_rv = stats.beta(
-            alpha_val, beta_val,
-            loc=self._lb, scale=self._scale,
+            alpha_val,
+            beta_val,
+            loc=self._lb,
+            scale=self._scale,
         )
 
     def _setup_quadrature(
@@ -271,7 +275,7 @@ class BetaMarginal(Generic[Array]):
         self._quadw_01 = self._bkd.flatten(weights)
 
         # Validate: integral of f(x)=x^2 on [0,1] should be 1/3
-        x_squared = self._quadx_01 ** 2
+        x_squared = self._quadx_01**2
         integral = self._bkd.sum(x_squared * self._quadw_01)
         expected = 1.0 / 3.0
         if not self._bkd.allclose(
@@ -393,9 +397,7 @@ class BetaMarginal(Generic[Array]):
             If input is not 2D or has wrong first dimension
         """
         # Transform from [lb, ub] to [0, 1]
-        below, above, samples_01 = self._split_support(
-            self._validate_input(samples)
-        )
+        below, above, samples_01 = self._split_support(self._validate_input(samples))
 
         alpha = self._get_alpha()
         beta = self._get_beta()
@@ -437,9 +439,7 @@ class BetaMarginal(Generic[Array]):
         self, below: Array, above: Array, value: float, inside: Array
     ) -> Array:
         """``value`` outside the support, ``inside`` within it."""
-        return self._bkd.where(
-            below, value, self._bkd.where(above, value, inside)
-        )
+        return self._bkd.where(below, value, self._bkd.where(above, value, inside))
 
     def _require_quadrature(self) -> None:
         """Raise RuntimeError if quadrature rule was not provided."""
@@ -478,9 +478,7 @@ class BetaMarginal(Generic[Array]):
         quadw = samples_1d[:, None] * self._quadw_01[None, :]
 
         # Integrand: t^{a-1} (1-t)^{b-1}
-        integrand_vals = (
-            quadx ** (alpha - 1.0) * (1.0 - quadx) ** (beta - 1.0)
-        )
+        integrand_vals = quadx ** (alpha - 1.0) * (1.0 - quadx) ** (beta - 1.0)
         integral = self._bkd.sum(integrand_vals * quadw, axis=1)
 
         # Normalize by B(a, b)
@@ -634,9 +632,7 @@ class BetaMarginal(Generic[Array]):
         pdf_vals = self(samples)
         return 1.0 / pdf_vals
 
-    def rvs(
-        self, nsamples: int, *, rng: Optional[np.random.Generator] = None
-    ) -> Array:
+    def rvs(self, nsamples: int, *, rng: Optional[np.random.Generator] = None) -> Array:
         """
         Generate random samples from the distribution.
 
@@ -792,9 +788,7 @@ class BetaMarginal(Generic[Array]):
             If input is not 2D or has wrong first dimension
         """
         # Transform to [0, 1]
-        below, above, samples_01 = self._split_support(
-            self._validate_input(samples)
-        )
+        below, above, samples_01 = self._split_support(self._validate_input(samples))
         alpha = self._get_alpha()
         beta = self._get_beta()
         # Derivative w.r.t. t on [0, 1]
@@ -860,9 +854,7 @@ class BetaMarginal(Generic[Array]):
             Column 1: d(logpdf)/d(log_beta)
         """
         # Transform to [0, 1]
-        below, above, samples_01 = self._split_support(
-            self._validate_input(samples)
-        )
+        below, above, samples_01 = self._split_support(self._validate_input(samples))
 
         alpha = self._get_alpha()
         beta = self._get_beta()
@@ -893,6 +885,7 @@ class BetaMarginal(Generic[Array]):
     def base_distribution(self) -> Any:
         """Return the base distribution for reparameterization (Uniform(0,1))."""
         from pyapprox.probability.univariate.uniform import UniformMarginal
+
         return UniformMarginal(0.0, 1.0, self._bkd)
 
     def reparameterize(self, base_samples: Array) -> Array:
@@ -930,7 +923,8 @@ class BetaMarginal(Generic[Array]):
             return bkd.gammaln(a) + bkd.gammaln(b) - bkd.gammaln(a + b)
 
         return (
-            log_B(a2, b2) - log_B(a1, b1)
+            log_B(a2, b2)
+            - log_B(a1, b1)
             + (a1 - a2) * bkd.digamma(a1)
             + (b1 - b2) * bkd.digamma(b1)
             + (a2 - a1 + b2 - b1) * bkd.digamma(a1 + b1)

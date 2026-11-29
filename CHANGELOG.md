@@ -80,6 +80,34 @@ section is renamed to the version number when a release is tagged (see
 
 ### Changed
 
+- **Breaking: fewer package re-exports.** Package `__init__` files now
+  re-export only their own light names, so importing them no longer
+  loads SciPy, local OED or the analytical benchmarks. Import the
+  following from their modules instead:
+  - from `pyapprox.expdesign`: the sample statistics
+    (`SampleAverageMean`, `SampleAverageVariance`, `SampleAverageStdev`,
+    `SampleAverageEntropicRisk`, `SampleAverageSmoothedAVaR`,
+    `SampleStatistic`) from `pyapprox.risk.<module>`; `HaltonSampler`
+    and `SobolSampler` from `pyapprox.quadrature.sampling.halton` /
+    `.sobol`; local OED criteria, design matrices and solvers from
+    `pyapprox.expdesign.local.<subpackage>.<module>`; the
+    conjugate-Gaussian benchmarks from `pyapprox.expdesign.analytical.*`.
+  - from `pyapprox.probability` and `pyapprox.probability.univariate`:
+    `ScipyContinuousMarginal` from
+    `pyapprox.probability.univariate.scipy_continuous`,
+    `ScipyDiscreteMarginal` from
+    `pyapprox.probability.univariate.scipy_discrete`.
+- **Breaking: optimizers are injected, not configured by flags.**
+  `EntropicFitter`, `FSDFitter`, `SSDFitter`, `AVaROptimizer`,
+  `MinimaxOptimizer`, `ScipyLocalOEDSolver`, `MinimaxLocalOEDSolver`
+  and `AVaRLocalOEDSolver` take `optimizer=` (a stateless optimizer,
+  e.g. `ScipyTrustConstr(BackendCoordinates(bkd), maxiter=..., gtol=...)`)
+  in place of `verbosity`, `maxiter` and `gtol`; their defaults are
+  unchanged.
+- **Breaking: removed** `pyapprox.expdesign.local.create_solver`,
+  `create_criterion` and `create_design_matrices`; construct the design
+  matrices, criterion and solver directly.
+  (`create_design_matrices("quantile")` always raised `TypeError`.)
 - `TorchBkd` no longer sets torch's global default dtype. Code that
   builds tensors with raw torch calls (`torch.tensor(1.0)`,
   `torch.zeros(n)`) gets torch's own default, float32, again; build
