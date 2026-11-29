@@ -175,11 +175,22 @@ def scipy_outcome(
     run_callback: Optional[ScipyIntermediateResultCallback[V, A]],
 ) -> Tuple[bool, str]:
     """``(success, message)`` of a SciPy run: SciPy's own, unless the stop
-    test ended it."""
+    test ended it.
+
+    SciPy's status code and iteration count are appended where it reports
+    them. The text names the failure mode, but not whether the solver took
+    any step: zero iterations means the first step broke down (often a bad
+    derivative), many means it ran and stalled, and those want opposite
+    fixes.
+    """
     stopped_at = None if run_callback is None else run_callback.stopped_at()
     if stopped_at is not None:
         return False, stopped_message(stopped_at)
-    return bool(result.success), str(result.message)
+    details = [f"{key} {result[key]}" for key in ("status", "nit") if key in result]
+    text = str(result.message)
+    if details:
+        text = f"{text} ({', '.join(details)})"
+    return bool(result.success), text
 
 
 class ScipyIterateCallback(Generic[V, A]):
