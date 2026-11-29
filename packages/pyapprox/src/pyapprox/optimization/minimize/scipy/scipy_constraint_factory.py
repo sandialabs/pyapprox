@@ -81,16 +81,21 @@ def convert_constraints(
     for constraint in constraints:
         if isinstance(constraint, PyApproxLinearConstraint):
             # Convert PyApproxLinearConstraint to SciPy LinearConstraint
-            converted_linear_constraints.append(constraint.to_scipy())
+            bkd = constraint.bkd()
+            converted_linear_constraints.append(
+                ScipyLinearConstraint(
+                    bkd.to_numpy(constraint.A()),
+                    bkd.to_numpy(constraint.lb()),
+                    bkd.to_numpy(constraint.ub()),
+                )
+            )
             continue
         if not isinstance(constraint, NonlinearConstraintProtocol):
             raise TypeError(
                 "constraint must satisfy NonlinearConstraintProtocol or be "
                 f"a PyApproxLinearConstraint, got {type(constraint).__name__}"
             )
-        adapter = NumpyDerivativesAdapter(
-            constraint, constraint.derivatives()
-        )
+        adapter = NumpyDerivativesAdapter(constraint, constraint.derivatives())
         # capability captured once; SciPy reacts to what is available
         np_jac = adapter.jacobian()
         np_whvp = adapter.whvp()  # resolved with the constraint's OWN nqoi

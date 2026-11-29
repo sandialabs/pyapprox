@@ -4,6 +4,9 @@ from scipy.optimize import LinearConstraint as ScipyLinearConstraint
 from pyapprox.optimization.minimize.constraints.linear import (
     PyApproxLinearConstraint,
 )
+from pyapprox.optimization.minimize.scipy.scipy_constraint_factory import (
+    convert_constraints,
+)
 
 
 class TestPyApproxLinearConstraint:
@@ -35,7 +38,7 @@ class TestPyApproxLinearConstraint:
         np.testing.assert_allclose(bkd.to_numpy(constraint.ub()), [5.0, 6.0])
 
         # Convert to SciPy LinearConstraint
-        scipy_constraint = constraint.to_scipy()
+        (scipy_constraint,) = convert_constraints([constraint])
 
         # Assert that the converted constraint matches the expected values
         assert isinstance(scipy_constraint, ScipyLinearConstraint)

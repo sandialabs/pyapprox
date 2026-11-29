@@ -1,7 +1,5 @@
 from typing import Generic
 
-from scipy.optimize import LinearConstraint as ScipyLinearConstraint
-
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -30,22 +28,6 @@ class PyApproxLinearConstraint(Generic[Array]):
         self._A = A
         self._lb = lb
         self._ub = ub
-
-    def to_scipy(self) -> ScipyLinearConstraint:
-        """
-        Convert the generic linear constraint to a SciPy-compatible
-        LinearConstraint.
-
-        Returns
-        -------
-        ScipyLinearConstraint
-            SciPy-compatible LinearConstraint object.
-        """
-        return ScipyLinearConstraint(
-            self._bkd.to_numpy(self._A),
-            self._bkd.to_numpy(self._lb),
-            self._bkd.to_numpy(self._ub),
-        )
 
     def A(self) -> Array:
         """

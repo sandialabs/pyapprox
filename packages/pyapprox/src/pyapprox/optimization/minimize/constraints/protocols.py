@@ -15,8 +15,6 @@ from typing import (
     runtime_checkable,
 )
 
-from scipy.optimize import LinearConstraint as ScipyLinearConstraint
-
 from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
 )
@@ -30,8 +28,6 @@ __all__ = [
 
 @runtime_checkable
 class LinearConstraintProtocol(Protocol, Generic[Array]):
-    def to_scipy(self) -> ScipyLinearConstraint: ...
-
     def A(self) -> Array: ...
 
     def lb(self) -> Array: ...
