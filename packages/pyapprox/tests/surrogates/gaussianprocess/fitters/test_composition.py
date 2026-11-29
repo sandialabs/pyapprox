@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
+from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
 from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
     DeepGaussianProcess,
 )
@@ -33,8 +33,15 @@ from pyapprox.surrogates.gaussianprocess.likelihoods.gaussian import (
 from pyapprox.surrogates.gaussianprocess.mean_functions import ZeroMean
 
 
-def _make_layer(bkd, nvars=1, num_inducing=5, noise_std=0.1,
-                with_likelihood=True, fixed=False, seed=42):
+def _make_layer(
+    bkd,
+    nvars=1,
+    num_inducing=5,
+    noise_std=0.1,
+    with_likelihood=True,
+    fixed=False,
+    seed=42,
+):
     rng = np.random.RandomState(seed)
     kernel = Matern52Kernel(
         lenscale=[1.0] * nvars,
@@ -73,11 +80,17 @@ def _make_two_layer_dgp(bkd, num_inducing=8, seed=10):
     dag.add_edge(0, 1)
     locs0 = bkd.array(rng.rand(1, num_inducing))
     ip0 = InducingPoints(
-        nvars=1, num_inducing=num_inducing, bkd=bkd,
-        inducing_locations=locs0, inducing_bounds=(0.0, 1.0),
+        nvars=1,
+        num_inducing=num_inducing,
+        bkd=bkd,
+        inducing_locations=locs0,
+        inducing_bounds=(0.0, 1.0),
     )
     kernel0 = Matern52Kernel(
-        lenscale=[0.3], lenscale_bounds=(0.01, 5.0), nvars=1, bkd=bkd,
+        lenscale=[0.3],
+        lenscale_bounds=(0.01, 5.0),
+        nvars=1,
+        bkd=bkd,
     )
     vd0 = GaussianVariationalDistribution(num_inducing, bkd)
     lik0 = GaussianLikelihood(0.1, (1e-6, 1.0), bkd)
@@ -85,11 +98,17 @@ def _make_two_layer_dgp(bkd, num_inducing=8, seed=10):
 
     locs1 = bkd.array(rng.rand(2, num_inducing))
     ip1 = InducingPoints(
-        nvars=2, num_inducing=num_inducing, bkd=bkd,
-        inducing_locations=locs1, inducing_bounds=(0.0, 1.0),
+        nvars=2,
+        num_inducing=num_inducing,
+        bkd=bkd,
+        inducing_locations=locs1,
+        inducing_bounds=(0.0, 1.0),
     )
     kernel1 = Matern52Kernel(
-        lenscale=[0.3, 0.3], lenscale_bounds=(0.01, 5.0), nvars=2, bkd=bkd,
+        lenscale=[0.3, 0.3],
+        lenscale_bounds=(0.01, 5.0),
+        nvars=2,
+        bkd=bkd,
     )
     vd1 = GaussianVariationalDistribution(num_inducing, bkd)
     lik1 = GaussianLikelihood(0.1, (1e-6, 1.0), bkd)
@@ -124,11 +143,9 @@ class TestDGPFitterChainThreading:
         dgp = _make_two_layer_dgp(bkd)
         data = _make_two_level_data(bkd)
 
-        initial_vals = bkd.to_numpy(
-            dgp.hyp_list().get_values()
-        ).copy()
+        initial_vals = bkd.to_numpy(dgp.hyp_list().get_values()).copy()
 
-        optimizer = AdamOptimizer(lr=1e-2, maxiter=200, verbosity=0)
+        optimizer = BackendAdam(bkd, lr=1e-2, maxiter=200)
         seq_fitter = MFDGPSequentialFitter(bkd, optimizer=optimizer)
         seq_result = seq_fitter.fit(dgp, data)
         seq_final_vals = bkd.to_numpy(
@@ -139,12 +156,16 @@ class TestDGPFitterChainThreading:
             "Sequential fitter did not change any parameters"
         )
 
-        chain = DGPFitterChain([
-            MFDGPSequentialFitter(bkd, optimizer=optimizer),
-            DGPMaximumLikelihoodFitter(
-                bkd, optimizer=optimizer, n_propagation=1,
-            ),
-        ])
+        chain = DGPFitterChain(
+            [
+                MFDGPSequentialFitter(bkd, optimizer=optimizer),
+                DGPMaximumLikelihoodFitter(
+                    bkd,
+                    optimizer=optimizer,
+                    n_propagation=1,
+                ),
+            ]
+        )
         chain_result = chain.fit(dgp, data)
 
         seq_stage_vals = bkd.to_numpy(
@@ -161,13 +182,17 @@ class TestDGPFitterChainThreading:
         dgp = _make_two_layer_dgp(bkd)
         data = _make_two_level_data(bkd)
 
-        optimizer = AdamOptimizer(lr=1e-2, maxiter=50, verbosity=0)
-        chain = DGPFitterChain([
-            MFDGPSequentialFitter(bkd, optimizer=optimizer),
-            DGPMaximumLikelihoodFitter(
-                bkd, optimizer=optimizer, n_propagation=1,
-            ),
-        ])
+        optimizer = BackendAdam(bkd, lr=1e-2, maxiter=50)
+        chain = DGPFitterChain(
+            [
+                MFDGPSequentialFitter(bkd, optimizer=optimizer),
+                DGPMaximumLikelihoodFitter(
+                    bkd,
+                    optimizer=optimizer,
+                    n_propagation=1,
+                ),
+            ]
+        )
         result = chain.fit(dgp, data)
 
         assert isinstance(result, DGPChainedFitResult)
@@ -182,22 +207,22 @@ class TestDGPFitterChainThreading:
 
         initial_vals = bkd.to_numpy(dgp.hyp_list().get_values()).copy()
 
-        optimizer = AdamOptimizer(lr=1e-2, maxiter=100, verbosity=0)
-        chain = DGPFitterChain([
-            MFDGPSequentialFitter(bkd, optimizer=optimizer),
-            DGPMaximumLikelihoodFitter(
-                bkd, optimizer=optimizer, n_propagation=1,
-            ),
-        ])
+        optimizer = BackendAdam(bkd, lr=1e-2, maxiter=100)
+        chain = DGPFitterChain(
+            [
+                MFDGPSequentialFitter(bkd, optimizer=optimizer),
+                DGPMaximumLikelihoodFitter(
+                    bkd,
+                    optimizer=optimizer,
+                    n_propagation=1,
+                ),
+            ]
+        )
         result = chain.fit(dgp, data)
 
         intermediates = result.intermediate_results()
-        stage0_vals = bkd.to_numpy(
-            intermediates[0].surrogate().hyp_list().get_values()
-        )
-        stage1_vals = bkd.to_numpy(
-            intermediates[1].surrogate().hyp_list().get_values()
-        )
+        stage0_vals = bkd.to_numpy(intermediates[0].surrogate().hyp_list().get_values())
+        stage1_vals = bkd.to_numpy(intermediates[1].surrogate().hyp_list().get_values())
         assert not np.allclose(initial_vals, stage0_vals, rtol=1e-6), (
             "Stage 0 did not change params from initial"
         )
@@ -216,33 +241,31 @@ class TestDGPFitterChainIntegration:
         dgp = _make_two_layer_dgp(bkd)
         data = _make_two_level_data(bkd)
 
-        initial_vals = bkd.to_numpy(
-            dgp.hyp_list().get_values()
-        ).copy()
+        initial_vals = bkd.to_numpy(dgp.hyp_list().get_values()).copy()
 
-        seq_opt = AdamOptimizer(lr=1e-2, maxiter=300, verbosity=0)
-        joint_opt = AdamOptimizer(lr=1e-3, maxiter=200, verbosity=0)
+        seq_opt = BackendAdam(bkd, lr=1e-2, maxiter=300)
+        joint_opt = BackendAdam(bkd, lr=1e-3, maxiter=200)
 
-        chain = DGPFitterChain([
-            MFDGPSequentialFitter(bkd, optimizer=seq_opt),
-            DGPMaximumLikelihoodFitter(
-                bkd, optimizer=joint_opt, n_propagation=3,
-            ),
-        ])
+        chain = DGPFitterChain(
+            [
+                MFDGPSequentialFitter(bkd, optimizer=seq_opt),
+                DGPMaximumLikelihoodFitter(
+                    bkd,
+                    optimizer=joint_opt,
+                    n_propagation=3,
+                ),
+            ]
+        )
         result = chain.fit(dgp, data)
 
         fitted_dgp = result.surrogate()
         assert fitted_dgp.is_fitted()
 
-        final_vals = bkd.to_numpy(
-            fitted_dgp.hyp_list().get_values()
-        )
+        final_vals = bkd.to_numpy(fitted_dgp.hyp_list().get_values())
         assert not np.allclose(initial_vals, final_vals, rtol=1e-6)
 
         intermediates = result.intermediate_results()
-        seq_vals = bkd.to_numpy(
-            intermediates[0].surrogate().hyp_list().get_values()
-        )
+        seq_vals = bkd.to_numpy(intermediates[0].surrogate().hyp_list().get_values())
         assert not np.allclose(initial_vals, seq_vals, rtol=1e-6), (
             "Sequential stage did not change params"
         )
@@ -250,8 +273,6 @@ class TestDGPFitterChainIntegration:
         X_test_np = np.linspace(0.0, 1.0, 50).reshape(1, -1)
         X_test = bkd.array(X_test_np)
         y_test_np = _nonlinear_a_hi(X_test_np)
-        pred = bkd.to_numpy(
-            fitted_dgp.predict(X_test, target=1, n_propagation=10)
-        )
+        pred = bkd.to_numpy(fitted_dgp.predict(X_test, target=1, n_propagation=10))
         rmse = float(np.sqrt(np.mean((pred - y_test_np) ** 2)))
         assert rmse < 0.5, f"Chain RMSE too high: {rmse}"

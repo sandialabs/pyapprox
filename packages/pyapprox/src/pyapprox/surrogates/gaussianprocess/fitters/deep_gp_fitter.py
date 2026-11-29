@@ -10,16 +10,16 @@ the Cutajar 2019 two-stage MF-DGP initialization pattern.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Dict, Generic, Hashable, List, Optional, Tuple, cast
+from typing import TYPE_CHECKING, Dict, Generic, Hashable, List, Optional, Tuple
 
 if TYPE_CHECKING:
     from pyapprox.surrogates.gaussianprocess.deep.layer import DGPLayer
 
 import networkx as nx
 
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
-)
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
     DeepGaussianProcess,
 )
@@ -28,6 +28,10 @@ from pyapprox.surrogates.gaussianprocess.deep.single_layer_loss import (
 )
 from pyapprox.surrogates.gaussianprocess.deep_gp_loss import (
     DGPELBOLoss,
+)
+from pyapprox.surrogates.gaussianprocess.fitters.optimizer_protocol import (
+    GPHyperparameterOptimizerProtocol,
+    check_gp_optimizer,
 )
 from pyapprox.surrogates.gaussianprocess.fitters.results import (
     GPOptimizedFitResult,
@@ -71,6 +75,16 @@ def _init_variational_mean(
     layer.variational_dist()._mean_param.set_values(m_tilde)
 
 
+def _default_dgp_optimizer(
+    bkd: Backend[Array],
+) -> GPHyperparameterOptimizerProtocol[Array]:
+    """Adam with step 1e-2 for at most 5000 steps: the DGP ELBO is a
+    sampled, gradient-only objective."""
+    from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
+
+    return BackendAdam(bkd, lr=1e-2, maxiter=5000)
+
+
 def _detach_hyp_list(hyp_list: HyperParameterList[Array], bkd: Backend[Array]) -> None:
     """Detach all hyperparameter values from the computation graph.
 
@@ -87,16 +101,17 @@ class DGPMaximumLikelihoodFitter(Generic[Array]):
     """Deep GP fitter with maximum likelihood hyperparameter optimization.
 
     Optimizes active hyperparameters by minimizing the negative ELBO,
-    then marks the DGP as fitted. Uses AdamOptimizer by default since
-    DGP optimization requires gradient-based methods.
+    then marks the DGP as fitted. Uses Adam by default since DGP
+    optimization requires gradient-based methods.
 
     Parameters
     ----------
     bkd : Backend[Array]
         Computational backend.
-    optimizer : Optional[BindableOptimizerProtocol[Array]]
-        Optimizer for hyperparameter tuning. If None, uses
-        AdamOptimizer(lr=1e-2, maxiter=5000).
+    optimizer : Optional[GPHyperparameterOptimizerProtocol[Array]]
+        The run that tunes the hyperparameters; it holds no per-fit
+        state, so one serves every fit. If None, uses
+        :meth:`default_optimizer` (Adam, step 1e-2, at most 5000 steps).
     n_propagation : int
         Number of propagation samples for the ELBO.
     """
@@ -104,15 +119,26 @@ class DGPMaximumLikelihoodFitter(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[GPHyperparameterOptimizerProtocol[Array]] = None,
         n_propagation: int = 10,
     ) -> None:
+        if optimizer is not None:
+            check_gp_optimizer(optimizer)
         self._bkd = bkd
         self._optimizer = optimizer
         self._n_propagation = n_propagation
 
     def bkd(self) -> Backend[Array]:
         return self._bkd
+
+    def optimizer(self) -> Optional[GPHyperparameterOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> GPHyperparameterOptimizerProtocol[Array]:
+        """The run used when none is injected: Adam, step 1e-2, at most
+        5000 steps."""
+        return _default_dgp_optimizer(self._bkd)
 
     def fit(
         self,
@@ -147,9 +173,7 @@ class DGPMaximumLikelihoodFitter(Generic[Array]):
 
         clone = dgp._clone_unfitted()
 
-        initial_hyps = self._bkd.array(
-            clone.hyp_list().get_active_values()
-        )
+        initial_hyps = self._bkd.array(clone.hyp_list().get_active_values())
 
         if clone.hyp_list().nactive_params() == 0:
             neg_elbo = DGPELBOLoss(clone, data, self._n_propagation)(
@@ -168,28 +192,17 @@ class DGPMaximumLikelihoodFitter(Generic[Array]):
 
         bounds = clone.hyp_list().get_active_bounds()
 
-        optimizer: BindableOptimizerProtocol[Array]
-        if self._optimizer is not None:
-            optimizer = self._optimizer.copy()
-        else:
-            from pyapprox.optimization.minimize.adam.adam_optimizer import (
-                AdamOptimizer,
-            )
-
-            optimizer = cast(
-                BindableOptimizerProtocol[Array],
-                AdamOptimizer(lr=1e-2, maxiter=5000, verbosity=0),
-            )
-
-        optimizer.bind(loss, bounds)
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
+        )
 
         init_guess = clone.hyp_list().get_active_values()
         if len(init_guess.shape) == 1:
-            init_guess = self._bkd.reshape(
-                init_guess, (len(init_guess), 1)
-            )
+            init_guess = self._bkd.reshape(init_guess, (len(init_guess), 1))
 
-        opt_result = optimizer.minimize(init_guess)
+        opt_result = optimizer.minimize(
+            Formulation(BackendObjective(loss), bounds), Iterate(init_guess)
+        )
 
         optimal_params = opt_result.optima()
         if len(optimal_params.shape) == 2:
@@ -251,9 +264,7 @@ def _evaluate_parent_mean(
 
     parent_means: List[Array] = []
     for p in parents:
-        parent_means.append(
-            _evaluate_parent_mean(dag, layers, p, X, bkd)
-        )
+        parent_means.append(_evaluate_parent_mean(dag, layers, p, X, bkd))
 
     h = layer.input_builder().build(X, parent_means, bkd)
     mean, _ = layer.predict_marginal(h)
@@ -276,10 +287,11 @@ class MFDGPSequentialFitter(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    optimizer : Optional[BindableOptimizerProtocol[Array]]
-        Optimizer for per-layer hyperparameter tuning. A fresh copy is
-        created for each layer. If None, uses AdamOptimizer(lr=1e-2,
-        maxiter=5000).
+    optimizer : Optional[GPHyperparameterOptimizerProtocol[Array]]
+        The run that tunes each layer's hyperparameters; it holds no
+        per-fit state, so the one instance serves every layer. If None,
+        uses :meth:`default_optimizer` (Adam, step 1e-2, at most 5000
+        steps).
     init_variational_mean : bool
         If True, initialize each layer's whitened variational mean
         from a least-squares fit to the training targets before
@@ -290,15 +302,26 @@ class MFDGPSequentialFitter(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[GPHyperparameterOptimizerProtocol[Array]] = None,
         init_variational_mean: bool = False,
     ) -> None:
+        if optimizer is not None:
+            check_gp_optimizer(optimizer)
         self._bkd = bkd
         self._optimizer = optimizer
         self._init_variational_mean = init_variational_mean
 
     def bkd(self) -> Backend[Array]:
         return self._bkd
+
+    def optimizer(self) -> Optional[GPHyperparameterOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> GPHyperparameterOptimizerProtocol[Array]:
+        """The run used when none is injected: Adam, step 1e-2, at most
+        5000 steps."""
+        return _default_dgp_optimizer(self._bkd)
 
     def fit(
         self,
@@ -350,6 +373,9 @@ class MFDGPSequentialFitter(Generic[Array]):
             layer.hyp_list().set_all_inactive()
 
         total_neg_elbo = bkd.zeros((1,))[0]
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
+        )
 
         for node in nx.topological_sort(dag):
             if node not in data:
@@ -379,28 +405,18 @@ class MFDGPSequentialFitter(Generic[Array]):
 
             loss = SingleLayerELBOLoss(layer, h, y_node)
 
-            optimizer: BindableOptimizerProtocol[Array]
-            if self._optimizer is not None:
-                optimizer = self._optimizer.copy()
-            else:
-                from pyapprox.optimization.minimize.adam.adam_optimizer import (
-                    AdamOptimizer,
-                )
-                optimizer = cast(
-                    BindableOptimizerProtocol[Array],
-                    AdamOptimizer(lr=1e-2, maxiter=5000, verbosity=0),
-                )
-
             bounds = layer.hyp_list().get_active_bounds()
-            optimizer.bind(loss, bounds)
 
             init_guess = layer.hyp_list().get_active_values()
             if len(init_guess.shape) == 1:
                 init_guess = bkd.reshape(
-                    init_guess, (len(init_guess), 1),
+                    init_guess,
+                    (len(init_guess), 1),
                 )
 
-            opt_result = optimizer.minimize(init_guess)
+            opt_result = optimizer.minimize(
+                Formulation(BackendObjective(loss), bounds), Iterate(init_guess)
+            )
 
             optimal_params = opt_result.optima()
             if len(optimal_params.shape) == 2:

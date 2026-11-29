@@ -8,11 +8,10 @@ import numpy as np
 
 from pyapprox.kernels.iid_gaussian_noise import IIDGaussianNoise
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
-from pyapprox.optimization.minimize.chained.chained_optimizer import (
-    ChainedOptimizer,
-)
-from pyapprox.optimization.minimize.scipy.lbfgsb import LBFGSBOptimizer
+from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
 from pyapprox.surrogates.gaussianprocess.deep.builders import (
     build_multilevel_dgp,
     build_single_fidelity_dgp,
@@ -48,7 +47,7 @@ def _matern_factory(nvars, bkd):
 
 
 def _make_fitter(bkd, maxiter=_MAXITER):
-    optimizer = AdamOptimizer(lr=_LR, maxiter=maxiter, verbosity=0)
+    optimizer = BackendAdam(bkd, lr=_LR, maxiter=maxiter)
     return DGPMaximumLikelihoodFitter(
         bkd,
         optimizer=optimizer,
@@ -103,9 +102,9 @@ class TestSingleFidelityRecovery:
         y_test_np = np.where(X_test_np > 0, 1.0, -1.0)
         X_test = bkd.array(X_test_np)
 
-        optimizer = ChainedOptimizer(
-            AdamOptimizer(lr=_LR, maxiter=300, verbosity=0),
-            LBFGSBOptimizer(maxiter=500),
+        optimizer = Chained(
+            BackendAdam(bkd, lr=_LR, maxiter=300),
+            ScipyLBFGSB(BackendCoordinates(bkd), maxiter=500),
         )
 
         dgp_1 = build_single_fidelity_dgp(
@@ -255,9 +254,9 @@ class TestMultilevelRecovery:
         X_hi = bkd.array(X_hi_np)
         y_hi = bkd.array(y_hi_np)
 
-        optimizer = ChainedOptimizer(
-            AdamOptimizer(lr=_LR, maxiter=300, verbosity=0),
-            LBFGSBOptimizer(maxiter=500),
+        optimizer = Chained(
+            BackendAdam(bkd, lr=_LR, maxiter=300),
+            ScipyLBFGSB(BackendCoordinates(bkd), maxiter=500),
         )
         gh_order = 5
         gh_nprop = gh_order**2
@@ -555,9 +554,9 @@ class TestDGPClosedFormRecovery:
         )
         dgp.layers()[0].likelihood().hyp_list().set_all_inactive()
 
-        optimizer = ChainedOptimizer(
-            AdamOptimizer(lr=5e-3, maxiter=300, verbosity=0),
-            LBFGSBOptimizer(maxiter=500),
+        optimizer = Chained(
+            BackendAdam(bkd, lr=5e-3, maxiter=300),
+            ScipyLBFGSB(BackendCoordinates(bkd), maxiter=500),
         )
         fitter = DGPMaximumLikelihoodFitter(
             bkd,
@@ -649,9 +648,9 @@ class TestDGPClosedFormRecovery:
         )
         fit_dgp.set_propagator(LayerPropagator(bkd, rule=TensorProductGHRule(gh_order)))
 
-        optimizer = ChainedOptimizer(
-            AdamOptimizer(lr=1e-2, maxiter=300, verbosity=0),
-            LBFGSBOptimizer(maxiter=500),
+        optimizer = Chained(
+            BackendAdam(bkd, lr=1e-2, maxiter=300),
+            ScipyLBFGSB(BackendCoordinates(bkd), maxiter=500),
         )
         fitter = DGPMaximumLikelihoodFitter(
             bkd,
@@ -757,9 +756,9 @@ class TestDGPCalibration:
         )
         fit_dgp.set_propagator(LayerPropagator(bkd, rule=TensorProductGHRule(gh_order)))
 
-        optimizer = ChainedOptimizer(
-            AdamOptimizer(lr=1e-2, maxiter=300, verbosity=0),
-            LBFGSBOptimizer(maxiter=500),
+        optimizer = Chained(
+            BackendAdam(bkd, lr=1e-2, maxiter=300),
+            ScipyLBFGSB(BackendCoordinates(bkd), maxiter=500),
         )
         fitter = DGPMaximumLikelihoodFitter(
             bkd,

@@ -11,7 +11,7 @@ from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
+from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
 from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
     DeepGaussianProcess,
 )
@@ -281,7 +281,7 @@ class TestMFDGPSequentialFitterBasic:
         X_test = bkd.array(X_test_np)
         y_test_np = _nonlinear_a_hi(X_test_np)
 
-        optimizer = AdamOptimizer(lr=1e-2, maxiter=1000, verbosity=0)
+        optimizer = BackendAdam(bkd, lr=1e-2, maxiter=1000)
         fitter = MFDGPSequentialFitter(bkd, optimizer=optimizer)
         result = fitter.fit(dgp, data)
 
@@ -314,7 +314,7 @@ class TestMFDGPSequentialFitterBasic:
         dgp = _make_two_layer_dgp(bkd, num_inducing=15)
         data = _make_two_level_data(bkd)
 
-        optimizer = AdamOptimizer(lr=1e-2, maxiter=1000, verbosity=0)
+        optimizer = BackendAdam(bkd, lr=1e-2, maxiter=1000)
         fitter = MFDGPSequentialFitter(bkd, optimizer=optimizer)
         result = fitter.fit(dgp, data)
 
@@ -334,7 +334,7 @@ class TestMFDGPSequentialFitterBasic:
 
         old_vals = bkd.to_numpy(dgp.hyp_list().get_values()).copy()
 
-        optimizer = AdamOptimizer(lr=1e-2, maxiter=100, verbosity=0)
+        optimizer = BackendAdam(bkd, lr=1e-2, maxiter=100)
         fitter = MFDGPSequentialFitter(bkd, optimizer=optimizer)
         fitter.fit(dgp, data)
 
@@ -354,7 +354,7 @@ class TestMFDGPSequentialFitterBasic:
             dgp.layers()[0].hyp_list().get_values()
         ).copy()
 
-        optimizer = AdamOptimizer(lr=1e-2, maxiter=100, verbosity=0)
+        optimizer = BackendAdam(bkd, lr=1e-2, maxiter=100)
         fitter = MFDGPSequentialFitter(bkd, optimizer=optimizer)
         result = fitter.fit(dgp, data)
 

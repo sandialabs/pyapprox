@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
+from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
 from pyapprox.surrogates.gaussianprocess.deep.builders import (
     build_multilevel_dgp,
     build_single_fidelity_dgp,
@@ -25,24 +25,27 @@ def _matern_factory(nvars, bkd):
 
 class TestBuildSingleFidelityDGP:
     def test_single_layer_structure(self, bkd):
-        dgp = build_single_fidelity_dgp(1, nvars=2, num_inducing=5,
-                               kernel_factory=_matern_factory, bkd=bkd)
+        dgp = build_single_fidelity_dgp(
+            1, nvars=2, num_inducing=5, kernel_factory=_matern_factory, bkd=bkd
+        )
         assert dgp.dag().number_of_nodes() == 1
         assert dgp.dag().number_of_edges() == 0
         assert len(dgp.leaf_nodes()) == 1
         assert dgp.layers()[0].likelihood() is not None
 
     def test_two_layer_structure(self, bkd):
-        dgp = build_single_fidelity_dgp(2, nvars=3, num_inducing=4,
-                               kernel_factory=_matern_factory, bkd=bkd)
+        dgp = build_single_fidelity_dgp(
+            2, nvars=3, num_inducing=4, kernel_factory=_matern_factory, bkd=bkd
+        )
         assert dgp.dag().number_of_nodes() == 2
         assert dgp.dag().number_of_edges() == 1
         assert dgp.layers()[0].likelihood() is None
         assert dgp.layers()[1].likelihood() is not None
 
     def test_three_layer_chain_topology(self, bkd):
-        dgp = build_single_fidelity_dgp(3, nvars=1, num_inducing=3,
-                               kernel_factory=_matern_factory, bkd=bkd)
+        dgp = build_single_fidelity_dgp(
+            3, nvars=1, num_inducing=3, kernel_factory=_matern_factory, bkd=bkd
+        )
         dag = dgp.dag()
         assert dag.number_of_nodes() == 3
         assert list(dag.edges()) == [(0, 1), (1, 2)]
@@ -52,8 +55,9 @@ class TestBuildSingleFidelityDGP:
 
     def test_hidden_layer_input_dim_includes_parent(self, bkd):
         nvars = 2
-        dgp = build_single_fidelity_dgp(2, nvars=nvars, num_inducing=4,
-                               kernel_factory=_matern_factory, bkd=bkd)
+        dgp = build_single_fidelity_dgp(
+            2, nvars=nvars, num_inducing=4, kernel_factory=_matern_factory, bkd=bkd
+        )
         layer0_ip = dgp.layers()[0].inducing_points()
         layer1_ip = dgp.layers()[1].inducing_points()
         assert layer0_ip.nvars() == nvars
@@ -61,13 +65,23 @@ class TestBuildSingleFidelityDGP:
 
     def test_invalid_n_layers_raises(self, numpy_bkd):
         with pytest.raises(ValueError, match="n_layers must be >= 1"):
-            build_single_fidelity_dgp(0, nvars=1, num_inducing=3,
-                            kernel_factory=_matern_factory, bkd=numpy_bkd)
+            build_single_fidelity_dgp(
+                0,
+                nvars=1,
+                num_inducing=3,
+                kernel_factory=_matern_factory,
+                bkd=numpy_bkd,
+            )
 
     def test_can_predict(self, bkd):
-        dgp = build_single_fidelity_dgp(2, nvars=1, num_inducing=4,
-                               kernel_factory=_matern_factory, bkd=bkd,
-                               n_propagation=2)
+        dgp = build_single_fidelity_dgp(
+            2,
+            nvars=1,
+            num_inducing=4,
+            kernel_factory=_matern_factory,
+            bkd=bkd,
+            n_propagation=2,
+        )
         rng = np.random.RandomState(0)
         X = bkd.array(rng.randn(1, 5))
         mean = dgp.predict(X)
@@ -81,8 +95,10 @@ class TestBuildSingleFidelityDGP:
 class TestBuildMultilevelDGP:
     def test_two_level_structure(self, bkd):
         dgp = build_multilevel_dgp(
-            level_nvars=[2, 2], num_inducing=4,
-            kernel_factory=_matern_factory, bkd=bkd,
+            level_nvars=[2, 2],
+            num_inducing=4,
+            kernel_factory=_matern_factory,
+            bkd=bkd,
         )
         assert dgp.dag().number_of_nodes() == 2
         assert dgp.dag().number_of_edges() == 1
@@ -91,8 +107,10 @@ class TestBuildMultilevelDGP:
 
     def test_three_level_chain(self, bkd):
         dgp = build_multilevel_dgp(
-            level_nvars=[1, 1, 1], num_inducing=3,
-            kernel_factory=_matern_factory, bkd=bkd,
+            level_nvars=[1, 1, 1],
+            num_inducing=3,
+            kernel_factory=_matern_factory,
+            bkd=bkd,
         )
         assert dgp.dag().number_of_nodes() == 3
         assert list(dgp.dag().edges()) == [(0, 1), (1, 2)]
@@ -101,8 +119,10 @@ class TestBuildMultilevelDGP:
 
     def test_child_layer_nvars_includes_parent(self, bkd):
         dgp = build_multilevel_dgp(
-            level_nvars=[2, 2], num_inducing=4,
-            kernel_factory=_matern_factory, bkd=bkd,
+            level_nvars=[2, 2],
+            num_inducing=4,
+            kernel_factory=_matern_factory,
+            bkd=bkd,
         )
         assert dgp.layers()[0].inducing_points().nvars() == 2
         assert dgp.layers()[1].inducing_points().nvars() == 3
@@ -110,8 +130,10 @@ class TestBuildMultilevelDGP:
     def test_invalid_empty_raises(self, numpy_bkd):
         with pytest.raises(ValueError, match="at least 1"):
             build_multilevel_dgp(
-                level_nvars=[], num_inducing=3,
-                kernel_factory=_matern_factory, bkd=numpy_bkd,
+                level_nvars=[],
+                num_inducing=3,
+                kernel_factory=_matern_factory,
+                bkd=numpy_bkd,
             )
 
     def test_missing_data_raises(self, bkd):
@@ -119,9 +141,12 @@ class TestBuildMultilevelDGP:
         from pyapprox.surrogates.gaussianprocess.deep_gp_loss import (
             DGPELBOLoss,
         )
+
         dgp = build_multilevel_dgp(
-            level_nvars=[1, 1], num_inducing=3,
-            kernel_factory=_matern_factory, bkd=bkd,
+            level_nvars=[1, 1],
+            num_inducing=3,
+            kernel_factory=_matern_factory,
+            bkd=bkd,
         )
         rng = np.random.RandomState(0)
         X = bkd.array(rng.randn(1, 5))
@@ -131,8 +156,10 @@ class TestBuildMultilevelDGP:
 
     def test_can_predict(self, bkd):
         dgp = build_multilevel_dgp(
-            level_nvars=[1, 1], num_inducing=4,
-            kernel_factory=_matern_factory, bkd=bkd,
+            level_nvars=[1, 1],
+            num_inducing=4,
+            kernel_factory=_matern_factory,
+            bkd=bkd,
             n_propagation=2,
         )
         rng = np.random.RandomState(0)
@@ -147,18 +174,24 @@ class TestBuilderFitAndPredict:
         bkd = torch_bkd
         rng = np.random.RandomState(42)
         dgp = build_single_fidelity_dgp(
-            2, nvars=1, num_inducing=5,
-            kernel_factory=_matern_factory, bkd=bkd,
-            noise_std=0.1, n_propagation=1,
+            2,
+            nvars=1,
+            num_inducing=5,
+            kernel_factory=_matern_factory,
+            bkd=bkd,
+            noise_std=0.1,
+            n_propagation=1,
         )
 
         X_train = bkd.array(rng.randn(1, 10))
         y_train = bkd.array(np.sin(rng.randn(1, 10)))
         data = {1: (X_train, y_train)}
 
-        optimizer = AdamOptimizer(lr=1e-2, maxiter=100, verbosity=0)
+        optimizer = BackendAdam(bkd, lr=1e-2, maxiter=100)
         fitter = DGPMaximumLikelihoodFitter(
-            bkd, optimizer=optimizer, n_propagation=1,
+            bkd,
+            optimizer=optimizer,
+            n_propagation=1,
         )
         result = fitter.fit(dgp, data)
 
@@ -177,9 +210,12 @@ class TestBuilderFitAndPredict:
         bkd = torch_bkd
         rng = np.random.RandomState(42)
         dgp = build_multilevel_dgp(
-            level_nvars=[1, 1], num_inducing=5,
-            kernel_factory=_matern_factory, bkd=bkd,
-            noise_std=0.1, n_propagation=1,
+            level_nvars=[1, 1],
+            num_inducing=5,
+            kernel_factory=_matern_factory,
+            bkd=bkd,
+            noise_std=0.1,
+            n_propagation=1,
         )
 
         X_lo = bkd.array(rng.randn(1, 15))
@@ -188,9 +224,11 @@ class TestBuilderFitAndPredict:
         y_hi = bkd.array(np.sin(rng.randn(1, 8)))
         data = {0: (X_lo, y_lo), 1: (X_hi, y_hi)}
 
-        optimizer = AdamOptimizer(lr=1e-2, maxiter=100, verbosity=0)
+        optimizer = BackendAdam(bkd, lr=1e-2, maxiter=100)
         fitter = DGPMaximumLikelihoodFitter(
-            bkd, optimizer=optimizer, n_propagation=1,
+            bkd,
+            optimizer=optimizer,
+            n_propagation=1,
         )
         result = fitter.fit(dgp, data)
 

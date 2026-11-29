@@ -37,7 +37,7 @@ except ImportError as exc:  # pragma: no cover
 # are a nested subset. Both fidelities are noise-free for the demo.
 
 _N_LOW = 50
-_N_HIGH = 13     # every 4th low-fidelity point: 50 // 4 + 1 = 13
+_N_HIGH = 13  # every 4th low-fidelity point: 50 // 4 + 1 = 13
 
 
 def _nonlinear_A_low(x):
@@ -86,6 +86,7 @@ def _se_kernel_factory(nvars, bkd):
     benchmark functions, and matches Cutajar 2019 which uses RBF throughout.
     """
     from pyapprox.kernels.matern import SquaredExponentialKernel
+
     return SquaredExponentialKernel(
         lenscale=[0.1] * nvars,
         lenscale_bounds=(0.01, 5.0),
@@ -179,7 +180,9 @@ def _fit_ar1():
     edge_scalings = {(0, 1): rho}
 
     kernel = DAGMultiOutputKernel(
-        dag, [k_low, k_high], edge_scalings,
+        dag,
+        [k_low, k_high],
+        edge_scalings,
     )
 
     gp = MultiOutputGP(kernel, nugget=1e-2)
@@ -210,19 +213,28 @@ def _cutajar_kernel_factory(nvars, bkd):
         return _se_kernel_factory(nvars, bkd)
 
     k_corr = SquaredExponentialKernel(
-        lenscale=[0.1] * nvars_x, lenscale_bounds=(0.01, 5.0),
-        nvars=nvars_x, bkd=bkd,
+        lenscale=[0.1] * nvars_x,
+        lenscale_bounds=(0.01, 5.0),
+        nvars=nvars_x,
+        bkd=bkd,
     )
     k_prev = SquaredExponentialKernel(
-        lenscale=[0.5], lenscale_bounds=(0.01, 5.0), nvars=1, bkd=bkd,
+        lenscale=[0.5],
+        lenscale_bounds=(0.01, 5.0),
+        nvars=1,
+        bkd=bkd,
     )
     k_linear = LinearKernel(
-        signal_variance=1.0, signal_variance_bounds=(0.01, 10.0),
-        nvars=1, bkd=bkd,
+        signal_variance=1.0,
+        signal_variance_bounds=(0.01, 10.0),
+        nvars=1,
+        bkd=bkd,
     )
     k_delta = SquaredExponentialKernel(
-        lenscale=[0.1] * nvars_x, lenscale_bounds=(0.01, 5.0),
-        nvars=nvars_x, bkd=bkd,
+        lenscale=[0.1] * nvars_x,
+        lenscale_bounds=(0.01, 5.0),
+        nvars=nvars_x,
+        bkd=bkd,
     )
     return _CutajarMFKernel(nvars_x, k_corr, k_prev, k_linear, k_delta, bkd)
 
@@ -261,7 +273,10 @@ def _fit_nargp():
     data = {0: (X_low_t, y_low_t), 1: (X_high_t, y_high_t)}
 
     fitter = ExactNARGPFitter(
-        bkd, _cutajar_kernel_factory, nvars=1, nugget=1e-2,
+        bkd,
+        _cutajar_kernel_factory,
+        nvars=1,
+        nugget=1e-2,
     )
     result = fitter.fit(dag, data)
 
@@ -305,9 +320,7 @@ def _fit_mfdgp_random_inducing():
 
     from pyapprox.kernels.linear import LinearKernel
     from pyapprox.kernels.matern import SquaredExponentialKernel
-    from pyapprox.optimization.minimize.adam.adam_optimizer import (
-        AdamOptimizer,
-    )
+    from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
     from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
         DeepGaussianProcess,
     )
@@ -362,23 +375,39 @@ def _fit_mfdgp_random_inducing():
     vd0 = GaussianVariationalDistribution(n_ind, bkd)
     lik0 = GaussianLikelihood(1e-3, (1e-5, 1.0), bkd)
     layer0 = DGPLayer(
-        kernel0, ZeroMean(bkd), ip0, vd0, bkd,
-        likelihood=lik0, nugget=1e-6,
+        kernel0,
+        ZeroMean(bkd),
+        ip0,
+        vd0,
+        bkd,
+        likelihood=lik0,
+        nugget=1e-6,
     )
 
     # Layer 1: Cutajar composite kernel, random inducing
     k_corr = SquaredExponentialKernel(
-        lenscale=[0.1], lenscale_bounds=(0.01, 5.0), nvars=1, bkd=bkd,
+        lenscale=[0.1],
+        lenscale_bounds=(0.01, 5.0),
+        nvars=1,
+        bkd=bkd,
     )
     k_prev = SquaredExponentialKernel(
-        lenscale=[0.5], lenscale_bounds=(0.01, 5.0), nvars=1, bkd=bkd,
+        lenscale=[0.5],
+        lenscale_bounds=(0.01, 5.0),
+        nvars=1,
+        bkd=bkd,
     )
     k_linear = LinearKernel(
-        signal_variance=1.0, signal_variance_bounds=(0.01, 10.0),
-        nvars=1, bkd=bkd,
+        signal_variance=1.0,
+        signal_variance_bounds=(0.01, 10.0),
+        nvars=1,
+        bkd=bkd,
     )
     k_delta = SquaredExponentialKernel(
-        lenscale=[0.1], lenscale_bounds=(0.01, 5.0), nvars=1, bkd=bkd,
+        lenscale=[0.1],
+        lenscale_bounds=(0.01, 5.0),
+        nvars=1,
+        bkd=bkd,
     )
     kernel1 = _CutajarMFKernel(1, k_corr, k_prev, k_linear, k_delta, bkd)
 
@@ -389,8 +418,13 @@ def _fit_mfdgp_random_inducing():
     lik1 = GaussianLikelihood(1e-3, (1e-5, 1.0), bkd)
     mean1 = ParentPassthroughMean(parent_start=1, bkd=bkd)
     layer1 = DGPLayer(
-        kernel1, mean1, ip1, vd1, bkd,
-        likelihood=lik1, nugget=1e-6,
+        kernel1,
+        mean1,
+        ip1,
+        vd1,
+        bkd,
+        likelihood=lik1,
+        nugget=1e-6,
     )
 
     dag = nx.DiGraph()
@@ -399,18 +433,26 @@ def _fit_mfdgp_random_inducing():
 
     propagator = LayerPropagator(bkd)
     dgp = DeepGaussianProcess(
-        dag, {0: layer0, 1: layer1}, propagator, bkd, n_propagation=25,
+        dag,
+        {0: layer0, 1: layer1},
+        propagator,
+        bkd,
+        n_propagation=25,
     )
 
-    seq_opt = AdamOptimizer(lr=1e-2, maxiter=300, verbosity=0)
-    joint_opt = AdamOptimizer(lr=1e-3, maxiter=300, verbosity=0)
+    seq_opt = BackendAdam(bkd, lr=1e-2, maxiter=300)
+    joint_opt = BackendAdam(bkd, lr=1e-3, maxiter=300)
 
-    chain = DGPFitterChain([
-        MFDGPSequentialFitter(bkd, optimizer=seq_opt),
-        DGPMaximumLikelihoodFitter(
-            bkd, optimizer=joint_opt, n_propagation=25,
-        ),
-    ])
+    chain = DGPFitterChain(
+        [
+            MFDGPSequentialFitter(bkd, optimizer=seq_opt),
+            DGPMaximumLikelihoodFitter(
+                bkd,
+                optimizer=joint_opt,
+                n_propagation=25,
+            ),
+        ]
+    )
 
     data = {0: (X_low_t, y_low_t), 1: (X_high_t, y_high_t)}
     result = chain.fit(dgp, data)
@@ -434,9 +476,7 @@ def _fit_mfdgp():
     if "mfdgp" in _FIT_CACHE:
         return _FIT_CACHE["mfdgp"]
 
-    from pyapprox.optimization.minimize.adam.adam_optimizer import (
-        AdamOptimizer,
-    )
+    from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
     from pyapprox.surrogates.gaussianprocess.deep.builders import (
         build_multilevel_dgp,
     )
@@ -485,17 +525,23 @@ def _fit_mfdgp():
     for layer in dgp.layers().values():
         layer.inducing_points().hyp_list().set_all_inactive()
 
-    seq_opt = AdamOptimizer(lr=1e-2, maxiter=300, verbosity=0)
-    joint_opt = AdamOptimizer(lr=1e-3, maxiter=300, verbosity=0)
+    seq_opt = BackendAdam(bkd, lr=1e-2, maxiter=300)
+    joint_opt = BackendAdam(bkd, lr=1e-3, maxiter=300)
 
-    chain = DGPFitterChain([
-        MFDGPSequentialFitter(
-            bkd, optimizer=seq_opt, init_variational_mean=True,
-        ),
-        DGPMaximumLikelihoodFitter(
-            bkd, optimizer=joint_opt, n_propagation=25,
-        ),
-    ])
+    chain = DGPFitterChain(
+        [
+            MFDGPSequentialFitter(
+                bkd,
+                optimizer=seq_opt,
+                init_variational_mean=True,
+            ),
+            DGPMaximumLikelihoodFitter(
+                bkd,
+                optimizer=joint_opt,
+                n_propagation=25,
+            ),
+        ]
+    )
 
     data = {0: (X_low_t, y_low_t), 1: (X_high_t, y_high_t)}
     result = chain.fit(dgp, data)
@@ -550,20 +596,16 @@ class _CutajarMFKernel(Kernel):
         d = self._nvars_x
         x1, f1 = X1[:d, :], X1[d:, :]
         x2, f2 = X2[:d, :], X2[d:, :]
-        return (
-            self._k_corr(x1, x2) * (self._k_linear(f1, f2)
-                                     + self._k_prev(f1, f2))
-            + self._k_delta(x1, x2)
-        )
+        return self._k_corr(x1, x2) * (
+            self._k_linear(f1, f2) + self._k_prev(f1, f2)
+        ) + self._k_delta(x1, x2)
 
     def diag(self, X):
         d = self._nvars_x
         x, f = X[:d, :], X[d:, :]
-        return (
-            self._k_corr.diag(x) * (self._k_linear.diag(f)
-                                     + self._k_prev.diag(f))
-            + self._k_delta.diag(x)
-        )
+        return self._k_corr.diag(x) * (
+            self._k_linear.diag(f) + self._k_prev.diag(f)
+        ) + self._k_delta.diag(x)
 
 
 def _fit_mfdgp_cutajar_kernel():
@@ -581,9 +623,7 @@ def _fit_mfdgp_cutajar_kernel():
 
     from pyapprox.kernels.linear import LinearKernel
     from pyapprox.kernels.matern import SquaredExponentialKernel
-    from pyapprox.optimization.minimize.adam.adam_optimizer import (
-        AdamOptimizer,
-    )
+    from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
     from pyapprox.surrogates.gaussianprocess.deep.deep_gp import (
         DeepGaussianProcess,
     )
@@ -632,23 +672,39 @@ def _fit_mfdgp_cutajar_kernel():
     vd0 = GaussianVariationalDistribution(Z0.shape[1], bkd)
     lik0 = GaussianLikelihood(1e-3, (1e-5, 1.0), bkd)
     layer0 = DGPLayer(
-        kernel0, ZeroMean(bkd), ip0, vd0, bkd,
-        likelihood=lik0, nugget=1e-6,
+        kernel0,
+        ZeroMean(bkd),
+        ip0,
+        vd0,
+        bkd,
+        likelihood=lik0,
+        nugget=1e-6,
     )
 
     # Layer 1: Cutajar composite kernel on [x, f]
     k_corr = SquaredExponentialKernel(
-        lenscale=[0.1], lenscale_bounds=(0.01, 5.0), nvars=1, bkd=bkd,
+        lenscale=[0.1],
+        lenscale_bounds=(0.01, 5.0),
+        nvars=1,
+        bkd=bkd,
     )
     k_prev = SquaredExponentialKernel(
-        lenscale=[0.5], lenscale_bounds=(0.01, 5.0), nvars=1, bkd=bkd,
+        lenscale=[0.5],
+        lenscale_bounds=(0.01, 5.0),
+        nvars=1,
+        bkd=bkd,
     )
     k_linear = LinearKernel(
-        signal_variance=1.0, signal_variance_bounds=(0.01, 10.0),
-        nvars=1, bkd=bkd,
+        signal_variance=1.0,
+        signal_variance_bounds=(0.01, 10.0),
+        nvars=1,
+        bkd=bkd,
     )
     k_delta = SquaredExponentialKernel(
-        lenscale=[0.1], lenscale_bounds=(0.01, 5.0), nvars=1, bkd=bkd,
+        lenscale=[0.1],
+        lenscale_bounds=(0.01, 5.0),
+        nvars=1,
+        bkd=bkd,
     )
     kernel1 = _CutajarMFKernel(1, k_corr, k_prev, k_linear, k_delta, bkd)
 
@@ -657,8 +713,13 @@ def _fit_mfdgp_cutajar_kernel():
     lik1 = GaussianLikelihood(1e-3, (1e-5, 1.0), bkd)
     mean1 = ParentPassthroughMean(parent_start=1, bkd=bkd)
     layer1 = DGPLayer(
-        kernel1, mean1, ip1, vd1, bkd,
-        likelihood=lik1, nugget=1e-6,
+        kernel1,
+        mean1,
+        ip1,
+        vd1,
+        bkd,
+        likelihood=lik1,
+        nugget=1e-6,
     )
 
     # Fix inducing points
@@ -671,20 +732,30 @@ def _fit_mfdgp_cutajar_kernel():
 
     propagator = LayerPropagator(bkd)
     dgp = DeepGaussianProcess(
-        dag, {0: layer0, 1: layer1}, propagator, bkd, n_propagation=25,
+        dag,
+        {0: layer0, 1: layer1},
+        propagator,
+        bkd,
+        n_propagation=25,
     )
 
-    seq_opt = AdamOptimizer(lr=1e-2, maxiter=300, verbosity=0)
-    joint_opt = AdamOptimizer(lr=1e-3, maxiter=300, verbosity=0)
+    seq_opt = BackendAdam(bkd, lr=1e-2, maxiter=300)
+    joint_opt = BackendAdam(bkd, lr=1e-3, maxiter=300)
 
-    chain = DGPFitterChain([
-        MFDGPSequentialFitter(
-            bkd, optimizer=seq_opt, init_variational_mean=True,
-        ),
-        DGPMaximumLikelihoodFitter(
-            bkd, optimizer=joint_opt, n_propagation=25,
-        ),
-    ])
+    chain = DGPFitterChain(
+        [
+            MFDGPSequentialFitter(
+                bkd,
+                optimizer=seq_opt,
+                init_variational_mean=True,
+            ),
+            DGPMaximumLikelihoodFitter(
+                bkd,
+                optimizer=joint_opt,
+                n_propagation=25,
+            ),
+        ]
+    )
 
     data = {0: (X_low_t, y_low_t), 1: (X_high_t, y_high_t)}
     result = chain.fit(dgp, data)
@@ -739,11 +810,11 @@ def _predict_mfdgp_high(mfdgp, bkd, x_grid_np, n_propagation=25):
 def _compute_test_metrics(mean, std, truth):
     """Test-set RMSE and mean Gaussian log-likelihood."""
     residual = truth - mean
-    rmse = float(np.sqrt(np.mean(residual ** 2)))
-    var = std ** 2 + 1e-12
-    mean_loglik = float(np.mean(
-        -0.5 * np.log(2.0 * np.pi * var) - 0.5 * residual ** 2 / var
-    ))
+    rmse = float(np.sqrt(np.mean(residual**2)))
+    var = std**2 + 1e-12
+    mean_loglik = float(
+        np.mean(-0.5 * np.log(2.0 * np.pi * var) - 0.5 * residual**2 / var)
+    )
     return rmse, mean_loglik
 
 
@@ -762,27 +833,44 @@ def plot_nonlinear_A_dataset(axes):
     """
     from ._style import apply_style
 
-    (X_low, y_low, X_high, y_high,
-     x_grid, y_low_truth, y_high_truth) = _nonlinear_A_dataset()
+    (X_low, y_low, X_high, y_high, x_grid, y_low_truth, y_high_truth) = (
+        _nonlinear_A_dataset()
+    )
 
     # ---- Left panel: functions over the input domain ----
     ax = axes[0]
     ax.plot(
-        x_grid[0], y_low_truth, color="#2C7FB8", lw=1.6,
+        x_grid[0],
+        y_low_truth,
+        color="#2C7FB8",
+        lw=1.6,
         label=r"$y_{\mathrm{low}}(x) = \sin(8\pi x)$",
     )
     ax.plot(
-        x_grid[0], y_high_truth, color="#C0392B", lw=1.6,
+        x_grid[0],
+        y_high_truth,
+        color="#C0392B",
+        lw=1.6,
         label=r"$y_{\mathrm{high}}(x) = (x-\sqrt{2}) y_{\mathrm{low}}(x)^2$",
     )
     ax.scatter(
-        X_low[0], y_low[0], s=16, color="#2C7FB8",
-        edgecolor="k", linewidth=0.4, zorder=5,
+        X_low[0],
+        y_low[0],
+        s=16,
+        color="#2C7FB8",
+        edgecolor="k",
+        linewidth=0.4,
+        zorder=5,
         label=f"Low-fidelity ($N_L={X_low.shape[1]}$)",
     )
     ax.scatter(
-        X_high[0], y_high[0], s=42, color="#C0392B",
-        edgecolor="k", linewidth=0.6, zorder=6,
+        X_high[0],
+        y_high[0],
+        s=42,
+        color="#C0392B",
+        edgecolor="k",
+        linewidth=0.6,
+        zorder=6,
         label=f"High-fidelity ($N_H={X_high.shape[1]}$)",
     )
     ax.set_xlim(0, 1)
@@ -795,7 +883,10 @@ def plot_nonlinear_A_dataset(axes):
     # ---- Right panel: y_high vs y_low (parametric trace by x) ----
     ax = axes[1]
     ax.plot(
-        y_low_truth, y_high_truth, color="#7D3C98", lw=2.0,
+        y_low_truth,
+        y_high_truth,
+        color="#7D3C98",
+        lw=2.0,
         label=r"$y_{\mathrm{high}}$ vs $y_{\mathrm{low}}$",
     )
     ax.axhline(0, color="k", lw=0.6, alpha=0.3)
@@ -815,34 +906,67 @@ def plot_nonlinear_A_dataset(axes):
 # ---------------------------------------------------------------------------
 
 
-def _plot_model_panel(ax, x_grid, mean, std, y_high_truth,
-                      X_high, y_high, color, label, title,
-                      X_low=None, y_low=None):
+def _plot_model_panel(
+    ax,
+    x_grid,
+    mean,
+    std,
+    y_high_truth,
+    X_high,
+    y_high,
+    color,
+    label,
+    title,
+    X_low=None,
+    y_low=None,
+):
     """Shared plotting logic for one model's fit panel."""
     from ._style import apply_style
 
     rmse, mean_ll = _compute_test_metrics(mean, std, y_high_truth)
 
     ax.plot(
-        x_grid[0], y_high_truth, color="k", lw=1.2, ls="--", alpha=0.7,
+        x_grid[0],
+        y_high_truth,
+        color="k",
+        lw=1.2,
+        ls="--",
+        alpha=0.7,
         label="True high-fidelity",
     )
     ax.fill_between(
         x_grid[0],
-        mean - 1.96 * std, mean + 1.96 * std,
-        color=color, alpha=0.18, label=f"{label} 95% band",
+        mean - 1.96 * std,
+        mean + 1.96 * std,
+        color=color,
+        alpha=0.18,
+        label=f"{label} 95% band",
     )
     ax.plot(
-        x_grid[0], mean, color=color, lw=1.8, label=f"{label} mean",
+        x_grid[0],
+        mean,
+        color=color,
+        lw=1.8,
+        label=f"{label} mean",
     )
     if X_low is not None and y_low is not None:
         ax.scatter(
-            X_low[0], y_low[0], s=12, color="#2C7FB8",
-            edgecolor="k", linewidth=0.3, zorder=5, alpha=0.7,
+            X_low[0],
+            y_low[0],
+            s=12,
+            color="#2C7FB8",
+            edgecolor="k",
+            linewidth=0.3,
+            zorder=5,
+            alpha=0.7,
             label="Low-fidelity data",
         )
     ax.scatter(
-        X_high[0], y_high[0], s=40, color="k", zorder=6,
+        X_high[0],
+        y_high[0],
+        s=40,
+        color="k",
+        zorder=6,
         label="High-fidelity data",
     )
     ax.set_xlim(0, 1)
@@ -850,11 +974,16 @@ def _plot_model_panel(ax, x_grid, mean, std, y_high_truth,
     ax.set_ylabel(r"$f(x)$", fontsize=11)
     ax.set_title(title, fontsize=10)
     ax.text(
-        0.04, 0.04,
+        0.04,
+        0.04,
         f"test RMSE = {rmse:.3f}\nmean log-lik = {mean_ll:.1f}",
-        transform=ax.transAxes, fontsize=8, va="bottom", ha="left",
-        bbox=dict(facecolor="white", edgecolor="#888", alpha=0.85,
-                  boxstyle="round,pad=0.3"),
+        transform=ax.transAxes,
+        fontsize=8,
+        va="bottom",
+        ha="left",
+        bbox=dict(
+            facecolor="white", edgecolor="#888", alpha=0.85, boxstyle="round,pad=0.3"
+        ),
     )
     ax.legend(fontsize=7, loc="upper right")
     apply_style(ax)
@@ -862,64 +991,91 @@ def _plot_model_panel(ax, x_grid, mean, std, y_high_truth,
 
 def plot_baseline_fit(ax):
     """Single-fidelity GP baseline on high-fidelity data only."""
-    (_, _, X_high, y_high,
-     x_grid, _, y_high_truth) = _nonlinear_A_dataset()
+    (_, _, X_high, y_high, x_grid, _, y_high_truth) = _nonlinear_A_dataset()
 
     gp, bkd = _fit_baseline()
     mean, std = _predict_baseline_high(gp, bkd, x_grid)
 
     _plot_model_panel(
-        ax, x_grid, mean, std, y_high_truth, X_high, y_high,
-        color="#7F8C8D", label="Single-fidelity GP",
+        ax,
+        x_grid,
+        mean,
+        std,
+        y_high_truth,
+        X_high,
+        y_high,
+        color="#7F8C8D",
+        label="Single-fidelity GP",
         title="Baseline: GP on 13 high-fidelity points only",
     )
 
 
 def plot_ar1_fit(ax):
     """AR1 multi-fidelity GP prediction on the high-fidelity output."""
-    (X_low, y_low, X_high, y_high,
-     x_grid, _, y_high_truth) = _nonlinear_A_dataset()
+    (X_low, y_low, X_high, y_high, x_grid, _, y_high_truth) = _nonlinear_A_dataset()
 
     ar1_gp, bkd = _fit_ar1()
     _, _, mean_high, std_high = _predict_ar1_high(ar1_gp, bkd, x_grid)
 
     _plot_model_panel(
-        ax, x_grid, mean_high, std_high, y_high_truth, X_high, y_high,
-        color="#C0392B", label="AR1",
+        ax,
+        x_grid,
+        mean_high,
+        std_high,
+        y_high_truth,
+        X_high,
+        y_high,
+        color="#C0392B",
+        label="AR1",
         title="AR1: constant scaling cannot follow the parabola",
-        X_low=X_low, y_low=y_low,
+        X_low=X_low,
+        y_low=y_low,
     )
 
 
 def plot_nargp_fit(ax):
     """Exact NARGP prediction on the high-fidelity output."""
-    (X_low, y_low, X_high, y_high,
-     x_grid, _, y_high_truth) = _nonlinear_A_dataset()
+    (X_low, y_low, X_high, y_high, x_grid, _, y_high_truth) = _nonlinear_A_dataset()
 
     model, bkd = _fit_nargp()
     mean, std = _predict_nargp_high(model, bkd, x_grid)
 
     _plot_model_panel(
-        ax, x_grid, mean, std, y_high_truth, X_high, y_high,
-        color="#D4AC0D", label="NARGP",
+        ax,
+        x_grid,
+        mean,
+        std,
+        y_high_truth,
+        X_high,
+        y_high,
+        color="#D4AC0D",
+        label="NARGP",
         title="NARGP: exact GP chain captures nonlinearity",
-        X_low=X_low, y_low=y_low,
+        X_low=X_low,
+        y_low=y_low,
     )
 
 
 def plot_mfdgp_fit(ax):
     """Multi-fidelity DGP prediction on the high-fidelity output."""
-    (X_low, y_low, X_high, y_high,
-     x_grid, _, y_high_truth) = _nonlinear_A_dataset()
+    (X_low, y_low, X_high, y_high, x_grid, _, y_high_truth) = _nonlinear_A_dataset()
 
     mfdgp, bkd = _fit_mfdgp_cutajar_kernel()
     mean_high, std_high = _predict_mfdgp_high(mfdgp, bkd, x_grid)
 
     _plot_model_panel(
-        ax, x_grid, mean_high, std_high, y_high_truth, X_high, y_high,
-        color="#117A65", label="MF-DGP",
+        ax,
+        x_grid,
+        mean_high,
+        std_high,
+        y_high_truth,
+        X_high,
+        y_high,
+        color="#117A65",
+        label="MF-DGP",
         title="MF-DGP: GP composition captures the parabola",
-        X_low=X_low, y_low=y_low,
+        X_low=X_low,
+        y_low=y_low,
     )
 
 
@@ -936,13 +1092,16 @@ def plot_learned_correlation(axes):
     """
     from ._style import apply_style
 
-    (X_low, y_low, X_high, y_high,
-     x_grid, y_low_truth, y_high_truth) = _nonlinear_A_dataset()
+    (X_low, y_low, X_high, y_high, x_grid, y_low_truth, y_high_truth) = (
+        _nonlinear_A_dataset()
+    )
 
     # AR1's learned correlation
     ar1_gp, bkd_ar1 = _fit_ar1()
     mean_low_ar1, _, mean_high_ar1, _ = _predict_ar1_high(
-        ar1_gp, bkd_ar1, x_grid,
+        ar1_gp,
+        bkd_ar1,
+        x_grid,
     )
 
     # MF-DGP's learned correlation
@@ -956,12 +1115,19 @@ def plot_learned_correlation(axes):
     # Left panel: AR1 vs true
     ax = axes[0]
     ax.plot(
-        y_low_truth, y_high_truth,
-        color="#7D3C98", lw=2.0, label="True correlation",
+        y_low_truth,
+        y_high_truth,
+        color="#7D3C98",
+        lw=2.0,
+        label="True correlation",
     )
     ax.plot(
-        mean_low_ar1, mean_high_ar1,
-        color="#C0392B", lw=2.0, ls="--", label="AR1 learned",
+        mean_low_ar1,
+        mean_high_ar1,
+        color="#C0392B",
+        lw=2.0,
+        ls="--",
+        label="AR1 learned",
     )
     ax.axhline(0, color="k", lw=0.6, alpha=0.3)
     ax.axvline(0, color="k", lw=0.6, alpha=0.3)
@@ -974,12 +1140,19 @@ def plot_learned_correlation(axes):
     # Right panel: MF-DGP vs true
     ax = axes[1]
     ax.plot(
-        y_low_truth, y_high_truth,
-        color="#7D3C98", lw=2.0, label="True correlation",
+        y_low_truth,
+        y_high_truth,
+        color="#7D3C98",
+        lw=2.0,
+        label="True correlation",
     )
     ax.plot(
-        mean_low_dgp, mean_high_dgp,
-        color="#117A65", lw=2.0, ls="--", label="MF-DGP learned",
+        mean_low_dgp,
+        mean_high_dgp,
+        color="#117A65",
+        lw=2.0,
+        ls="--",
+        label="MF-DGP learned",
     )
     ax.axhline(0, color="k", lw=0.6, alpha=0.3)
     ax.axvline(0, color="k", lw=0.6, alpha=0.3)
@@ -997,25 +1170,40 @@ def plot_learned_correlation(axes):
 
 def plot_mfdgp_initialization(axes):
     """Side-by-side: random inducing vs fixed inducing at training data."""
-    (X_low, y_low, X_high, y_high,
-     x_grid, _, y_high_truth) = _nonlinear_A_dataset()
+    (X_low, y_low, X_high, y_high, x_grid, _, y_high_truth) = _nonlinear_A_dataset()
 
     mfdgp_rand, bkd_rand = _fit_mfdgp_random_inducing()
     mean_rand, std_rand = _predict_mfdgp_high(mfdgp_rand, bkd_rand, x_grid)
     _plot_model_panel(
-        axes[0], x_grid, mean_rand, std_rand, y_high_truth, X_high, y_high,
-        color="#7F8C8D", label="MF-DGP",
+        axes[0],
+        x_grid,
+        mean_rand,
+        std_rand,
+        y_high_truth,
+        X_high,
+        y_high,
+        color="#7F8C8D",
+        label="MF-DGP",
         title="Random inducing points",
-        X_low=X_low, y_low=y_low,
+        X_low=X_low,
+        y_low=y_low,
     )
 
     mfdgp, bkd = _fit_mfdgp_cutajar_kernel()
     mean_fix, std_fix = _predict_mfdgp_high(mfdgp, bkd, x_grid)
     _plot_model_panel(
-        axes[1], x_grid, mean_fix, std_fix, y_high_truth, X_high, y_high,
-        color="#117A65", label="MF-DGP",
+        axes[1],
+        x_grid,
+        mean_fix,
+        std_fix,
+        y_high_truth,
+        X_high,
+        y_high,
+        color="#117A65",
+        label="MF-DGP",
         title="Fixed inducing at training data + var mean init",
-        X_low=X_low, y_low=y_low,
+        X_low=X_low,
+        y_low=y_low,
     )
 
 
@@ -1026,23 +1214,38 @@ def plot_mfdgp_initialization(axes):
 
 def plot_mfdgp_kernel_comparison(axes):
     """Side-by-side: single SE kernel vs Cutajar composite kernel."""
-    (X_low, y_low, X_high, y_high,
-     x_grid, _, y_high_truth) = _nonlinear_A_dataset()
+    (X_low, y_low, X_high, y_high, x_grid, _, y_high_truth) = _nonlinear_A_dataset()
 
     mfdgp, bkd = _fit_mfdgp()
     mean_se, std_se = _predict_mfdgp_high(mfdgp, bkd, x_grid)
     _plot_model_panel(
-        axes[0], x_grid, mean_se, std_se, y_high_truth, X_high, y_high,
-        color="#117A65", label="MF-DGP",
+        axes[0],
+        x_grid,
+        mean_se,
+        std_se,
+        y_high_truth,
+        X_high,
+        y_high,
+        color="#117A65",
+        label="MF-DGP",
         title=r"Single SE kernel on $[\mathbf{x}, f]$",
-        X_low=X_low, y_low=y_low,
+        X_low=X_low,
+        y_low=y_low,
     )
 
     mfdgp_c, bkd_c = _fit_mfdgp_cutajar_kernel()
     mean_c, std_c = _predict_mfdgp_high(mfdgp_c, bkd_c, x_grid)
     _plot_model_panel(
-        axes[1], x_grid, mean_c, std_c, y_high_truth, X_high, y_high,
-        color="#2471A3", label="MF-DGP",
+        axes[1],
+        x_grid,
+        mean_c,
+        std_c,
+        y_high_truth,
+        X_high,
+        y_high,
+        color="#2471A3",
+        label="MF-DGP",
         title=r"Cutajar composite kernel",
-        X_low=X_low, y_low=y_low,
+        X_low=X_low,
+        y_low=y_low,
     )

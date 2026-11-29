@@ -49,9 +49,9 @@ def _step_function_dataset():
     rng = np.random.default_rng(_STEP_DATA_SEED)
     X_train = np.sort(rng.uniform(-2.0, 2.0, _STEP_NTRAIN)).reshape(1, -1)
     y_true = np.where(X_train[0] > 0, 1.0, -1.0)
-    y_train = (
-        y_true + _STEP_NOISE_STD * rng.standard_normal(_STEP_NTRAIN)
-    ).reshape(1, -1)
+    y_train = (y_true + _STEP_NOISE_STD * rng.standard_normal(_STEP_NTRAIN)).reshape(
+        1, -1
+    )
     x_grid = np.linspace(-2.5, 2.5, 250).reshape(1, -1)
     y_grid_truth = np.where(x_grid[0] > 0, 1.0, -1.0)
     return X_train, y_train, x_grid, y_grid_truth
@@ -66,6 +66,7 @@ _FIT_CACHE = {}
 
 def _matern_factory(nvars, bkd):
     from pyapprox.kernels.matern import Matern52Kernel
+
     return Matern52Kernel(
         lenscale=[1.0] * nvars,
         lenscale_bounds=(0.05, 10.0),
@@ -80,9 +81,7 @@ def _fit_single_layer_gp(X_train_np, y_train_np):
     if "single_layer" in _FIT_CACHE:
         return _FIT_CACHE["single_layer"]
 
-    from pyapprox.optimization.minimize.adam.adam_optimizer import (
-        AdamOptimizer,
-    )
+    from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
     from pyapprox.surrogates.gaussianprocess.deep.builders import (
         build_single_fidelity_dgp,
     )
@@ -107,9 +106,11 @@ def _fit_single_layer_gp(X_train_np, y_train_np):
         seed=42,
     )
 
-    optimizer = AdamOptimizer(lr=1e-2, maxiter=600, verbosity=0)
+    optimizer = BackendAdam(bkd, lr=1e-2, maxiter=600)
     fitter = DGPMaximumLikelihoodFitter(
-        bkd, optimizer=optimizer, n_propagation=1,
+        bkd,
+        optimizer=optimizer,
+        n_propagation=1,
     )
     result = fitter.fit(dgp, {0: (X_train, y_train)})
     fitted = result.surrogate()
@@ -134,15 +135,10 @@ def _fit_two_layer_dgp(X_train_np, y_train_np):
     if "two_layer" in _FIT_CACHE:
         return _FIT_CACHE["two_layer"]
 
-    from pyapprox.optimization.minimize.adam.adam_optimizer import (
-        AdamOptimizer,
-    )
-    from pyapprox.optimization.minimize.chained.chained_optimizer import (
-        ChainedOptimizer,
-    )
-    from pyapprox.optimization.minimize.scipy.lbfgsb import (
-        LBFGSBOptimizer,
-    )
+    from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
+    from pyapprox.optimization.minimize.chained.chained import Chained
+    from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+    from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
     from pyapprox.surrogates.gaussianprocess.deep.builders import (
         build_single_fidelity_dgp,
     )
@@ -181,12 +177,14 @@ def _fit_two_layer_dgp(X_train_np, y_train_np):
     # basin in ~500 iterations on this 30-point problem; L-BFGS-B
     # then converges in well under its 150-iteration cap once it has
     # a good starting point.
-    chained = ChainedOptimizer(
-        AdamOptimizer(lr=1e-2, maxiter=500, verbosity=0),
-        LBFGSBOptimizer(maxiter=150, verbosity=0),
+    chained = Chained(
+        BackendAdam(bkd, lr=1e-2, maxiter=500),
+        ScipyLBFGSB(BackendCoordinates(bkd), maxiter=150),
     )
     fitter = DGPMaximumLikelihoodFitter(
-        bkd, optimizer=chained, n_propagation=25,
+        bkd,
+        optimizer=chained,
+        n_propagation=25,
     )
     result = fitter.fit(dgp, {1: (X_train, y_train)})
     fitted = result.surrogate()
@@ -229,7 +227,11 @@ def _step_function_testset():
 
 
 def _compute_test_metrics(
-    fitted_dgp, bkd, X_test_np, y_test_truth, n_propagation,
+    fitted_dgp,
+    bkd,
+    X_test_np,
+    y_test_truth,
+    n_propagation,
 ):
     """Test-set RMSE and mean log-likelihood under a Gaussian
     predictive with the model's predicted mean and std.
@@ -239,19 +241,26 @@ def _compute_test_metrics(
     Higher = better calibration of both mean and uncertainty.
     """
     mean, std = _predict_with_std(
-        fitted_dgp, bkd, X_test_np, n_propagation,
+        fitted_dgp,
+        bkd,
+        X_test_np,
+        n_propagation,
     )
     residual = y_test_truth - mean
-    rmse = float(np.sqrt(np.mean(residual ** 2)))
-    var = std ** 2 + 1e-12
-    mean_loglik = float(np.mean(
-        -0.5 * np.log(2 * np.pi * var) - 0.5 * residual ** 2 / var
-    ))
+    rmse = float(np.sqrt(np.mean(residual**2)))
+    var = std**2 + 1e-12
+    mean_loglik = float(
+        np.mean(-0.5 * np.log(2 * np.pi * var) - 0.5 * residual**2 / var)
+    )
     return {"rmse": rmse, "mean_loglik": mean_loglik}
 
 
 def _compute_coverage_curve(
-    fitted_dgp, bkd, X_test_np, y_test_truth, n_propagation,
+    fitted_dgp,
+    bkd,
+    X_test_np,
+    y_test_truth,
+    n_propagation,
     nominal_levels,
 ):
     """Empirical coverage at a sequence of nominal credible-interval
@@ -263,8 +272,12 @@ def _compute_coverage_curve(
     an array of empirical coverages, same length as nominal_levels.
     """
     from scipy.stats import norm as _norm
+
     mean, std = _predict_with_std(
-        fitted_dgp, bkd, X_test_np, n_propagation,
+        fitted_dgp,
+        bkd,
+        X_test_np,
+        n_propagation,
     )
     abs_resid = np.abs(y_test_truth - mean)
     coverages = []
@@ -303,43 +316,71 @@ def plot_step_function_comparison(axes):
     mean_2, std_2 = _predict_with_std(fitted_2, bkd_2, x_grid, n_propagation=25)
 
     metrics_1 = _compute_test_metrics(
-        fitted_1, bkd_1, X_test, y_test_truth, n_propagation=1,
+        fitted_1,
+        bkd_1,
+        X_test,
+        y_test_truth,
+        n_propagation=1,
     )
     metrics_2 = _compute_test_metrics(
-        fitted_2, bkd_2, X_test, y_test_truth, n_propagation=25,
+        fitted_2,
+        bkd_2,
+        X_test,
+        y_test_truth,
+        n_propagation=25,
     )
 
     # ---- Single-layer panel ----
     ax = axes[0]
     ax.plot(
-        x_grid[0], y_grid_truth, color="k", lw=1.0, ls="--", alpha=0.6,
+        x_grid[0],
+        y_grid_truth,
+        color="k",
+        lw=1.0,
+        ls="--",
+        alpha=0.6,
         label="True step",
     )
     ax.fill_between(
-        x_grid[0], mean_1 - 2 * std_1, mean_1 + 2 * std_1,
-        color="#C0392B", alpha=0.18, label=r"Single GP $\pm 2\sigma$",
+        x_grid[0],
+        mean_1 - 2 * std_1,
+        mean_1 + 2 * std_1,
+        color="#C0392B",
+        alpha=0.18,
+        label=r"Single GP $\pm 2\sigma$",
     )
     ax.plot(
-        x_grid[0], mean_1, color="#C0392B", lw=1.8,
+        x_grid[0],
+        mean_1,
+        color="#C0392B",
+        lw=1.8,
         label="Single GP mean",
     )
     ax.scatter(
-        X_train[0], y_train[0], s=20, color="k", zorder=5,
+        X_train[0],
+        y_train[0],
+        s=20,
+        color="k",
+        zorder=5,
         label="Data",
     )
     ax.set_xlim(-2.5, 2.5)
     ax.set_ylim(-2.0, 2.0)
     ax.set_xlabel("$x$", fontsize=11)
     ax.set_ylabel("$f(x)$", fontsize=11)
-    ax.set_title("Single-layer GP: ringing at the discontinuity",
-                 fontsize=10)
+    ax.set_title("Single-layer GP: ringing at the discontinuity", fontsize=10)
     ax.text(
-        0.04, 0.96,
+        0.04,
+        0.96,
         f"test RMSE = {metrics_1['rmse']:.3f}\n"
         f"mean log-lik = {metrics_1['mean_loglik']:.2f}",
-        transform=ax.transAxes, fontsize=9, va="top", ha="left",
-        bbox=dict(facecolor="white", edgecolor="#888", alpha=0.85,
-                  boxstyle="round,pad=0.3"),
+        transform=ax.transAxes,
+        fontsize=9,
+        va="top",
+        ha="left",
+        bbox=dict(
+            facecolor="white", edgecolor="#888", alpha=0.85, boxstyle="round,pad=0.3"
+        ),
     )
     ax.legend(fontsize=8, loc="lower right")
     apply_style(ax)
@@ -347,32 +388,53 @@ def plot_step_function_comparison(axes):
     # ---- Two-layer DGP panel ----
     ax = axes[1]
     ax.plot(
-        x_grid[0], y_grid_truth, color="k", lw=1.0, ls="--", alpha=0.6,
+        x_grid[0],
+        y_grid_truth,
+        color="k",
+        lw=1.0,
+        ls="--",
+        alpha=0.6,
         label="True step",
     )
     ax.fill_between(
-        x_grid[0], mean_2 - 2 * std_2, mean_2 + 2 * std_2,
-        color="#117A65", alpha=0.18, label=r"DGP $\pm 2\sigma$",
+        x_grid[0],
+        mean_2 - 2 * std_2,
+        mean_2 + 2 * std_2,
+        color="#117A65",
+        alpha=0.18,
+        label=r"DGP $\pm 2\sigma$",
     )
     ax.plot(
-        x_grid[0], mean_2, color="#117A65", lw=1.8, label="DGP mean",
+        x_grid[0],
+        mean_2,
+        color="#117A65",
+        lw=1.8,
+        label="DGP mean",
     )
     ax.scatter(
-        X_train[0], y_train[0], s=20, color="k", zorder=5,
+        X_train[0],
+        y_train[0],
+        s=20,
+        color="k",
+        zorder=5,
         label="Data",
     )
     ax.set_xlim(-2.5, 2.5)
     ax.set_ylim(-2.0, 2.0)
     ax.set_xlabel("$x$", fontsize=11)
-    ax.set_title("Two-layer DGP: sharper transition, honest extrapolation",
-                 fontsize=10)
+    ax.set_title("Two-layer DGP: sharper transition, honest extrapolation", fontsize=10)
     ax.text(
-        0.04, 0.96,
+        0.04,
+        0.96,
         f"test RMSE = {metrics_2['rmse']:.3f}\n"
         f"mean log-lik = {metrics_2['mean_loglik']:.2f}",
-        transform=ax.transAxes, fontsize=9, va="top", ha="left",
-        bbox=dict(facecolor="white", edgecolor="#888", alpha=0.85,
-                  boxstyle="round,pad=0.3"),
+        transform=ax.transAxes,
+        fontsize=9,
+        va="top",
+        ha="left",
+        bbox=dict(
+            facecolor="white", edgecolor="#888", alpha=0.85, boxstyle="round,pad=0.3"
+        ),
     )
     ax.legend(fontsize=8, loc="lower right")
     apply_style(ax)
@@ -412,26 +474,49 @@ def plot_calibration_curves(ax):
 
     nominal = np.array([0.50, 0.60, 0.70, 0.80, 0.90, 0.95, 0.99])
     cov_1 = _compute_coverage_curve(
-        fitted_1, bkd_1, X_test, y_test_truth,
-        n_propagation=1, nominal_levels=nominal,
+        fitted_1,
+        bkd_1,
+        X_test,
+        y_test_truth,
+        n_propagation=1,
+        nominal_levels=nominal,
     )
     cov_2 = _compute_coverage_curve(
-        fitted_2, bkd_2, X_test, y_test_truth,
-        n_propagation=25, nominal_levels=nominal,
+        fitted_2,
+        bkd_2,
+        X_test,
+        y_test_truth,
+        n_propagation=25,
+        nominal_levels=nominal,
     )
 
     # Reference diagonal
     ax.plot(
-        [0, 1], [0, 1], color="k", lw=1.0, ls="--", alpha=0.6,
+        [0, 1],
+        [0, 1],
+        color="k",
+        lw=1.0,
+        ls="--",
+        alpha=0.6,
         label="Perfect calibration",
     )
     ax.plot(
-        nominal, cov_1, marker="o", color="#C0392B", lw=1.8,
-        markersize=6, label="Single GP",
+        nominal,
+        cov_1,
+        marker="o",
+        color="#C0392B",
+        lw=1.8,
+        markersize=6,
+        label="Single GP",
     )
     ax.plot(
-        nominal, cov_2, marker="s", color="#117A65", lw=1.8,
-        markersize=6, label="Two-layer DGP",
+        nominal,
+        cov_2,
+        marker="s",
+        color="#117A65",
+        lw=1.8,
+        markersize=6,
+        label="Two-layer DGP",
     )
 
     ax.set_xlim(0.45, 1.02)
@@ -480,8 +565,7 @@ def plot_composition_cartoon(axes):
     ax.plot(x, f1, color="#2C7FB8", lw=2.2)
     ax.set_xlabel("$x$", fontsize=11)
     ax.set_ylabel(r"$f_1(x)$", fontsize=11)
-    ax.set_title(r"Layer 1: $f_1: \mathbb{R} \to \mathbb{R}$",
-                 fontsize=10)
+    ax.set_title(r"Layer 1: $f_1: \mathbb{R} \to \mathbb{R}$", fontsize=10)
     ax.set_xlim(-2.5, 2.5)
     ax.set_ylim(-2.0, 2.0)
     ax.axhline(0, color="k", lw=0.6, alpha=0.3)
@@ -493,8 +577,7 @@ def plot_composition_cartoon(axes):
     ax.plot(h_grid, f2_h, color="#E67E22", lw=2.2)
     ax.set_xlabel(r"$h = f_1(x)$", fontsize=11)
     ax.set_ylabel(r"$f_2(h)$", fontsize=11)
-    ax.set_title(r"Layer 2: $f_2: \mathbb{R} \to \mathbb{R}$",
-                 fontsize=10)
+    ax.set_title(r"Layer 2: $f_2: \mathbb{R} \to \mathbb{R}$", fontsize=10)
     ax.set_xlim(-2.5, 2.5)
     ax.set_ylim(-2.0, 2.0)
     ax.axhline(0, color="k", lw=0.6, alpha=0.3)
@@ -562,7 +645,8 @@ def plot_predictive_density(axes):
     # Swap to MC propagator for sampling, restore GH afterwards.
     original_propagator = fitted.propagator()
     mc_propagator = LayerPropagator(
-        bkd, rule=MonteCarloRule(rng=np.random.default_rng(17)),
+        bkd,
+        rule=MonteCarloRule(rng=np.random.default_rng(17)),
     )
     try:
         fitted.set_propagator(mc_propagator)
@@ -576,8 +660,13 @@ def plot_predictive_density(axes):
     for i, ax in enumerate(axes):
         s = samples_np[:, i]
         ax.hist(
-            s, bins=50, density=True, color=colors[i],
-            alpha=0.55, edgecolor="k", lw=0.3,
+            s,
+            bins=50,
+            density=True,
+            color=colors[i],
+            alpha=0.55,
+            edgecolor="k",
+            lw=0.3,
             label="DGP samples",
         )
 
@@ -585,7 +674,11 @@ def plot_predictive_density(axes):
         sd = float(s.std()) + 1e-9
         xx = np.linspace(s.min() - 0.2, s.max() + 0.2, 200)
         ax.plot(
-            xx, _norm.pdf(xx, mu, sd), color="k", lw=1.5, ls="--",
+            xx,
+            _norm.pdf(xx, mu, sd),
+            color="k",
+            lw=1.5,
+            ls="--",
             label="Gaussian (mean, std)",
         )
 
@@ -646,13 +739,18 @@ def plot_latent_representation(axes):
 
     ax = axes[0]
     ax.fill_between(
-        x_grid[0], hidden_mean - 2 * hidden_std,
+        x_grid[0],
+        hidden_mean - 2 * hidden_std,
         hidden_mean + 2 * hidden_std,
-        color="#2C7FB8", alpha=0.18,
+        color="#2C7FB8",
+        alpha=0.18,
         label=r"Hidden $\pm 2\sigma$",
     )
     ax.plot(
-        x_grid[0], hidden_mean, color="#2C7FB8", lw=2,
+        x_grid[0],
+        hidden_mean,
+        color="#2C7FB8",
+        lw=2,
         label=r"$\mu_{f_1}(x)$",
     )
     # Training-point hidden values: each training input x_i, plotted at
@@ -663,18 +761,27 @@ def plot_latent_representation(axes):
     h_train_t, _ = layer_0.predict_marginal(X_train_t)
     h_train = bkd.to_numpy(h_train_t).ravel()
     ax.scatter(
-        X_train[0], h_train, s=20, color="k", zorder=5,
+        X_train[0],
+        h_train,
+        s=20,
+        color="k",
+        zorder=5,
         label=r"Data $x_i \to h_i$ on warping",
     )
     # Inducing-point markers on the bottom edge
     y_lo, y_hi = ax.get_ylim()
     marker_y = y_lo + 0.04 * (y_hi - y_lo)
     ax.scatter(
-        Z0, np.full_like(Z0, marker_y),
-        marker="^", s=55, facecolor="white",
-        edgecolor="#1B4F72", linewidth=1.4,
+        Z0,
+        np.full_like(Z0, marker_y),
+        marker="^",
+        s=55,
+        facecolor="white",
+        edgecolor="#1B4F72",
+        linewidth=1.4,
         label=r"Layer-0 inducing $z_0$",
-        zorder=6, clip_on=False,
+        zorder=6,
+        clip_on=False,
     )
     ax.set_xlabel("$x$", fontsize=11)
     ax.set_ylabel(r"Hidden value $f_1(x)$", fontsize=11)
@@ -692,7 +799,10 @@ def plot_latent_representation(axes):
     x_anchor = float(np.median(X_train[0]))
     x_anchor_grid = np.full((1, h_grid.shape[0]), x_anchor)
     leaf_input = _layer1_input_skip(
-        layer_1, x_anchor_grid, h_grid, bkd,
+        layer_1,
+        x_anchor_grid,
+        h_grid,
+        bkd,
     )  # (2, 200)
 
     leaf_mean_t, leaf_var_t = layer_1.predict_marginal(leaf_input)
@@ -706,12 +816,19 @@ def plot_latent_representation(axes):
 
     ax = axes[1]
     ax.fill_between(
-        h_grid, leaf_mean - 2 * leaf_std, leaf_mean + 2 * leaf_std,
-        color="#117A65", alpha=0.10,
+        h_grid,
+        leaf_mean - 2 * leaf_std,
+        leaf_mean + 2 * leaf_std,
+        color="#117A65",
+        alpha=0.10,
         label=r"Slice $\pm 2\sigma$",
     )
     ax.plot(
-        h_grid, leaf_mean, color="#7F8C8D", lw=1.5, ls="--",
+        h_grid,
+        leaf_mean,
+        color="#7F8C8D",
+        lw=1.5,
+        ls="--",
         label=r"Slice $\mu_{f_2}(x_{\mathrm{med}}, h)$",
     )
     # Effective leaf-layer data: each training observation y_i plotted
@@ -719,7 +836,11 @@ def plot_latent_representation(axes):
     # points the leaf layer is effectively performing GP regression on,
     # after layer 0 has rewritten x_i into h_i.
     ax.scatter(
-        h_train, y_train[0], s=22, color="k", zorder=5,
+        h_train,
+        y_train[0],
+        s=22,
+        color="k",
+        zorder=5,
         label=r"Data $(h_i, y_i)$",
     )
 
@@ -734,36 +855,53 @@ def plot_latent_representation(axes):
     # = good fit, long = poor fit.
     for hi, yi, yhi in zip(h_train, y_train[0], leaf_yhat):
         ax.plot(
-            [hi, hi], [yi, yhi], color="#888888", lw=0.7,
-            alpha=0.7, zorder=4,
+            [hi, hi],
+            [yi, yhi],
+            color="#888888",
+            lw=0.7,
+            alpha=0.7,
+            zorder=4,
         )
     ax.scatter(
-        h_train, leaf_yhat, s=22, marker="o",
-        facecolor="#117A65", edgecolor="#0E6655", linewidth=0.6,
+        h_train,
+        leaf_yhat,
+        s=22,
+        marker="o",
+        facecolor="#117A65",
+        edgecolor="#0E6655",
+        linewidth=0.6,
         zorder=6,
         label=r"Leaf prediction $\hat y_i = \mu_{f_2}(x_i, h_i)$",
     )
 
     # Residual RMS as a quantitative quality indicator
-    residual_rms = float(np.sqrt(np.mean(
-        (y_train[0] - leaf_yhat) ** 2
-    )))
+    residual_rms = float(np.sqrt(np.mean((y_train[0] - leaf_yhat) ** 2)))
     ax.text(
-        0.04, 0.96,
+        0.04,
+        0.96,
         f"residual RMS = {residual_rms:.3f}",
-        transform=ax.transAxes, fontsize=9, va="top", ha="left",
-        bbox=dict(facecolor="white", edgecolor="#888", alpha=0.85,
-                  boxstyle="round,pad=0.3"),
+        transform=ax.transAxes,
+        fontsize=9,
+        va="top",
+        ha="left",
+        bbox=dict(
+            facecolor="white", edgecolor="#888", alpha=0.85, boxstyle="round,pad=0.3"
+        ),
     )
 
     y_lo, y_hi = ax.get_ylim()
     marker_y = y_lo + 0.04 * (y_hi - y_lo)
     ax.scatter(
-        Z1_h, np.full_like(Z1_h, marker_y),
-        marker="^", s=55, facecolor="white",
-        edgecolor="#0E6655", linewidth=1.4,
+        Z1_h,
+        np.full_like(Z1_h, marker_y),
+        marker="^",
+        s=55,
+        facecolor="white",
+        edgecolor="#0E6655",
+        linewidth=1.4,
         label=r"Layer-1 inducing $z_1$ (h-component)",
-        zorder=6, clip_on=False,
+        zorder=6,
+        clip_on=False,
     )
     ax.set_xlabel(r"Hidden value $h$", fontsize=11)
     ax.set_ylabel(r"Leaf output $f_2(x_{\mathrm{med}}, h)$", fontsize=11)
