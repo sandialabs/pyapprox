@@ -6,10 +6,7 @@ This module provides concrete implementations of BaseGroupACVEstimator:
     - GroupACVEstimatorTree: Tree-structured nested sampling estimator
 """
 
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, cast
-
-import matplotlib.pyplot as plt
-import networkx as nx
+from typing import Any, Dict, List, Optional, Sequence, cast
 
 from pyapprox.statest.groupacv.base import BaseGroupACVEstimator
 from pyapprox.statest.groupacv.utils import (
@@ -20,9 +17,6 @@ from pyapprox.statest.groupacv.utils import (
 )
 from pyapprox.statest.known import KnownStatistic
 from pyapprox.util.backends.protocols import Array
-
-if TYPE_CHECKING:
-    pass
 
 
 class GroupACVEstimatorIS(BaseGroupACVEstimator[Array]):
@@ -61,9 +55,7 @@ class GroupACVEstimatorIS(BaseGroupACVEstimator[Array]):
         bkd = self._bkd
         psi = bkd.eye(self._nT_stats) * self._reg_blue
         for k in range(len(self._subsets)):
-            psi = psi + self._block_precision_contribution(
-                k, npartition_samples[k]
-            )
+            psi = psi + self._block_precision_contribution(k, npartition_samples[k])
         return psi
 
     def _grouped_acv_beta(self, npartition_samples: Array) -> Array:
@@ -74,9 +66,7 @@ class GroupACVEstimatorIS(BaseGroupACVEstimator[Array]):
         for asketch_row in self._asketch:
             blocks = []
             for k in range(len(self._subsets)):
-                w_k = self._block_weight_contribution(
-                    k, npartition_samples[k], psi_inv
-                )
+                w_k = self._block_weight_contribution(k, npartition_samples[k], psi_inv)
                 blocks.append(w_k @ asketch_row)
             beta_rows.append(bkd.concatenate(blocks))
         return bkd.stack(beta_rows, axis=0)
@@ -254,11 +244,12 @@ class GroupACVEstimatorTree(BaseGroupACVEstimator[Array]):
         -------
         networkx.DiGraph
         """
+        # networkx is needed only to build the graph, not to estimate.
+        import networkx as nx
+
         graph = nx.DiGraph()
         for kk, subset in enumerate(self._model_subsets):
-            graph.add_node(
-                kk, models=tuple(int(m) for m in self._bkd.to_numpy(subset))
-            )
+            graph.add_node(kk, models=tuple(int(m) for m in self._bkd.to_numpy(subset)))
         for kk, parent in enumerate(self._parents):
             if parent != -1:
                 graph.add_edge(parent, kk)
@@ -286,6 +277,10 @@ class GroupACVEstimatorTree(BaseGroupACVEstimator[Array]):
         -------
         matplotlib Axes
         """
+        # Plotting libraries are needed only to plot.
+        import matplotlib.pyplot as plt
+        import networkx as nx
+
         graph = self.graph()
         if ax is None:
             _, ax = plt.subplots(figsize=(1.8 * max(len(self._parents), 3), 4))
@@ -313,11 +308,20 @@ class GroupACVEstimatorTree(BaseGroupACVEstimator[Array]):
             labels[kk] = label
 
         nx.draw_networkx_edges(
-            graph, pos, ax=ax, arrows=True, arrowsize=16,
-            node_size=2600, edge_color="0.4",
+            graph,
+            pos,
+            ax=ax,
+            arrows=True,
+            arrowsize=16,
+            node_size=2600,
+            edge_color="0.4",
         )
         nx.draw_networkx_nodes(
-            graph, pos, ax=ax, node_size=2600, node_color="white",
+            graph,
+            pos,
+            ax=ax,
+            node_size=2600,
+            node_color="white",
             edgecolors="0.2",
         )
         nx.draw_networkx_labels(graph, pos, labels=labels, ax=ax, font_size=8)

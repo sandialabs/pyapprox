@@ -4,7 +4,8 @@ from typing import List
 
 import numpy as np
 
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.statest.groupacv import (
     GroupACVAllocationOptimizer,
     GroupACVEstimatorIS,
@@ -20,9 +21,9 @@ from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.markers import slow_test
 
 
-def _slsqp(bkd: Backend[Array]) -> ScipySLSQPOptimizer[Array]:
+def _slsqp(bkd: Backend[Array]) -> ScipySLSQP[Array]:
     """SLSQP optimizer for allocations on ``bkd``'s array type."""
-    return ScipySLSQPOptimizer(maxiter=1000, ftol=1e-10)
+    return ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-10)
 
 
 def _make_correlated_variance_stat(

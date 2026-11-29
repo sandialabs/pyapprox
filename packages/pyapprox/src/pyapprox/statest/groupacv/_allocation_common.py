@@ -11,7 +11,6 @@ and be missed in the other.
 """
 
 from typing import (
-    TYPE_CHECKING,
     Generic,
     List,
     Optional,
@@ -24,8 +23,18 @@ from pyapprox.functions.autograd import (
     WithAutogradJacobian,
     WithAutogradJacobianConstraint,
 )
+from pyapprox.functions.protocols.objective import (
+    ObjectiveProtocol,
+)
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.constraints.linear import (
     PyApproxLinearConstraint,
+)
+from pyapprox.statest.groupacv.base import BaseGroupACVEstimator
+from pyapprox.statest.groupacv.optimizer_protocol import (
+    GroupACVAllocationOptimizerProtocol,
 )
 from pyapprox.statest.groupacv.variable_space import (
     AllocationProblemConfig,
@@ -35,15 +44,6 @@ from pyapprox.statest.groupacv.variable_space import (
 )
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
-
-if TYPE_CHECKING:
-    from pyapprox.functions.protocols.objective import (
-        ObjectiveProtocol,
-    )
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
-    from pyapprox.statest.groupacv.base import BaseGroupACVEstimator
 
 
 @runtime_checkable
@@ -86,9 +86,7 @@ class VariableSpaceSolution(Generic[Array]):
     def npartition_samples(self) -> Array:
         """The n-space allocation. Only valid when :meth:`succeeded`."""
         if self._npartition_samples is None:
-            raise RuntimeError(
-                "no allocation available; check succeeded() first"
-            )
+            raise RuntimeError("no allocation available; check succeeded() first")
         return self._npartition_samples
 
     def message(self) -> str:
@@ -101,16 +99,14 @@ class VariableSpaceSolution(Generic[Array]):
 
 
 def partition_costs(
-    est: "BaseGroupACVEstimator[Array]",
+    est: BaseGroupACVEstimator[Array],
 ) -> Array:
     """Cost of one sample in each partition. Shape (npartitions,)."""
-    return est._bkd.einsum(
-        "m,mp->p", est._costs, est._partitions_per_model
-    )
+    return est._bkd.einsum("m,mp->p", est._costs, est._partitions_per_model)
 
 
 def raw_bounds(
-    est: "BaseGroupACVEstimator[Array]",
+    est: BaseGroupACVEstimator[Array],
     config: AllocationProblemConfig,
     cost_ceiling: float,
 ) -> Array:
@@ -180,13 +176,13 @@ def _as_linear_if_affine(
 
 
 def solve_in_variable_space(
-    objective: "ObjectiveProtocol[Array]",
+    objective: ObjectiveProtocol[Array],
     constraint: _AllocationConstraint[Array],
     n_bounds: Array,
     init_guess: Array,
-    optimizer: "BindableOptimizerProtocol[Array]",
+    optimizer: GroupACVAllocationOptimizerProtocol[Array],
     config: AllocationProblemConfig,
-    est: "BaseGroupACVEstimator[Array]",
+    est: BaseGroupACVEstimator[Array],
 ) -> VariableSpaceSolution[Array]:
     """Solve an allocation problem in the configured variable space.
 
@@ -204,8 +200,8 @@ def solve_in_variable_space(
         Bounds in n-space, from :func:`raw_bounds`.
     init_guess : Array (npartitions, 1)
         Starting allocation, in n-space.
-    optimizer : BindableOptimizerProtocol
-        The optimizer to bind and run.
+    optimizer : GroupACVAllocationOptimizerProtocol
+        The run that solves the problem; it holds no per-solve state.
     config : AllocationProblemConfig
         Supplies the variable space.
     est : BaseGroupACVEstimator
@@ -220,9 +216,7 @@ def solve_in_variable_space(
     space: VariableSpace[Array] = config.build_variable_space(bkd)
     scale = space.compute_scale(partition_costs(est), bkd)
     opt_bounds = space.transform_bounds(n_bounds, scale, bkd)
-    wrapped_obj: "ObjectiveProtocol[Array]" = space.wrap_objective(
-        objective, scale
-    )
+    wrapped_obj: ObjectiveProtocol[Array] = space.wrap_objective(objective, scale)
     wrapped_con = space.wrap_constraint(constraint, scale)
 
     # Autograd is a composition source: when no analytical jacobian is
@@ -232,23 +226,19 @@ def solve_in_variable_space(
     # can lack one -- a criterion held to a tolerance carries the
     # criterion's capability into the constraint role -- so both are
     # composed.
-    if wrapped_obj.derivatives().jacobian is None and isinstance(
-        bkd, AutodiffBackend
-    ):
+    if wrapped_obj.derivatives().jacobian is None and isinstance(bkd, AutodiffBackend):
         wrapped_obj = WithAutogradJacobian(wrapped_obj, bkd)
-    if wrapped_con.derivatives().jacobian is None and isinstance(
-        bkd, AutodiffBackend
-    ):
+    if wrapped_con.derivatives().jacobian is None and isinstance(bkd, AutodiffBackend):
         wrapped_con = WithAutogradJacobianConstraint(wrapped_con, bkd)
 
     opt_guess = space.transform_init_guess(init_guess, scale)
     solver_con = _as_linear_if_affine(wrapped_con, space, opt_guess, bkd)
 
-    optimizer.bind(wrapped_obj, opt_bounds, [solver_con])
-    result = optimizer.minimize(opt_guess)
-    npartition_samples = space.transform_from_optimizer(
-        result.optima()[:, 0], scale
+    result = optimizer.minimize(
+        Formulation(BackendObjective(wrapped_obj), opt_bounds, (solver_con,)),
+        Iterate(opt_guess),
     )
+    npartition_samples = space.transform_from_optimizer(result.optima()[:, 0], scale)
     if not result.success():
         # The solver's own reason, not a generic one: whether it stopped
         # at its iteration limit or failed to take a step at all is the

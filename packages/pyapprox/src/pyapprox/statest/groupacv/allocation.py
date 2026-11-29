@@ -1,63 +1,65 @@
 """Sample allocation optimization for GroupACV estimators."""
 
-from typing import TYPE_CHECKING, Generic, Optional
+from typing import Generic, Optional
 
 from pyapprox.statest.groupacv._allocation_common import (
     raw_bounds,
     solve_in_variable_space,
 )
+from pyapprox.statest.groupacv.base import BaseGroupACVEstimator
 from pyapprox.statest.groupacv.optimization import (
     GroupACVCostConstraint,
     GroupACVLogDetObjective,
     GroupACVObjective,
+)
+from pyapprox.statest.groupacv.optimizer_protocol import (
+    GroupACVAllocationOptimizerProtocol,
+    check_allocation_optimizer,
 )
 from pyapprox.statest.groupacv.result import GroupACVAllocationResult
 from pyapprox.statest.groupacv.variable_space import (
     AllocationProblemConfig,
     BudgetConstraintForm,
 )
-from pyapprox.util.backends.protocols import Array
-
-if TYPE_CHECKING:
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
-    from pyapprox.statest.groupacv.base import BaseGroupACVEstimator
+from pyapprox.util.backends.protocols import Array, Backend
 
 
-def default_groupacv_optimizer() -> "BindableOptimizerProtocol[Array]":
+def default_groupacv_optimizer(
+    bkd: Backend[Array],
+) -> GroupACVAllocationOptimizerProtocol[Array]:
     """Create the default optimizer for GroupACV sample allocation.
+
+    Parameters
+    ----------
+    bkd : Backend
+        The backend of the allocation's arrays.
 
     Returns
     -------
-    BindableOptimizerProtocol
-        A chained optimizer with differential evolution followed by
-        trust-constr refinement.
+    GroupACVAllocationOptimizerProtocol
+        Differential evolution (100 generations, no polish, seed 1,
+        tol 1e-8) followed by trust-constr refinement (gtol 1e-8, at
+        most 1000 iterations). Differential evolution that ends without
+        converging reports failure and the refinement still runs.
     """
-    from pyapprox.optimization.minimize.chained.chained_optimizer import (
-        ChainedOptimizer,
+    from pyapprox.optimization.minimize.chained.chained import Chained
+    from pyapprox.optimization.minimize.scipy.coordinates import (
+        BackendCoordinates,
     )
-    from pyapprox.optimization.minimize.scipy.diffevol import (
-        ScipyDifferentialEvolutionOptimizer,
+    from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
+        ScipyDifferentialEvolution,
     )
-    from pyapprox.optimization.minimize.scipy.trust_constr import (
-        ScipyTrustConstrOptimizer,
+    from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+        ScipyTrustConstr,
     )
 
-    global_opt: ScipyDifferentialEvolutionOptimizer[Array] = (
-        ScipyDifferentialEvolutionOptimizer(
-            maxiter=100,
-            polish=False,
-            seed=1,
-            tol=1e-8,
-            raise_on_failure=False,
-        )
+    coordinates = BackendCoordinates(bkd)
+    return Chained(
+        ScipyDifferentialEvolution(
+            coordinates, maxiter=100, polish=False, seed=1, tol=1e-8
+        ),
+        ScipyTrustConstr(coordinates, gtol=1e-8, maxiter=1000),
     )
-    local_opt: ScipyTrustConstrOptimizer[Array] = ScipyTrustConstrOptimizer(
-        gtol=1e-8,
-        maxiter=1000,
-    )
-    return ChainedOptimizer(global_opt, local_opt)
 
 
 class GroupACVAllocationOptimizer(Generic[Array]):
@@ -72,9 +74,11 @@ class GroupACVAllocationOptimizer(Generic[Array]):
     ----------
     estimator : BaseGroupACVEstimator
         The estimator to optimize allocation for.
-    optimizer : BindableOptimizerProtocol, optional
-        Optimizer to use. If None, uses default chained optimizer
-        (differential evolution + trust-constr).
+    optimizer : GroupACVAllocationOptimizerProtocol, optional
+        The run that solves the allocation; it holds no per-solve state,
+        so one serves every allocation. If None, uses
+        :func:`default_groupacv_optimizer` (differential evolution, then
+        trust-constr).
     objective : GroupACVObjective, optional
         Objective function. If None, uses GroupACVLogDetObjective.
     constraint : GroupACVCostConstraint, optional
@@ -88,10 +92,15 @@ class GroupACVAllocationOptimizer(Generic[Array]):
     >>> fitted = FittedGroupACVEstimator(est, result)
 
     >>> # With custom optimizer
-    >>> from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ...     ScipyTrustConstrOptimizer
+    >>> from pyapprox.optimization.minimize.scipy.coordinates import (
+    ...     BackendCoordinates,
     ... )
-    >>> optimizer = ScipyTrustConstrOptimizer(gtol=1e-8, maxiter=1000)
+    >>> from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ...     ScipyTrustConstr,
+    ... )
+    >>> optimizer = ScipyTrustConstr(
+    ...     BackendCoordinates(bkd), gtol=1e-8, maxiter=1000
+    ... )
     >>> allocator = GroupACVAllocationOptimizer(est, optimizer=optimizer)
     >>> result = allocator.optimize(target_cost=1000, min_nhf_samples=10)
     >>> fitted = FittedGroupACVEstimator(est, result)
@@ -99,10 +108,10 @@ class GroupACVAllocationOptimizer(Generic[Array]):
 
     def __init__(
         self,
-        estimator: "BaseGroupACVEstimator[Array]",
-        optimizer: Optional["BindableOptimizerProtocol[Array]"] = None,
-        objective: Optional["GroupACVObjective[Array]"] = None,
-        constraint: Optional["GroupACVCostConstraint[Array]"] = None,
+        estimator: BaseGroupACVEstimator[Array],
+        optimizer: Optional[GroupACVAllocationOptimizerProtocol[Array]] = None,
+        objective: Optional[GroupACVObjective[Array]] = None,
+        constraint: Optional[GroupACVCostConstraint[Array]] = None,
         problem_config: Optional[AllocationProblemConfig] = None,
     ):
         self._est = estimator
@@ -110,8 +119,9 @@ class GroupACVAllocationOptimizer(Generic[Array]):
 
         # Use default optimizer if not provided
         if optimizer is None:
-            optimizer = default_groupacv_optimizer()
-        self._optimizer: "BindableOptimizerProtocol[Array]" = optimizer
+            optimizer = default_groupacv_optimizer(self._bkd)
+        check_allocation_optimizer(optimizer)
+        self._optimizer: GroupACVAllocationOptimizerProtocol[Array] = optimizer
 
         # Use default objective if not provided
         if objective is None:
@@ -174,9 +184,7 @@ class GroupACVAllocationOptimizer(Generic[Array]):
         self._constraint.set_budget(target_cost, min_nhf)
 
         # 2. Apply budget form (resets lb/ub to correct state)
-        budget_form: BudgetConstraintForm[Array] = (
-            self._config.build_budget_form()
-        )
+        budget_form: BudgetConstraintForm[Array] = self._config.build_budget_form()
         budget_form.adjust_bounds(self._constraint)
 
         # 3. Compute raw n-space bounds from the budget
@@ -198,15 +206,11 @@ class GroupACVAllocationOptimizer(Generic[Array]):
 
         # 6. Handle failure
         if not solution.succeeded():
-            nsamples_per_model = self._est._compute_nsamples_per_model(
-                init_guess[:, 0]
-            )
+            nsamples_per_model = self._est._compute_nsamples_per_model(init_guess[:, 0])
             return GroupACVAllocationResult(
                 npartition_samples=init_guess[:, 0],
                 nsamples_per_model=nsamples_per_model,
-                actual_cost=bkd.to_float(
-                    self._est._estimator_cost(init_guess[:, 0])
-                ),
+                actual_cost=bkd.to_float(self._est._estimator_cost(init_guess[:, 0])),
                 objective_value=bkd.array([float("inf")]),
                 success=False,
                 message=solution.message(),
@@ -223,9 +227,7 @@ class GroupACVAllocationOptimizer(Generic[Array]):
             )
 
         # Compute nsamples_per_model and actual_cost
-        nps_float = bkd.asarray(
-            npartition_samples, dtype=bkd.real_dtype()
-        )
+        nps_float = bkd.asarray(npartition_samples, dtype=bkd.real_dtype())
         nsamples_per_model = self._est._compute_nsamples_per_model(nps_float)
         actual_cost = bkd.to_float(self._est._estimator_cost(nps_float))
 
@@ -265,8 +267,9 @@ class GroupACVAllocationOptimizer(Generic[Array]):
                 objective_value=bkd.flatten(obj_value),
                 success=False,
                 message=(
-                    "Rounded allocation exceeds target_cost: {0} > "
-                    "{1}".format(actual_cost, target_cost)
+                    "Rounded allocation exceeds target_cost: {0} > {1}".format(
+                        actual_cost, target_cost
+                    )
                 ),
                 relaxed_npartition_samples=relaxed_npartition_samples,
             )

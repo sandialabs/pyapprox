@@ -3,7 +3,8 @@
 import numpy as np
 import pytest
 
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.statest.groupacv import (
     BruteForceSubsetFitter,
     BruteForceSubsetResult,
@@ -23,8 +24,8 @@ from pyapprox.util.backends.protocols import Array
 from tests._helpers.markers import slow_test
 
 
-def _slsqp():
-    return ScipySLSQPOptimizer(maxiter=1000, ftol=1e-8)
+def _slsqp(bkd):
+    return ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-8)
 
 
 def _make_mean_stat(bkd, nmodels, nqoi=1, seed=1):
@@ -78,7 +79,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
         )
         result = fitter.fit(target_cost=100)
 
@@ -103,7 +104,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
         )
         result = fitter.fit(target_cost=100)
         assert result.best_allocation.success
@@ -142,7 +143,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat_thresh,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=config_thresh,
         )
         result_thresh = fitter_thresh.fit(target_cost=100)
@@ -154,7 +155,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat_nothresh,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=config_nothresh,
         )
         result_nothresh = fitter_nothresh.fit(target_cost=100)
@@ -177,7 +178,7 @@ class TestBruteForceSubsetFitterAutodiff:
         # Standard allocator on full subset list
         est_std = GroupACVEstimatorIS(stat, costs)
         allocator_std = GroupACVAllocationOptimizer(
-            est_std, optimizer=_slsqp(), problem_config=config
+            est_std, optimizer=_slsqp(bkd), problem_config=config
         )
         result_std = allocator_std.optimize(target_cost=100)
 
@@ -187,7 +188,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat2,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=config,
         )
         result_bf = fitter.fit(target_cost=100)
@@ -213,7 +214,7 @@ class TestBruteForceSubsetFitterAutodiff:
         est = GroupACVEstimatorIS(stat, costs)
         allocator = GroupACVAllocationOptimizer(
             est,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=config,
         )
         result_std = allocator.optimize(target_cost=target_cost)
@@ -225,7 +226,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat2,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
             problem_config=config,
         )
         # Find the all-active result
@@ -255,7 +256,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat,
             costs,
             GroupACVEstimatorNested,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
         )
         result = fitter.fit(target_cost=100)
 
@@ -288,7 +289,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
         )
         result = fitter.fit(target_cost=100, allow_failures=True)
         assert result.best_allocation.success
@@ -304,7 +305,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
         )
         result = fitter.fit(target_cost=100, allow_failures=True)
         # K=7, patterns with at least one model-0 subset: 2^7-1 - (2^3-1) = 120
@@ -323,7 +324,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat,
             costs,
             GroupACVEstimatorNested,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
         )
         result = fitter.fit(target_cost=100, allow_failures=True)
         # IS: 120, minus the 1 pattern that is only {0}: 119
@@ -342,7 +343,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
         )
         with pytest.raises(RuntimeError):
             fitter.fit(target_cost=50, allow_failures=False)
@@ -356,7 +357,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat1,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
         )
         result1 = fitter1.fit(target_cost=100)
 
@@ -365,7 +366,7 @@ class TestBruteForceSubsetFitterAutodiff:
             stat2,
             costs,
             GroupACVEstimatorIS,
-            optimizer=_slsqp(),
+            optimizer=_slsqp(bkd),
         )
         result2 = fitter2.fit(target_cost=100)
 

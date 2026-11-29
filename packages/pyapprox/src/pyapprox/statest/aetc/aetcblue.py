@@ -10,14 +10,18 @@ from functools import partial
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from pyapprox.statest.aetc.base import AETC, ExploreResult, SamplerProtocol
-from pyapprox.statest.groupacv import (
-    FittedGroupACVEstimator,
+from pyapprox.statest.groupacv.allocation import (
     GroupACVAllocationOptimizer,
-    GroupACVAllocationResult,
-    MLBLUEEstimator,
     default_groupacv_optimizer,
 )
+from pyapprox.statest.groupacv.base import FittedGroupACVEstimator
+from pyapprox.statest.groupacv.mlblue import MLBLUEEstimator
 from pyapprox.statest.groupacv.optimization import MLBLUEObjective
+from pyapprox.statest.groupacv.optimizer_protocol import (
+    GroupACVAllocationOptimizerProtocol,
+    check_allocation_optimizer,
+)
+from pyapprox.statest.groupacv.result import GroupACVAllocationResult
 from pyapprox.statest.statistics import MultiOutputMean
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -42,8 +46,9 @@ class AETCBLUE(AETC[Array]):
         Oracle statistics for testing. First element is covariance, second is means.
     reg_blue : float
         Regularization parameter for BLUE. Default is 1e-15.
-    optimizer : Optional[Any]
-        Optimizer for MLBLUE allocation. If None, uses default optimizer.
+    optimizer : Optional[GroupACVAllocationOptimizerProtocol[Array]]
+        The run that solves each MLBLUE allocation; it holds no per-solve
+        state. If None, uses :func:`default_groupacv_optimizer`.
     bkd : Backend[Array]
         Backend for numerical computations.
     """
@@ -56,22 +61,26 @@ class AETCBLUE(AETC[Array]):
         oracle_stats: Optional[List[Array]],
         bkd: Backend[Array],
         reg_blue: float = 1e-15,
-        optimizer: Optional[Any] = None,
+        optimizer: Optional[GroupACVAllocationOptimizerProtocol[Array]] = None,
     ) -> None:
         if optimizer is None:
-            optimizer = default_groupacv_optimizer()
-        self._optimizer = optimizer
+            optimizer = default_groupacv_optimizer(bkd)
+        check_allocation_optimizer(optimizer)
+        self._optimizer: GroupACVAllocationOptimizerProtocol[Array] = optimizer
         self._reg_blue = reg_blue
         super().__init__(models, rvs, costs, oracle_stats, bkd)
 
-    def set_optimizer(self, optimizer: Any) -> None:
+    def set_optimizer(
+        self, optimizer: GroupACVAllocationOptimizerProtocol[Array]
+    ) -> None:
         """Set the optimizer for MLBLUE allocation.
 
         Parameters
         ----------
-        optimizer : Any
-            Optimizer instance (GroupACVOptimizer or ChainedOptimizer).
+        optimizer : GroupACVAllocationOptimizerProtocol[Array]
+            The run that solves each MLBLUE allocation.
         """
+        check_allocation_optimizer(optimizer)
         self._optimizer = optimizer
 
     def _find_k2(
@@ -122,7 +131,9 @@ class AETCBLUE(AETC[Array]):
         target_cost = 10 * bkd.to_float(costs_S[0])
         objective: MLBLUEObjective[Array] = MLBLUEObjective(bkd)
         allocator = GroupACVAllocationOptimizer(
-            est, optimizer=self._optimizer, objective=objective,
+            est,
+            optimizer=self._optimizer,
+            objective=objective,
         )
         result = allocator.optimize(
             target_cost, min_nhf_samples=0, round_nsamples=round_nsamples
@@ -177,9 +188,7 @@ class AETCBLUE(AETC[Array]):
             reg_blue=self._reg_blue,
         )
         # Create allocation result and wrap in fitted estimator
-        nps_int = bkd.asarray(
-            rounded_nsamples_per_subset, dtype=bkd.index_dtype()
-        )
+        nps_int = bkd.asarray(rounded_nsamples_per_subset, dtype=bkd.index_dtype())
         nps_float = bkd.asarray(nps_int, dtype=bkd.real_dtype())
         nsamples_per_model = bkd.asarray(
             est._compute_nsamples_per_model(nps_float),

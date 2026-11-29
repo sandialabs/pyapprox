@@ -18,27 +18,25 @@ allocators take (:class:`~pyapprox.statest.tolerance.ToleranceConstraintProtocol
 so every estimator family is priced on one tolerance.
 """
 
-from typing import TYPE_CHECKING, Callable, Generic, Optional, Tuple
+from typing import Callable, Generic, Optional, Tuple
 
 from pyapprox.statest.groupacv._allocation_common import (
     raw_bounds,
     solve_in_variable_space,
 )
+from pyapprox.statest.groupacv.base import BaseGroupACVEstimator
 from pyapprox.statest.groupacv.optimization import (
     GroupACVCostObjective,
     GroupACVRequirementConstraint,
 )
+from pyapprox.statest.groupacv.optimizer_protocol import (
+    GroupACVAllocationOptimizerProtocol,
+    check_allocation_optimizer,
+)
 from pyapprox.statest.groupacv.result import GroupACVToleranceResult
 from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
 from pyapprox.statest.tolerance import ToleranceConstraintProtocol
-from pyapprox.util.backends.protocols import Array
-
-if TYPE_CHECKING:
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
-    from pyapprox.statest.groupacv.base import BaseGroupACVEstimator
-
+from pyapprox.util.backends.protocols import Array, Backend
 
 # Bound on the search for a feasible reference allocation. The search
 # scales a uniform allocation geometrically, so the cap admits
@@ -55,8 +53,11 @@ _MAX_REFERENCE_DOUBLINGS = 60
 _FEASIBILITY_RTOL = 1e-8
 
 
-def default_tolerance_optimizer() -> "BindableOptimizerProtocol[Array]":
-    """Create the default optimizer for tolerance-driven allocation.
+def default_tolerance_optimizer(
+    bkd: Backend[Array],
+) -> GroupACVAllocationOptimizerProtocol[Array]:
+    """Create the default optimizer for tolerance-driven allocation:
+    trust-constr, gtol 1e-8, at most 3000 iterations, on ``bkd``'s arrays.
 
     A trust region using the constraints' second derivatives, without
     the budget-driven path's global phase: cost is linear in the sample
@@ -83,14 +84,14 @@ def default_tolerance_optimizer() -> "BindableOptimizerProtocol[Array]":
     is reliable there; both the solver and the variable scaling are
     caller-replaceable.
     """
-    from pyapprox.optimization.minimize.scipy.trust_constr import (
-        ScipyTrustConstrOptimizer,
+    from pyapprox.optimization.minimize.scipy.coordinates import (
+        BackendCoordinates,
+    )
+    from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+        ScipyTrustConstr,
     )
 
-    optimizer: ScipyTrustConstrOptimizer[Array] = ScipyTrustConstrOptimizer(
-        gtol=1e-8, maxiter=3000
-    )
-    return optimizer
+    return ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-8, maxiter=3000)
 
 
 class GroupACVToleranceAllocator(Generic[Array]):
@@ -106,18 +107,19 @@ class GroupACVToleranceAllocator(Generic[Array]):
 
     def __init__(
         self,
-        estimator: "BaseGroupACVEstimator[Array]",
-        optimizer: Optional["BindableOptimizerProtocol[Array]"] = None,
+        estimator: BaseGroupACVEstimator[Array],
+        optimizer: Optional[GroupACVAllocationOptimizerProtocol[Array]] = None,
         problem_config: Optional[AllocationProblemConfig] = None,
     ) -> None:
         self._est = estimator
         self._bkd = estimator._bkd
-        self._cost_objective: GroupACVCostObjective[Array] = (
-            GroupACVCostObjective(self._bkd)
+        self._cost_objective: GroupACVCostObjective[Array] = GroupACVCostObjective(
+            self._bkd
         )
         self._cost_objective.set_estimator(estimator)
         if optimizer is None:
-            optimizer = default_tolerance_optimizer()
+            optimizer = default_tolerance_optimizer(self._bkd)
+        check_allocation_optimizer(optimizer)
         self._optimizer = optimizer
         if problem_config is None:
             # Log-space variables, matching the budget-driven recipe.
@@ -169,9 +171,7 @@ class GroupACVToleranceAllocator(Generic[Array]):
             "so no budget attains this tolerance; loosen it or add models."
         )
 
-    def _round_up_to_tolerance(
-        self, relaxed: Array, min_nhf_samples: int
-    ) -> Array:
+    def _round_up_to_tolerance(self, relaxed: Array, min_nhf_samples: int) -> Array:
         """Round up to integer sample counts.
 
         Rounds up rather than down. The relaxed solution sits on the
@@ -261,12 +261,8 @@ class GroupACVToleranceAllocator(Generic[Array]):
         ``final_iterate`` is where the optimizer stopped, if it ran.
         """
         bkd = self._bkd
-        nsamples_per_model = self._est._compute_nsamples_per_model(
-            npartition_samples
-        )
-        total_cost = bkd.to_float(
-            self._est._estimator_cost(npartition_samples)
-        )
+        nsamples_per_model = self._est._compute_nsamples_per_model(npartition_samples)
+        total_cost = bkd.to_float(self._est._estimator_cost(npartition_samples))
         constraint_value = report(npartition_samples)
         if round_nsamples:
             npartition_samples = bkd.asarray(
@@ -309,9 +305,7 @@ class GroupACVToleranceAllocator(Generic[Array]):
         candidate = final_iterate
         if round_nsamples:
             candidate = self._round_up_to_tolerance(final_iterate, min_nhf_samples)
-        nhf = self._bkd.to_float(
-            self._est._compute_nsamples_per_model(candidate)[0]
-        )
+        nhf = self._bkd.to_float(self._est._compute_nsamples_per_model(candidate)[0])
         # Written so that a NaN excess, from a solver that wandered off,
         # rejects the candidate rather than accepting it.
         if nhf < min_nhf_samples or not excess(candidate) <= 0.0:
@@ -463,15 +457,11 @@ class GroupACVToleranceAllocator(Generic[Array]):
         row_constraint.set_min_nhf_samples(min_nhf)
 
         def excess(npartition_samples_1d: Array) -> float:
-            rows = constraint.rows(
-                row_constraint.covariance(npartition_samples_1d)
-            )
+            rows = constraint.rows(row_constraint.covariance(npartition_samples_1d))
             return bkd.to_float(bkd.max(rows))
 
         def report(npartition_samples_1d: Array) -> Array:
-            return constraint.value(
-                row_constraint.covariance(npartition_samples_1d)
-            )
+            return constraint.value(row_constraint.covariance(npartition_samples_1d))
 
         return self._solve(
             row_constraint,
@@ -509,9 +499,7 @@ class GroupACVToleranceAllocator(Generic[Array]):
         bkd = self._bkd
         reference = self._feasible_reference(excess, description, min_nhf)
         if max_cost is None:
-            cost_ceiling = 2.0 * bkd.to_float(
-                self._est._estimator_cost(reference)
-            )
+            cost_ceiling = 2.0 * bkd.to_float(self._est._estimator_cost(reference))
         else:
             cost_ceiling = max_cost
 
@@ -577,8 +565,7 @@ class GroupACVToleranceAllocator(Generic[Array]):
                 reference,
                 init_guess[:, 0],
                 relaxed,
-                "optimizer stopped at an allocation that misses the "
-                "tolerance",
+                "optimizer stopped at an allocation that misses the tolerance",
                 round_nsamples,
                 report,
                 excess,
@@ -607,6 +594,4 @@ class GroupACVToleranceAllocator(Generic[Array]):
                 allow_failures,
             )
         rounded = self._drop_idle_partitions(rounded, relaxed, excess, min_nhf)
-        return self._build_result(
-            rounded, relaxed, True, "", True, report, relaxed
-        )
+        return self._build_result(rounded, relaxed, True, "", True, report, relaxed)

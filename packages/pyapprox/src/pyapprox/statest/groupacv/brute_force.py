@@ -10,7 +10,6 @@ from __future__ import annotations
 import itertools
 from dataclasses import dataclass
 from typing import (
-    TYPE_CHECKING,
     Generic,
     Iterator,
     List,
@@ -19,21 +18,19 @@ from typing import (
     Type,
 )
 
+from pyapprox.statest.groupacv.base import (
+    BaseGroupACVEstimator,
+    FittedGroupACVEstimator,
+)
+from pyapprox.statest.groupacv.optimization import GroupACVObjective
+from pyapprox.statest.groupacv.optimizer_protocol import (
+    GroupACVAllocationOptimizerProtocol,
+)
+from pyapprox.statest.groupacv.result import GroupACVAllocationResult
 from pyapprox.statest.groupacv.utils import get_model_subsets
+from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
+from pyapprox.statest.statistics import MultiOutputStatistic
 from pyapprox.util.backends.protocols import Array, Backend
-
-if TYPE_CHECKING:
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
-    from pyapprox.statest.groupacv.base import (
-        BaseGroupACVEstimator,
-        FittedGroupACVEstimator,
-    )
-    from pyapprox.statest.groupacv.optimization import GroupACVObjective
-    from pyapprox.statest.groupacv.result import GroupACVAllocationResult
-    from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
-    from pyapprox.statest.statistics import MultiOutputStatistic
 
 
 @dataclass(frozen=True)
@@ -54,12 +51,10 @@ class BruteForceSubsetResult(Generic[Array]):
         The full list of candidate subsets.
     """
 
-    best_estimator: "FittedGroupACVEstimator[Array]"
-    best_allocation: "GroupACVAllocationResult[Array]"
+    best_estimator: FittedGroupACVEstimator[Array]
+    best_allocation: GroupACVAllocationResult[Array]
     best_active_indices: Tuple[int, ...]
-    all_allocations: List[
-        Tuple[Tuple[int, ...], "GroupACVAllocationResult[Array]"]
-    ]
+    all_allocations: List[Tuple[Tuple[int, ...], GroupACVAllocationResult[Array]]]
     candidate_subsets: List[Array]
 
     def patterns_evaluated(self) -> int:
@@ -86,7 +81,7 @@ class BruteForceSubsetFitter(Generic[Array]):
         Estimator class to use for each pattern.
     candidate_subsets : List[Array], optional
         Candidate model subsets. If None, generates all subsets.
-    optimizer : BindableOptimizerProtocol, optional
+    optimizer : GroupACVAllocationOptimizerProtocol, optional
         Optimizer for allocation. If None, uses default.
     objective : GroupACVObjective, optional
         Objective for allocation. If None, uses default.
@@ -101,13 +96,13 @@ class BruteForceSubsetFitter(Generic[Array]):
 
     def __init__(
         self,
-        stat: "MultiOutputStatistic[Array]",
+        stat: MultiOutputStatistic[Array],
         costs: Array,
-        estimator_class: Type["BaseGroupACVEstimator[Array]"],
+        estimator_class: Type[BaseGroupACVEstimator[Array]],
         candidate_subsets: Optional[List[Array]] = None,
-        optimizer: Optional["BindableOptimizerProtocol[Array]"] = None,
-        objective: Optional["GroupACVObjective[Array]"] = None,
-        problem_config: Optional["AllocationProblemConfig"] = None,
+        optimizer: Optional[GroupACVAllocationOptimizerProtocol[Array]] = None,
+        objective: Optional[GroupACVObjective[Array]] = None,
+        problem_config: Optional[AllocationProblemConfig] = None,
         reg_blue: float = 0,
     ) -> None:
         from pyapprox.statest.groupacv.variable_space import (
@@ -131,9 +126,7 @@ class BruteForceSubsetFitter(Generic[Array]):
         self._problem_config = problem_config
 
         if candidate_subsets is None:
-            candidate_subsets = get_model_subsets(
-                len(costs), self._bkd
-            )
+            candidate_subsets = get_model_subsets(len(costs), self._bkd)
         if len(candidate_subsets) > self.MAX_SUBSETS:
             raise ValueError(
                 f"Too many candidate subsets ({len(candidate_subsets)} > "
@@ -158,9 +151,7 @@ class BruteForceSubsetFitter(Generic[Array]):
         for i, subset in enumerate(self._candidate_subsets):
             np_subset = bkd.to_numpy(subset)
             has_model_0.append(0 in np_subset)
-            is_singleton_0.append(
-                len(np_subset) == 1 and int(np_subset[0]) == 0
-            )
+            is_singleton_0.append(len(np_subset) == 1 and int(np_subset[0]) == 0)
 
         for size in range(1, K + 1):
             for combo in itertools.combinations(range(K), size):
@@ -175,7 +166,7 @@ class BruteForceSubsetFitter(Generic[Array]):
         active_indices: Tuple[int, ...],
         target_cost: float,
         min_nhf_samples: int,
-    ) -> "GroupACVAllocationResult[Array]":
+    ) -> GroupACVAllocationResult[Array]:
         """Run allocation optimization for a single pattern."""
         from pyapprox.statest.groupacv.allocation import (
             GroupACVAllocationOptimizer,
@@ -194,13 +185,12 @@ class BruteForceSubsetFitter(Generic[Array]):
 
         # Pre-check budget feasibility
         bounds_lb = self._problem_config.resolve_bounds_lb(self._stat)
-        partition_costs = bkd.einsum(
-            "m,mp->p", est._costs, est._partitions_per_model
+        partition_costs = bkd.einsum("m,mp->p", est._costs, est._partitions_per_model)
+        min_cost = float(
+            bkd.to_numpy(
+                bkd.sum(partition_costs) * bounds_lb + est._costs[0] * min_nhf_samples
+            )
         )
-        min_cost = float(bkd.to_numpy(
-            bkd.sum(partition_costs) * bounds_lb
-            + est._costs[0] * min_nhf_samples
-        ))
         if target_cost < min_cost:
             npartitions = est.npartitions()
             return GroupACVAllocationResult(
@@ -212,17 +202,13 @@ class BruteForceSubsetFitter(Generic[Array]):
                 message="Budget too small for pattern",
             )
 
-        allocator: GroupACVAllocationOptimizer[Array] = (
-            GroupACVAllocationOptimizer(
-                est,
-                optimizer=self._optimizer,
-                objective=self._objective,
-                problem_config=self._problem_config,
-            )
+        allocator: GroupACVAllocationOptimizer[Array] = GroupACVAllocationOptimizer(
+            est,
+            optimizer=self._optimizer,
+            objective=self._objective,
+            problem_config=self._problem_config,
         )
-        return allocator.optimize(
-            target_cost, min_nhf_samples=min_nhf_samples
-        )
+        return allocator.optimize(target_cost, min_nhf_samples=min_nhf_samples)
 
     def fit(
         self,
@@ -254,7 +240,7 @@ class BruteForceSubsetFitter(Generic[Array]):
         """
         bkd = self._bkd
         all_allocations: List[
-            Tuple[Tuple[int, ...], "GroupACVAllocationResult[Array]"]
+            Tuple[Tuple[int, ...], GroupACVAllocationResult[Array]]
         ] = []
 
         for active_indices in self._iter_patterns():
@@ -283,14 +269,11 @@ class BruteForceSubsetFitter(Generic[Array]):
 
             if not result.success and not allow_failures:
                 raise RuntimeError(
-                    f"Allocation failed for pattern {active_indices}: "
-                    f"{result.message}"
+                    f"Allocation failed for pattern {active_indices}: {result.message}"
                 )
 
         # Select best: minimum objective among successful, tie-break by sparsity
-        successful = [
-            (idx, alloc) for idx, alloc in all_allocations if alloc.success
-        ]
+        successful = [(idx, alloc) for idx, alloc in all_allocations if alloc.success]
         if not successful:
             raise RuntimeError("No successful allocations found")
 

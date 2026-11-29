@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import (
-    TYPE_CHECKING,
     Generic,
     Iterator,
     List,
@@ -14,21 +13,19 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.statest.groupacv.base import (
+    BaseGroupACVEstimator,
+    FittedGroupACVEstimator,
+)
+from pyapprox.statest.groupacv.optimization import GroupACVObjective
+from pyapprox.statest.groupacv.optimizer_protocol import (
+    GroupACVAllocationOptimizerProtocol,
+)
+from pyapprox.statest.groupacv.result import GroupACVAllocationResult
+from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
+from pyapprox.statest.statistics import MultiOutputStatistic
 from pyapprox.statest.strategies import ModelSubsetStrategy, QoISubsetStrategy
 from pyapprox.util.backends.protocols import Array, Backend
-
-if TYPE_CHECKING:
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
-    from pyapprox.statest.groupacv.base import (
-        BaseGroupACVEstimator,
-        FittedGroupACVEstimator,
-    )
-    from pyapprox.statest.groupacv.optimization import GroupACVObjective
-    from pyapprox.statest.groupacv.result import GroupACVAllocationResult
-    from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
-    from pyapprox.statest.statistics import MultiOutputStatistic
 
 
 @runtime_checkable
@@ -56,10 +53,10 @@ class GroupACVEstimatorConstructor(Protocol[Array]):
 class GroupACVSearchResult(Generic[Array]):
     """Result of GroupACV estimator configuration search."""
 
-    best: "FittedGroupACVEstimator[Array]"
-    allocation: "GroupACVAllocationResult[Array]"
+    best: FittedGroupACVEstimator[Array]
+    allocation: GroupACVAllocationResult[Array]
     all_allocations: List[
-        Tuple["BaseGroupACVEstimator[Array]", "GroupACVAllocationResult[Array]"]
+        Tuple[BaseGroupACVEstimator[Array], GroupACVAllocationResult[Array]]
     ]
 
     # Search configuration
@@ -77,7 +74,7 @@ class GroupACVSearchResult(Generic[Array]):
 
     def successful_allocations(
         self,
-    ) -> List[Tuple["BaseGroupACVEstimator[Array]", "GroupACVAllocationResult[Array]"]]:
+    ) -> List[Tuple[BaseGroupACVEstimator[Array], GroupACVAllocationResult[Array]]]:
         """Return list of (estimator, allocation) pairs for successful allocations."""
         return [(est, alloc) for est, alloc in self.all_allocations if alloc.success]
 
@@ -119,14 +116,14 @@ class GroupACVSearch(Generic[Array]):
 
     def __init__(
         self,
-        stat: "MultiOutputStatistic[Array]",
+        stat: MultiOutputStatistic[Array],
         costs: Array,
         estimator_classes: Optional[List[GroupACVEstimatorConstructor[Array]]] = None,
         model_strategy: Optional[ModelSubsetStrategy] = None,
         qoi_strategy: Optional[QoISubsetStrategy] = None,
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[GroupACVAllocationOptimizerProtocol[Array]] = None,
         objective: Optional[GroupACVObjective[Array]] = None,
-        problem_config: Optional["AllocationProblemConfig"] = None,
+        problem_config: Optional[AllocationProblemConfig] = None,
     ) -> None:
         from pyapprox.statest.groupacv.mlblue import MLBLUEEstimator
         from pyapprox.statest.strategies import (
@@ -150,7 +147,9 @@ class GroupACVSearch(Generic[Array]):
                 )
         self._model_strategy = model_strategy or AllModelsStrategy()
         self._qoi_strategy = qoi_strategy or AllQoIStrategy()
-        self._optimizer: Optional[BindableOptimizerProtocol[Array]] = optimizer
+        self._optimizer: Optional[GroupACVAllocationOptimizerProtocol[Array]] = (
+            optimizer
+        )
         self._objective: Optional[GroupACVObjective[Array]] = objective
         self._problem_config = problem_config
 
@@ -172,7 +171,7 @@ class GroupACVSearch(Generic[Array]):
         est_class: GroupACVEstimatorConstructor[Array],
         model_indices: List[int],
         qoi_indices: List[int],
-    ) -> "BaseGroupACVEstimator[Array]":
+    ) -> BaseGroupACVEstimator[Array]:
         """Create estimator from config."""
         subset_stat = self._stat.subset(model_indices, qoi_indices)
         costs_np = self._bkd.to_numpy(self._costs)
@@ -203,7 +202,7 @@ class GroupACVSearch(Generic[Array]):
         )
 
         all_allocations: List[
-            Tuple["BaseGroupACVEstimator[Array]", "GroupACVAllocationResult[Array]"]
+            Tuple[BaseGroupACVEstimator[Array], GroupACVAllocationResult[Array]]
         ] = []
 
         for est_class, model_indices, qoi_indices in self._iter_configs():
@@ -228,7 +227,7 @@ class GroupACVSearch(Generic[Array]):
     def _build_search_result(
         self,
         all_allocations: List[
-            Tuple["BaseGroupACVEstimator[Array]", "GroupACVAllocationResult[Array]"]
+            Tuple[BaseGroupACVEstimator[Array], GroupACVAllocationResult[Array]]
         ],
     ) -> GroupACVSearchResult[Array]:
         """Build result, selecting best allocation."""

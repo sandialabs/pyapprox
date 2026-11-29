@@ -46,25 +46,11 @@ class _OverBudgetOptimizer:
     def __init__(self, bkd, value=1e4):
         self._bkd = bkd
         self._value = value
-        self._nvars = 0
 
-    def bind(self, objective, bounds, constraints=None):
-        self._nvars = objective.nvars()
-        return self
-
-    def minimize(self, init_guess):
+    def minimize(self, formulation, start):
         return _ConvergedResult(
-            self._bkd.full((self._nvars, 1), self._value)
+            self._bkd.full((start.x.shape[0], 1), self._value)
         )
-
-    def is_bound(self) -> bool:
-        return True
-
-    def copy(self):
-        return self
-
-    def bkd(self):
-        return self._bkd
 
 
 class TestBudgetIsVerifiedNotAssumed:

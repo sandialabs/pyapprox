@@ -3,16 +3,17 @@
 import numpy as np
 import pytest
 
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.functions.autograd import WithAutogradJacobian
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.optimization.minimize.objective.validation import (
     validate_objective,
-)
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
 )
 from pyapprox.statest.cv_estimator import CVEstimator
 from pyapprox.statest.groupacv import (
@@ -189,7 +190,7 @@ class TestGroupACVToleranceAllocator:
         linearizes it, does not reliably.
         """
         assert isinstance(
-            default_tolerance_optimizer(), ScipyTrustConstrOptimizer
+            default_tolerance_optimizer(bkd), ScipyTrustConstr
         )
         alloc = GroupACVToleranceAllocator(_make_estimator(bkd))
         assert alloc._config.variable_scaling == "log"
@@ -203,7 +204,7 @@ class TestGroupACVToleranceAllocator:
             requirement, round_nsamples=False
         )
         swapped = GroupACVToleranceAllocator(
-            est, optimizer=ScipySLSQPOptimizer(maxiter=2000, ftol=1e-10)
+            est, optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=2000, ftol=1e-10)
         ).allocate_for_tolerance(requirement, round_nsamples=False)
         assert swapped.success
         assert float(swapped.constraint_value[0]) <= tolerance + 1e-6
@@ -348,7 +349,7 @@ class TestAutogradComposition:
         """
         est = _make_nested_estimator(torch_bkd)
         alloc = GroupACVToleranceAllocator(
-            est, optimizer=ScipySLSQPOptimizer(maxiter=2000, ftol=1e-10)
+            est, optimizer=ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=2000, ftol=1e-10)
         )
         # The assertion is feasibility, not the solver's exit status.
         # This requirement drives the two funded partitions together until
@@ -402,23 +403,9 @@ class _InfeasibleOptimizer:
 
     def __init__(self, bkd):
         self._bkd = bkd
-        self._nvars = 0
 
-    def bind(self, objective, bounds, constraints=None):
-        self._nvars = objective.nvars()
-        return self
-
-    def minimize(self, init_guess):
-        return _ConvergedResult(self._bkd.full((self._nvars, 1), 1.0))
-
-    def is_bound(self) -> bool:
-        return True
-
-    def copy(self):
-        return self
-
-    def bkd(self):
-        return self._bkd
+    def minimize(self, formulation, start):
+        return _ConvergedResult(self._bkd.full((start.x.shape[0], 1), 1.0))
 
 
 class _FailedResult:
@@ -440,8 +427,8 @@ class _FailedResult:
 class _FailingOptimizer(_InfeasibleOptimizer):
     """Fails without taking a step, as a solver given a bad gradient does."""
 
-    def minimize(self, init_guess):
-        return _FailedResult(init_guess)
+    def minimize(self, formulation, start):
+        return _FailedResult(start.x)
 
 
 class TestFailureRaisesByDefault:
@@ -473,14 +460,11 @@ class TestFailureRaisesByDefault:
         """Whether more steps would finish the job: cut a solve short,
         restart from where it stopped, and it completes at the cost an
         uninterrupted solve reaches."""
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
-        )
 
         requirement = MaxMarginalStandardErrorConstraint(0.05, bkd)
         cut_short = GroupACVToleranceAllocator(
             _make_estimator(bkd),
-            optimizer=ScipyTrustConstrOptimizer(maxiter=3),
+            optimizer=ScipyTrustConstr(BackendCoordinates(bkd), maxiter=3),
         ).allocate_for_tolerance(requirement, allow_failures=True)
         assert not cut_short.success
         assert "nit 3" in cut_short.message
@@ -566,8 +550,8 @@ class TestFeasibilityIsVerifiedNotAssumed:
         """
         est = _make_estimator(torch_bkd)
         for optimizer in (
-            ScipySLSQPOptimizer(maxiter=1000, ftol=1e-10),
-            ScipyTrustConstrOptimizer(gtol=1e-8, maxiter=1000),
+            ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=1000, ftol=1e-10),
+            ScipyTrustConstr(BackendCoordinates(torch_bkd), gtol=1e-8, maxiter=1000),
         ):
             result = GroupACVToleranceAllocator(
                 est, optimizer=optimizer
@@ -1024,7 +1008,7 @@ class TestAllocateForRequirement:
         )
         req = LogDeterminantConstraint(-12.0, bkd)
         result = GroupACVToleranceAllocator(
-            est, optimizer=ScipySLSQPOptimizer(maxiter=2000, ftol=1e-10)
+            est, optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=2000, ftol=1e-10)
         ).allocate_for_tolerance(req)
         assert result.success
         assert float(result.constraint_value[0]) <= -12.0

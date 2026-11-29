@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.statest.known import KnownMean, KnownVariance
 from pyapprox.util.backends.numpy import NumpyBkd
 
@@ -23,13 +25,12 @@ def _setup_benchmark():
 
 
 def _make_fitter_args(bkd):
-    from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
     from pyapprox.statest.groupacv import GroupACVEstimatorIS
     from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
 
     return dict(
         estimator_class=GroupACVEstimatorIS,
-        optimizer=ScipySLSQPOptimizer(maxiter=1000, ftol=1e-6),
+        optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-6),
         problem_config=AllocationProblemConfig(
             variable_scaling="log", budget_constraint_form="inequality",
         ),

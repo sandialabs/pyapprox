@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import (
-    TYPE_CHECKING,
     Generic,
     List,
     Optional,
@@ -20,22 +19,20 @@ from typing import (
     Type,
 )
 
+from pyapprox.statest.groupacv.base import (
+    BaseGroupACVEstimator,
+    FittedGroupACVEstimator,
+)
+from pyapprox.statest.groupacv.optimization import GroupACVObjective
+from pyapprox.statest.groupacv.optimizer_protocol import (
+    GroupACVAllocationOptimizerProtocol,
+)
+from pyapprox.statest.groupacv.result import GroupACVAllocationResult
 from pyapprox.statest.groupacv.utils import get_model_subsets
+from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
 from pyapprox.statest.known import KnownMean, KnownStatistic, KnownVariance
+from pyapprox.statest.statistics import MultiOutputStatistic
 from pyapprox.util.backends.protocols import Array, Backend
-
-if TYPE_CHECKING:
-    from pyapprox.optimization.minimize.protocols import (
-        BindableOptimizerProtocol,
-    )
-    from pyapprox.statest.groupacv.base import (
-        BaseGroupACVEstimator,
-        FittedGroupACVEstimator,
-    )
-    from pyapprox.statest.groupacv.optimization import GroupACVObjective
-    from pyapprox.statest.groupacv.result import GroupACVAllocationResult
-    from pyapprox.statest.groupacv.variable_space import AllocationProblemConfig
-    from pyapprox.statest.statistics import MultiOutputStatistic
 
 
 @dataclass(frozen=True)
@@ -58,11 +55,11 @@ class MeanGuidedSubsetResult(Generic[Array]):
         Per-partition sample counts from the Mean solve (for diagnostics).
     """
 
-    best_estimator: "FittedGroupACVEstimator[Array]"
-    best_allocation: "GroupACVAllocationResult[Array]"
+    best_estimator: FittedGroupACVEstimator[Array]
+    best_allocation: GroupACVAllocationResult[Array]
     active_subset_indices: Tuple[int, ...]
     candidate_subsets: List[Array]
-    mean_allocation: "GroupACVAllocationResult[Array]"
+    mean_allocation: GroupACVAllocationResult[Array]
     mean_npartition_samples: Array
 
     def partitions_pruned(self) -> int:
@@ -91,7 +88,7 @@ class MeanGuidedSubsetFitter(Generic[Array]):
         Estimator class to use for both stages.
     candidate_subsets : List[Array], optional
         Candidate model subsets. If None, generates all subsets.
-    optimizer : BindableOptimizerProtocol, optional
+    optimizer : GroupACVAllocationOptimizerProtocol, optional
         Optimizer for allocation. If None, uses default.
     objective : GroupACVObjective, optional
         Objective for allocation. If None, uses default.
@@ -117,13 +114,13 @@ class MeanGuidedSubsetFitter(Generic[Array]):
 
     def __init__(
         self,
-        stat: "MultiOutputStatistic[Array]",
+        stat: MultiOutputStatistic[Array],
         costs: Array,
-        estimator_class: Type["BaseGroupACVEstimator[Array]"],
+        estimator_class: Type[BaseGroupACVEstimator[Array]],
         candidate_subsets: Optional[List[Array]] = None,
-        optimizer: Optional["BindableOptimizerProtocol[Array]"] = None,
-        objective: Optional["GroupACVObjective[Array]"] = None,
-        problem_config: Optional["AllocationProblemConfig"] = None,
+        optimizer: Optional[GroupACVAllocationOptimizerProtocol[Array]] = None,
+        objective: Optional[GroupACVObjective[Array]] = None,
+        problem_config: Optional[AllocationProblemConfig] = None,
         reg_blue: float = 0,
         activity_threshold: float = 1.0,
         known_quantities: Optional[Sequence[KnownStatistic[Array]]] = None,
@@ -149,14 +146,12 @@ class MeanGuidedSubsetFitter(Generic[Array]):
         self._problem_config = problem_config
 
         if candidate_subsets is None:
-            candidate_subsets = get_model_subsets(
-                len(costs), self._bkd
-            )
+            candidate_subsets = get_model_subsets(len(costs), self._bkd)
         self._candidate_subsets = candidate_subsets
 
     def _build_mean_stat(
         self,
-    ) -> "MultiOutputStatistic[Array]":
+    ) -> MultiOutputStatistic[Array]:
         """Construct a MultiOutputMean stat sharing the target stat's cov."""
         from pyapprox.statest.statistics import MultiOutputMean
 
@@ -172,7 +167,7 @@ class MeanGuidedSubsetFitter(Generic[Array]):
         return mean_stat
 
     def _known_for(
-        self, stat: "MultiOutputStatistic[Array]"
+        self, stat: MultiOutputStatistic[Array]
     ) -> Optional[List[KnownStatistic[Array]]]:
         """The known statistics ``stat`` accepts, or ``None`` if none.
 
@@ -188,7 +183,7 @@ class MeanGuidedSubsetFitter(Generic[Array]):
         self,
         target_cost: float,
         min_nhf_samples: int,
-    ) -> Tuple["GroupACVAllocationResult[Array]", Tuple[int, ...]]:
+    ) -> Tuple[GroupACVAllocationResult[Array], Tuple[int, ...]]:
         """Run Mean screening to identify active partitions."""
         from pyapprox.statest.groupacv.allocation import (
             GroupACVAllocationOptimizer,
@@ -215,13 +210,11 @@ class MeanGuidedSubsetFitter(Generic[Array]):
             bounds_lb=1e-8,
         )
 
-        allocator: GroupACVAllocationOptimizer[Array] = (
-            GroupACVAllocationOptimizer(
-                full_est,
-                optimizer=self._optimizer,
-                objective=self._objective,
-                problem_config=screen_config,
-            )
+        allocator: GroupACVAllocationOptimizer[Array] = GroupACVAllocationOptimizer(
+            full_est,
+            optimizer=self._optimizer,
+            objective=self._objective,
+            problem_config=screen_config,
         )
         mean_result = allocator.optimize(
             target_cost,
@@ -230,16 +223,13 @@ class MeanGuidedSubsetFitter(Generic[Array]):
         )
 
         if not mean_result.success:
-            raise RuntimeError(
-                f"Mean screening solve failed: {mean_result.message}"
-            )
+            raise RuntimeError(f"Mean screening solve failed: {mean_result.message}")
 
         # Identify active partitions
         bkd = self._bkd
         nps_np = bkd.to_numpy(mean_result.npartition_samples)
         active_indices = tuple(
-            i for i, n in enumerate(nps_np)
-            if float(n) > self._activity_threshold
+            i for i, n in enumerate(nps_np) if float(n) > self._activity_threshold
         )
 
         if len(active_indices) == 0:
@@ -258,7 +248,8 @@ class MeanGuidedSubsetFitter(Generic[Array]):
         )
         if not has_model0:
             model0_indices = [
-                i for i in range(len(self._candidate_subsets))
+                i
+                for i in range(len(self._candidate_subsets))
                 if 0 in bkd.to_numpy(self._candidate_subsets[i]).tolist()
             ]
             best_m0 = max(model0_indices, key=lambda i: float(nps_np[i]))
@@ -298,14 +289,10 @@ class MeanGuidedSubsetFitter(Generic[Array]):
         bkd = self._bkd
 
         # Stage 1: Mean screening
-        mean_result, active_indices = self._screen(
-            target_cost, min_nhf_samples
-        )
+        mean_result, active_indices = self._screen(target_cost, min_nhf_samples)
 
         # Stage 2: Reduced target-stat solve
-        active_subsets = [
-            self._candidate_subsets[i] for i in active_indices
-        ]
+        active_subsets = [self._candidate_subsets[i] for i in active_indices]
         target_kq = self._known_for(self._stat)
         reduced_est = self._estimator_class(
             self._stat,
@@ -320,27 +307,25 @@ class MeanGuidedSubsetFitter(Generic[Array]):
         partition_costs = bkd.einsum(
             "m,mp->p", reduced_est._costs, reduced_est._partitions_per_model
         )
-        min_cost = float(bkd.to_numpy(
-            bkd.sum(partition_costs) * bounds_lb
-            + reduced_est._costs[0] * min_nhf_samples
-        ))
+        min_cost = float(
+            bkd.to_numpy(
+                bkd.sum(partition_costs) * bounds_lb
+                + reduced_est._costs[0] * min_nhf_samples
+            )
+        )
         if target_cost < min_cost:
             raise RuntimeError(
                 f"Budget {target_cost} too small for reduced pattern "
                 f"(min_cost={min_cost:.2f})"
             )
 
-        allocator: GroupACVAllocationOptimizer[Array] = (
-            GroupACVAllocationOptimizer(
-                reduced_est,
-                optimizer=self._optimizer,
-                objective=self._objective,
-                problem_config=self._problem_config,
-            )
+        allocator: GroupACVAllocationOptimizer[Array] = GroupACVAllocationOptimizer(
+            reduced_est,
+            optimizer=self._optimizer,
+            objective=self._objective,
+            problem_config=self._problem_config,
         )
-        target_result = allocator.optimize(
-            target_cost, min_nhf_samples=min_nhf_samples
-        )
+        target_result = allocator.optimize(target_cost, min_nhf_samples=min_nhf_samples)
 
         if not target_result.success:
             raise RuntimeError(
@@ -360,9 +345,7 @@ class MeanGuidedSubsetFitter(Generic[Array]):
         )
 
 
-def _accepts(
-    stat: "MultiOutputStatistic[Array]", known: KnownStatistic[Array]
-) -> bool:
+def _accepts(stat: MultiOutputStatistic[Array], known: KnownStatistic[Array]) -> bool:
     """Whether ``stat`` accepts ``known``'s kind; ``known_slots`` raises if not."""
     try:
         stat.known_slots(known)
@@ -372,7 +355,7 @@ def _accepts(
 
 
 def _check_known(
-    stat: "MultiOutputStatistic[Array]",
+    stat: MultiOutputStatistic[Array],
     known: Sequence[KnownStatistic[Array]],
 ) -> None:
     """Check known statistics against the target and its mean screening.

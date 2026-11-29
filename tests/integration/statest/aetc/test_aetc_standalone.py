@@ -7,6 +7,14 @@ They will remain after the legacy module is deleted.
 import numpy as np
 import pytest
 
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
+from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
+    ScipyDifferentialEvolution,
+)
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.statest.aetc.aetcblue import AETCBLUE
 from pyapprox.statest.aetc.aetcmc import AETCMC
 from pyapprox.statest.aetc.base import AETC
@@ -1159,15 +1167,6 @@ class TestMSEMatchesLoss:
 
     def _create_aetcblue(self):
         """Create an AETCBLUE instance for testing."""
-        from pyapprox.optimization.minimize.chained.chained_optimizer import (
-            ChainedOptimizer,
-        )
-        from pyapprox.optimization.minimize.scipy.diffevol import (
-            ScipyDifferentialEvolutionOptimizer,
-        )
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
-        )
         from pyapprox_benchmarks.statest import TunableEnsembleBenchmark
 
         shifts = [1.0, 2.0]
@@ -1178,18 +1177,19 @@ class TestMSEMatchesLoss:
         costs = self._bkd.asarray([10.0 ** (-i) for i in range(len(models))])
 
         # Use chained optimizer with relaxed settings for stability
-        global_opt = ScipyDifferentialEvolutionOptimizer(
+        global_opt = ScipyDifferentialEvolution(
+            BackendCoordinates(bkd),
             maxiter=3,
             polish=False,
             seed=1,
             tol=1e-8,
-            raise_on_failure=False,
         )
-        local_opt = ScipyTrustConstrOptimizer(
+        local_opt = ScipyTrustConstr(
+            BackendCoordinates(bkd),
             gtol=1e-6,
             maxiter=1000,
         )
-        optimizer = ChainedOptimizer(global_opt, local_opt)
+        optimizer = Chained(global_opt, local_opt)
 
         return AETCBLUE(
             models,

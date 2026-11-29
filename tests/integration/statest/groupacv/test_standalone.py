@@ -8,19 +8,18 @@ from mathematical definitions.
 import numpy as np
 import pytest
 
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
+from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
+    ScipyDifferentialEvolution,
+)
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.functions.autograd import WithAutogradJacobian
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
-)
-from pyapprox.optimization.minimize.chained.chained_optimizer import (
-    ChainedOptimizer,
-)
-from pyapprox.optimization.minimize.scipy.diffevol import (
-    ScipyDifferentialEvolutionOptimizer,
-)
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
 )
 from pyapprox.statest.acv import GMFEstimator, GRDEstimator, MFMCEstimator
 from pyapprox.statest.acv.variants import _allocate_samples_mfmc
@@ -735,21 +734,22 @@ class TestPilotSampleInsertionAutodiff:
         stat.set_pilot_quantities(cov)
         return MLBLUEEstimator(stat, costs, reg_blue=1e-10)
 
-    def _create_optimizer(self):
+    def _create_optimizer(self, bkd):
         """Create optimizer with sufficient iterations for test."""
 
-        global_opt = ScipyDifferentialEvolutionOptimizer(
+        global_opt = ScipyDifferentialEvolution(
+            BackendCoordinates(bkd),
             maxiter=3,
             polish=False,
             seed=1,
             tol=1e-8,
-            raise_on_failure=False,
         )
-        local_opt = ScipyTrustConstrOptimizer(
+        local_opt = ScipyTrustConstr(
+            BackendCoordinates(bkd),
             gtol=1e-6,
             maxiter=2000,
         )
-        return ChainedOptimizer(global_opt, local_opt)
+        return Chained(global_opt, local_opt)
 
     @pytest.mark.parametrize(
         "nmodels,min_nhf_samples",
@@ -773,7 +773,7 @@ class TestPilotSampleInsertionAutodiff:
             target_cost = 100.0
             iterate = est._init_guess(target_cost)
             allocator = GroupACVAllocationOptimizer(
-                est, optimizer=self._create_optimizer()
+                est, optimizer=self._create_optimizer(bkd)
             )
             result = allocator.optimize(
                 target_cost, min_nhf_samples, init_guess=iterate
@@ -1386,21 +1386,22 @@ class TestGradientOptimizationAutodiff:
         d = bkd.sqrt(bkd.diag(cov))
         return cov / bkd.outer(d, d)
 
-    def _create_optimizer(self):
+    def _create_optimizer(self, bkd):
         """Create the chained optimizer for sample allocation."""
 
-        global_opt = ScipyDifferentialEvolutionOptimizer(
+        global_opt = ScipyDifferentialEvolution(
+            BackendCoordinates(bkd),
             maxiter=3,
             polish=False,
             seed=1,
             tol=1e-8,
-            raise_on_failure=False,
         )
-        local_opt = ScipyTrustConstrOptimizer(
+        local_opt = ScipyTrustConstr(
+            BackendCoordinates(bkd),
             gtol=1e-8,
             maxiter=2000,
         )
-        return ChainedOptimizer(global_opt, local_opt)
+        return Chained(global_opt, local_opt)
 
     def _check_gradient_optimization(
         self, bkd: Backend[Array], nmodels: int, min_nhf_samples: int, nqoi: int
@@ -1439,7 +1440,7 @@ class TestGradientOptimizationAutodiff:
 
         # Allocate samples using new API
         gest_allocator = GroupACVAllocationOptimizer(
-            gest, optimizer=self._create_optimizer()
+            gest, optimizer=self._create_optimizer(bkd)
         )
         gest_result = gest_allocator.optimize(
             target_cost, min_nhf_samples, init_guess=iterate
@@ -1447,7 +1448,7 @@ class TestGradientOptimizationAutodiff:
         gest_fitted = FittedGroupACVEstimator(gest, gest_result)
 
         mlest_allocator = GroupACVAllocationOptimizer(
-            mlest, optimizer=self._create_optimizer()
+            mlest, optimizer=self._create_optimizer(bkd)
         )
         mlest_result = mlest_allocator.optimize(
             target_cost, min_nhf_samples, init_guess=iterate
@@ -1569,7 +1570,7 @@ class TestGroupACVAllocationOptimizerAutodiff:
 
         bkd = autodiff_bkd
         est = self._create_estimator(bkd, 3)
-        opt = ScipyTrustConstrOptimizer(gtol=1e-6, maxiter=500)
+        opt = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-6, maxiter=500)
         allocator = GroupACVAllocationOptimizer(est, optimizer=opt)
         result = allocator.optimize(target_cost=100, min_nhf_samples=1)
 
@@ -1650,7 +1651,7 @@ class TestGroupACVAllocationOptimizerAutodiff:
         )
         allocator = GroupACVAllocationOptimizer(
             est,
-            optimizer=ScipySLSQPOptimizer(maxiter=1000, ftol=1e-6),
+            optimizer=ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-6),
             problem_config=log_ineq,
         )
         result = allocator.optimize(target_cost=100, min_nhf_samples=1)
@@ -1680,21 +1681,22 @@ class TestGroupACVRecoversMLBLUEAutodiff:
         d = bkd.sqrt(bkd.diag(cov))
         return cov / bkd.outer(d, d)
 
-    def _create_optimizer(self):
+    def _create_optimizer(self, bkd):
         """Create the chained optimizer for sample allocation."""
 
-        global_opt = ScipyDifferentialEvolutionOptimizer(
+        global_opt = ScipyDifferentialEvolution(
+            BackendCoordinates(bkd),
             maxiter=10,
             polish=False,
             seed=1,
             tol=1e-8,
-            raise_on_failure=False,
         )
-        local_opt = ScipyTrustConstrOptimizer(
+        local_opt = ScipyTrustConstr(
+            BackendCoordinates(bkd),
             gtol=1e-8,
             maxiter=2000,
         )
-        return ChainedOptimizer(global_opt, local_opt)
+        return Chained(global_opt, local_opt)
 
     @pytest.mark.parametrize(
         "nmodels",
@@ -1739,7 +1741,7 @@ class TestGroupACVRecoversMLBLUEAutodiff:
         groupacv_obj = GroupACVTraceObjective(bkd)
         groupacv_allocator = GroupACVAllocationOptimizer(
             groupacv_est,
-            optimizer=self._create_optimizer(),
+            optimizer=self._create_optimizer(bkd),
             objective=groupacv_obj,
         )
         groupacv_result = groupacv_allocator.optimize(
@@ -1750,7 +1752,7 @@ class TestGroupACVRecoversMLBLUEAutodiff:
         mlblue_obj = MLBLUEObjective(bkd)
         mlblue_allocator = GroupACVAllocationOptimizer(
             mlblue_est,
-            optimizer=self._create_optimizer(),
+            optimizer=self._create_optimizer(bkd),
             objective=mlblue_obj,
         )
         mlblue_result = mlblue_allocator.optimize(
@@ -1816,7 +1818,7 @@ class TestGroupACVRecoversMLBLUEAutodiff:
         groupacv_obj = GroupACVTraceObjective(bkd)
         groupacv_allocator = GroupACVAllocationOptimizer(
             groupacv_est,
-            optimizer=self._create_optimizer(),
+            optimizer=self._create_optimizer(bkd),
             objective=groupacv_obj,
         )
         groupacv_result = groupacv_allocator.optimize(
@@ -2061,7 +2063,7 @@ class TestGroupACVPsiConsistency:
         # SLSQP from SDP init — it pushes near-zero partitions to the
         # lower bound, creating the rank-deficient Sigma
         trace_obj = GroupACVTraceObjective(bkd)
-        slsqp = ScipySLSQPOptimizer(maxiter=1000, ftol=1e-15)
+        slsqp = ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-15)
         alloc = GroupACVAllocationOptimizer(
             gacv,
             optimizer=slsqp,
@@ -2113,7 +2115,7 @@ class TestGroupACVPsiConsistency:
 
         # SLSQP
         trace_obj_slsqp = GroupACVTraceObjective(bkd)
-        slsqp = ScipySLSQPOptimizer(maxiter=1000, ftol=1e-15)
+        slsqp = ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-15)
         alloc_slsqp = GroupACVAllocationOptimizer(
             gacv,
             optimizer=slsqp,
@@ -2135,7 +2137,7 @@ class TestGroupACVPsiConsistency:
             model_subsets=subsets,
         )
         trace_obj_tc = GroupACVTraceObjective(bkd)
-        tc = ScipyTrustConstrOptimizer(gtol=1e-12, maxiter=1000)
+        tc = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-12, maxiter=1000)
         alloc_tc = GroupACVAllocationOptimizer(
             gacv_tc,
             optimizer=tc,
@@ -2150,8 +2152,8 @@ class TestGroupACVPsiConsistency:
 
         # ROL (optional dependency)
         if package_available("pyrol"):
-            from pyapprox.optimization.minimize.rol.rol_optimizer import (
-                ROLOptimizer,
+            from pyapprox.optimization.minimize.rol.rol_solver import (
+                BackendRolSolver,
             )
 
             stat_rol = MultiOutputMean(1, bkd)
@@ -2162,7 +2164,7 @@ class TestGroupACVPsiConsistency:
                 model_subsets=subsets,
             )
             trace_obj_rol = GroupACVTraceObjective(bkd)
-            rol = ROLOptimizer()
+            rol = BackendRolSolver(bkd)
             alloc_rol = GroupACVAllocationOptimizer(
                 gacv_rol,
                 optimizer=rol,
@@ -2452,7 +2454,7 @@ class TestISBetaEquivalence:
         trace_obj = GroupACVTraceObjective(bkd)
         # ftol=1e-15 is below what SLSQP can achieve on some BLAS builds
         # (macOS arm CI reports failure); 1e-12 converges on all platforms
-        slsqp = ScipySLSQPOptimizer(maxiter=1000, ftol=1e-12)
+        slsqp = ScipySLSQP(BackendCoordinates(bkd), maxiter=1000, ftol=1e-12)
         alloc_opt = GroupACVAllocationOptimizer(
             est,
             optimizer=slsqp,
