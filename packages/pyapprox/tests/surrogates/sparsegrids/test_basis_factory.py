@@ -8,13 +8,11 @@ from typing import Any
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.functions.protocols.objective import ObjectiveProtocol
-from pyapprox.optimization.minimize.scipy.scipy_result import (
-    ScipyOptimizerResultWrapper,
-)
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.result import OptimizerResult
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
 from pyapprox.polynomials.leja.univariate import (
     LejaSequence1D,
     TwoPointLejaObjective,
@@ -48,29 +46,17 @@ _NpArray = NDArray[Any]
 
 
 class _CountingOptimizer:
-    """Trust-constr optimizer template that counts binds of its copies."""
+    """Trust-constr that counts its runs."""
 
-    def __init__(
-        self, inner: ScipyTrustConstrOptimizer[_NpArray], binds: list[int]
-    ) -> None:
+    def __init__(self, inner: ScipyTrustConstr[_NpArray]) -> None:
         self._inner = inner
-        self._binds = binds
+        self.nruns = 0
 
-    def is_bound(self) -> bool:
-        return self._inner.is_bound()
-
-    def copy(self) -> "_CountingOptimizer":
-        return _CountingOptimizer(self._inner.copy(), self._binds)
-
-    def bind(
-        self, objective: ObjectiveProtocol[_NpArray], bounds: _NpArray
-    ) -> "_CountingOptimizer":
-        self._binds.append(1)
-        self._inner.bind(objective, bounds)
-        return self
-
-    def minimize(self, init_guess: _NpArray) -> ScipyOptimizerResultWrapper[_NpArray]:
-        return self._inner.minimize(init_guess)
+    def minimize(
+        self, formulation: Formulation[_NpArray, _NpArray], start: Iterate[_NpArray]
+    ) -> OptimizerResult[_NpArray, _NpArray]:
+        self.nruns += 1
+        return self._inner.minimize(formulation, start)
 
 
 # =============================================================================
@@ -736,7 +722,7 @@ class TestLejaDomainHandling:
             entry.polynomial_factory(marginal, numpy_bkd),
             ChristoffelWeighting(numpy_bkd),
             bounds=(-1.0, 1.0),
-            optimizer=ScipyTrustConstrOptimizer(),
+            optimizer=ScipyTrustConstr(BackendCoordinates(numpy_bkd)),
             objective_class=objective_class,
         )
         # The sequence searches the canonical domain, so its points
@@ -748,22 +734,19 @@ class TestLejaDomainHandling:
     def test_injected_optimizer_places_the_points(self, numpy_bkd: NumpyBkd) -> None:
         """The factory hands its ``optimizer`` to the Leja sequence.
 
-        Copies of a counting optimizer around trust-constr must be bound
-        while points are placed, the template itself never, and the
-        points must match the default optimizer's.
+        A counting optimizer around trust-constr must run while points
+        are placed, and the points must match the default optimizer's.
         """
-        binds: list[int] = []
-        template = _CountingOptimizer(ScipyTrustConstrOptimizer(), binds)
+        counting = _CountingOptimizer(ScipyTrustConstr(BackendCoordinates(numpy_bkd)))
 
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)
         injected = LejaLagrangeFactory(
-            marginal, numpy_bkd, optimizer=template
+            marginal, numpy_bkd, optimizer=counting
         ).create_basis()
         default = LejaLagrangeFactory(marginal, numpy_bkd).create_basis()
         injected.set_nterms(5)
         default.set_nterms(5)
-        assert len(binds) > 0
-        assert not template.is_bound()
+        assert counting.nruns > 0
         numpy_bkd.assert_allclose(
             injected.quadrature_rule()[0], default.quadrature_rule()[0], rtol=1e-12
         )

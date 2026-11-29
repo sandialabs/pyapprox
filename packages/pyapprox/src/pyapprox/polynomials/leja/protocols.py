@@ -8,9 +8,10 @@ This module defines protocols for:
 - Multivariate Leja sampling
 """
 
-from typing import Generic, Protocol, Self, Tuple, runtime_checkable
+from typing import Generic, Protocol, Tuple, runtime_checkable
 
-from pyapprox.functions.protocols.objective import ObjectiveProtocol
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
 
 
@@ -29,23 +30,17 @@ class LejaOptimizationResultProtocol(Protocol, Generic[Array_co]):
 
 @runtime_checkable
 class LejaOptimizerProtocol(Protocol, Generic[Array]):
-    """A configured optimizer template a univariate Leja sequence runs.
+    """The run a univariate Leja sequence makes for each initial guess.
 
-    For each initial guess the sequence takes an unbound copy, binds it
-    to the Leja objective and that guess's bounds, of shape (nvars, 2),
-    and minimizes.
+    The formulation holds the Leja objective and that guess's bounds, of
+    shape (nvars, 2); the run holds no per-search state, so one serves
+    every search.
     """
 
-    def copy(self) -> Self:
-        """Return an unbound copy with the same options."""
-        ...
-
-    def bind(self, objective: ObjectiveProtocol[Array], bounds: Array) -> Self:
-        """Bind to an objective and bounds; return self."""
-        ...
-
-    def minimize(self, init_guess: Array) -> LejaOptimizationResultProtocol[Array]:
-        """Minimize the objective from an initial guess of shape (nvars, 1)."""
+    def minimize(
+        self, formulation: Formulation[Array, Array], start: Iterate[Array]
+    ) -> LejaOptimizationResultProtocol[Array]:
+        """Minimize from ``start``, a point of shape (nvars, 1)."""
         ...
 
 

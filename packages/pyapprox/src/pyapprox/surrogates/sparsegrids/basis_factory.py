@@ -272,8 +272,9 @@ class LejaLagrangeFactory(Generic[Array]):
         ``TwoPointLejaObjective`` adds a pair, which avoids the
         zero-weight point a single addition can produce.
     optimizer : LejaOptimizerProtocol[Array], optional
-        Configured optimizer that places each Leja point; the sequence
-        binds copies of it. Defaults to ``ScipyTrustConstrOptimizer()``.
+        The run that places each Leja point. Defaults to SciPy's
+        trust-constr with its default options
+        (``ScipyTrustConstr(BackendCoordinates(bkd))``).
 
     Examples
     --------
@@ -304,11 +305,14 @@ class LejaLagrangeFactory(Generic[Array]):
                 f"{type(weighting).__name__}"
             )
         if optimizer is None:
-            from pyapprox.optimization.minimize.scipy.trust_constr import (
-                ScipyTrustConstrOptimizer,
+            from pyapprox.optimization.minimize.scipy.coordinates import (
+                BackendCoordinates,
+            )
+            from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+                ScipyTrustConstr,
             )
 
-            optimizer = ScipyTrustConstrOptimizer[Array]()
+            optimizer = ScipyTrustConstr(BackendCoordinates(bkd))
         self._marginal = marginal
         self._bkd = bkd
         self._weighting = weighting

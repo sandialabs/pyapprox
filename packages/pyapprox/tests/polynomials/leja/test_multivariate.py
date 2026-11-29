@@ -165,8 +165,9 @@ class TestLejaSampler:
         from pyapprox.multiindex import (
             HyperbolicIndexGenerator,
         )
-        from pyapprox.optimization.minimize.scipy.trust_constr import (
-            ScipyTrustConstrOptimizer,
+        from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
         )
         from pyapprox.polynomials.leja import (
             ChristoffelWeighting,
@@ -184,7 +185,7 @@ class TestLejaSampler:
         poly = LegendrePolynomial1D(bkd)
         weighting = ChristoffelWeighting(bkd)
         univariate_leja = LejaSequence1D(
-            bkd, poly, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer[Array]()
+            bkd, poly, weighting, (-1.0, 1.0), ScipyTrustConstr(BackendCoordinates(bkd))
         )
         optimal_samples, _ = univariate_leja.quadrature_rule(npts)
 

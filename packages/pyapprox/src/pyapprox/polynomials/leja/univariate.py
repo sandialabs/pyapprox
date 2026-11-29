@@ -9,15 +9,17 @@ Key classes:
 - TwoPointLejaObjective: Two-point objective optimizing pairs simultaneously
 - LejaSequence1D: Univariate Leja sequence with internal caching
 
-LejaSequence1D places each point with an injected, configured optimizer
-satisfying LejaOptimizerProtocol. For each initial guess it takes an
-unbound copy, binds it to the objective and that guess's bounds, and
-minimizes:
+LejaSequence1D places each point with an injected optimizer satisfying
+LejaOptimizerProtocol. For each initial guess it minimizes the objective
+under that guess's bounds:
 
-    from pyapprox.optimization.minimize.scipy.trust_constr import (
-        ScipyTrustConstrOptimizer,
+    from pyapprox.optimization.minimize.scipy.coordinates import (
+        BackendCoordinates,
     )
-    optimizer = ScipyTrustConstrOptimizer(gtol=1e-8, maxiter=500)
+    from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+        ScipyTrustConstr,
+    )
+    optimizer = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-8, maxiter=500)
     leja = LejaSequence1D(bkd, basis, weighting, bounds, optimizer)
 """
 
@@ -35,6 +37,9 @@ from typing import (
 import numpy as np
 
 from pyapprox.functions.derivatives import Derivatives
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.util.backends.protocols import Array, Backend
 
 from .protocols import (
@@ -490,9 +495,8 @@ class LejaSequence1D(Generic[Array]):
     bounds : Tuple[float, float]
         Domain bounds (lower, upper).
     optimizer : LejaOptimizerProtocol[Array]
-        Configured optimizer template. For each initial guess of each
-        step it is copied, bound to the objective and that guess's bounds,
-        and run; the template itself is never bound.
+        The run that places each point: for each initial guess of each
+        step it minimizes the objective under that guess's bounds.
     initial_points : Array, optional
         Initial sequence points. Shape: (1, n). If None, uses domain midpoint.
     objective_class : Type[LejaObjective], optional
@@ -508,15 +512,17 @@ class LejaSequence1D(Generic[Array]):
     >>> from pyapprox.polynomials.leja.weighting import (
     ...     ChristoffelWeighting,
     ... )
-    >>> from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ...     ScipyTrustConstrOptimizer,
+    >>> from pyapprox.optimization.minimize.scipy.coordinates import (
+    ...     BackendCoordinates,
+    ... )
+    >>> from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ...     ScipyTrustConstr,
     ... )
     >>> bkd = NumpyBkd()
     >>> basis = JacobiPolynomial1D(bkd, alpha=0.0, beta=0.0)
     >>> weighting = ChristoffelWeighting(bkd)
-    >>> leja = LejaSequence1D(
-    ...     bkd, basis, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer(gtol=1e-8)
-    ... )
+    >>> optimizer = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-8)
+    >>> leja = LejaSequence1D(bkd, basis, weighting, (-1.0, 1.0), optimizer)
     >>> samples, weights = leja.quadrature_rule(10)
 
     Two-point Leja sequence:
@@ -525,7 +531,7 @@ class LejaSequence1D(Generic[Array]):
     ...     TwoPointLejaObjective,
     ... )
     >>> leja2 = LejaSequence1D(
-    ...     bkd, basis, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer(),
+    ...     bkd, basis, weighting, (-1.0, 1.0), optimizer,
     ...     objective_class=TwoPointLejaObjective,
     ... )
     """
@@ -591,10 +597,12 @@ class LejaSequence1D(Generic[Array]):
         # Try optimization from each initial guess
         results: list[LejaOptimizationResultProtocol[Array]] = []
         fun_vals = []
+        objective = BackendObjective(self._objective)
         for j in range(iterates.shape[1]):
-            # Bind an unbound copy to the current objective and bounds
-            optimizer = self._optimizer.copy().bind(self._objective, bounds_list[j])
-            result = optimizer.minimize(iterates[:, j : j + 1])
+            result = self._optimizer.minimize(
+                Formulation(objective, bounds_list[j]),
+                Iterate(iterates[:, j : j + 1]),
+            )
             results.append(result)
             fun_vals.append(result.fun())
 

@@ -12,9 +12,8 @@ import pytest
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
 from pyapprox.polynomials.leja import (
     ChristoffelWeighting,
     PDFWeighting,
@@ -135,11 +134,11 @@ class TestLejaSequence1D:
         poly = LegendrePolynomial1D(bkd)
         weighting = ChristoffelWeighting(bkd)
         return LejaSequence1D(
-            bkd, poly, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer()
+            bkd, poly, weighting, (-1.0, 1.0), ScipyTrustConstr(BackendCoordinates(bkd))
         )
 
     def test_non_optimizer_raises(self, numpy_bkd) -> None:
-        """An object lacking copy/bind/minimize is rejected at construction."""
+        """An object lacking minimize is rejected at construction."""
         poly = LegendrePolynomial1D(numpy_bkd)
         weighting = ChristoffelWeighting(numpy_bkd)
         with pytest.raises(TypeError, match="LejaOptimizerProtocol"):
@@ -401,7 +400,7 @@ class TestTwoPointLejaSequence1D:
             poly,
             weighting,
             bounds=(-1.0, 1.0),
-            optimizer=ScipyTrustConstrOptimizer(),
+            optimizer=ScipyTrustConstr(BackendCoordinates(bkd)),
             objective_class=TwoPointLejaObjective,
         )
 
@@ -478,7 +477,7 @@ class TestOnePointLejaIntegration:
             poly,
             weighting,
             bounds=bounds,
-            optimizer=ScipyTrustConstrOptimizer(),
+            optimizer=ScipyTrustConstr(BackendCoordinates(bkd)),
             objective_class=LejaObjective,
         )
         samples, weights = leja.quadrature_rule(5)
@@ -529,7 +528,7 @@ class TestTwoPointLejaIntegration:
             poly,
             weighting,
             bounds=bounds,
-            optimizer=ScipyTrustConstrOptimizer(),
+            optimizer=ScipyTrustConstr(BackendCoordinates(bkd)),
             objective_class=TwoPointLejaObjective,
         )
         samples, weights = leja.quadrature_rule(5)
