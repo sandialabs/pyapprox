@@ -1,4 +1,10 @@
-"""Multi-index generation for affine surrogates."""
+"""Multi-index generation for affine surrogates.
+
+The plotting functions (plot_indices_2d, plot_indices_3d,
+format_index_axes, plot_index_sets) are imported from
+``pyapprox.multiindex.plot``, so importing this package does not load
+matplotlib.
+"""
 
 from pyapprox.multiindex.adaptive import (
     AdaptiveIndexRefinement,
@@ -31,12 +37,6 @@ from pyapprox.multiindex.growth_rules import (
     LinearGrowthRule,
     inverse_growth_rule,
     max_level_for_univariate_npoints,
-)
-from pyapprox.multiindex.plot import (
-    format_index_axes,
-    plot_index_sets,
-    plot_indices_2d,
-    plot_indices_3d,
 )
 from pyapprox.multiindex.priority_queue import (
     PriorityQueue,
@@ -109,9 +109,4 @@ __all__ = [
     "BasisIndexGenerator",
     # Adaptive refinement
     "AdaptiveIndexRefinement",
-    # Plotting
-    "plot_indices_2d",
-    "plot_indices_3d",
-    "format_index_axes",
-    "plot_index_sets",
 ]

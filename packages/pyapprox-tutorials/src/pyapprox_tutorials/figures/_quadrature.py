@@ -336,7 +336,7 @@ def plot_index_set(ax, sel_np):
 
     Selected index set after adaptive refinement.
     """
-    from pyapprox.multiindex import plot_index_sets
+    from pyapprox.multiindex.plot import plot_index_sets
 
     plot_index_sets(
         ax, sel_np,

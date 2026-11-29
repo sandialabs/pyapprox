@@ -92,6 +92,10 @@ section is renamed to the version number when a release is tagged (see
     `.sobol`; local OED criteria, design matrices and solvers from
     `pyapprox.expdesign.local.<subpackage>.<module>`; the
     conjugate-Gaussian benchmarks from `pyapprox.expdesign.analytical.*`.
+  - from `pyapprox.multiindex`: `plot_indices_2d`, `plot_indices_3d`,
+    `format_index_axes` and `plot_index_sets` from
+    `pyapprox.multiindex.plot` (importing `pyapprox.multiindex` no longer
+    loads matplotlib).
   - from `pyapprox.probability` and `pyapprox.probability.univariate`:
     `ScipyContinuousMarginal` from
     `pyapprox.probability.univariate.scipy_continuous`,

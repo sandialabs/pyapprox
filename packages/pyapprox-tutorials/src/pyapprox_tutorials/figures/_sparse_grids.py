@@ -99,7 +99,7 @@ def plot_mf_indices_1d(ax, sel_np):
 
     Selected multi-indices for 1D physical + 1 config variable.
     """
-    from pyapprox.multiindex import (
+    from pyapprox.multiindex.plot import (
         format_index_axes,
         plot_indices_2d,
     )
@@ -125,7 +125,7 @@ def plot_mf_animation(fig, ax_idx, ax_fn, snapshots, f1_exact, z_plot_arr):
     from IPython.display import HTML
     from matplotlib.patches import Patch
 
-    from pyapprox.multiindex import plot_index_sets
+    from pyapprox.multiindex.plot import plot_index_sets
 
     def _mf_color(idx):
         return "#2C7FB8" if idx[-1] == 0 else "#E74C3C"
@@ -216,7 +216,7 @@ def plot_cost_weighted_animation(
     from IPython.display import HTML
     from matplotlib.patches import Patch
 
-    from pyapprox.multiindex import plot_index_sets
+    from pyapprox.multiindex.plot import plot_index_sets
 
     def _mf_color(idx):
         return "#2C7FB8" if idx[-1] == 0 else "#E74C3C"
@@ -283,7 +283,7 @@ def plot_mf_indices_2d(ax, sel_2d_np):
     """
     from matplotlib.patches import Patch
 
-    from pyapprox.multiindex import (
+    from pyapprox.multiindex.plot import (
         format_index_axes,
         plot_indices_3d,
     )
