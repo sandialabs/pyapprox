@@ -1,8 +1,8 @@
 """
-SciPy-based local OED solver.
+Local OED solver for scalar criteria (D, A, C, I-optimal).
 
-Uses trust-region constrained optimization to find optimal design weights
-for scalar criteria (D, A, C, I-optimal).
+Poses the design problem (weights in [0, 1] summing to one) and runs an
+injected optimizer on it.
 """
 
 from typing import Generic, Optional
@@ -24,10 +24,11 @@ from pyapprox.util.backends.protocols import Array, Backend
 from .base import LocalOEDSolverBase
 
 
-class ScipyLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
+class LocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
     """
-    Local OED solver for scalar criteria, by default with SciPy's
-    trust-region constrained optimizer.
+    Local OED solver for scalar criteria: minimizes the criterion over
+    design weights in [0, 1] summing to one, with the injected optimizer
+    (SciPy's trust-constr by default).
 
     Suitable for scalar criteria (nqoi=1) such as D-optimal, A-optimal,
     C-optimal, and I-optimal.
@@ -51,7 +52,7 @@ class ScipyLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
     Examples
     --------
     >>> criterion = DOptimalCriterion(design_matrices, bkd)
-    >>> solver = ScipyLocalOEDSolver(criterion, bkd)
+    >>> solver = LocalOEDSolver(criterion, bkd)
     >>> optimal_weights = solver.construct()
     """
 
@@ -64,7 +65,7 @@ class ScipyLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         super().__init__(criterion, bkd)
         if criterion.nqoi() != 1:
             raise ValueError(
-                f"ScipyLocalOEDSolver requires scalar criterion (nqoi=1), "
+                f"LocalOEDSolver requires scalar criterion (nqoi=1), "
                 f"got nqoi={criterion.nqoi()}. Use MinimaxLocalOEDSolver for "
                 f"vector criteria like G-optimal."
             )
@@ -84,7 +85,7 @@ class ScipyLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
 
     def construct(self, init_weights: Optional[Array] = None) -> Array:
         """
-        Find optimal design weights using trust-region optimization.
+        Find optimal design weights with the optimizer.
 
         Parameters
         ----------

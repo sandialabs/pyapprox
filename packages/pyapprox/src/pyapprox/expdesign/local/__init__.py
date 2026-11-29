@@ -18,7 +18,7 @@ Basic D-optimal design:
     >>> from pyapprox.expdesign.local import (
     ...     DOptimalCriterion,
     ...     LeastSquaresDesignMatrices,
-    ...     ScipyLocalOEDSolver,
+    ...     LocalOEDSolver,
     ... )
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> import numpy as np
@@ -35,7 +35,7 @@ Basic D-optimal design:
     >>> criterion = DOptimalCriterion(design_matrices, bkd)
     >>>
     >>> # Create solver and find optimal design
-    >>> solver = ScipyLocalOEDSolver(criterion, bkd)
+    >>> solver = LocalOEDSolver(criterion, bkd)
     >>> optimal_weights = solver.construct()
 """
 
@@ -72,7 +72,7 @@ from .protocols.solver import (
 from .solver.avar_solver import AVaRLocalOEDSolver
 from .solver.base import LocalOEDSolverBase
 from .solver.minimax_solver import MinimaxLocalOEDSolver
-from .solver.scipy_solver import ScipyLocalOEDSolver
+from .solver.scalar_solver import LocalOEDSolver
 
 __all__ = [
     # Protocols
@@ -110,7 +110,7 @@ __all__ = [
     "ROptimalLeastSquaresCriterion",
     # Solvers
     "LocalOEDSolverBase",
-    "ScipyLocalOEDSolver",
+    "LocalOEDSolver",
     "MinimaxLocalOEDSolver",
     "AVaRLocalOEDSolver",
 ]

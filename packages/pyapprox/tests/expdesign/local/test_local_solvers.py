@@ -2,7 +2,7 @@
 Tests for local OED solvers.
 
 Tests cover:
-- ScipyLocalOEDSolver for scalar criteria (A-optimal)
+- LocalOEDSolver for scalar criteria (A-optimal)
 - MinimaxLocalOEDSolver for G-optimal designs
 - AVaRLocalOEDSolver for R-optimal designs
 - Dual-backend support (NumPy and PyTorch)
@@ -24,13 +24,13 @@ from pyapprox.expdesign.local.design_matrices import (
 )
 from pyapprox.expdesign.local.solver import (
     AVaRLocalOEDSolver,
+    LocalOEDSolver,
     MinimaxLocalOEDSolver,
-    ScipyLocalOEDSolver,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
 
-class TestScipyLocalOEDSolver:
+class TestLocalOEDSolver:
     """Base test class for SciPy local OED solver."""
 
     def _setup_data(self, bkd):
@@ -49,7 +49,7 @@ class TestScipyLocalOEDSolver:
         dm = LeastSquaresDesignMatrices(self._design_factors, bkd)
         # D-optimal does not have HVP - optimizer should work without it
         crit = DOptimalCriterion(dm, bkd)
-        solver = ScipyLocalOEDSolver(crit, bkd)
+        solver = LocalOEDSolver(crit, bkd)
 
         optimal_weights = solver.construct()
 
@@ -67,7 +67,7 @@ class TestScipyLocalOEDSolver:
         dm = LeastSquaresDesignMatrices(self._design_factors, bkd)
         # A-optimal creates adjoints internally using unit vectors
         crit = AOptimalCriterion(dm, bkd)
-        solver = ScipyLocalOEDSolver(crit, bkd)
+        solver = LocalOEDSolver(crit, bkd)
 
         optimal_weights = solver.construct()
 
@@ -92,14 +92,14 @@ class TestScipyLocalOEDSolver:
 
         # Should raise ValueError because nqoi > 1
         with pytest.raises(ValueError):
-            ScipyLocalOEDSolver(crit, bkd)
+            LocalOEDSolver(crit, bkd)
 
     def test_get_result(self, bkd):
         """Test that get_result returns optimization info."""
         self._setup_data(bkd)
         dm = LeastSquaresDesignMatrices(self._design_factors, bkd)
         crit = AOptimalCriterion(dm, bkd)
-        solver = ScipyLocalOEDSolver(crit, bkd)
+        solver = LocalOEDSolver(crit, bkd)
 
         # Should raise before construct()
         with pytest.raises(AttributeError):
@@ -249,7 +249,7 @@ class TestAVaRLocalOEDSolver:
 
 
 _Solver = Union[
-    ScipyLocalOEDSolver[Array],
+    LocalOEDSolver[Array],
     MinimaxLocalOEDSolver[Array],
     AVaRLocalOEDSolver[Array],
 ]
@@ -271,7 +271,7 @@ class TestOEDSolverOptimizer:
         the criterion, so it holds whichever optimizer produced w*.
         """
         crit = self._criterion(bkd)
-        weights = ScipyLocalOEDSolver(crit, bkd).construct()
+        weights = LocalOEDSolver(crit, bkd).construct()
         bkd.assert_allclose(
             bkd.reshape(bkd.sum(weights), (1,)), bkd.ones((1,)), atol=1e-8
         )
@@ -297,12 +297,12 @@ class TestOEDSolverOptimizer:
         dm = LeastSquaresDesignMatrices(factors, bkd)
         pred = bkd.asarray(np.random.RandomState(1).randn(3, 3))
         solvers: List[_Solver[Array]] = [
-            ScipyLocalOEDSolver(AOptimalCriterion(dm, bkd), bkd, optimizer),
+            LocalOEDSolver(AOptimalCriterion(dm, bkd), bkd, optimizer),
             MinimaxLocalOEDSolver(GOptimalCriterion(dm, pred, bkd), bkd, optimizer),
             AVaRLocalOEDSolver(ROptimalCriterion(dm, pred, bkd), 0.5, bkd, optimizer),
         ]
         defaults: List[_Solver[Array]] = [
-            ScipyLocalOEDSolver(AOptimalCriterion(dm, bkd), bkd),
+            LocalOEDSolver(AOptimalCriterion(dm, bkd), bkd),
             MinimaxLocalOEDSolver(GOptimalCriterion(dm, pred, bkd), bkd),
             AVaRLocalOEDSolver(ROptimalCriterion(dm, pred, bkd), 0.5, bkd),
         ]
@@ -314,4 +314,4 @@ class TestOEDSolverOptimizer:
     def test_refuses_a_non_optimizer(self, numpy_bkd: Backend[Array]) -> None:
         crit = self._criterion(numpy_bkd)
         with pytest.raises(TypeError, match="OEDOptimizerProtocol"):
-            ScipyLocalOEDSolver(crit, numpy_bkd, object())  # type: ignore[arg-type]
+            LocalOEDSolver(crit, numpy_bkd, object())  # type: ignore[arg-type]

@@ -8,7 +8,7 @@ Classes
 -------
 LocalOEDSolverBase
     Base class with simplex constraint setup.
-ScipyLocalOEDSolver
+LocalOEDSolver
     For scalar criteria (D, A, C, I-optimal).
 MinimaxLocalOEDSolver
     For G-optimal designs (minimax prediction variance).
@@ -19,11 +19,11 @@ AVaRLocalOEDSolver
 from .avar_solver import AVaRLocalOEDSolver
 from .base import LocalOEDSolverBase
 from .minimax_solver import MinimaxLocalOEDSolver
-from .scipy_solver import ScipyLocalOEDSolver
+from .scalar_solver import LocalOEDSolver
 
 __all__ = [
     "LocalOEDSolverBase",
-    "ScipyLocalOEDSolver",
+    "LocalOEDSolver",
     "MinimaxLocalOEDSolver",
     "AVaRLocalOEDSolver",
 ]

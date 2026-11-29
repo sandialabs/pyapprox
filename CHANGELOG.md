@@ -99,11 +99,15 @@ section is renamed to the version number when a release is tagged (see
     `pyapprox.probability.univariate.scipy_discrete`.
 - **Breaking: optimizers are injected, not configured by flags.**
   `EntropicFitter`, `FSDFitter`, `SSDFitter`, `AVaROptimizer`,
-  `MinimaxOptimizer`, `ScipyLocalOEDSolver`, `MinimaxLocalOEDSolver`
+  `MinimaxOptimizer`, `LocalOEDSolver`, `MinimaxLocalOEDSolver`
   and `AVaRLocalOEDSolver` take `optimizer=` (a stateless optimizer,
   e.g. `ScipyTrustConstr(BackendCoordinates(bkd), maxiter=..., gtol=...)`)
   in place of `verbosity`, `maxiter` and `gtol`; their defaults are
   unchanged.
+- **Breaking: renamed** `ScipyLocalOEDSolver` to `LocalOEDSolver`, in
+  `pyapprox.expdesign.local.solver.scalar_solver` (was `.scipy_solver`):
+  it poses the scalar-criterion design problem and runs whichever
+  optimizer is injected.
 - **Breaking: removed** `pyapprox.expdesign.local.create_solver`,
   `create_criterion` and `create_design_matrices`; construct the design
   matrices, criterion and solver directly.
