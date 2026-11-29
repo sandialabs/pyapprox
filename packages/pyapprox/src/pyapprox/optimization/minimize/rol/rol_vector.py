@@ -1,9 +1,10 @@
 """ROL vectors holding backend columns."""
 
-import functools
 import math
-import operator
-from typing import Generic, List, Protocol
+from typing import Generic
+
+import numpy as np
+from numpy.typing import NDArray
 
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import missing_dependency_message
@@ -17,35 +18,18 @@ except ImportError as err:
     ) from err
 
 
-class _UnaryFunction(Protocol):
-    """ROL's elementwise function of one entry."""
-
-    def apply(self, x: float) -> float: ...
-
-
-class _BinaryFunction(Protocol):
-    """ROL's elementwise function of two entries."""
-
-    def apply(self, x: float, y: float) -> float: ...
-
-
-class _ReductionOp(Protocol):
-    """ROL's reduction over the entries."""
-
-    def reductionType(self) -> ROL.Elementwise.EReductionType: ...
-
-
 class BackendRolVector(pyrol.Vector, Generic[Array]):
     """A ROL vector holding one backend column of shape ``(n, 1)``.
 
     ROL runs its linear algebra through these methods, so the iterate stays
-    a backend array of the column's dtype on its device, and nothing is
-    converted to NumPy. Every operation replaces the held column with a new
-    array and never writes into it, so a column handed out by
-    :meth:`column` never changes afterwards. The elementwise operations ROL
-    uses for bounds (``applyUnary``, ``applyBinary``, ``reduce``) apply
-    ROL's scalar functions one entry at a time, as pyrol's own NumPy
-    vector does. Not differentiable through: ROL works in floats.
+    a backend array of the column's dtype on its device. Every operation
+    replaces the held column with a new array and never writes into it, so
+    a column handed out by :meth:`column` never changes afterwards. The
+    elementwise operations ROL uses for bounds (``applyUnary``,
+    ``applyBinary``, ``reduce``) run ROL's own C++ function over a host
+    double copy of the column, with ROL's exact C++ semantics, and the
+    result returns as a new column. Not differentiable through: ROL works
+    in floats.
 
     Parameters
     ----------
@@ -79,12 +63,27 @@ class BackendRolVector(pyrol.Vector, Generic[Array]):
         column: Array = vector.column()
         return column
 
-    def _entries(self) -> List[float]:
-        bkd, column = self._bkd, self._column
-        return [bkd.to_float(column[i, 0]) for i in range(column.shape[0])]
+    # ROL's elementwise functions (its Bounds helpers among them, with
+    # hidden per-call parameters such as a bound offset) reach Python only
+    # as the opaque bases UnaryFunction, BinaryFunction and ReductionOp, so
+    # Python cannot apply them as backend array operations. Instead the
+    # column crosses one boundary to a C++ StdVector, ROL applies its
+    # function there, and a copy of the result comes back as a new column.
+    # If pyrol bound ROL's Bounds helper functions and gave the elementwise
+    # types accessors for their parameters, each function could map to one
+    # backend array operation, with no host copy, keeping the data on its
+    # device.
+    def _host(self, column: Array) -> ROL.StdVector_double_double_t:
+        # StdVector holds C++ doubles whatever the column's dtype.
+        values: NDArray[np.float64] = np.ascontiguousarray(
+            self._bkd.to_numpy(column)[:, 0], dtype=np.float64
+        )
+        return ROL.StdVector_double_double_t(values)
 
-    def _from_entries(self, entries: List[float]) -> Array:
-        return self._bkd.asarray([[e] for e in entries], dtype=self._column.dtype)
+    def _from_host(self, host: ROL.StdVector_double_double_t) -> Array:
+        # getVector views the C++ memory, so copy before handing it out.
+        values: NDArray[np.float64] = np.array(host.getVector(), dtype=np.float64)
+        return self._bkd.asarray(values[:, None])
 
     def column(self) -> Array:
         """The vector. Shape: ``(n, 1)``."""
@@ -137,33 +136,47 @@ class BackendRolVector(pyrol.Vector, Generic[Array]):
     def dimension(self) -> int:
         return int(self._column.shape[0])
 
-    def reduce(self, op: _ReductionOp) -> float:
-        bkd, column = self._bkd, self._column
-        kind = op.reductionType()
-        if kind == ROL.Elementwise.REDUCE_MIN:
-            return bkd.to_float(bkd.min(column))
-        if kind == ROL.Elementwise.REDUCE_MAX:
-            return bkd.to_float(bkd.max(column))
-        if kind == ROL.Elementwise.REDUCE_SUM:
-            return bkd.to_float(bkd.sum(column))
-        if kind == ROL.Elementwise.REDUCE_AND:
-            return 1.0 if all(e != 0.0 for e in self._entries()) else 0.0
-        if kind == ROL.Elementwise.REDUCE_BOR:
-            return float(functools.reduce(operator.or_, map(int, self._entries()), 0))
-        raise NotImplementedError(f"unknown ROL reduction {kind}")
+    def reduce(self, op: ROL.Elementwise.ReductionOp_double_t) -> float:
+        """Reduce the entries with ROL's C++ reduction ``op``.
 
-    def applyUnary(self, op: _UnaryFunction) -> None:
-        self._column = self._from_entries([op.apply(e) for e in self._entries()])
+        Runs in ROL's C++ on a host double copy, so it has ROL's semantics
+        exactly (its maximum starts from the smallest positive double and
+        both minimum and maximum skip NaN) and is not differentiable
+        through.
+        """
+        return float(self._host(self._column).reduce(op))
 
-    def applyBinary(self, op: _BinaryFunction, other: pyrol.Vector) -> None:
+    def applyUnary(self, op: ROL.Elementwise.UnaryFunction_double_t) -> None:
+        """Hold ``op`` applied to each entry, as a new column.
+
+        Runs ROL's C++ ``op`` on a host double copy of the column, so it is
+        not differentiable through.
+        """
+        host = self._host(self._column)
+        host.applyUnary(op)
+        self._column = self._from_host(host)
+
+    def applyBinary(
+        self, op: ROL.Elementwise.BinaryFunction_double_t, other: pyrol.Vector
+    ) -> None:
+        """Hold ``op(self_i, other_i)`` for each entry, as a new column.
+
+        Runs ROL's C++ ``op`` on host double copies of both columns, so it
+        is not differentiable through.
+
+        Raises
+        ------
+        TypeError
+            If ``other`` is not a :class:`BackendRolVector`.
+        ValueError
+            If the vectors differ in shape.
+        """
         x = self._other(other)
         if tuple(x.shape) != tuple(self._column.shape):
             raise ValueError(
                 f"vectors differ in shape: {tuple(self._column.shape)} and "
                 f"{tuple(x.shape)}"
             )
-        bkd = self._bkd
-        others = [bkd.to_float(x[i, 0]) for i in range(x.shape[0])]
-        self._column = self._from_entries(
-            [op.apply(a, b) for a, b in zip(self._entries(), others)]
-        )
+        host = self._host(self._column)
+        host.applyBinary(op, self._host(x))
+        self._column = self._from_host(host)
