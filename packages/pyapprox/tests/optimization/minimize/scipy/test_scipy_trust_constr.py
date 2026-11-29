@@ -2,6 +2,8 @@
 a held point that is reopened after rejected steps, multipliers in the
 formulation's order, and its refusals."""
 
+from functools import partial
+
 import pytest
 
 from pyapprox.functions.needs import Needs
@@ -25,8 +27,10 @@ from tests._helpers.optimizer_fixtures import (
     QuadraticWithJacobian,
     QuadraticWithJacobianAndHVP,
     Rosenbrock,
+    StopAt,
     SumConstraintWithJacobian,
     VersionedObjective,
+    assert_stops_at,
 )
 
 BOX = [[-2.0, 2.0], [-2.0, 2.0]]
@@ -183,3 +187,18 @@ class TestScipyTrustConstr:
                 ),
                 Iterate(bkd.asarray([[0.0], [0.0]])),
             )
+
+
+class TestScipyTrustConstrStop:
+    def test_stops_where_the_stop_test_asks(self, bkd: Backend[Array]) -> None:
+        start = Iterate(bkd.asarray([[-1.2], [1.0]]))
+        run = partial(
+            ScipyTrustConstr(BackendCoordinates(bkd)).minimize,
+            Formulation(BackendObjective(Rosenbrock(bkd, 2))),
+            start,
+        )
+        infos = assert_stops_at(run, 4)
+        last = infos[-1].x
+        assert last is not None
+        stop: StopAt[Array] = StopAt(4)
+        bkd.assert_allclose(run(stop=stop).optima(), last)

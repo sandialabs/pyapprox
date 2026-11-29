@@ -1,5 +1,6 @@
 """Tests of BackendAdam over formulations."""
 
+from functools import partial
 from typing import Callable, Generic
 
 import pytest
@@ -23,6 +24,7 @@ from tests._helpers.optimizer_fixtures import (
     QuadraticWithJacobian,
     Rosenbrock,
     SumConstraint,
+    assert_stops_at,
 )
 
 BOX = [[-5.0, 5.0], [-5.0, 5.0]]
@@ -248,3 +250,12 @@ class TestBackendAdamOnSetterLosses:
         leaf = _leaf(bkd, _InPlaceLeaf)
         _fit_leaf(bkd, leaf)
         assert bkd.tracks_gradient(leaf.get_values())
+
+
+class TestBackendAdamStop:
+    def test_stops_where_the_stop_test_asks(self, bkd: Backend[Array]) -> None:
+        adam = BackendAdam(bkd, lr=1e-2, maxiter=50)
+        infos = assert_stops_at(
+            partial(adam.minimize, Formulation(_quadratic(bkd)), _start(bkd)), 5
+        )
+        assert infos[-1].x is not None

@@ -1,5 +1,6 @@
 """Tests of ScipyDifferentialEvolution over formulations."""
 
+from functools import partial
 from typing import Optional
 
 import pytest
@@ -19,6 +20,7 @@ from tests._helpers.optimizer_fixtures import (
     CallbackRecorder,
     QuadraticNoDerivatives,
     SumConstraint,
+    assert_stops_at,
 )
 
 BOX = [[-5.0, 5.0], [-5.0, 5.0]]
@@ -154,3 +156,10 @@ class TestScipyDifferentialEvolution:
             _de(bkd, search_box=box).minimize(
                 Formulation(_objective(bkd)), Iterate(bkd.asarray([[2.0], [0.0]]))
             )
+
+
+class TestScipyDifferentialEvolutionStop:
+    def test_stops_where_the_stop_test_asks(self, bkd: Backend[Array]) -> None:
+        de = _de(bkd, search_box=bkd.asarray([[-2.0, 2.0]] * 2))
+        start = Iterate(bkd.zeros((2, 1)))
+        assert_stops_at(partial(de.minimize, Formulation(_objective(bkd)), start), 3)

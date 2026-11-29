@@ -8,13 +8,17 @@ from scipy.optimize import minimize as scipy_minimize
 
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.iteration import IterationCallbackProtocol
+from pyapprox.optimization.minimize.iteration import (
+    IterationCallbackProtocol,
+    StopTestProtocol,
+)
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.scipy.point_adapters import (
     ScipyHessian,
-    ScipyIntermediateResultCallback,
     ScipyValueAndGradient,
     scipy_bounds,
+    scipy_outcome,
+    scipy_run_callback,
 )
 from pyapprox.optimization.minimize.scipy.run_protocols import (
     NumpyCoordinatesProtocol,
@@ -83,9 +87,10 @@ class ScipyTrustConstr(Generic[Array]):
         start: Iterate[Array, M],
         *,
         callback: Optional[IterationCallbackProtocol[Array]] = None,
+        stop: Optional[StopTestProtocol[Array]] = None,
     ) -> OptimizerResult[Array, Array]:
         """Minimize from ``start``; starting multipliers are ignored, with
-        a warning.
+        a warning. ``stop`` can end the run after any iteration.
 
         Raises
         ------
@@ -109,6 +114,7 @@ class ScipyTrustConstr(Generic[Array]):
         # One at a time: convert_constraints puts linear ones first, and the
         # multipliers must follow the formulation's order.
         converted = [convert_constraints([constraint])[0] for constraint in constraints]
+        run_callback = scipy_run_callback(callback, stop, coordinates)
         result = scipy_minimize(
             fun,
             coordinates.to_numpy(start.x),
@@ -122,12 +128,9 @@ class ScipyTrustConstr(Generic[Array]):
             bounds=scipy_bounds(formulation, coordinates, keep_feasible=True),
             constraints=converted,
             options=self._options,
-            callback=(
-                None
-                if callback is None
-                else ScipyIntermediateResultCallback(callback, coordinates)
-            ),
+            callback=run_callback,
         )
+        success, message = scipy_outcome(result, run_callback)
         multipliers: Optional[Tuple[Array, ...]] = None
         if constraints:
             # SciPy lists the constraints' multipliers in the order given,
@@ -139,8 +142,8 @@ class ScipyTrustConstr(Generic[Array]):
         return OptimizerResult(
             coordinates.from_numpy(result.x),
             float(result.fun),
-            bool(result.success),
-            str(result.message),
+            success,
+            message,
             int(result.nit),
             multipliers,
         )

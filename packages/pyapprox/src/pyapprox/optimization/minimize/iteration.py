@@ -33,3 +33,23 @@ class IterationCallbackProtocol(Protocol[V]):
     """Observes a run after each iteration; it cannot stop the run."""
 
     def __call__(self, info: IterationInfo[V]) -> None: ...
+
+
+@runtime_checkable
+class StopTestProtocol(Protocol[V]):
+    """Decides after each iteration whether to end the run: True stops it.
+
+    An optimizer that can end a run between iterations takes one as
+    ``minimize(..., stop=...)`` and consults it after its callback, with
+    the same information. A run it ends reports ``success`` False, since
+    the optimizer's own convergence tests were not met, and a message
+    naming the stop test. Optimizers that cannot end a run between
+    iterations take no ``stop`` argument, so passing one is a type error.
+    """
+
+    def __call__(self, info: IterationInfo[V]) -> bool: ...
+
+
+def stopped_message(nit: int) -> str:
+    """The message of a run a stop test ended after iteration ``nit``."""
+    return f"stopped by the stop test after iteration {nit}"

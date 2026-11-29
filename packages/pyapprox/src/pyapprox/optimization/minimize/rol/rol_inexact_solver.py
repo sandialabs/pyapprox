@@ -4,7 +4,10 @@ from typing import Dict, Generic, Optional, Tuple, TypeVar
 
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.iteration import IterationCallbackProtocol
+from pyapprox.optimization.minimize.iteration import (
+    IterationCallbackProtocol,
+    StopTestProtocol,
+)
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.rol.rol_inexact import (
     BackendRolInexactObjective,
@@ -12,9 +15,10 @@ from pyapprox.optimization.minimize.rol.rol_inexact import (
 )
 from pyapprox.optimization.minimize.rol.rol_solver import (
     BackendRolSolver,
-    RolIterationObserver,
     rol_bound_columns,
+    rol_outcome,
     rol_setting,
+    rol_solve,
 )
 from pyapprox.optimization.minimize.rol.rol_vector import BackendRolVector
 from pyapprox.util.backends.protocols import Array, Backend
@@ -22,7 +26,6 @@ from pyapprox.util.optional_deps import missing_dependency_message
 
 try:
     import pyrol
-    from pyrol.pyrol import ROL
 except ImportError as err:
     raise ImportError(
         missing_dependency_message("rol-python", __name__, "rol")
@@ -174,8 +177,10 @@ class BackendRolInexactTrustRegion(Generic[Array]):
         start: Iterate[Array, M],
         *,
         callback: Optional[IterationCallbackProtocol[Array]] = None,
+        stop: Optional[StopTestProtocol[Array]] = None,
     ) -> OptimizerResult[Array]:
-        """Minimize from ``start``.
+        """Minimize from ``start``; ``stop`` can end the run after any
+        iteration.
 
         Raises
         ------
@@ -214,21 +219,10 @@ class BackendRolInexactTrustRegion(Generic[Array]):
                 )
             )
         solver = pyrol.Solver(problem, self._parameters)
-        if callback is None:
-            solver.solve()
-        else:
-            observer = RolIterationObserver(callback, True)
-            # True combines the observer with ROL's default status test,
-            # which still decides when the run stops.
-            solver.solve(observer, True)
-        state = solver.getAlgorithmState()
-        if callback is not None:
-            observer.report(state)
-        status = state.statusFlag
+        state, stopped_at = rol_solve(solver, callback, stop, True)
         return OptimizerResult(
             x.column(),
             float(state.value),
-            status == ROL.EExitStatus.EXITSTATUS_CONVERGED,
-            ROL.EExitStatusToString(status),
+            *rol_outcome(state, stopped_at),
             int(state.iter),
         )

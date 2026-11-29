@@ -2,6 +2,7 @@
 ROL's update types, ROL's finite-difference defaults where the objective
 gives no derivative, ROL's exit status and iterations, and the refusals."""
 
+from functools import partial
 from typing import List
 
 import pytest
@@ -28,13 +29,16 @@ from pyapprox.optimization.minimize.rol.rol_vector import (  # noqa: E402
     BackendRolVector,
 )
 from pyapprox.util.backends.protocols import Array, Backend  # noqa: E402
-from tests._helpers.optimizer_fixtures import (  # noqa: E402
+from tests._helpers.optimizer_fixtures import (
+    # noqa: E402
     CallbackRecorder,
     CountingObjective,
     QuadraticNoDerivatives,
     QuadraticWithJacobian,
     Rosenbrock,
+    StopAt,
     VersionedObjective,
+    assert_stops_at,
 )
 
 BOX = [[-2.0, 2.0], [-2.0, 2.0]]
@@ -283,3 +287,18 @@ class TestBackendRolObjective:
                 True,  # type: ignore[arg-type]
                 0,
             )
+
+
+class TestBackendRolSolverStop:
+    def test_stops_where_the_stop_test_asks(self, bkd: Backend[Array]) -> None:
+        start = Iterate(bkd.asarray([[-1.2], [1.0]]))
+        run = partial(
+            BackendRolSolver(bkd, parameters=_params()).minimize,
+            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bkd.asarray(BOX)),
+            start,
+        )
+        infos = assert_stops_at(run, 4)
+        last = infos[-1].x
+        assert last is not None
+        stop: StopAt[Array] = StopAt(4)
+        bkd.assert_allclose(run(stop=stop).optima(), last)

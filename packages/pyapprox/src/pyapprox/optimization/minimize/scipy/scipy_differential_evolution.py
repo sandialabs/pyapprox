@@ -7,12 +7,16 @@ from scipy.optimize import differential_evolution
 
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.iteration import IterationCallbackProtocol
+from pyapprox.optimization.minimize.iteration import (
+    IterationCallbackProtocol,
+    StopTestProtocol,
+)
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.scipy.point_adapters import (
-    ScipyIntermediateResultCallback,
     ScipyValue,
     check_start_in_box,
+    scipy_outcome,
+    scipy_run_callback,
     scipy_search_bounds,
 )
 from pyapprox.optimization.minimize.scipy.run_protocols import (
@@ -117,9 +121,11 @@ class ScipyDifferentialEvolution(Generic[Array]):
         start: Iterate[Array, M],
         *,
         callback: Optional[IterationCallbackProtocol[Array]] = None,
+        stop: Optional[StopTestProtocol[Array]] = None,
     ) -> OptimizerResult[Array]:
         """Minimize from ``start``; starting multipliers are ignored, with
-        a warning. ``nit`` counts generations.
+        a warning. ``nit`` counts generations; ``stop`` can end the run
+        after any generation.
 
         Raises
         ------
@@ -141,22 +147,20 @@ class ScipyDifferentialEvolution(Generic[Array]):
         box = scipy_search_bounds(formulation, coordinates, self._search_box)
         x0 = coordinates.to_numpy(start.x)
         check_start_in_box(x0, box)
+        run_callback = scipy_run_callback(callback, stop, coordinates)
         result = differential_evolution(
             ScipyValue(formulation.objective, coordinates),
             box,
             x0=x0,
             constraints=convert_constraints(formulation.constraints),
-            callback=(
-                None
-                if callback is None
-                else ScipyIntermediateResultCallback(callback, coordinates)
-            ),
+            callback=run_callback,
             **self._options,
         )
+        success, message = scipy_outcome(result, run_callback)
         return OptimizerResult(
             coordinates.from_numpy(result.x),
             float(result.fun),
-            bool(result.success),
-            str(result.message),
+            success,
+            message,
             int(result.nit),
         )

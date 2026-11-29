@@ -9,6 +9,7 @@ from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.iteration import (
     IterationCallbackProtocol,
     IterationInfo,
+    StopTestProtocol,
 )
 from pyapprox.optimization.minimize.result import OptimizerResult
 
@@ -31,6 +32,7 @@ class ChainedStageProtocol(Protocol[V, A, C_contra, M]):
         start: Iterate[V, M],
         *,
         callback: Optional[IterationCallbackProtocol[V]] = None,
+        stop: Optional[StopTestProtocol[V]] = None,
     ) -> OptimizerResult[V, M]: ...
 
 
@@ -44,6 +46,33 @@ class _AfterFirstStage(Generic[V]):
         self._callback(IterationInfo(info.x, info.nit + self._offset, info.value))
 
 
+class _StopAfterFirstStage(Generic[V]):
+    """Asks the stop test with the second stage's iterations numbered
+    after the first's."""
+
+    def __init__(self, stop: StopTestProtocol[V], offset: int) -> None:
+        self._stop, self._offset = stop, offset
+
+    def __call__(self, info: IterationInfo[V]) -> bool:
+        return self._stop(IterationInfo(info.x, info.nit + self._offset, info.value))
+
+
+class _RecordingStop(Generic[V]):
+    """Asks the stop test and remembers whether it ever said stop."""
+
+    def __init__(self, stop: StopTestProtocol[V]) -> None:
+        self._stop = stop
+        self._fired = False
+
+    def fired(self) -> bool:
+        return self._fired
+
+    def __call__(self, info: IterationInfo[V]) -> bool:
+        if self._stop(info):
+            self._fired = True
+        return self._fired
+
+
 class Chained(Generic[V, A, C_contra, M]):
     """Runs ``first``, then ``second`` from the iterate ``first`` ended at.
 
@@ -54,7 +83,9 @@ class Chained(Generic[V, A, C_contra, M]):
     The callback hears both stages: the second stage's iterations are
     numbered after the first's ``nit``. The result is the second stage's
     (its iterate, value, success, message and multipliers), with ``nit``
-    the iterations of both stages.
+    the iterations of both stages. A stop test is asked in both stages,
+    with the same numbering; when it ends the first stage, the second does
+    not run and the result is the first stage's.
 
     Parameters
     ----------
@@ -86,15 +117,22 @@ class Chained(Generic[V, A, C_contra, M]):
         start: Iterate[V, M],
         *,
         callback: Optional[IterationCallbackProtocol[V]] = None,
+        stop: Optional[StopTestProtocol[V]] = None,
     ) -> OptimizerResult[V, M]:
-        """Minimize from ``start`` with both stages."""
-        first = self._first.minimize(formulation, start, callback=callback)
+        """Minimize from ``start`` with both stages; ``stop`` can end the
+        run after any iteration of either."""
+        recording = None if stop is None else _RecordingStop(stop)
+        first = self._first.minimize(
+            formulation, start, callback=callback, stop=recording
+        )
+        if recording is not None and recording.fired():
+            return first
+        offset = first.nit()
         second = self._second.minimize(
             formulation,
             first.iterate(),
-            callback=(
-                None if callback is None else _AfterFirstStage(callback, first.nit())
-            ),
+            callback=None if callback is None else _AfterFirstStage(callback, offset),
+            stop=None if stop is None else _StopAfterFirstStage(stop, offset),
         )
         return OptimizerResult(
             second.optima(),

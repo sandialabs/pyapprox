@@ -9,6 +9,8 @@ from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.iteration import (
     IterationCallbackProtocol,
     IterationInfo,
+    StopTestProtocol,
+    stopped_message,
 )
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.util.backends.protocols import Array, Backend
@@ -101,8 +103,13 @@ class BackendAdam(Generic[Array]):
         start: Iterate[Array, M],
         *,
         callback: Optional[IterationCallbackProtocol[Array]] = None,
+        stop: Optional[StopTestProtocol[Array]] = None,
     ) -> OptimizerResult[Array]:
         """Minimize from ``start``; ``nit`` is the number of steps taken.
+
+        ``stop`` is asked after each iteration the callback hears except the
+        last (the run ends there anyway, with its own outcome); when it says
+        stop, the run ends with the best evaluated iterate so far.
 
         Raises
         ------
@@ -133,8 +140,14 @@ class BackendAdam(Generic[Array]):
             value = bkd.to_float(point.value()[0, 0])
             if value < best_value:
                 best_x, best_value = x, value
-            if callback is not None and step > 1:
-                callback(IterationInfo(x, step - 1, value))
+            if step > 1:
+                info = IterationInfo(x, step - 1, value)
+                if callback is not None:
+                    callback(info)
+                if stop is not None and stop(info):
+                    return OptimizerResult(
+                        best_x, best_value, False, stopped_message(step - 1), step - 1
+                    )
             grad = point.gradient()
             gtol = self._gtol
             if gtol is not None and bkd.to_bool(bkd.norm(grad) <= gtol):

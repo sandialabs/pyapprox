@@ -16,20 +16,23 @@ from pyapprox.optimization.minimize.chained.chained_optimizer import (
 from pyapprox.optimization.minimize.iteration import (
     IterationCallbackProtocol,
     IterationInfo,
+    StopTestProtocol,
+    stopped_message,
 )
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.optimization.minimize.scipy.lbfgsb import LBFGSBOptimizer
 from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
 from pyapprox.util.backends.protocols import Array, Backend
-from tests._helpers.optimizer_fixtures import CallbackRecorder, Rosenbrock
+from tests._helpers.optimizer_fixtures import CallbackRecorder, Rosenbrock, StopAt
 
 BOX = [[-2.0, 2.0], [-2.0, 2.0]]
 
 
 class _Stage(Generic[Array]):
     """A stage that records its start, reports ``nit`` iterations and ends
-    at a fixed iterate with fixed multipliers."""
+    at a fixed iterate with fixed multipliers, or earlier when the stop
+    test says so."""
 
     def __init__(self, bkd: Backend[Array], end: float, nit: int) -> None:
         self._bkd, self._end, self._nit = bkd, end, nit
@@ -41,12 +44,18 @@ class _Stage(Generic[Array]):
         start: Iterate[Array, Array],
         *,
         callback: Optional[IterationCallbackProtocol[Array]] = None,
+        stop: Optional[StopTestProtocol[Array]] = None,
     ) -> OptimizerResult[Array, Array]:
         self.starts.append(start)
         x = self._bkd.full((2, 1), self._end)
         for nit in range(1, self._nit + 1):
+            info = IterationInfo(x, nit, self._end)
             if callback is not None:
-                callback(IterationInfo(x, nit, self._end))
+                callback(info)
+            if stop is not None and stop(info):
+                return OptimizerResult(
+                    x, self._end, False, stopped_message(nit), nit, (x,)
+                )
         return OptimizerResult(
             x, self._end, self._end > 0, f"stage {self._end}", self._nit, (x,)
         )
@@ -104,6 +113,36 @@ class TestChained:
             Iterate(bkd.zeros((2, 1))),
         )
         assert result.nit() == 2 and len(second.starts) == 1
+
+    def test_stop_in_the_first_stage_skips_the_second(
+        self, numpy_bkd: Backend[Array]
+    ) -> None:
+        bkd = numpy_bkd
+        second = _Stage(bkd, -1.0, 3)
+        stop: StopAt[Array] = StopAt(1)
+        result = Chained(_Stage(bkd, 3.0, 2), second).minimize(
+            Formulation(BackendObjective(Rosenbrock(bkd, 2))),
+            Iterate(bkd.zeros((2, 1))),
+            stop=stop,
+        )
+        assert second.starts == []
+        assert not result.success() and result.message() == stopped_message(1)
+        assert result.nit() == 1 and result.fun() == 3.0
+
+    def test_stop_in_the_second_stage_sees_chained_numbering(
+        self, numpy_bkd: Backend[Array]
+    ) -> None:
+        """First stage: 2 iterations; the stop test asked in the second
+        sees 3 and 4 and stops at 4."""
+        bkd = numpy_bkd
+        stop: StopAt[Array] = StopAt(4)
+        result = Chained(_Stage(bkd, 3.0, 2), _Stage(bkd, -1.0, 3)).minimize(
+            Formulation(BackendObjective(Rosenbrock(bkd, 2))),
+            Iterate(bkd.zeros((2, 1))),
+            stop=stop,
+        )
+        assert [info.nit for info in stop.infos] == [1, 2, 3, 4]
+        assert not result.success() and result.nit() == 4
 
     def test_refuses_a_stage_without_minimize(self, numpy_bkd: Backend[Array]) -> None:
         with pytest.raises(TypeError, match="second must satisfy"):

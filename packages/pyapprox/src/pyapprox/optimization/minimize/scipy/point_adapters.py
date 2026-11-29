@@ -18,6 +18,8 @@ from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.minimize.iteration import (
     IterationCallbackProtocol,
     IterationInfo,
+    StopTestProtocol,
+    stopped_message,
 )
 from pyapprox.optimization.minimize.scipy.run_protocols import (
     NumpyCoordinatesProtocol,
@@ -124,25 +126,60 @@ class ScipyHessian(Generic[V, A]):
 
 class ScipyIntermediateResultCallback(Generic[V, A]):
     """SciPy's ``callback(intermediate_result)``: passes the library's x
-    and value on."""
+    and value to the callback, then asks the stop test, and ends the run
+    by raising ``StopIteration`` (SciPy's documented way for this callback
+    signature) when it says stop."""
 
     def __init__(
         self,
-        callback: IterationCallbackProtocol[V],
+        callback: Optional[IterationCallbackProtocol[V]],
         coordinates: NumpyCoordinatesProtocol[V, A],
+        stop: Optional[StopTestProtocol[V]] = None,
     ) -> None:
-        self._callback, self._coordinates = callback, coordinates
+        self._callback, self._coordinates, self._stop = callback, coordinates, stop
         self._nit = 0
+        self._stopped_at: Optional[int] = None
+
+    def stopped_at(self) -> Optional[int]:
+        """The iteration after which the stop test ended the run, or None."""
+        return self._stopped_at
 
     def __call__(self, intermediate_result: OptimizeResult) -> None:
         self._nit += 1
-        self._callback(
-            IterationInfo(
-                self._coordinates.from_numpy(np.asarray(intermediate_result.x)),
-                self._nit,
-                float(intermediate_result.fun),
-            )
+        info = IterationInfo(
+            self._coordinates.from_numpy(np.asarray(intermediate_result.x)),
+            self._nit,
+            float(intermediate_result.fun),
         )
+        if self._callback is not None:
+            self._callback(info)
+        if self._stop is not None and self._stop(info):
+            self._stopped_at = self._nit
+            raise StopIteration
+
+
+def scipy_run_callback(
+    callback: Optional[IterationCallbackProtocol[V]],
+    stop: Optional[StopTestProtocol[V]],
+    coordinates: NumpyCoordinatesProtocol[V, A],
+) -> Optional[ScipyIntermediateResultCallback[V, A]]:
+    """SciPy's callback for a run, or None when there is neither a callback
+    nor a stop test."""
+    if callback is None and stop is None:
+        return None
+    return ScipyIntermediateResultCallback(callback, coordinates, stop)
+
+
+def scipy_outcome(
+    result: OptimizeResult,
+    run_callback: Optional[ScipyIntermediateResultCallback[V, A]],
+) -> Tuple[bool, str]:
+    """``(success, message)`` of a SciPy run: SciPy's own, unless the stop
+    test ended it."""
+    stopped_at = None if run_callback is None else run_callback.stopped_at()
+    if stopped_at is not None:
+        return False, stopped_message(stopped_at)
+    return bool(result.success), str(result.message)
 
 
 class ScipyIterateCallback(Generic[V, A]):

@@ -6,12 +6,16 @@ from scipy.optimize import minimize as scipy_minimize
 
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.iteration import IterationCallbackProtocol
+from pyapprox.optimization.minimize.iteration import (
+    IterationCallbackProtocol,
+    StopTestProtocol,
+)
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.scipy.point_adapters import (
-    ScipyIntermediateResultCallback,
     ScipyValueAndGradient,
     scipy_bounds,
+    scipy_outcome,
+    scipy_run_callback,
 )
 from pyapprox.optimization.minimize.scipy.run_protocols import (
     NumpyCoordinatesProtocol,
@@ -60,8 +64,10 @@ class ScipyLBFGSB(Generic[V, A]):
         start: Iterate[V, M],
         *,
         callback: Optional[IterationCallbackProtocol[V]] = None,
+        stop: Optional[StopTestProtocol[V]] = None,
     ) -> OptimizerResult[V]:
-        """Minimize from ``start``.
+        """Minimize from ``start``; ``stop`` can end the run after any
+        iteration.
 
         Raises
         ------
@@ -79,6 +85,7 @@ class ScipyLBFGSB(Generic[V, A]):
         formulation.check_start(start)
         coordinates = self._coordinates
         fun = ScipyValueAndGradient(formulation.objective, coordinates)
+        run_callback = scipy_run_callback(callback, stop, coordinates)
         result = scipy_minimize(
             fun,
             coordinates.to_numpy(start.x),
@@ -86,16 +93,13 @@ class ScipyLBFGSB(Generic[V, A]):
             jac=fun.has_gradient(),
             bounds=scipy_bounds(formulation, coordinates),
             options=self._options,
-            callback=(
-                None
-                if callback is None
-                else ScipyIntermediateResultCallback(callback, coordinates)
-            ),
+            callback=run_callback,
         )
+        success, message = scipy_outcome(result, run_callback)
         return OptimizerResult(
             coordinates.from_numpy(result.x),
             float(result.fun),
-            bool(result.success),
-            str(result.message),
+            success,
+            message,
             int(result.nit),
         )

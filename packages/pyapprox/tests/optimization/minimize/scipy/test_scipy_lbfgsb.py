@@ -1,6 +1,8 @@
 """ScipyLBFGSB over points: today's optima, one point per SciPy ``fun``
 call, the library's iterates passed to callbacks, and its refusals."""
 
+from functools import partial
+
 import pytest
 
 from pyapprox.functions.needs import Needs
@@ -20,6 +22,7 @@ from tests._helpers.optimizer_fixtures import (
     QuadraticNoDerivatives,
     QuadraticWithJacobian,
     Rosenbrock,
+    assert_stops_at,
 )
 
 BOX = [[-2.0, 2.0], [-2.0, 2.0]]
@@ -141,3 +144,18 @@ class TestScipyLBFGSB:
     def test_refuses_non_coordinates(self) -> None:
         with pytest.raises(TypeError, match="NumpyCoordinatesProtocol"):
             ScipyLBFGSB(object())  # type: ignore[arg-type]
+
+
+class TestScipyLBFGSBStop:
+    def test_stops_where_the_stop_test_asks(self, bkd: Backend[Array]) -> None:
+        lbfgsb: ScipyLBFGSB[Array, Array] = ScipyLBFGSB(BackendCoordinates(bkd))
+        start = Iterate(bkd.asarray([[-1.2], [1.0]]))
+        infos = assert_stops_at(
+            partial(
+                lbfgsb.minimize,
+                Formulation(BackendObjective(Rosenbrock(bkd, 2))),
+                start,
+            ),
+            3,
+        )
+        assert infos[-1].x is not None

@@ -21,6 +21,8 @@ from pyapprox.optimization.minimize.constraints.protocols import (
 from pyapprox.optimization.minimize.iteration import (
     IterationCallbackProtocol,
     IterationInfo,
+    StopTestProtocol,
+    stopped_message,
 )
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.rol.rol_constraint import BackendRolConstraint
@@ -99,16 +101,17 @@ class _PartitionedVectorProtocol(Protocol):
 
 
 class _RunStateProtocol(Protocol):
-    """What the observer reads of ROL's run state."""
+    """What the observer and the result read of ROL's run state."""
 
     iter: int
     value: float
     iterateVec: pyrol.Vector
+    statusFlag: ROL.EExitStatus
 
 
 class RolIterationObserver(ROL.StatusTest_double_t, Generic[Array]):
-    """A ROL status test that never stops the run and passes each completed
-    iteration's state to a callback.
+    """A ROL status test that passes each completed iteration's state to a
+    callback and ends the run when a stop test says so.
 
     Combined with ROL's default test, ``check`` is called once per outer
     iteration, with the state before that iteration's step; the state
@@ -120,12 +123,19 @@ class RolIterationObserver(ROL.StatusTest_double_t, Generic[Array]):
 
     def __init__(
         self,
-        callback: IterationCallbackProtocol[Array],
+        callback: Optional[IterationCallbackProtocol[Array]],
         iterates_in_design_space: bool,
+        stop: Optional[StopTestProtocol[Array]] = None,
     ) -> None:
         super().__init__(pyrol.ParameterList())
         self._callback = callback
         self._iterates = iterates_in_design_space
+        self._stop = stop
+        self._stopped_at: Optional[int] = None
+
+    def stopped_at(self) -> Optional[int]:
+        """The iteration after which the stop test ended the run, or None."""
+        return self._stopped_at
 
     def _design_iterate(self, vector: pyrol.Vector) -> Optional[Array]:
         if not self._iterates:
@@ -139,16 +149,66 @@ class RolIterationObserver(ROL.StatusTest_double_t, Generic[Array]):
         column: Array = vector.column()
         return column
 
-    def report(self, state: _RunStateProtocol) -> None:
-        """Pass ``state`` on, unless it is the start (iteration 0)."""
-        if state.iter == 0:
-            return
+    def _info(self, state: _RunStateProtocol) -> IterationInfo[Array]:
         x = self._design_iterate(state.iterateVec)
-        self._callback(IterationInfo(x, state.iter, float(state.value)))
+        return IterationInfo(x, state.iter, float(state.value))
+
+    def report(self, state: _RunStateProtocol) -> None:
+        """Pass ``state`` to the callback, unless it is the start
+        (iteration 0)."""
+        if state.iter == 0 or self._callback is None:
+            return
+        self._callback(self._info(state))
 
     def check(self, state: _RunStateProtocol) -> bool:
+        """Report ``state``; False (ROL's stop) when the stop test asks."""
         self.report(state)
+        if state.iter == 0 or self._stop is None:
+            return True
+        if self._stop(self._info(state)):
+            self._stopped_at = state.iter
+            return False
         return True
+
+
+def rol_solve(
+    solver: pyrol.Solver,
+    callback: Optional[IterationCallbackProtocol[Array]],
+    stop: Optional[StopTestProtocol[Array]],
+    iterates_in_design_space: bool,
+) -> Tuple[_RunStateProtocol, Optional[int]]:
+    """Run ``solver`` with the callback and stop test; return ROL's final
+    state and the iteration the stop test ended the run after, or None.
+
+    The observer is combined with ROL's default status test, which still
+    ends the run on its own criteria. The final state is reported to the
+    callback unless the stop test ended the run (it has been reported).
+    """
+    if callback is None and stop is None:
+        solver.solve()
+        state: _RunStateProtocol = solver.getAlgorithmState()
+        return state, None
+    observer = RolIterationObserver(callback, iterates_in_design_space, stop)
+    solver.solve(observer, True)
+    state = solver.getAlgorithmState()
+    stopped_at = observer.stopped_at()
+    if stopped_at is None:
+        observer.report(state)
+    return state, stopped_at
+
+
+def rol_outcome(
+    state: _RunStateProtocol, stopped_at: Optional[int]
+) -> Tuple[bool, str]:
+    """``(success, message)`` of a ROL run: converged per ROL's exit status
+    with ROL's message, unless the stop test ended it."""
+    if stopped_at is not None:
+        return False, stopped_message(stopped_at)
+    status = state.statusFlag
+    return (
+        bool(status == ROL.EExitStatus.EXITSTATUS_CONVERGED),
+        str(ROL.EExitStatusToString(status)),
+    )
 
 
 def rol_setting(
@@ -361,11 +421,13 @@ class BackendRolSolver(Generic[Array]):
         start: Iterate[Array, Array],
         *,
         callback: Optional[IterationCallbackProtocol[Array]] = None,
+        stop: Optional[StopTestProtocol[Array]] = None,
     ) -> OptimizerResult[Array, Array]:
         """Minimize from ``start``.
 
         The callback gets ROL's iterate, iteration count and value after
-        each iteration. The result reports success when ROL's exit status
+        each iteration, and ``stop``, given the same, can end the run after
+        any iteration. The result reports success when ROL's exit status
         is converged, with ROL's message and iteration count.
 
         Raises
@@ -427,28 +489,19 @@ class BackendRolSolver(Generic[Array]):
         ]
         self._linear.finalize(problem)
         solver = pyrol.Solver(problem, params)
-        if callback is None:
-            solver.solve()
-        else:
-            observer = RolIterationObserver(callback, shape.iterates_in_design_space)
-            # True combines the observer with ROL's default status test,
-            # which still decides when the run stops.
-            solver.solve(observer, True)
-        state = solver.getAlgorithmState()
-        if callback is not None:
-            observer.report(state)
+        state, stopped_at = rol_solve(
+            solver, callback, stop, shape.iterates_in_design_space
+        )
         multipliers: Optional[Tuple[Array, ...]] = None
         if reports:
             read = [reader() for reader in readers]
             present: List[Array] = [block for block in read if block is not None]
             if len(present) == len(read):
                 multipliers = tuple(present)
-        status = state.statusFlag
         return OptimizerResult(
             x.column(),
             float(state.value),
-            status == ROL.EExitStatus.EXITSTATUS_CONVERGED,
-            ROL.EExitStatusToString(status),
+            *rol_outcome(state, stopped_at),
             int(state.iter),
             multipliers,
         )

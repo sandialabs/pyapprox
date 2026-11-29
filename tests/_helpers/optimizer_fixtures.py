@@ -7,13 +7,14 @@ bind()/minimize() API.
 """
 
 import math
-from typing import Any, Generic, List, Tuple
+from typing import Any, Callable, Generic, List, Tuple, TypeVar
 
 from pyapprox.functions.derivatives import Derivatives, InexactSuite
 from pyapprox.functions.needs import Needs
 from pyapprox.linalg.backend_dense import BackendVectorSpace
 from pyapprox.optimization.backend_objective import BackendObjective, BackendPoint
-from pyapprox.optimization.minimize.iteration import IterationInfo
+from pyapprox.optimization.minimize.iteration import IterationInfo, stopped_message
+from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.points import PointCapabilities
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -202,6 +203,19 @@ class CallbackRecorder(Generic[Array]):
         return present
 
 
+class StopAt(Generic[Array]):
+    """A stop test that says stop at iteration ``nit`` and records every
+    report it was asked about."""
+
+    def __init__(self, nit: int) -> None:
+        self._nit = nit
+        self.infos: List[IterationInfo[Array]] = []
+
+    def __call__(self, info: IterationInfo[Array]) -> bool:
+        self.infos.append(info)
+        return info.nit >= self._nit
+
+
 class _VersionedPoint(Generic[Array]):
     """A point of ``VersionedObjective``: refuses derivatives once a later
     point has moved the model, as a solve-backed point does."""
@@ -333,3 +347,27 @@ class SumConstraintWithJacobianAndWHVP(SumConstraintWithJacobian[Array]):
             if array.dtype != self._bkd.real_dtype():
                 self.foreign_dtypes.append(array.dtype)
         return vec * 0.0
+
+
+_M = TypeVar("_M")
+
+
+def assert_stops_at(
+    run: Callable[..., OptimizerResult[Array, _M]], nit: int
+) -> List[IterationInfo[Array]]:
+    """Run ``run(callback=..., stop=...)`` with a stop test ending it at
+    iteration ``nit``; check the run ends there, reports a stop (not
+    success) and asked the stop test about each iteration the callback
+    heard, with the same reports. Returns the callback's reports."""
+    recorder: CallbackRecorder[Array] = CallbackRecorder()
+    stop: StopAt[Array] = StopAt(nit)
+    result = run(callback=recorder, stop=stop)
+    assert result.nit() == nit, (result.nit(), result.message())
+    assert not result.success()
+    assert result.message() == stopped_message(nit)
+    assert [info.nit for info in stop.infos] == list(range(1, nit + 1))
+    assert [info.nit for info in recorder.infos] == list(range(1, nit + 1))
+    assert [info.value for info in stop.infos] == [
+        info.value for info in recorder.infos
+    ]
+    return recorder.infos

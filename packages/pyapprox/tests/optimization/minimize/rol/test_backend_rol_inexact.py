@@ -1,5 +1,6 @@
 """Tests of BackendRolInexactTrustRegion over inexact objectives."""
 
+from functools import partial
 from typing import Callable
 
 import pytest
@@ -21,11 +22,13 @@ from pyapprox.optimization.minimize.rol.rol_solver import (  # noqa: E402
     BackendRolSolver,
 )
 from pyapprox.util.backends.protocols import Array, Backend  # noqa: E402
-from tests._helpers.optimizer_fixtures import (  # noqa: E402
+from tests._helpers.optimizer_fixtures import (
+    # noqa: E402
     CallbackRecorder,
     InexactQuadratic,
     QuadraticWithJacobian,
     SumConstraint,
+    assert_stops_at,
 )
 
 CENTER = [1.0, 2.0, -0.5]
@@ -182,3 +185,14 @@ def _region(params: pyrol.ParameterList) -> pyrol.ParameterList:
 
 def _inexact(params: pyrol.ParameterList) -> pyrol.ParameterList:
     return _sublist(_sublist(_region(params), "Inexact"), "Gradient")
+
+
+class TestBackendRolInexactTrustRegionStop:
+    def test_stops_where_the_stop_test_asks(self, bkd: Backend[Array]) -> None:
+        quadratic = InexactQuadratic(bkd, CENTER)
+        run = partial(
+            BackendRolInexactTrustRegion(bkd).minimize,
+            Formulation(BackendInexactObjective(quadratic)),
+            Iterate(bkd.zeros((3, 1))),
+        )
+        assert_stops_at(run, 2)
