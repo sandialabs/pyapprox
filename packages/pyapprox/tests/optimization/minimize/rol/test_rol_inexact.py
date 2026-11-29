@@ -9,9 +9,16 @@ from pyapprox.util.optional_deps import package_available
 if not package_available("pyrol"):
     pytest.skip("pyrol not installed", allow_module_level=True)
 
-from pyapprox.optimization.minimize.rol.rol_optimizer import (
-    ROLOptimizer,
+from pyapprox.optimization.backend_inexact_objective import (
+    BackendInexactObjective,
 )
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.rol.rol_inexact_solver import (
+    BackendRolInexactTrustRegion,
+)
+from pyapprox.optimization.minimize.rol.rol_solver import BackendRolSolver
 from pyapprox.risk import SampleAverageMean
 from pyapprox.riskopt.inexact.fixed import (
     FixedSampleStrategy,
@@ -25,6 +32,27 @@ from pyapprox.riskopt.inexact.protocols import (
 from pyapprox.riskopt.inexact.wrapper import (
     InexactWrapper,
 )
+
+
+def _solve(bkd, objective, bounds, start, constraints=(), inexact=False):
+    """Minimize ``objective`` with ROL from ``start``.
+
+    ``inexact`` runs ROL's inexact trust region (gradient tolerance scaling
+    0.1), which asks an InexactWrapper for each value and gradient to a
+    tolerance; otherwise BackendRolSolver evaluates exactly (an
+    InexactWrapper at its strategy's most accurate level) and takes the
+    constraints.
+    """
+    if isinstance(objective, InexactWrapper):
+        point_objective = BackendInexactObjective(objective)
+    else:
+        point_objective = BackendObjective(objective)
+    formulation = Formulation(point_objective, bounds, tuple(constraints))
+    if inexact:
+        solver = BackendRolInexactTrustRegion(bkd, tolerance_scaling=0.1)
+    else:
+        solver = BackendRolSolver(bkd)
+    return solver.minimize(formulation, Iterate(start))
 
 
 class _QuadraticObjectiveModel:
@@ -103,12 +131,7 @@ class TestROLInexactObjective:
         bounds = bkd.array([[-5.0, 5.0]])
         init_guess = bkd.asarray([[3.0]])
 
-        optimizer = ROLOptimizer(
-            objective=wrapper,
-            bounds=bounds,
-            verbosity=0,
-        )
-        result = optimizer.minimize(init_guess)
+        result = _solve(bkd, wrapper, bounds, init_guess)
 
         assert result.success()
         bkd.assert_allclose(result.optima(), bkd.array([[1.0]]), atol=1e-5)
@@ -123,7 +146,9 @@ class TestROLInexactObjective:
         base_np = np.random.randn(1, 5000)
         base_samples = bkd.array(base_np)
         strategy = MonteCarloSAAStrategy(
-            base_samples, bkd, scale_factor=1.0,
+            base_samples,
+            bkd,
+            scale_factor=1.0,
         )
 
         wrapper = InexactWrapper(
@@ -137,14 +162,7 @@ class TestROLInexactObjective:
         bounds = bkd.array([[-5.0, 5.0]])
         init_guess = bkd.asarray([[3.0]])
 
-        params = ROLOptimizer.inexact_gradient_parameters(tol_scaling=0.1)
-        optimizer = ROLOptimizer(
-            objective=wrapper,
-            bounds=bounds,
-            verbosity=0,
-            parameters=params,
-        )
-        result = optimizer.minimize(init_guess)
+        result = _solve(bkd, wrapper, bounds, init_guess, inexact=True)
 
         assert result.success()
         # x* = 1.0; allow tolerance for MC approximation
@@ -160,7 +178,9 @@ class TestROLInexactObjective:
         base_np = np.random.randn(1, 1000)
         base_samples = bkd.array(base_np)
         strategy = MonteCarloSAAStrategy(
-            base_samples, bkd, scale_factor=1.0,
+            base_samples,
+            bkd,
+            scale_factor=1.0,
         )
 
         wrapper = InexactWrapper(
@@ -175,12 +195,7 @@ class TestROLInexactObjective:
         init_guess = bkd.asarray([[3.0]])
 
         # Default parameters — no inexact gradient flag
-        optimizer = ROLOptimizer(
-            objective=wrapper,
-            bounds=bounds,
-            verbosity=0,
-        )
-        result = optimizer.minimize(init_guess)
+        result = _solve(bkd, wrapper, bounds, init_guess)
 
         assert result.success()
         bkd.assert_allclose(result.optima(), bkd.array([[1.0]]), atol=0.05)
@@ -214,10 +229,12 @@ class _ConstrainedModel:
         z = sample[0, 0]
         _x1 = sample[1, 0]
         zero = 0.0 * z
-        return self._bkd.asarray([
-            [2.0 * z + zero, 1.0 + zero, zero],
-            [1.0 + zero, zero, 1.0 + zero],
-        ])
+        return self._bkd.asarray(
+            [
+                [2.0 * z + zero, 1.0 + zero, zero],
+                [1.0 + zero, zero, 1.0 + zero],
+            ]
+        )
 
     def jacobian_batch(self, samples):
         # samples: (3, K) -> return (K, 2, 3)
@@ -280,25 +297,15 @@ class TestROLInexactConstraint:
         bounds = bkd.array([[-5.0, 5.0], [-5.0, 5.0]])
         init_guess = bkd.asarray([[1.0], [1.0]])
 
-        optimizer = ROLOptimizer(
-            objective=objective,
-            bounds=bounds,
-            constraints=[constraint],
-            verbosity=0,
-        )
-        result = optimizer.minimize(init_guess)
+        result = _solve(bkd, objective, bounds, init_guess, [constraint])
 
         assert result.success()
 
         # Verify constraint satisfied at optimum
         con_val = constraint(result.optima())
         lb = constraint.lb()
-        assert float(bkd.to_numpy(con_val[0, 0])) >= float(
-            bkd.to_numpy(lb[0])
-        ) - 1e-6
-        assert float(bkd.to_numpy(con_val[1, 0])) >= float(
-            bkd.to_numpy(lb[1])
-        ) - 1e-6
+        assert float(bkd.to_numpy(con_val[0, 0])) >= float(bkd.to_numpy(lb[0])) - 1e-6
+        assert float(bkd.to_numpy(con_val[1, 0])) >= float(bkd.to_numpy(lb[1])) - 1e-6
 
     def test_inexact_constraint_mc_strategy(self, bkd) -> None:
         """Inexact constraint with MonteCarloSAAStrategy converges correctly."""
@@ -325,24 +332,14 @@ class TestROLInexactConstraint:
         bounds = bkd.array([[-5.0, 5.0], [-5.0, 5.0]])
         init_guess = bkd.asarray([[1.0], [1.0]])
 
-        optimizer = ROLOptimizer(
-            objective=objective,
-            bounds=bounds,
-            constraints=[constraint],
-            verbosity=0,
-        )
-        result = optimizer.minimize(init_guess)
+        result = _solve(bkd, objective, bounds, init_guess, [constraint])
 
         assert result.success()
 
         con_val = constraint(result.optima())
         lb = constraint.lb()
-        assert float(bkd.to_numpy(con_val[0, 0])) >= float(
-            bkd.to_numpy(lb[0])
-        ) - 0.05
-        assert float(bkd.to_numpy(con_val[1, 0])) >= float(
-            bkd.to_numpy(lb[1])
-        ) - 0.05
+        assert float(bkd.to_numpy(con_val[0, 0])) >= float(bkd.to_numpy(lb[0])) - 0.05
+        assert float(bkd.to_numpy(con_val[1, 0])) >= float(bkd.to_numpy(lb[1])) - 0.05
 
     def test_inexact_objective_and_constraint(self, bkd) -> None:
         """Both objective and constraint are InexactWrapper with MC strategy."""
@@ -418,13 +415,7 @@ class TestROLInexactConstraint:
         bounds = bkd.array([[-5.0, 5.0]])
         init_guess = bkd.asarray([[3.0]])
 
-        optimizer = ROLOptimizer(
-            objective=objective,
-            bounds=bounds,
-            constraints=[constraint],
-            verbosity=0,
-        )
-        result = optimizer.minimize(init_guess)
+        result = _solve(bkd, objective, bounds, init_guess, [constraint])
 
         assert result.success()
         # Constrained optimum: x* = 2.0
@@ -465,13 +456,7 @@ class TestROLInexactConstraint:
         bounds = bkd.array([[-5.0, 5.0], [-5.0, 5.0]])
         init_guess = bkd.asarray([[0.5], [0.5]])
 
-        optimizer = ROLOptimizer(
-            objective=objective,
-            bounds=bounds,
-            constraints=[linear_con, nonlinear_con],
-            verbosity=0,
-        )
-        result = optimizer.minimize(init_guess)
+        result = _solve(bkd, objective, bounds, init_guess, [linear_con, nonlinear_con])
 
         assert result.success()
 
@@ -533,7 +518,9 @@ def _make_tp_rule(bkd):
         return gauss_quadrature_rule(marginal, npts, bkd)
 
     return ParameterizedTensorProductQuadratureRule(
-        bkd, [univar_rule], growth,
+        bkd,
+        [univar_rule],
+        growth,
     )
 
 
@@ -572,18 +559,7 @@ class TestROLInexactQuadrature:
         bounds = bkd.array([[-5.0, 5.0]])
         init_guess = bkd.asarray([[3.0]])
 
-        if inexact:
-            params = ROLOptimizer.inexact_gradient_parameters(tol_scaling=0.1)
-        else:
-            params = None
-
-        optimizer = ROLOptimizer(
-            objective=wrapper,
-            bounds=bounds,
-            verbosity=0,
-            parameters=params,
-        )
-        return optimizer.minimize(init_guess)
+        return _solve(bkd, wrapper, bounds, init_guess, inexact=inexact)
 
     def _solve_exact_baseline(self, bkd, model, rule, level=5):
         """Solve with fixed high-level quadrature (non-inexact baseline)."""
@@ -598,7 +574,10 @@ class TestROLInexactQuadrature:
         )
 
         strategy = QuadratureStrategy(
-            rule, bkd, min_level=min_level, max_level=max_level,
+            rule,
+            bkd,
+            min_level=min_level,
+            max_level=max_level,
         )
         return self._solve_with_strategy(bkd, model, strategy, inexact=True)
 
@@ -611,19 +590,25 @@ class TestROLInexactQuadrature:
         result_exact = self._solve_exact_baseline(bkd, model, tp_rule)
         assert result_exact.success()
         bkd.assert_allclose(
-            result_exact.optima(), bkd.array([[1.0]]), atol=1e-4,
+            result_exact.optima(),
+            bkd.array([[1.0]]),
+            atol=1e-4,
         )
 
         # Inexact
         result_inexact = self._solve_inexact(bkd, model, tp_rule)
         assert result_inexact.success()
         bkd.assert_allclose(
-            result_inexact.optima(), bkd.array([[1.0]]), atol=1e-4,
+            result_inexact.optima(),
+            bkd.array([[1.0]]),
+            atol=1e-4,
         )
 
         # Agreement
         bkd.assert_allclose(
-            result_inexact.optima(), result_exact.optima(), atol=1e-3,
+            result_inexact.optima(),
+            result_exact.optima(),
+            atol=1e-3,
         )
 
     def test_sg_quadrature_strategy_easy(self, bkd) -> None:
@@ -635,14 +620,18 @@ class TestROLInexactQuadrature:
         result_exact = self._solve_exact_baseline(bkd, model, sg_rule)
         assert result_exact.success()
         bkd.assert_allclose(
-            result_exact.optima(), bkd.array([[1.0]]), atol=1e-4,
+            result_exact.optima(),
+            bkd.array([[1.0]]),
+            atol=1e-4,
         )
 
         # Inexact
         result_inexact = self._solve_inexact(bkd, model, sg_rule)
         assert result_inexact.success()
         bkd.assert_allclose(
-            result_inexact.optima(), bkd.array([[1.0]]), atol=1e-4,
+            result_inexact.optima(),
+            bkd.array([[1.0]]),
+            atol=1e-4,
         )
 
     def test_sg_vs_tp_same_result_easy(self, bkd) -> None:
@@ -657,11 +646,15 @@ class TestROLInexactQuadrature:
         assert result_tp.success()
         assert result_sg.success()
         bkd.assert_allclose(
-            result_tp.optima(), result_sg.optima(), atol=1e-3,
+            result_tp.optima(),
+            result_sg.optima(),
+            atol=1e-3,
         )
         # Both match x*=1
         bkd.assert_allclose(
-            result_tp.optima(), bkd.array([[1.0]]), atol=1e-4,
+            result_tp.optima(),
+            bkd.array([[1.0]]),
+            atol=1e-4,
         )
 
     def test_tp_convergence_hard(self, bkd) -> None:
@@ -678,7 +671,11 @@ class TestROLInexactQuadrature:
         errors = []
         for max_level in [2, 3, 4, 5]:
             result = self._solve_inexact(
-                bkd, model, tp_rule, min_level=1, max_level=max_level,
+                bkd,
+                model,
+                tp_rule,
+                min_level=1,
+                max_level=max_level,
             )
             assert result.success()
             x_val = float(bkd.to_numpy(result.optima())[0, 0])
@@ -702,7 +699,11 @@ class TestROLInexactQuadrature:
         errors = []
         for max_level in [2, 3, 4, 5]:
             result = self._solve_inexact(
-                bkd, model, sg_rule, min_level=1, max_level=max_level,
+                bkd,
+                model,
+                sg_rule,
+                min_level=1,
+                max_level=max_level,
             )
             assert result.success()
             x_val = float(bkd.to_numpy(result.optima())[0, 0])
@@ -725,9 +726,7 @@ class TestROLExistingTestsRegression:
 
         function = FunctionWithJacobianAndHVPFromCallable(
             nvars=2,
-            fun=lambda x: bkd.stack(
-                [x[0] ** 2 + x[1] ** 2], axis=1
-            ),
+            fun=lambda x: bkd.stack([x[0] ** 2 + x[1] ** 2], axis=1),
             jacobian=lambda x: bkd.stack([2 * x[0], 2 * x[1]], axis=1),
             hvp=lambda x, v: bkd.stack([2 * v[0], 2 * v[1]], axis=0),
             bkd=bkd,
@@ -736,10 +735,7 @@ class TestROLExistingTestsRegression:
         bounds = bkd.array([[-5.0, 5.0], [-5.0, 5.0]])
         init_guess = bkd.asarray([[1.0], [1.0]])
 
-        optimizer = ROLOptimizer(
-            objective=function, bounds=bounds, verbosity=0,
-        )
-        result = optimizer.minimize(init_guess)
+        result = _solve(bkd, function, bounds, init_guess)
 
         assert result.success()
         expected = bkd.array([0.0, 0.0])[:, None]
