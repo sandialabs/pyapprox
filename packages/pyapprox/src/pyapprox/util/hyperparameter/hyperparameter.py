@@ -41,6 +41,10 @@ class HyperParameter(Generic[Array]):
 
         # Parse and validate values
         self._values = self._parse_values(values)
+        # The values a partly active set_active_values builds on: rebound
+        # only by the constructor, set_values and set_active_indices, so an
+        # autograd graph from one evaluation never chains onto the next.
+        self._base = self._values
         self._bounds = self._parse_bounds(bounds)
 
         if fixed:
@@ -48,9 +52,7 @@ class HyperParameter(Generic[Array]):
         else:
             self.set_all_active()
 
-    def _parse_values(
-        self, values: Union[float, Sequence[float], Array]
-    ) -> Array:
+    def _parse_values(self, values: Union[float, Sequence[float], Array]) -> Array:
         """
         Parse and validate the input values.
 
@@ -69,7 +71,8 @@ class HyperParameter(Generic[Array]):
         ValueError
             If the input values are not valid (e.g., incorrect shape).
         """
-        parsed_values = self._bkd.atleast_1d(self._bkd.asarray(values))
+        # A copy, so the leaf never shares memory with the caller's array.
+        parsed_values = self._bkd.copy(self._bkd.atleast_1d(self._bkd.asarray(values)))
         if parsed_values.shape[0] == 1:
             parsed_values = self._bkd.tile(parsed_values, (self.nparams(),))
         if parsed_values.ndim != 1:
@@ -101,16 +104,21 @@ class HyperParameter(Generic[Array]):
         ----------
         indices : Array
             Indices of the active hyperparameters.
-        """
-        if indices.shape[0] == 0:
-            self._active_indices = indices
-            return
 
-        if max(indices) >= self.nparams():
-            raise ValueError("indices exceed nparams")
-        if min(indices) < 0:
-            raise ValueError("Ensure indices >= 0")
+        Raises
+        ------
+        ValueError
+            If an index is negative or not less than ``nparams()``.
+        """
+        if indices.shape[0] > 0:
+            bkd = self._bkd
+            if bkd.to_bool(bkd.any(indices >= self.nparams())):
+                raise ValueError("indices exceed nparams")
+            if bkd.to_bool(bkd.any(indices < 0)):
+                raise ValueError("Ensure indices >= 0")
         self._active_indices = indices
+        # An entry that becomes fixed keeps its current value.
+        self._base = self._values
 
     def get_active_indices(self) -> Array:
         """
@@ -127,17 +135,17 @@ class HyperParameter(Generic[Array]):
         """
         Set all hyperparameters to inactive.
         """
-        self.set_active_indices(self._bkd.zeros((0,), dtype=int))
+        self.set_active_indices(self._bkd.zeros((0,), dtype=self._bkd.index_dtype()))
 
     def set_all_active(self) -> None:
         """
         Set all hyperparameters to active.
         """
-        self.set_active_indices(self._bkd.arange(self.nparams(), dtype=int))
+        self.set_active_indices(
+            self._bkd.arange(self.nparams(), dtype=self._bkd.index_dtype())
+        )
 
-    def _parse_bounds(
-        self, bounds: Union[Tuple[float, float], Array]
-    ) -> Array:
+    def _parse_bounds(self, bounds: Union[Tuple[float, float], Array]) -> Array:
         """
         Parse and validate the bounds for the hyperparameter values.
 
@@ -152,11 +160,9 @@ class HyperParameter(Generic[Array]):
             If the bounds shape is inconsistent with the number of parameters.
         """
         if isinstance(bounds, tuple):
-            _bounds = self._bkd.tile(
-                self.bkd().asarray(bounds), (self.nparams(), 1)
-            )
+            _bounds = self._bkd.tile(self.bkd().asarray(bounds), (self.nparams(), 1))
         else:
-            _bounds = bounds
+            _bounds = self._bkd.asarray(bounds)
         if _bounds.shape != (self.nparams(), 2):
             msg = "bounds shape {0} must be {1}".format(
                 _bounds.shape, (self.nparams(), 2)
@@ -201,6 +207,9 @@ class HyperParameter(Generic[Array]):
         """
         Set all parameter values (both active and inactive).
 
+        The leaf stores a copy, so it never shares memory with ``values``;
+        on torch the copy keeps the autograd graph.
+
         Parameters
         ----------
         values : Array
@@ -218,7 +227,8 @@ class HyperParameter(Generic[Array]):
                 f"values shape {values.shape} inconsistent"
                 f" with nparams {self.nparams()}"
             )
-        self._values = values
+        self._values = self._bkd.copy(values)
+        self._base = self._values
 
     def get_active_values(self) -> Array:
         """
@@ -234,6 +244,14 @@ class HyperParameter(Generic[Array]):
     def set_active_values(self, active_values: Array) -> None:
         """
         Set the values of the active parameters.
+
+        The leaf's values are rebound to a new array, never written into:
+        a fully active leaf stores a copy of ``active_values``, a partly
+        active one an ``index_update`` of the values last committed by the
+        constructor, ``set_values`` or ``set_active_indices``, and a fully
+        fixed one is unchanged. Either way no autograd graph from an
+        earlier call survives, so repeated evaluations through this setter
+        do not chain graphs.
 
         Parameters
         ----------
@@ -254,7 +272,15 @@ class HyperParameter(Generic[Array]):
                     active_values.shape, self.nactive_params()
                 )
             )
-        self._values[self._active_indices] = active_values
+        nactive = self.nactive_params()
+        if nactive == 0:
+            return
+        if nactive == self.nparams():
+            self._values = self._bkd.copy(active_values)
+            return
+        self._values = self._bkd.index_update(
+            self._base, self._active_indices, active_values
+        )
 
     def get_bounds(self) -> Array:
         """

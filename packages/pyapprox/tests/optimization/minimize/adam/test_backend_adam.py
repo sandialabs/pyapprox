@@ -1,16 +1,21 @@
 """Tests of BackendAdam over formulations."""
 
-from typing import Callable
+from typing import Callable, Generic
 
 import pytest
 
+from pyapprox.functions.autograd import autograd_derivatives
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.functions.needs import Needs
 from pyapprox.optimization.backend_objective import BackendObjective
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
 from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
+from pyapprox.optimization.minimize.result import OptimizerResult
+from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.hyperparameter.hyperparameter import HyperParameter
 from tests._helpers.optimizer_fixtures import (
     CallbackRecorder,
     CountingObjective,
@@ -160,3 +165,86 @@ class TestBackendAdam:
     ) -> None:
         with pytest.raises(ValueError, match=match):
             build(numpy_bkd)
+
+
+class _InPlaceLeaf(HyperParameter[Array]):
+    """Control: the setter as it was, writing into the stored values."""
+
+    def set_active_values(self, active_values: Array) -> None:
+        values = self._values
+        values[self._active_indices] = active_values  # type: ignore[index]
+
+
+class _LeafLoss(Generic[Array]):
+    """sum((values - target)**2) through set_active_values of a leaf whose
+    middle entry is fixed, differentiated by autograd, as the ELBO and the
+    deep GP losses are."""
+
+    def __init__(
+        self, bkd: AutodiffBackend[Array], leaf: HyperParameter[Array]
+    ) -> None:
+        self._bkd = bkd
+        self._leaf = leaf
+        leaf.set_active_indices(bkd.asarray([0, 2], dtype=bkd.index_dtype()))
+        self._target = bkd.asarray([0.5, 2.0, -1.5])
+        self._derivs = autograd_derivatives(self, bkd)
+
+    def bkd(self) -> AutodiffBackend[Array]:
+        return self._bkd
+
+    def nvars(self) -> int:
+        return 2
+
+    def nqoi(self) -> int:
+        return 1
+
+    def derivatives(self) -> Derivatives[Array]:
+        return self._derivs
+
+    def __call__(self, samples: Array) -> Array:
+        bkd = self._bkd
+        self._leaf.set_active_values(samples[:, 0])
+        residual = self._leaf.get_values() - self._target
+        return bkd.reshape(bkd.sum(residual * residual), (1, 1))
+
+
+def _fit_leaf(
+    bkd: AutodiffBackend[Array], leaf: HyperParameter[Array]
+) -> OptimizerResult[Array, Array]:
+    return BackendAdam(bkd, lr=1e-1, maxiter=200).minimize(
+        Formulation(BackendObjective(_LeafLoss(bkd, leaf))),
+        Iterate(bkd.asarray([[1.0], [3.0]])),
+    )
+
+
+def _leaf(bkd: Backend[Array], cls: type = HyperParameter) -> HyperParameter[Array]:
+    leaf: HyperParameter[Array] = cls(
+        "theta", 3, bkd.asarray([1.0, 2.0, 3.0]), (-10.0, 10.0), bkd
+    )
+    return leaf
+
+
+class TestBackendAdamOnSetterLosses:
+    def test_fitted_leaf_holds_no_graph(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """A partly active leaf fitted through its setter by autograd
+        gradients ends untracked, at the optimum, with its fixed entry
+        kept: the fitted object holds no stale graph."""
+        bkd = autodiff_bkd
+        leaf = _leaf(bkd)
+        result = _fit_leaf(bkd, leaf)
+        assert not bkd.tracks_gradient(leaf.get_values())
+        bkd.assert_allclose(result.optima(), bkd.asarray([[0.5], [-1.5]]), atol=1e-3)
+        bkd.assert_allclose(leaf.get_values()[1:2], bkd.asarray([2.0]))
+
+    def test_control_in_place_leaf_keeps_a_graph(
+        self, torch_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """The check catches the defect: with the in-place setter the
+        fitted leaf stays tracked. Torch only: the in-place write fails
+        outright on immutable arrays."""
+        bkd = torch_bkd
+        leaf = _leaf(bkd, _InPlaceLeaf)
+        _fit_leaf(bkd, leaf)
+        assert bkd.tracks_gradient(leaf.get_values())
