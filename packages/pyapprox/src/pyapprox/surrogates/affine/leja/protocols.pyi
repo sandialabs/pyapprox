@@ -2,10 +2,10 @@
 # ruff: noqa
 from typing import Generic
 from typing import Protocol
-from typing import Self
 from typing import Tuple
 from typing import runtime_checkable
-from pyapprox.functions.protocols.objective import ObjectiveProtocol
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Array_co
 from pyapprox.util.backends.protocols import Backend

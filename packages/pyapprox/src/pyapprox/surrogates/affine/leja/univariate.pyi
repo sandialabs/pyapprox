@@ -9,6 +9,9 @@ from typing import Tuple
 from typing import Type
 import numpy as np
 from pyapprox.functions.derivatives import Derivatives
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.polynomials.leja.protocols import LejaBasis1DProtocol
