@@ -25,11 +25,14 @@ from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.optimizer_fixtures import (
     CallbackRecorder,
     CountingObjective,
+    QuadraticNoDerivatives,
     QuadraticWithJacobian,
     QuadraticWithJacobianAndHVP,
     Rosenbrock,
     StopAt,
+    SumConstraint,
     SumConstraintWithJacobian,
+    SumConstraintWithJacobianAndWHVP,
     VersionedObjective,
     assert_stops_at,
 )
@@ -188,6 +191,50 @@ class TestScipyTrustConstr:
                 ),
                 Iterate(bkd.asarray([[0.0], [0.0]])),
             )
+
+    def test_value_only_objective(self, bkd: Backend[Array]) -> None:
+        """With no gradient, SciPy differences the value and approximates
+        the Hessian by BFGS: |x - (1, 1)|^2 reaches (1, 1)."""
+        result = ScipyTrustConstr(BackendCoordinates(bkd)).minimize(
+            Formulation(
+                BackendObjective(QuadraticNoDerivatives(bkd, [1.0, 1.0])),
+                bkd.asarray(BOX),
+            ),
+            Iterate(bkd.asarray([[0.0], [0.0]])),
+        )
+        assert result.success()
+        bkd.assert_allclose(result.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-4)
+
+    def test_constraint_without_jacobian(self, bkd: Backend[Array]) -> None:
+        """A value-only constraint is differenced too: min |x - (2, 2)|^2
+        s.t. x0 + x1 <= 1 reaches (0.5, 0.5)."""
+        result = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-10).minimize(
+            Formulation(
+                BackendObjective(QuadraticWithJacobianAndHVP(bkd, [2.0, 2.0])),
+                bkd.asarray(BOX),
+                (SumConstraint(bkd, 2, -INF, 1.0),),
+            ),
+            Iterate(bkd.asarray([[0.0], [0.0]])),
+        )
+        bkd.assert_allclose(result.optima(), bkd.asarray([[0.5], [0.5]]), atol=1e-4)
+
+    def test_passes_the_constraint_whvp_as_its_hessian(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """A constraint with a weighted Hessian-vector product hands it to
+        SciPy, which calls it with the backend's dtype."""
+        constraint = SumConstraintWithJacobianAndWHVP(bkd, 2, -INF, 1.0)
+        result = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-10).minimize(
+            Formulation(
+                BackendObjective(QuadraticWithJacobianAndHVP(bkd, [2.0, 2.0])),
+                bkd.asarray(BOX),
+                (constraint,),
+            ),
+            Iterate(bkd.asarray([[0.0], [0.0]])),
+        )
+        assert constraint.nwhvp_calls > 0
+        assert constraint.foreign_dtypes == []
+        bkd.assert_allclose(result.optima(), bkd.asarray([[0.5], [0.5]]), atol=1e-5)
 
 
 class TestScipyTrustConstrStop:
