@@ -81,9 +81,11 @@ class BackendRolVector(pyrol.Vector, Generic[Array]):
         return ROL.StdVector_double_double_t(values)
 
     def _from_host(self, host: ROL.StdVector_double_double_t) -> Array:
-        # getVector views the C++ memory, so copy before handing it out.
+        # getVector views the C++ memory, so copy before handing it out. The
+        # result takes the column's dtype: asarray keeps a NumPy array's own
+        # float64, which a single-precision or MPS backend cannot hold.
         values: NDArray[np.float64] = np.array(host.getVector(), dtype=np.float64)
-        return self._bkd.asarray(values[:, None])
+        return self._bkd.asarray(values[:, None], dtype=self._column.dtype)
 
     def column(self) -> Array:
         """The vector. Shape: ``(n, 1)``."""

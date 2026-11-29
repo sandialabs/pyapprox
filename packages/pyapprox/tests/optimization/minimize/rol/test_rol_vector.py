@@ -123,6 +123,20 @@ class TestBackendRolVectorElementwise:
         bkd.assert_allclose(other.column(), _column(bkd, OTHERS), rtol=0.0)
         assert vector.column().dtype == bkd.real_dtype()
 
+    def test_ops_keep_the_configured_dtype_and_device(
+        self, config_bkd: Backend[Array]
+    ) -> None:
+        """The C++ round trip works in doubles, but its results return in
+        the column's dtype on its device, so a single-precision or MPS
+        backend keeps working (the entries are exact in single precision)."""
+        bkd = config_bkd
+        vector = _vector(bkd, ENTRIES)
+        vector.applyBinary(E.Max_double_t(), _vector(bkd, OTHERS))
+        vector.applyUnary(E.AbsoluteValue_double_t())
+        assert vector.column().dtype == bkd.real_dtype()
+        expected = [abs(max(a, b)) for a, b in zip(ENTRIES, OTHERS)]
+        bkd.assert_allclose(vector.column(), _column(bkd, expected), rtol=0.0)
+
     @pytest.mark.parametrize(
         "make_op",
         [E.ReductionMin_double_t, E.ReductionMax_double_t, E.ReductionSum_double_t],
