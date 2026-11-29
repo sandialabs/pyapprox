@@ -35,10 +35,13 @@ class BackendCoordinates(Generic[Array]):
             raise ValueError(f"a must be 1-D, got shape {a.shape}")
         # SciPy reuses its iterate buffer, and asarray may share memory with
         # it (NumPy returns it, torch.as_tensor aliases it): copy first. The
-        # copy is float64 because SciPy does not always pass floats
-        # (trust-constr probes its Hessian with an int8 vector), and asarray
-        # keeps an integer dtype.
-        return self._bkd.asarray(np.array(a[:, None], dtype=np.float64, copy=True))
+        # result takes the configured dtype: SciPy does not always pass
+        # floats (trust-constr probes its Hessian with an int8 vector), and
+        # asarray keeps a NumPy array's own dtype, which a single-precision
+        # or MPS backend cannot hold as float64.
+        return self._bkd.asarray(
+            np.array(a[:, None], copy=True), dtype=self._bkd.real_dtype()
+        )
 
     def scalar_to_float(self, a: Array) -> float:
         return self._bkd.to_float(a[0, 0])

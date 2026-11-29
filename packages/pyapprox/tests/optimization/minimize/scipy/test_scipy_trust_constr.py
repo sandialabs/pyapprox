@@ -4,6 +4,7 @@ formulation's order, and its refusals."""
 
 from functools import partial
 
+import numpy as np
 import pytest
 
 from pyapprox.functions.needs import Needs
@@ -202,3 +203,23 @@ class TestScipyTrustConstrStop:
         assert last is not None
         stop: StopAt[Array] = StopAt(4)
         bkd.assert_allclose(run(stop=stop).optima(), last)
+
+
+class TestBackendCoordinates:
+    """SciPy's coordinates enter the backend in its configured dtype."""
+
+    @pytest.mark.parametrize("dtype", ["float64", "int8"])
+    def test_from_numpy_lands_on_the_configured_dtype(
+        self, config_bkd: Backend[Array], dtype: str
+    ) -> None:
+        """A float64 iterate and trust-constr's int8 probe both arrive in
+        the backend's real dtype on its device, as a copy SciPy cannot
+        overwrite."""
+        coordinates = BackendCoordinates(config_bkd)
+        buffer = np.array([1, -2, 3], dtype=dtype)
+        column = coordinates.from_numpy(buffer)
+        assert column.dtype == config_bkd.real_dtype()
+        buffer[0] = 7
+        config_bkd.assert_allclose(
+            column, config_bkd.asarray([[1.0], [-2.0], [3.0]]), rtol=0.0
+        )
