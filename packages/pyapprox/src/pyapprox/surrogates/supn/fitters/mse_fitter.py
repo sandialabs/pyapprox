@@ -1,87 +1,41 @@
 """MSE-based gradient fitter for SUPN.
 
-Default optimizer chains Adam warm-starting with trust-region Newton-CG,
-matching the two-phase training procedure recommended in Morrow et al.
-(2025, Section 4).  When ROL (Rapid Optimization Library) is available,
-the trust-region phase uses ROL for faster convergence; otherwise it
-falls back to scipy's trust-constr.
+The default optimizer chains Adam warm-starting with SciPy's trust-constr
+using the loss's Hessian products, the two-phase training procedure of
+Morrow et al. (2025, Section 4). ROL's truncated-CG trust region with the
+paper's parameters is injected by the caller (see
+:func:`~pyapprox.surrogates.supn.fitters.rol_parameters.supn_paper_rol_parameter_list`).
 """
 
-from typing import Generic, Optional
+from typing import Generic, Optional, Protocol, runtime_checkable
 
-from pyapprox.optimization.minimize.adam.adam_optimizer import (
-    AdamOptimizer,
-)
-from pyapprox.optimization.minimize.chained.chained_optimizer import (
-    ChainedOptimizer,
-)
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
-)
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.iteration import IterationCallbackProtocol
+from pyapprox.optimization.minimize.result_protocol import OptimizerResultProtocol
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
 from pyapprox.surrogates.supn.fitters.results import SUPNFitterResult
 from pyapprox.surrogates.supn.losses import SUPNMSELoss
 from pyapprox.surrogates.supn.supn import SUPN
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.optional_deps import package_available
 
 
-# noqa reason: pyrol is optional, imported lazily inside the function
-def supn_paper_rol_parameter_list() -> "pyrol.ParameterList":  # noqa: F821
-    """Return ROL parameters matching Morrow et al. (2025, Section 4).
+@runtime_checkable
+class SUPNOptimizerProtocol(Protocol[Array]):
+    """The run the SUPN fitter makes: minimize the loss over the SUPN's
+    parameters, from its current ones."""
 
-    Uses a secant (L-BFGS) preconditioner for the truncated-CG
-    trust-region subproblem and a large initial trust-region radius.
-
-    Returns
-    -------
-    pyrol.ParameterList
-        ROL parameter list ready to pass to ``ROLOptimizer(parameters=...)``.
-
-    Examples
-    --------
-    >>> from pyapprox.surrogates.supn.fitters import (
-    ...     SUPNMSEFitter, supn_paper_rol_parameter_list,
-    ... )
-    >>> from pyapprox.optimization.minimize.rol.rol_optimizer import (
-    ...     ROLOptimizer,
-    ... )
-    >>> params = supn_paper_rol_parameter_list()
-    >>> rol = ROLOptimizer(verbosity=0, parameters=params)
-    >>> fitter = SUPNMSEFitter(bkd)
-    >>> fitter.set_optimizer(
-    ...     ChainedOptimizer(AdamOptimizer(lr=1e-3, maxiter=500), rol)
-    ... )
-    """
-    import pyrol
-
-    params = pyrol.ParameterList()
-
-    params["General"] = pyrol.ParameterList()
-    params["General"]["Output Level"] = 1
-    params["General"]["secant"] = pyrol.ParameterList()
-    params["General"]["secant"]["Use as Preconditioner"] = True
-
-    params["Status Test"] = pyrol.ParameterList()
-    params["Status Test"]["Iteration Limit"] = 500
-    params["Status Test"]["Gradient Tolerance"] = 5e-5
-    params["Status Test"]["Step Tolerance"] = 5e-5
-
-    params["Step"] = pyrol.ParameterList()
-    params["Step"]["Trust Region"] = pyrol.ParameterList()
-    params["Step"]["Trust Region"]["Subproblem Solver"] = "Truncated CG"
-    params["Step"]["Trust Region"]["Initial Radius"] = 100.0
-    params["Step"]["Trust Region"]["Radius Growing Threshold"] = 0.5
-    params["Step"]["Trust Region"][
-        "Radius Shrinking Rate (Negative rho)"
-    ] = 0.01
-    params["Step"]["Trust Region"][
-        "Radius Shrinking Rate (Positive rho)"
-    ] = 0.01
-
-    return params
+    def minimize(
+        self,
+        formulation: Formulation[Array, Array],
+        start: Iterate[Array],
+        *,
+        callback: Optional[IterationCallbackProtocol[Array]] = None,
+    ) -> OptimizerResultProtocol[Array]: ...
 
 
 class SUPNMSEFitter(Generic[Array]):
@@ -90,11 +44,11 @@ class SUPNMSEFitter(Generic[Array]):
     Minimizes L(theta) = (1/2K) ||f_theta(X) - Y||^2 using gradient-based
     optimization with analytical gradient and Hessian-vector product.
 
-    Default optimizer chains Adam warm-starting (500 iterations) with
-    trust-region Newton-CG, matching the two-phase training procedure
-    in Morrow et al. (2025, Section 4).  When ROL is available the
-    trust-region phase uses ROL; otherwise it falls back to scipy's
-    trust-constr.
+    The default optimizer chains Adam warm-starting (500 iterations, step
+    1e-3) with SciPy's trust-constr (at most 1000 iterations) using the
+    loss's Hessian products, the two-phase training procedure of Morrow et
+    al. (2025, Section 4). Any other run is injected with
+    :meth:`set_optimizer`, ROL's with the paper's parameters among them.
 
     Parameters
     ----------
@@ -104,34 +58,53 @@ class SUPNMSEFitter(Generic[Array]):
     Examples
     --------
     >>> fitter = SUPNMSEFitter(bkd)
-    >>> fitter.set_optimizer(ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8))
+    >>> fitter.set_optimizer(
+    ...     ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
+    ... )
     >>> result = fitter.fit(supn, samples, values)
     >>> fitted_supn = result.surrogate()
     """
 
     def __init__(self, bkd: Backend[Array]) -> None:
         self._bkd = bkd
-        self._optimizer: Optional[BindableOptimizerProtocol[Array]] = None
+        self._optimizer: Optional[SUPNOptimizerProtocol[Array]] = None
 
     def bkd(self) -> Backend[Array]:
         """Return computational backend."""
         return self._bkd
 
-    def set_optimizer(
-        self, optimizer: BindableOptimizerProtocol[Array]
-    ) -> None:
-        """Set custom optimizer.
+    def set_optimizer(self, optimizer: SUPNOptimizerProtocol[Array]) -> None:
+        """Set the run each fit makes, in place of the default.
 
         Parameters
         ----------
-        optimizer : BindableOptimizerProtocol[Array]
-            Configured optimizer. Cloned during fit() to avoid shared state.
+        optimizer : SUPNOptimizerProtocol[Array]
+            A run over formulations; it holds no per-fit state, so one
+            serves every fit.
+
+        Raises
+        ------
+        TypeError
+            If ``optimizer`` does not satisfy ``SUPNOptimizerProtocol``.
         """
+        if not isinstance(optimizer, SUPNOptimizerProtocol):
+            raise TypeError(
+                "optimizer must satisfy SUPNOptimizerProtocol, got "
+                f"{type(optimizer).__name__}"
+            )
         self._optimizer = optimizer
 
-    def optimizer(self) -> Optional[BindableOptimizerProtocol[Array]]:
-        """Return current optimizer (or None if using default)."""
+    def optimizer(self) -> Optional[SUPNOptimizerProtocol[Array]]:
+        """The injected run, or None when the default is used."""
         return self._optimizer
+
+    def default_optimizer(self) -> SUPNOptimizerProtocol[Array]:
+        """The run used when none is injected: Adam, then trust-constr."""
+        bkd = self._bkd
+        return Chained(
+            BackendAdam(bkd, lr=1e-3, maxiter=500),
+            ScipyTrustConstr(BackendCoordinates(bkd), maxiter=1000),
+        )
 
     def fit(
         self,
@@ -151,8 +124,8 @@ class SUPNMSEFitter(Generic[Array]):
         values : Array
             Training values. Shape: (nqoi, nsamples) or (nsamples,)
         bounds : Array, optional
-            Parameter bounds. Shape: (nparams, 2).
-            If None, uses unbounded.
+            Parameter bounds. Shape: (nparams, 2). None leaves the
+            parameters unbounded.
 
         Returns
         -------
@@ -161,8 +134,7 @@ class SUPNMSEFitter(Generic[Array]):
         """
         if not isinstance(surrogate, SUPN):
             raise TypeError(
-                f"SUPNMSEFitter only works with SUPN, "
-                f"got {type(surrogate).__name__}"
+                f"SUPNMSEFitter only works with SUPN, got {type(surrogate).__name__}"
             )
 
         if values.ndim == 1:
@@ -174,49 +146,21 @@ class SUPNMSEFitter(Generic[Array]):
 
         if samples.shape[0] != nvars:
             raise ValueError(
-                f"samples has {samples.shape[0]} variables, "
-                f"surrogate expects {nvars}"
+                f"samples has {samples.shape[0]} variables, surrogate expects {nvars}"
             )
         if values.shape[0] != nqoi:
-            raise ValueError(
-                f"values has {values.shape[0]} QoIs, surrogate has {nqoi}"
-            )
+            raise ValueError(f"values has {values.shape[0]} QoIs, surrogate has {nqoi}")
         if values.shape[1] != nsamples:
             raise ValueError(
-                f"values has {values.shape[1]} samples, "
-                f"samples has {nsamples}"
+                f"values has {values.shape[1]} samples, samples has {nsamples}"
             )
-
-        nparams = surrogate.nparams()
 
         # Create loss function (caches basis matrix)
         loss = SUPNMSELoss(surrogate, samples, values, self._bkd)
 
-        # Get or create optimizer (clone if user-provided)
-        if self._optimizer is not None:
-            optimizer = self._optimizer.copy()
-        else:
-            adam = AdamOptimizer[Array](lr=1e-3, maxiter=500)
-            if package_available("pyrol"):
-                from pyapprox.optimization.minimize.rol.rol_optimizer import (
-                    ROLOptimizer,
-                )
-
-                trust: BindableOptimizerProtocol[Array] = (
-                    ROLOptimizer[Array](verbosity=0)
-                )
-            else:
-                trust = ScipyTrustConstrOptimizer[Array](
-                    verbosity=0, maxiter=1000
-                )
-            optimizer = ChainedOptimizer(adam, trust)
-
-        # Get bounds (default to unbounded)
-        if bounds is None:
-            bounds = self._default_bounds(nparams)
-
-        # Bind optimizer to loss and bounds
-        optimizer.bind(loss, bounds)
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
+        )
 
         # Get initial guess from current parameters
         init_guess = surrogate._flatten_params()
@@ -224,7 +168,9 @@ class SUPNMSEFitter(Generic[Array]):
             init_guess = self._bkd.reshape(init_guess, (-1, 1))
 
         # Run optimization
-        result = optimizer.minimize(init_guess)
+        result = optimizer.minimize(
+            Formulation(BackendObjective(loss), bounds), Iterate(init_guess)
+        )
 
         # Extract optimal parameters and create fitted surrogate
         optimal_params = result.optima()
@@ -241,17 +187,10 @@ class SUPNMSEFitter(Generic[Array]):
             final_loss=final_loss,
         )
 
-    def _default_bounds(self, nparams: int) -> Array:
-        """Create default unbounded bounds."""
-        import numpy as np
-
-        bounds = np.full((nparams, 2), [-np.inf, np.inf])
-        return self._bkd.asarray(bounds)
-
     def __repr__(self) -> str:
         opt_str = (
             type(self._optimizer).__name__
             if self._optimizer is not None
-            else "ChainedOptimizer(Adam+TrustRegion)"
+            else "Chained(Adam+TrustConstr)"
         )
         return f"SUPNMSEFitter(optimizer={opt_str})"

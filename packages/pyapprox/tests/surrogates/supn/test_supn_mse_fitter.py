@@ -3,14 +3,27 @@
 Tests validate end-to-end fitting convergence and accuracy.
 """
 
+from typing import Tuple
+
 import numpy as np
 import pytest
 
+from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
+from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.chained.chained_optimizer import (
+    ChainedOptimizer,
+)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
 from pyapprox.optimization.minimize.scipy.trust_constr import (
     ScipyTrustConstrOptimizer,
 )
 from pyapprox.surrogates.supn import create_supn
-from pyapprox.surrogates.supn.fitters import SUPNMSEFitter
+from pyapprox.surrogates.supn.fitters.mse_fitter import SUPNMSEFitter
+from pyapprox.surrogates.supn.losses import SUPNMSELoss
+from pyapprox.surrogates.supn.supn import SUPN
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class TestSUPNMSEFitter:
@@ -60,9 +73,7 @@ class TestSUPNMSEFitter:
         values = supn_true(samples)
 
         # Start from different initial params
-        supn_init = supn.with_params(
-            bkd.asarray(np.random.randn(supn.nparams()) * 0.1)
-        )
+        supn_init = supn.with_params(bkd.asarray(np.random.randn(supn.nparams()) * 0.1))
 
         fitter = SUPNMSEFitter(bkd)
         result = fitter.fit(supn_init, samples, values)
@@ -79,9 +90,7 @@ class TestSUPNMSEFitter:
         values = bkd.asarray(np.sin(np.pi * x))
 
         fitter = SUPNMSEFitter(bkd)
-        fitter.set_optimizer(
-            ScipyTrustConstrOptimizer(verbosity=0, maxiter=2000)
-        )
+        fitter.set_optimizer(ScipyTrustConstr(BackendCoordinates(bkd), maxiter=2000))
         result = fitter.fit(supn, samples, values)
 
         assert result.final_loss() < 1e-6
@@ -100,14 +109,10 @@ class TestSUPNMSEFitter:
         nsamples = 100
         x = np.random.uniform(-1, 1, (2, nsamples))
         samples = bkd.asarray(x)
-        values = bkd.asarray(
-            np.exp(x[0:1] - 0.7) * np.sin(1.3 * x[1:2])
-        )
+        values = bkd.asarray(np.exp(x[0:1] - 0.7) * np.sin(1.3 * x[1:2]))
 
         fitter = SUPNMSEFitter(bkd)
-        fitter.set_optimizer(
-            ScipyTrustConstrOptimizer(verbosity=0, maxiter=3000)
-        )
+        fitter.set_optimizer(ScipyTrustConstr(BackendCoordinates(bkd), maxiter=3000))
         result = fitter.fit(supn, samples, values)
 
         assert result.final_loss() < 1e-4
@@ -120,15 +125,17 @@ class TestSUPNMSEFitter:
         nsamples = 50
         x = np.random.uniform(-1, 1, (1, nsamples))
         samples = bkd.asarray(x)
-        values = bkd.asarray(np.vstack([
-            np.sin(np.pi * x),
-            np.cos(np.pi * x),
-        ]))
+        values = bkd.asarray(
+            np.vstack(
+                [
+                    np.sin(np.pi * x),
+                    np.cos(np.pi * x),
+                ]
+            )
+        )
 
         fitter = SUPNMSEFitter(bkd)
-        fitter.set_optimizer(
-            ScipyTrustConstrOptimizer(verbosity=0, maxiter=2000)
-        )
+        fitter.set_optimizer(ScipyTrustConstr(BackendCoordinates(bkd), maxiter=2000))
         result = fitter.fit(supn, samples, values)
 
         assert result.final_loss() < 1e-4
@@ -168,7 +175,7 @@ class TestSUPNMSEFitter:
         values = bkd.asarray(np.random.randn(1, nsamples))
 
         fitter = SUPNMSEFitter(bkd)
-        optimizer = ScipyTrustConstrOptimizer(verbosity=0, maxiter=50)
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=50)
         fitter.set_optimizer(optimizer)
         assert fitter.optimizer() is optimizer
 
@@ -188,3 +195,72 @@ class TestSUPNMSEFitter:
         fitter.fit(supn, samples, values)
 
         bkd.assert_allclose(supn._flatten_params(), original_params)
+
+
+def _own_output(bkd: Backend[Array]) -> Tuple[SUPN[Array], Array, Array]:
+    """A SUPN started near zero, and samples and values of another SUPN
+    of the same shape, so the fit can reach zero loss."""
+    # The draws of test_fits_own_output, which the default fits to < 1e-10.
+    rng = np.random.RandomState(42)
+    supn = create_supn(nvars=1, width=2, max_level=2, bkd=bkd)
+    target = supn.with_params(bkd.asarray(rng.randn(supn.nparams())))
+    samples = bkd.asarray(rng.uniform(-1, 1, (1, 50)))
+    start = supn.with_params(bkd.asarray(rng.randn(supn.nparams()) * 0.1))
+    return start, samples, target(samples)
+
+
+class TestSUPNMSEFitterOptimizers:
+    def test_default_matches_todays_scipy_default(self, bkd: Backend[Array]) -> None:
+        """The default (Adam then trust-constr) reaches the loss today's
+        default reached without pyrol."""
+        start, samples, values = _own_output(bkd)
+        result = SUPNMSEFitter(bkd).fit(start, samples, values)
+        loss = SUPNMSELoss(start, samples, values, bkd)
+        old: ChainedOptimizer[Array] = ChainedOptimizer(
+            AdamOptimizer[Array](lr=1e-3, maxiter=500),
+            ScipyTrustConstrOptimizer[Array](verbosity=0, maxiter=1000),
+        )
+        nparams = start.nparams()
+        unbounded = bkd.asarray(np.full((nparams, 2), [-np.inf, np.inf]))
+        old_x = old.bind(loss, unbounded).minimize(
+            bkd.reshape(start._flatten_params(), (-1, 1))
+        )
+        old_loss = bkd.to_float(loss(old_x.optima())[0, 0])
+        assert result.final_loss() < 1e-10 and old_loss < 1e-10
+
+    def test_injected_rol_with_the_papers_parameters(
+        self, numpy_bkd: Backend[Array]
+    ) -> None:
+        """Adam then ROL's truncated CG reduces the loss; turning the secant
+        preconditioner off changes the run, so ROL reads the key (it
+        ignored the old lowercase "secant"). On this fit the preconditioned
+        run stops on the step tolerance at loss 2.9e-4 (532 iterations) and
+        the unpreconditioned one converges at 6.0e-6 (543): both stop at the
+        paper's 5e-5 tolerances, well above the default's 5.5e-12."""
+        pytest.importorskip("pyrol")
+        from pyapprox.optimization.minimize.rol.rol_solver import BackendRolSolver
+        from pyapprox.surrogates.supn.fitters.rol_parameters import (
+            supn_paper_rol_parameter_list,
+        )
+
+        bkd = numpy_bkd
+        start, samples, values = _own_output(bkd)
+        losses = []
+        for preconditioned in (True, False):
+            params = supn_paper_rol_parameter_list()
+            params["General"]["Output Level"] = 0
+            params["General"]["Secant"]["Use as Preconditioner"] = preconditioned
+            fitter = SUPNMSEFitter(bkd)
+            fitter.set_optimizer(
+                Chained(
+                    BackendAdam(bkd, lr=1e-3, maxiter=500),
+                    BackendRolSolver(bkd, parameters=params),
+                )
+            )
+            result = fitter.fit(start, samples, values)
+            losses.append(result.final_loss())
+        assert max(losses) < 1e-3 and losses[0] != losses[1]
+
+    def test_refuses_a_non_optimizer(self, numpy_bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="SUPNOptimizerProtocol"):
+            SUPNMSEFitter(numpy_bkd).set_optimizer("not an optimizer")  # type: ignore[arg-type]

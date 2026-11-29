@@ -1,13 +1,7 @@
-"""Fitters for SUPN surrogates."""
+"""Fitters for SUPN surrogates.
 
-from pyapprox.surrogates.supn.fitters.mse_fitter import (
-    SUPNMSEFitter,
-    supn_paper_rol_parameter_list,
-)
-from pyapprox.surrogates.supn.fitters.results import SUPNFitterResult
-
-__all__ = [
-    "SUPNMSEFitter",
-    "SUPNFitterResult",
-    "supn_paper_rol_parameter_list",
-]
+Import from the leaf modules: :mod:`.mse_fitter` (``SUPNMSEFitter``, whose
+default optimizer imports SciPy's), :mod:`.results` (``SUPNFitterResult``)
+and :mod:`.rol_parameters` (the ROL parameters of Morrow et al. 2025, which
+need the optional ``rol`` extra).
+"""
