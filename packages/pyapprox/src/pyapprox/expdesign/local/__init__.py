@@ -39,59 +39,44 @@ Basic D-optimal design:
     >>> optimal_weights = solver.construct()
 """
 
-from .adjoint import (
-    AdjointModel,
-    LinearResidual,
-    QuadraticFunctional,
-)
-from .criteria import (
-    # A-optimal
+# Each name from its leaf module, never through a sub-package init.
+from .criteria.a_optimal import (
     AOptimalCriterion,
     AOptimalLeastSquaresCriterion,
     AOptimalQuantileCriterion,
-    # C-optimal
+)
+from .criteria.base import LocalOEDCriterionBase
+from .criteria.c_optimal import (
     COptimalCriterion,
     COptimalLeastSquaresCriterion,
     COptimalQuantileCriterion,
-    # D-optimal
+)
+from .criteria.d_optimal import (
     DOptimalCriterion,
     DOptimalLeastSquaresCriterion,
     DOptimalQuantileCriterion,
-    # G-optimal (minimax)
-    GOptimalCriterion,
-    GOptimalLeastSquaresCriterion,
-    # I-optimal
-    IOptimalCriterion,
-    IOptimalLeastSquaresCriterion,
-    LocalOEDCriterionBase,
-    # R-optimal (AVaR)
-    ROptimalCriterion,
-    ROptimalLeastSquaresCriterion,
 )
-from .design_matrices import (
-    DesignMatricesBase,
-    LeastSquaresDesignMatrices,
-    QuantileDesignMatrices,
-)
-from .protocols import (
-    DesignMatricesProtocol,
-    LocalOEDCriterionProtocol,
-    LocalOEDCriterionWithHVPProtocol,
+from .criteria.g_optimal import GOptimalCriterion, GOptimalLeastSquaresCriterion
+from .criteria.i_optimal import IOptimalCriterion, IOptimalLeastSquaresCriterion
+from .criteria.r_optimal import ROptimalCriterion, ROptimalLeastSquaresCriterion
+from .design_matrices.base import DesignMatricesBase
+from .design_matrices.least_squares import LeastSquaresDesignMatrices
+from .design_matrices.quantile import QuantileDesignMatrices
+from .protocols.criterion import LocalOEDCriterionProtocol
+from .protocols.design_matrices import DesignMatricesProtocol
+from .protocols.solver import (
     LocalOEDSolverProtocol,
     OEDOptimizationResultProtocol,
     OEDOptimizerProtocol,
 )
-from .solver import (
-    AVaRLocalOEDSolver,
-    LocalOEDSolverBase,
-    MinimaxLocalOEDSolver,
-    ScipyLocalOEDSolver,
-)
+from .solver.avar_solver import AVaRLocalOEDSolver
+from .solver.base import LocalOEDSolverBase
+from .solver.minimax_solver import MinimaxLocalOEDSolver
+from .solver.scipy_solver import ScipyLocalOEDSolver
 
 __all__ = [
     # Protocols
     "LocalOEDCriterionProtocol",
-    "LocalOEDCriterionWithHVPProtocol",
     "DesignMatricesProtocol",
     "OEDOptimizationResultProtocol",
     "OEDOptimizerProtocol",
@@ -123,10 +108,6 @@ __all__ = [
     # R-optimal (AVaR)
     "ROptimalCriterion",
     "ROptimalLeastSquaresCriterion",
-    # Adjoint infrastructure
-    "QuadraticFunctional",
-    "LinearResidual",
-    "AdjointModel",
     # Solvers
     "LocalOEDSolverBase",
     "ScipyLocalOEDSolver",
