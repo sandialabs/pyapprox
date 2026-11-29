@@ -10,13 +10,16 @@ from typing import Generic, Optional
 from pyapprox.expdesign.local.protocols.criterion import (
     LocalOEDCriterionProtocol,
 )
+from pyapprox.expdesign.local.protocols.solver import (
+    OEDOptimizationResultProtocol,
+    OEDOptimizerProtocol,
+    check_oed_optimizer,
+    default_oed_optimizer,
+)
 from pyapprox.optimization.minimize.constraints.linear import (
     PyApproxLinearConstraint,
 )
-from pyapprox.optimization.minimize.scipy.scipy_result import (
-    ScipyOptimizerResultWrapper,
-)
-from pyapprox.riskopt.minimax import MinimaxOptimizer
+from pyapprox.riskopt.minimax.optimizer import MinimaxOptimizer
 from pyapprox.util.backends.protocols import Array, Backend
 
 from .base import LocalOEDSolverBase
@@ -39,12 +42,10 @@ class MinimaxLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         Should have nqoi() > 1 (number of prediction points).
     bkd : Backend[Array]
         Computational backend.
-    verbosity : int
-        Verbosity level for optimizer output.
-    maxiter : int, optional
-        Maximum number of iterations.
-    gtol : float, optional
-        Gradient tolerance for convergence.
+    optimizer : OEDOptimizerProtocol[Array], optional
+        The run that solves the slack-variable problem; it holds no
+        per-solve state. If None, :meth:`default_optimizer` (SciPy's
+        trust-constr with its default options).
 
     Examples
     --------
@@ -57,14 +58,23 @@ class MinimaxLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         self,
         criterion: LocalOEDCriterionProtocol[Array],
         bkd: Backend[Array],
-        verbosity: int = 0,
-        maxiter: Optional[int] = None,
-        gtol: Optional[float] = None,
+        optimizer: Optional[OEDOptimizerProtocol[Array]] = None,
     ) -> None:
         super().__init__(criterion, bkd)
-        self._verbosity = verbosity
-        self._maxiter = maxiter
-        self._gtol = gtol
+        if optimizer is not None:
+            check_oed_optimizer(optimizer)
+        self._optimizer = optimizer
+        self._minimax: Optional[MinimaxOptimizer[Array]] = None
+        self._result: Optional[OEDOptimizationResultProtocol[Array]] = None
+
+    def optimizer(self) -> Optional[OEDOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> OEDOptimizerProtocol[Array]:
+        """The run used when none is injected: SciPy's trust-constr with
+        its default options."""
+        return default_oed_optimizer(self._bkd)
 
     def _create_extended_simplex_constraint(
         self, n_slack: int = 1
@@ -116,21 +126,21 @@ class MinimaxLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         simplex_constraint = self._create_extended_simplex_constraint(n_slack=1)
 
         # Use MinimaxOptimizer with simplex constraint
-        optimizer = MinimaxOptimizer(
+        minimax = MinimaxOptimizer(
             model=self._criterion,
             bounds=bounds,
             constraints=[simplex_constraint],
-            verbosity=self._verbosity,
-            maxiter=self._maxiter,
-            gtol=self._gtol,
+            optimizer=(
+                self.default_optimizer() if self._optimizer is None else self._optimizer
+            ),
         )
 
-        result = optimizer.minimize(init_weights)
+        result = minimax.minimize(init_weights)
         self._result = result
-        self._optimizer = optimizer
+        self._minimax = minimax
 
         # Extract original weights (without slack variable)
-        return optimizer.extract_original_variables(result.optima())
+        return minimax.extract_original_variables(result.optima())
 
     def get_minimax_value(self) -> Array:
         """
@@ -146,17 +156,17 @@ class MinimaxLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         AttributeError
             If construct() has not been called yet.
         """
-        if not hasattr(self, "_result"):
+        if self._result is None or self._minimax is None:
             raise AttributeError("No result available. Call construct() first.")
-        return self._optimizer.get_minimax_value(self._result.optima())
+        return self._minimax.get_minimax_value(self._result.optima())
 
-    def get_result(self) -> ScipyOptimizerResultWrapper[Array]:
+    def get_result(self) -> OEDOptimizationResultProtocol[Array]:
         """
         Get the full optimization result.
 
         Returns
         -------
-        ScipyOptimizerResultWrapper
+        OEDOptimizationResultProtocol
             Full optimization result including convergence info.
 
         Raises
@@ -164,6 +174,6 @@ class MinimaxLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         AttributeError
             If construct() has not been called yet.
         """
-        if not hasattr(self, "_result"):
+        if self._result is None:
             raise AttributeError("No result available. Call construct() first.")
         return self._result

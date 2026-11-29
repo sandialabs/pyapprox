@@ -73,18 +73,13 @@ from .design_matrices import (
     LeastSquaresDesignMatrices,
     QuantileDesignMatrices,
 )
-from .factory import (
-    create_criterion,
-    create_design_matrices,
-    create_solver,
-)
 from .protocols import (
     DesignMatricesProtocol,
     LocalOEDCriterionProtocol,
     LocalOEDCriterionWithHVPProtocol,
     LocalOEDSolverProtocol,
-    OptimizerProtocol,
-    OptimizerResultProtocol,
+    OEDOptimizationResultProtocol,
+    OEDOptimizerProtocol,
 )
 from .solver import (
     AVaRLocalOEDSolver,
@@ -98,8 +93,8 @@ __all__ = [
     "LocalOEDCriterionProtocol",
     "LocalOEDCriterionWithHVPProtocol",
     "DesignMatricesProtocol",
-    "OptimizerResultProtocol",
-    "OptimizerProtocol",
+    "OEDOptimizationResultProtocol",
+    "OEDOptimizerProtocol",
     "LocalOEDSolverProtocol",
     # Design matrices
     "DesignMatricesBase",
@@ -137,8 +132,4 @@ __all__ = [
     "ScipyLocalOEDSolver",
     "MinimaxLocalOEDSolver",
     "AVaRLocalOEDSolver",
-    # Factory functions
-    "create_design_matrices",
-    "create_criterion",
-    "create_solver",
 ]

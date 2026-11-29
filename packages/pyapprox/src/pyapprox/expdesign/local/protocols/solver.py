@@ -1,92 +1,83 @@
 """
-Protocols for local OED solvers and optimizers.
+Protocols for local OED solvers and the optimizer runs they make.
 
 Solvers find optimal design weights by minimizing a criterion subject to
-simplex constraints (sum = 1, weights >= 0).
+simplex constraints (sum = 1, weights >= 0), with an optimizer the caller
+injects (or the solver's fixed default). The optimizer holds only its
+options, so one instance serves every solve.
 """
 
-from typing import Generic, Optional, Protocol, runtime_checkable
+from typing import Generic, Optional, Protocol, Union, runtime_checkable
 
-from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.functions.protocols.constraint import NonlinearConstraintProtocol
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.constraints.protocols import (
+    LinearConstraintProtocol,
+)
+from pyapprox.util.backends.protocols import Array, Array_co, Backend
+
+OEDConstraint = Union[
+    NonlinearConstraintProtocol[Array], LinearConstraintProtocol[Array]
+]
+"""A constraint of a design problem: the simplex constraint, or a
+risk-measure constraint of a transformed problem."""
 
 
 @runtime_checkable
-class OptimizerResultProtocol(Protocol, Generic[Array]):
-    """
-    Protocol for optimization results.
+class OEDOptimizationResultProtocol(Protocol, Generic[Array_co]):
+    """The result of a design solve, as the solvers read it."""
 
-    Methods
-    -------
-    optima()
-        Get optimal solution.
-    value()
-        Get optimal objective value.
-    success()
-        Whether optimization succeeded.
-    """
-
-    def optima(self) -> Array:
-        """
-        Get optimal solution.
-
-        Returns
-        -------
-        Array
-            Optimal design weights. Shape: (nvars, 1)
-        """
-        ...
-
-    def value(self) -> float:
-        """
-        Get optimal objective value.
-
-        Returns
-        -------
-        float
-            Objective value at optimum.
-        """
+    def fun(self) -> float:
+        """The criterion at the optimum."""
         ...
 
     def success(self) -> bool:
-        """
-        Whether optimization succeeded.
+        """Whether the optimizer's convergence tests were met."""
+        ...
 
-        Returns
-        -------
-        bool
-            True if optimization converged successfully.
-        """
+    def message(self) -> str:
+        """Why the run ended."""
+        ...
+
+    def optima(self) -> Array_co:
+        """The optimum, shape (nvars, 1)."""
         ...
 
 
 @runtime_checkable
-class OptimizerProtocol(Protocol, Generic[Array]):
-    """
-    Protocol for optimizers.
+class OEDOptimizerProtocol(Protocol, Generic[Array]):
+    """The run a design solver makes: minimize the formulation's
+    objective from ``start`` under its bounds and constraints."""
 
-    Optimizers minimize objective functions subject to constraints.
+    def minimize(
+        self,
+        formulation: Formulation[Array, Array, OEDConstraint[Array]],
+        start: Iterate[Array],
+    ) -> OEDOptimizationResultProtocol[Array]: ...
 
-    Methods
-    -------
-    minimize(init_guess)
-        Run optimization from initial guess.
-    """
 
-    def minimize(self, init_guess: Array) -> OptimizerResultProtocol[Array]:
-        """
-        Run optimization.
+def check_oed_optimizer(optimizer: OEDOptimizerProtocol[Array]) -> None:
+    """Raise TypeError unless ``optimizer`` satisfies OEDOptimizerProtocol
+    (for untyped callers; mypy checks typed ones)."""
+    if not isinstance(optimizer, OEDOptimizerProtocol):
+        raise TypeError(
+            "optimizer must satisfy OEDOptimizerProtocol, got "
+            f"{type(optimizer).__name__}"
+        )
 
-        Parameters
-        ----------
-        init_guess : Array
-            Initial guess. Shape: (nvars, 1)
 
-        Returns
-        -------
-        OptimizerResultProtocol[Array]
-            Optimization result.
-        """
-        ...
+def default_oed_optimizer(bkd: Backend[Array]) -> OEDOptimizerProtocol[Array]:
+    """SciPy's trust-constr with SciPy's default options, on ``bkd``'s
+    arrays: the run the design solvers make when none is injected."""
+    from pyapprox.optimization.minimize.scipy.coordinates import (
+        BackendCoordinates,
+    )
+    from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+        ScipyTrustConstr,
+    )
+
+    return ScipyTrustConstr(BackendCoordinates(bkd))
 
 
 @runtime_checkable

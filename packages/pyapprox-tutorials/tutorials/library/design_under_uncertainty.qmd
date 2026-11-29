@@ -34,7 +34,7 @@ jupyter: python3
 
 After completing this tutorial, you will be able to:
 
-- Formulate a deterministic constrained optimization problem using `ActiveSetFunction` and `ScipyTrustConstrOptimizer`
+- Formulate a deterministic constrained optimization problem using `ActiveSetFunction` and `ScipyTrustConstr`
 - Propagate uncertainty through a model using quadrature and assess failure probability at a deterministic optimum
 - Build a robust optimization formulation using `SampleAverageConstraint` with mean + $k \cdot \sigma$ risk measures
 - Compare deterministic and robust optimal designs in terms of cost and reliability
@@ -127,8 +127,12 @@ det_constraints = ActiveSetFunction(constraints_model, nominal_values, design_in
 Now set up and solve the optimization problem. The constraints must be $\geq 0$ (feasibility), so we set lower bounds to 0 and upper bounds to $\infty$.
 
 ```{python}
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
@@ -169,9 +173,12 @@ det_con_wrapped = DetConstraintWrapper(det_constraints, bkd)
 bounds = bkd.asarray([[1.0, 10.0], [1.0, 10.0]])
 init_guess = bkd.asarray([[2.5], [3.0]])
 
-optimizer = ScipyTrustConstrOptimizer(maxiter=200, gtol=1e-10)
-optimizer.bind(det_objective, bounds, constraints=[det_con_wrapped])
-det_result = optimizer.minimize(init_guess)
+# The optimizer holds only its options; each problem is passed to minimize
+optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=200, gtol=1e-10)
+det_result = optimizer.minimize(
+    Formulation(BackendObjective(det_objective), bounds, (det_con_wrapped,)),
+    Iterate(init_guess),
+)
 
 w_det = float(bkd.to_numpy(det_result.optima())[0, 0])
 t_det = float(bkd.to_numpy(det_result.optima())[1, 0])
@@ -308,9 +315,11 @@ robust_constraint = SampleAverageConstraint(
 Now solve the robust optimization problem. The objective is the same (minimize area), but we use `ActiveSetFunction` to reduce the objective to design variables only, and the `SampleAverageConstraint` enforces statistical feasibility.
 
 ```{python}
-robust_optimizer = ScipyTrustConstrOptimizer(maxiter=200, gtol=1e-10)
-robust_optimizer.bind(det_objective, bounds, constraints=[robust_constraint])
-robust_result = robust_optimizer.minimize(init_guess)
+# The same optimizer solves the robust problem
+robust_result = optimizer.minimize(
+    Formulation(BackendObjective(det_objective), bounds, (robust_constraint,)),
+    Iterate(init_guess),
+)
 
 w_rob = float(bkd.to_numpy(robust_result.optima())[0, 0])
 t_rob = float(bkd.to_numpy(robust_result.optima())[1, 0])

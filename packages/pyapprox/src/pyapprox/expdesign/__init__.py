@@ -147,10 +147,6 @@ from .local import (
     ROptimalCriterion,
     # Solvers
     ScipyLocalOEDSolver,
-    create_criterion,
-    # Factory
-    create_design_matrices,
-    create_solver,
 )
 from .objective import (
     DOptimalLinearModelObjective,
@@ -252,7 +248,4 @@ __all__ = [
     "MinimaxLocalOEDSolver",
     "AVaRLocalOEDSolver",
     # Local OED - Factory
-    "create_design_matrices",
-    "create_criterion",
-    "create_solver",
 ]

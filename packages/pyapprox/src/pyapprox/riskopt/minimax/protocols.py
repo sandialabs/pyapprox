@@ -29,9 +29,13 @@ class MultiQoIObjectiveProtocol(Protocol, Generic[Array]):
         """Number of quantities of interest (outputs)."""
         ...
 
-    def __call__(self, samples: Array) -> Array:
+    def __call__(self, samples: Array, /) -> Array:
         """
         Evaluate objective at samples.
+
+        The argument is positional-only: the risk optimizers call it
+        positionally, so a model may name it as it likes (the design
+        criteria call it ``design_weights``).
 
         Parameters
         ----------

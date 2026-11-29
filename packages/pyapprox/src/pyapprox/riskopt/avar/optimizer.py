@@ -6,17 +6,18 @@ Wraps a constrained optimizer to solve min_x AVaR_alpha[f_i(x)].
 
 from typing import Generic, Optional, Sequence
 
-from pyapprox.functions.protocols.constraint import (
-    NonlinearConstraintProtocol,
-)
-from pyapprox.optimization.minimize.scipy.scipy_result import (
-    ScipyOptimizerResultWrapper,
-)
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.riskopt.minimax.protocols import (
     MultiQoIObjectiveProtocol,
+)
+from pyapprox.riskopt.optimizer_protocol import (
+    RiskConstraint,
+    RiskOptimizationResultProtocol,
+    RiskOptimizerProtocol,
+    check_risk_optimizer,
+    default_risk_optimizer,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -42,14 +43,14 @@ class AVaROptimizer(Generic[Array]):
         Bounds for the original optimization variables. Shape: (nmodel_vars, 2)
     alpha : float
         Risk level in [0, 1). AVaR_alpha averages the worst (1-alpha) outcomes.
-    constraints : Optional[Sequence[ConstraintProtocol[Array]]]
-        Additional constraints on the original variables.
-    verbosity : int
-        Verbosity level for the underlying optimizer.
-    maxiter : Optional[int]
-        Maximum number of iterations.
-    gtol : Optional[float]
-        Gradient tolerance.
+    constraints : Optional[Sequence[RiskConstraint[Array]]]
+        Additional constraints, over the full variables [t, s, x] (a
+        constraint on x is padded with ``1 + nscenarios`` leading zero
+        columns).
+    optimizer : Optional[RiskOptimizerProtocol[Array]]
+        The run that solves the transformed problem; it holds no
+        per-solve state. If None, :meth:`default_optimizer` (SciPy's
+        trust-constr with its default options).
 
     Notes
     -----
@@ -65,23 +66,19 @@ class AVaROptimizer(Generic[Array]):
         model: MultiQoIObjectiveProtocol[Array],
         bounds: Array,
         alpha: float,
-        constraints: Optional[
-            Sequence[NonlinearConstraintProtocol[Array]]
-        ] = None,
-        verbosity: int = 0,
-        maxiter: Optional[int] = None,
-        gtol: Optional[float] = None,
+        constraints: Optional[Sequence[RiskConstraint[Array]]] = None,
+        optimizer: Optional[RiskOptimizerProtocol[Array]] = None,
     ) -> None:
         if alpha < 0 or alpha >= 1:
             raise ValueError(f"alpha must be in [0, 1), got {alpha}")
+        if optimizer is not None:
+            check_risk_optimizer(optimizer)
         self._model = model
         self._bkd = model.bkd()
         self._original_bounds = bounds
         self._alpha = alpha
-        self._additional_constraints = constraints or []
-        self._verbosity = verbosity
-        self._maxiter = maxiter
-        self._gtol = gtol
+        self._additional_constraints = list(constraints or [])
+        self._optimizer = optimizer
         self._nscenarios = model.nqoi()
 
         self._setup_transformed_problem()
@@ -89,6 +86,15 @@ class AVaROptimizer(Generic[Array]):
     def bkd(self) -> Backend[Array]:
         """Get computational backend."""
         return self._bkd
+
+    def optimizer(self) -> Optional[RiskOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> RiskOptimizerProtocol[Array]:
+        """The run used when none is injected: SciPy's trust-constr with
+        its default options."""
+        return default_risk_optimizer(self._bkd)
 
     def alpha(self) -> float:
         """Risk level in [0, 1)."""
@@ -112,16 +118,18 @@ class AVaROptimizer(Generic[Array]):
             self._bkd.asarray([-float("inf"), float("inf")]), (1, 2)
         )
         # s_i have bounds [0, inf] (non-negative excess)
-        s_bounds = self._bkd.full((self._nscenarios, 2), 0.0)
-        s_bounds[:, 1] = float("inf")
+        s_bounds = self._bkd.hstack(
+            [
+                self._bkd.zeros((self._nscenarios, 1)),
+                self._bkd.full((self._nscenarios, 1), float("inf")),
+            ]
+        )
 
         self._bounds = self._bkd.vstack([t_bounds, s_bounds, self._original_bounds])
 
-    # TODO: we should pass in bindable optimizer satisfying protocol
-    # that lets us swap in different optimization methods
     def minimize(
         self, init_guess: Optional[Array] = None
-    ) -> ScipyOptimizerResultWrapper[Array]:
+    ) -> RiskOptimizationResultProtocol[Array]:
         """
         Solve the AVaR optimization problem.
 
@@ -133,14 +141,12 @@ class AVaROptimizer(Generic[Array]):
 
         Returns
         -------
-        ScipyOptimizerResultWrapper[Array]
+        RiskOptimizationResultProtocol[Array]
             Optimization result. The optima includes [t, s, x] where:
             - t is the optimal VaR estimate
             - s are the excess slack values
             - x are the optimal variables
         """
-        self._model.nvars()
-
         if init_guess is None:
             # Initialize x at center of bounds
             lower = self._original_bounds[:, 0:1]
@@ -162,22 +168,20 @@ class AVaROptimizer(Generic[Array]):
         init_full = self._bkd.vstack([init_t, init_s, init_x])
 
         # Collect all constraints
-        all_constraints = [self._avar_constraint] + list(self._additional_constraints)
+        all_constraints: list[RiskConstraint[Array]] = [self._avar_constraint]
+        all_constraints.extend(self._additional_constraints)
 
-        # Create optimizer
-        optimizer = ScipyTrustConstrOptimizer(
-            objective=self._objective,
-            bounds=self._bounds,
-            constraints=all_constraints,
-            verbosity=self._verbosity,
-            maxiter=self._maxiter,
-            gtol=self._gtol,
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
         )
-
-        # Run optimization
-        result = optimizer.minimize(init_full)
-
-        return result
+        return optimizer.minimize(
+            Formulation(
+                BackendObjective(self._objective),
+                self._bounds,
+                tuple(all_constraints),
+            ),
+            Iterate(init_full),
+        )
 
     def extract_original_variables(self, optima: Array) -> Array:
         """

@@ -10,13 +10,16 @@ from typing import Generic, Optional
 from pyapprox.expdesign.local.protocols.criterion import (
     LocalOEDCriterionProtocol,
 )
+from pyapprox.expdesign.local.protocols.solver import (
+    OEDOptimizationResultProtocol,
+    OEDOptimizerProtocol,
+    check_oed_optimizer,
+    default_oed_optimizer,
+)
 from pyapprox.optimization.minimize.constraints.linear import (
     PyApproxLinearConstraint,
 )
-from pyapprox.optimization.minimize.scipy.scipy_result import (
-    ScipyOptimizerResultWrapper,
-)
-from pyapprox.riskopt.avar import AVaROptimizer
+from pyapprox.riskopt.avar.optimizer import AVaROptimizer
 from pyapprox.util.backends.protocols import Array, Backend
 
 from .base import LocalOEDSolverBase
@@ -45,12 +48,10 @@ class AVaRLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         alpha=0 gives mean, alpha->1 approaches minimax.
     bkd : Backend[Array]
         Computational backend.
-    verbosity : int
-        Verbosity level for optimizer output.
-    maxiter : int, optional
-        Maximum number of iterations.
-    gtol : float, optional
-        Gradient tolerance for convergence.
+    optimizer : OEDOptimizerProtocol[Array], optional
+        The run that solves the slack-variable problem; it holds no
+        per-solve state. If None, :meth:`default_optimizer` (SciPy's
+        trust-constr with its default options).
 
     Notes
     -----
@@ -70,17 +71,26 @@ class AVaRLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         criterion: LocalOEDCriterionProtocol[Array],
         alpha: float,
         bkd: Backend[Array],
-        verbosity: int = 0,
-        maxiter: Optional[int] = None,
-        gtol: Optional[float] = None,
+        optimizer: Optional[OEDOptimizerProtocol[Array]] = None,
     ) -> None:
         super().__init__(criterion, bkd)
         if alpha < 0 or alpha >= 1:
             raise ValueError(f"alpha must be in [0, 1), got {alpha}")
+        if optimizer is not None:
+            check_oed_optimizer(optimizer)
         self._alpha = alpha
-        self._verbosity = verbosity
-        self._maxiter = maxiter
-        self._gtol = gtol
+        self._optimizer = optimizer
+        self._avar: Optional[AVaROptimizer[Array]] = None
+        self._result: Optional[OEDOptimizationResultProtocol[Array]] = None
+
+    def optimizer(self) -> Optional[OEDOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> OEDOptimizerProtocol[Array]:
+        """The run used when none is injected: SciPy's trust-constr with
+        its default options."""
+        return default_oed_optimizer(self._bkd)
 
     def alpha(self) -> float:
         """Risk level in [0, 1)."""
@@ -139,22 +149,22 @@ class AVaRLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         )
 
         # Use AVaROptimizer with simplex constraint
-        optimizer = AVaROptimizer(
+        avar = AVaROptimizer(
             model=self._criterion,
             bounds=bounds,
             alpha=self._alpha,
             constraints=[simplex_constraint],
-            verbosity=self._verbosity,
-            maxiter=self._maxiter,
-            gtol=self._gtol,
+            optimizer=(
+                self.default_optimizer() if self._optimizer is None else self._optimizer
+            ),
         )
 
-        result = optimizer.minimize(init_weights)
+        result = avar.minimize(init_weights)
         self._result = result
-        self._optimizer = optimizer
+        self._avar = avar
 
         # Extract original weights (without slack variables)
-        return optimizer.extract_original_variables(result.optima())
+        return avar.extract_original_variables(result.optima())
 
     def get_var_value(self) -> Array:
         """
@@ -170,9 +180,9 @@ class AVaRLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         AttributeError
             If construct() has not been called yet.
         """
-        if not hasattr(self, "_result"):
+        if self._result is None or self._avar is None:
             raise AttributeError("No result available. Call construct() first.")
-        return self._optimizer.get_var_value(self._result.optima())
+        return self._avar.get_var_value(self._result.optima())
 
     def get_avar_value(self) -> Array:
         """
@@ -190,17 +200,17 @@ class AVaRLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         AttributeError
             If construct() has not been called yet.
         """
-        if not hasattr(self, "_result"):
+        if self._result is None or self._avar is None:
             raise AttributeError("No result available. Call construct() first.")
-        return self._optimizer.get_avar_value(self._result.optima())
+        return self._avar.get_avar_value(self._result.optima())
 
-    def get_result(self) -> ScipyOptimizerResultWrapper[Array]:
+    def get_result(self) -> OEDOptimizationResultProtocol[Array]:
         """
         Get the full optimization result.
 
         Returns
         -------
-        ScipyOptimizerResultWrapper
+        OEDOptimizationResultProtocol
             Full optimization result including convergence info.
 
         Raises
@@ -208,6 +218,6 @@ class AVaRLocalOEDSolver(LocalOEDSolverBase[Array], Generic[Array]):
         AttributeError
             If construct() has not been called yet.
         """
-        if not hasattr(self, "_result"):
+        if self._result is None:
             raise AttributeError("No result available. Call construct() first.")
         return self._result

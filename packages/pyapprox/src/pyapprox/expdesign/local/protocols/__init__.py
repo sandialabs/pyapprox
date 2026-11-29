@@ -14,8 +14,8 @@ from .criterion import (
 from .design_matrices import DesignMatricesProtocol
 from .solver import (
     LocalOEDSolverProtocol,
-    OptimizerProtocol,
-    OptimizerResultProtocol,
+    OEDOptimizationResultProtocol,
+    OEDOptimizerProtocol,
 )
 
 __all__ = [
@@ -25,7 +25,7 @@ __all__ = [
     # Design matrices protocol
     "DesignMatricesProtocol",
     # Solver protocols
-    "OptimizerResultProtocol",
-    "OptimizerProtocol",
+    "OEDOptimizationResultProtocol",
+    "OEDOptimizerProtocol",
     "LocalOEDSolverProtocol",
 ]

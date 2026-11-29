@@ -2,6 +2,8 @@
 Tests for minimax and AVaR optimizers.
 """
 
+import pytest
+
 from pyapprox.functions.derivatives import Derivatives
 from pyapprox.riskopt.avar import (
     AVaRConstraint,
@@ -13,7 +15,8 @@ from pyapprox.riskopt.minimax import (
     MinimaxObjective,
     MinimaxOptimizer,
 )
-from pyapprox.util.backends.protocols import Backend
+from pyapprox.riskopt.optimizer_protocol import RiskOptimizerProtocol
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class SimpleMultiQoI:
@@ -61,7 +64,7 @@ class TestMinimaxOptimizer:
         model = SimpleMultiQoI(centers, bkd)
         bounds = bkd.asarray([[-3.0, 3.0]])
 
-        optimizer = MinimaxOptimizer(model, bounds, verbosity=0)
+        optimizer = MinimaxOptimizer(model, bounds)
         result = optimizer.minimize()
         optima = result.optima()
 
@@ -80,7 +83,7 @@ class TestMinimaxOptimizer:
         model = SimpleMultiQoI(centers, bkd)
         bounds = bkd.asarray([[-3.0, 5.0]])
 
-        optimizer = MinimaxOptimizer(model, bounds, verbosity=0)
+        optimizer = MinimaxOptimizer(model, bounds)
         result = optimizer.minimize()
         optima = result.optima()
 
@@ -99,7 +102,7 @@ class TestMinimaxOptimizer:
         model = SimpleMultiQoI(centers, bkd)
         bounds = bkd.asarray([[-2.0, 2.0]])
 
-        optimizer = MinimaxOptimizer(model, bounds, verbosity=0)
+        optimizer = MinimaxOptimizer(model, bounds)
         result = optimizer.minimize()
         optima = result.optima()
 
@@ -178,7 +181,7 @@ class TestAVaROptimizer:
         model = SimpleMultiQoI(centers, bkd)
         bounds = bkd.asarray([[-2.0, 2.0]])
 
-        optimizer = AVaROptimizer(model, bounds, alpha=0.0, verbosity=0)
+        optimizer = AVaROptimizer(model, bounds, alpha=0.0)
         result = optimizer.minimize()
         optima = result.optima()
 
@@ -195,7 +198,7 @@ class TestAVaROptimizer:
         model = SimpleMultiQoI(centers, bkd)
         bounds = bkd.asarray([[-2.0, 2.0]])
 
-        optimizer = AVaROptimizer(model, bounds, alpha=0.5, verbosity=0)
+        optimizer = AVaROptimizer(model, bounds, alpha=0.5)
         result = optimizer.minimize()
         optima = result.optima()
 
@@ -214,7 +217,7 @@ class TestAVaROptimizer:
         bounds = bkd.asarray([[-2.0, 2.0]])
 
         # High alpha (near 1)
-        optimizer = AVaROptimizer(model, bounds, alpha=0.9, verbosity=0)
+        optimizer = AVaROptimizer(model, bounds, alpha=0.9)
         result = optimizer.minimize()
         optima = result.optima()
 
@@ -284,3 +287,159 @@ class TestAVaRConstraint:
 
         # Shape: (nqoi, nvars) = (3, 5)
         assert jac.shape == (3, 5)
+
+
+class TestRiskOptimizerInjection:
+    """The risk-measure optimizers run an injected stateless optimizer."""
+
+    def _model(self, bkd: Backend[Array]) -> SimpleMultiQoI:
+        return SimpleMultiQoI(bkd.asarray([[-1.0], [0.5], [2.0]]), bkd)
+
+    def _exact_avar(
+        self, bkd: Backend[Array], model: SimpleMultiQoI, xs: Array, alpha: float
+    ) -> Array:
+        """Exact AVaR of the model's equally likely scenarios at each x.
+
+        min_k f_k + sum_i max(f_i - f_k, 0) / (n (1 - alpha)): the
+        Rockafellar-Uryasev objective is piecewise linear in t, so its
+        minimum sits at one of the scenario values.
+        """
+        f = model(xs)  # (n, nx)
+        n = f.shape[0]
+        excess = bkd.maximum(
+            f[None, :, :] - f[:, None, :], bkd.zeros((n, n, f.shape[1]))
+        )
+        return bkd.min(f + bkd.sum(excess, axis=1) / (n * (1.0 - alpha)), axis=0)
+
+    @pytest.mark.parametrize(
+        "config, tol",
+        [("trust_constr_tight", 1e-5), ("slsqp", 1e-10)],
+    )
+    def test_slack_recovered_tightly(
+        self, bkd: Backend[Array], config: str, tol: float
+    ) -> None:
+        """With tightened trust-constr or SLSQP injected, the reported
+        minimax slack and AVaR match the exact risk at x* to ``tol``.
+
+        Tightened trust-constr (gtol 1e-12, xtol 1e-14, barrier_tol 1e-12)
+        brings the interior-point offset to about 1e-6; SLSQP, an
+        active-set method, has none.
+        """
+        from pyapprox.optimization.minimize.scipy.coordinates import (
+            BackendCoordinates,
+        )
+        from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
+        )
+
+        coords = BackendCoordinates(bkd)
+        optimizer: RiskOptimizerProtocol[Array] = (
+            ScipyTrustConstr(coords, gtol=1e-12, xtol=1e-14, barrier_tol=1e-12)
+            if config == "trust_constr_tight"
+            else ScipySLSQP(coords)
+        )
+        model = self._model(bkd)
+        bounds = bkd.asarray([[-3.0, 3.0]])
+        x0 = bkd.zeros((1, 1))
+
+        minimax = MinimaxOptimizer(model, bounds, optimizer=optimizer)
+        optima = minimax.minimize(x0).optima()
+        x_star = minimax.extract_original_variables(optima)
+        bkd.assert_allclose(
+            minimax.get_minimax_value(optima),
+            bkd.reshape(bkd.max(model(x_star)), (1, 1)),
+            atol=tol,
+        )
+        bkd.assert_allclose(
+            minimax.get_minimax_value(optima), bkd.asarray([[2.25]]), atol=tol
+        )
+
+        avar = AVaROptimizer(model, bounds, 0.5, optimizer=optimizer)
+        optima = avar.minimize(x0).optima()
+        x_star = avar.extract_original_variables(optima)
+        bkd.assert_allclose(
+            bkd.reshape(avar.get_avar_value(optima), (1,)),
+            self._exact_avar(bkd, model, x_star, 0.5),
+            atol=tol,
+        )
+
+    def test_default_reaches_the_analytic_minimax(self, bkd: Backend[Array]) -> None:
+        """max_i (x - c_i)^2 over c = (-1, 0.5, 2) is least at the midpoint
+        of the extreme centers, x = 0.5, where it equals 1.5^2.
+
+        The slack t is only checked to bound max_i f_i(x*) from above: an
+        interior-point method keeps it a barrier-sized distance inside
+        the constraint t >= f_i (1.6e-3 here with SciPy's defaults).
+        """
+        model = self._model(bkd)
+        minimax = MinimaxOptimizer(model, bkd.asarray([[-3.0, 3.0]]))
+        optima = minimax.minimize(bkd.zeros((1, 1))).optima()
+        x_star = minimax.extract_original_variables(optima)
+        bkd.assert_allclose(x_star, bkd.asarray([[0.5]]), atol=1e-5)
+        worst = bkd.reshape(bkd.max(model(x_star)), (1, 1))
+        bkd.assert_allclose(worst, bkd.asarray([[2.25]]), atol=1e-5)
+        slack = minimax.get_minimax_value(optima) - worst
+        assert bkd.to_bool(bkd.all(slack >= -1e-8))
+        assert bkd.to_bool(bkd.all(slack <= 1e-2))
+
+    def test_default_reaches_the_exact_avar_minimum(self, bkd: Backend[Array]) -> None:
+        """No x on a fine grid has a smaller exact AVaR than x*, and the
+        reported AVaR bounds the exact one from above to within the
+        interior-point barrier offset.
+
+        For n equally likely scenarios the exact AVaR is
+        min_k f_k + sum_i max(f_i - f_k, 0) / (n (1 - alpha)): the
+        Rockafellar-Uryasev objective is piecewise linear in t, so its
+        minimum sits at one of the scenario values. The check uses only the
+        model, so it holds whichever optimizer produced x*.
+        """
+        model = self._model(bkd)
+        avar = AVaROptimizer(model, bkd.asarray([[-3.0, 3.0]]), alpha=0.5)
+        optima = avar.minimize(bkd.zeros((1, 1))).optima()
+
+        def exact_avar(xs: Array) -> Array:
+            return self._exact_avar(bkd, model, xs, 0.5)
+
+        x_star = avar.extract_original_variables(optima)
+        at_star = exact_avar(x_star)
+        offset = bkd.reshape(avar.get_avar_value(optima), (1,)) - at_star
+        assert bkd.to_bool(bkd.all(offset >= -1e-8))
+        assert bkd.to_bool(bkd.all(offset <= 1e-2))
+        grid = bkd.reshape(bkd.linspace(-3.0, 3.0, 6001), (1, 6001))
+        assert bkd.to_bool(bkd.all(at_star <= bkd.min(exact_avar(grid)) + 1e-6))
+
+    def test_one_optimizer_serves_both(self, bkd: Backend[Array]) -> None:
+        """One injected optimizer runs repeated minimax and AVaR solves."""
+        from pyapprox.optimization.minimize.scipy.coordinates import (
+            BackendCoordinates,
+        )
+        from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
+        )
+
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd))
+        model = self._model(bkd)
+        bounds = bkd.asarray([[-3.0, 3.0]])
+        for _ in range(2):
+            shared = MinimaxOptimizer(model, bounds, optimizer=optimizer)
+            assert shared.optimizer() is optimizer
+            bkd.assert_allclose(
+                shared.minimize().optima(),
+                MinimaxOptimizer(model, bounds).minimize().optima(),
+                rtol=1e-12,
+            )
+            shared_avar = AVaROptimizer(model, bounds, 0.5, optimizer=optimizer)
+            bkd.assert_allclose(
+                shared_avar.minimize().optima(),
+                AVaROptimizer(model, bounds, 0.5).minimize().optima(),
+                rtol=1e-12,
+            )
+
+    def test_refuses_a_non_optimizer(self, numpy_bkd: Backend[Array]) -> None:
+        model = self._model(numpy_bkd)
+        bounds = numpy_bkd.asarray([[-3.0, 3.0]])
+        with pytest.raises(TypeError, match="RiskOptimizerProtocol"):
+            MinimaxOptimizer(model, bounds, optimizer=object())  # type: ignore[arg-type]
+        with pytest.raises(TypeError, match="RiskOptimizerProtocol"):
+            AVaROptimizer(model, bounds, 0.5, optimizer=object())  # type: ignore[arg-type]

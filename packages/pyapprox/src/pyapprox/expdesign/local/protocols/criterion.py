@@ -8,6 +8,7 @@ by a probability measure over candidate design points.
 
 from typing import Generic, Protocol, runtime_checkable
 
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -91,6 +92,11 @@ class LocalOEDCriterionProtocol(Protocol, Generic[Array]):
         Array
             Jacobian. Shape: (nqoi, nvars)
         """
+        ...
+
+    def derivatives(self) -> Derivatives[Array]:
+        """The criterion's derivative capabilities (Jacobian, and the
+        Hessian-vector product where the criterion has one)."""
         ...
 
 

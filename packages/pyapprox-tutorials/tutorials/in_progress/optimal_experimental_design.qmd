@@ -186,7 +186,7 @@ print(f"D-optimal criterion (uniform): {float(d_value[0,0]):.4f}")
 
 ```{python}
 # Find optimal design
-d_solver = ScipyLocalOEDSolver(d_criterion, bkd, verbosity=0)
+d_solver = ScipyLocalOEDSolver(d_criterion, bkd)
 d_optimal_weights = d_solver.construct()
 
 # Extract optimal weights
@@ -265,7 +265,7 @@ plt.show()
 a_criterion = AOptimalCriterion(dm, bkd)
 
 # Find optimal design
-a_solver = ScipyLocalOEDSolver(a_criterion, bkd, verbosity=0)
+a_solver = ScipyLocalOEDSolver(a_criterion, bkd)
 a_optimal_weights = a_solver.construct()
 
 a_weights_np = bkd.to_numpy(a_optimal_weights).flatten()
@@ -358,7 +358,7 @@ dm_hetero = LeastSquaresDesignMatrices(
 )
 
 d_criterion_hetero = DOptimalCriterion(dm_hetero, bkd)
-d_solver_hetero = ScipyLocalOEDSolver(d_criterion_hetero, bkd, verbosity=0)
+d_solver_hetero = ScipyLocalOEDSolver(d_criterion_hetero, bkd)
 d_optimal_hetero = d_solver_hetero.construct()
 
 d_weights_hetero = bkd.to_numpy(d_optimal_hetero).flatten()
