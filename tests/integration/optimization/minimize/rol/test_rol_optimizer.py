@@ -12,22 +12,59 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
 from pyapprox.functions.fromcallable.hessian import (
     FunctionWithJacobianAndHVPFromCallable,
 )
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.constraints.linear import (
     PyApproxLinearConstraint,
 )
 from pyapprox.optimization.minimize.rol.rol_optimizer import (
     ROLOptimizer,
 )
+from pyapprox.optimization.minimize.rol.rol_solver import BackendRolSolver
+from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox_benchmarks.functions.algebraic.evutushenko import (
     EvtushenkoNonLinearConstraint,
     EvtushenkoObjective,
 )
 
 
-class TestROLOptimizer:
+class TestBackendRolSolverEvtushenko:
+    def test_nonlinear_inequality_linear_equality_and_bounds(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """Evtushenko's problem in [0, inf)^3 under ROL's defaults reaches
+        (0, 0, 1) to the tolerance today's ROLOptimizer reaches, feasibly."""
+        nonlinear = EvtushenkoNonLinearConstraint(backend=bkd)
+        linear = PyApproxLinearConstraint(
+            bkd.ones((1, 3)), bkd.asarray([1.0]), bkd.asarray([1.0]), bkd
+        )
+        objective = EvtushenkoObjective(backend=bkd)
+        result = BackendRolSolver(bkd).minimize(
+            Formulation(
+                BackendObjective(objective),
+                bkd.asarray([[0.0, np.inf]] * 3),
+                (nonlinear, linear),
+            ),
+            Iterate(bkd.asarray([[0.1], [0.7], [0.2]])),
+        )
+        assert result.success()
+        x = result.optima()
+        bkd.assert_allclose(x, bkd.asarray([[0.0], [0.0], [1.0]]), atol=4e-4)
+        value = nonlinear(x)
+        assert bkd.to_bool(bkd.all(value >= nonlinear.lb() - 1e-8))
+        bkd.assert_allclose(bkd.ones((1, 3)) @ x, bkd.asarray([[1.0]]), atol=1e-6)
+        bkd.assert_allclose(
+            bkd.asarray([result.fun()]),
+            bkd.asarray([objective(bkd.asarray([[0.0], [0.0], [1.0]]))[0, 0]]),
+            atol=1e-4,
+        )
 
+
+class TestROLOptimizer:
     def test_optimizer_with_quadratic_objective_and_linear_constraints(
-        self, bkd,
+        self,
+        bkd,
     ) -> None:
         c = bkd.asarray([1.0, -1.0])
 
@@ -83,7 +120,8 @@ class TestROLOptimizer:
         )
 
     def test_optimizer_with_evtushenko_objective_and_constraints(
-        self, bkd,
+        self,
+        bkd,
     ) -> None:
         objective = EvtushenkoObjective(backend=bkd)
         nonlinear_constraint = EvtushenkoNonLinearConstraint(backend=bkd)
@@ -96,13 +134,15 @@ class TestROLOptimizer:
 
         objective_derivative_checker = DerivativeChecker(objective)
         errors = objective_derivative_checker.check_derivatives(
-            init_guess, verbosity=0,
+            init_guess,
+            verbosity=0,
         )
         assert objective_derivative_checker.error_ratio(errors[0]) <= 1e-6
 
         constraint_derivative_checker = DerivativeChecker(nonlinear_constraint)
         errors = constraint_derivative_checker.check_derivatives(
-            init_guess, verbosity=0,
+            init_guess,
+            verbosity=0,
         )
         assert constraint_derivative_checker.error_ratio(errors[0]) <= 2e-6
 
@@ -118,11 +158,11 @@ class TestROLOptimizer:
         assert result.success()
 
         nonlinear_constraint_value = nonlinear_constraint(result.optima())
-        assert bkd.to_bool(bkd.all(
-            nonlinear_constraint_value >= nonlinear_constraint.lb()
-        )) and bkd.to_bool(bkd.all(
-            nonlinear_constraint_value <= nonlinear_constraint.ub()
-        ))
+        assert bkd.to_bool(
+            bkd.all(nonlinear_constraint_value >= nonlinear_constraint.lb())
+        ) and bkd.to_bool(
+            bkd.all(nonlinear_constraint_value <= nonlinear_constraint.ub())
+        )
 
         linear_constraint_value = bkd.ones((1, 3)) @ result.optima()
         assert linear_constraint_value[0, 0] == pytest.approx(1.0, abs=1e-6)

@@ -35,14 +35,44 @@ def _hide_pyrol(monkeypatch: pytest.MonkeyPatch):
     importlib.reload(omod)
 
 
-class TestROLMissing:
+_STATELESS_ROL_MODULES = [
+    "pyapprox.optimization.minimize.rol." + name
+    for name in (
+        "rol_vector",
+        "rol_update",
+        "rol_objective",
+        "rol_constraint",
+        "rol_linear",
+        "rol_solver",
+        "rol_inexact",
+        "rol_inexact_solver",
+    )
+] + ["pyapprox.surrogates.supn.fitters.rol_parameters"]
 
+
+@pytest.mark.parametrize("module", _STATELESS_ROL_MODULES)
+def test_import_names_the_rol_extra_without_pyrol(
+    module: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each module importing pyrol raises the extra's install message;
+    monkeypatch restores the real modules afterwards."""
+    monkeypatch.setitem(sys.modules, "pyrol", None)
+    monkeypatch.setitem(sys.modules, "pyrol.pyrol", None)
+    for name in list(sys.modules):
+        if name in _STATELESS_ROL_MODULES:
+            monkeypatch.delitem(sys.modules, name)
+    with pytest.raises(ImportError, match=r"pip install pyapprox\[rol\]"):
+        importlib.import_module(module)
+
+
+class TestROLMissing:
     @pytest.mark.usefixtures("_hide_pyrol")
     def test_module_import_succeeds_without_pyrol(self) -> None:
         """Importing the ROL modules should never fail, even without pyrol."""
 
     def test_instantiation_raises_importerror_without_pyrol(
-        self, _hide_pyrol,  # type: ignore[no-untyped-def]
+        self,
+        _hide_pyrol,  # type: ignore[no-untyped-def]
     ) -> None:
         """ROLOptimizer() should raise ImportError with a helpful message."""
         _wmod, omod, _rmod = _hide_pyrol
@@ -50,7 +80,8 @@ class TestROLMissing:
             omod.ROLOptimizer(verbosity=0)
 
     def test_require_pyrol_message(
-        self, _hide_pyrol,  # type: ignore[no-untyped-def]
+        self,
+        _hide_pyrol,  # type: ignore[no-untyped-def]
     ) -> None:
         """_require_pyrol should mention 'pip install pyrol'."""
         wmod, _omod, _rmod = _hide_pyrol
