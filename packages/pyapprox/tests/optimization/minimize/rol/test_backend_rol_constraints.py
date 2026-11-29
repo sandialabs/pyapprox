@@ -36,8 +36,10 @@ from pyapprox.optimization.minimize.rol.rol_solver import (  # noqa: E402
     RolConstraint,
 )
 from pyapprox.optimization.minimize.rol.rol_vector import (  # noqa: E402
-    BackendRolVector,
+    RolStdVector,
+    RolVectors,
 )
+from pyapprox.util.backends.precision import Precision  # noqa: E402
 from pyapprox.util.backends.protocols import Array, Backend  # noqa: E402
 from tests._helpers.optimizer_fixtures import (  # noqa: E402
     CallbackRecorder,
@@ -83,6 +85,12 @@ def _start(bkd: Backend[Array]) -> Iterate[Array]:
     return Iterate(bkd.zeros((2, 1)))
 
 
+def _lumped(bkd: Backend[Array]) -> LumpedLinearConstraints[Array]:
+    """Lumped linear constraints over ``bkd``'s arrays (the treatment holds
+    no array, so its type comes from here)."""
+    return LumpedLinearConstraints()
+
+
 class TestConstrainedSolve:
     def test_nonlinear_equality_shifted_by_its_bounds(
         self, bkd: Backend[Array]
@@ -126,7 +134,7 @@ class TestConstrainedSolve:
         linear = PyApproxLinearConstraint(
             bkd.asarray([[1.0, -1.0]]), bkd.asarray([-10.0]), bkd.asarray([10.0]), bkd
         )
-        result = BackendRolSolver(bkd, linear=LumpedLinearConstraints()).minimize(
+        result = BackendRolSolver(bkd, linear=_lumped(bkd)).minimize(
             _formulation(bkd, SumConstraintWithJacobian(bkd, 2, -INF, 1.0), linear),
             _start(bkd),
         )
@@ -220,7 +228,7 @@ class TestLinearTreatments:
         bkd.assert_allclose(iterates[-1], result.optima(), rtol=1e-12)
 
     def test_lumped_reports_the_multiplier(self, bkd: Backend[Array]) -> None:
-        result = BackendRolSolver(bkd, linear=LumpedLinearConstraints()).minimize(
+        result = BackendRolSolver(bkd, linear=_lumped(bkd)).minimize(
             _formulation(bkd, _sum_linear(bkd, 1.0, 1.0)), _start(bkd)
         )
         bkd.assert_allclose(result.optima(), bkd.asarray(OPTIMUM), atol=1e-6)
@@ -357,8 +365,12 @@ class TestStartingMultipliers:
             )
 
 
-def _column(bkd: Backend[Array], entries: List[float]) -> BackendRolVector[Array]:
-    return BackendRolVector(bkd.asarray([[e] for e in entries]), bkd)
+def _column(bkd: Backend[Array], entries: List[float]) -> RolStdVector:
+    return RolVectors(bkd).vector(bkd.asarray([[e] for e in entries]))
+
+
+def _read(bkd: Backend[Array], vector: RolStdVector) -> Array:
+    return RolVectors(bkd).column(vector)
 
 
 class TestBackendRolConstraint:
@@ -372,8 +384,8 @@ class TestBackendRolConstraint:
             rol_constraint.applyJacobian(jv, _column(bkd, [1.0, 2.0]), x, 0.0)
             rol_constraint.applyAdjointJacobian(ajv, _column(bkd, [2.0]), x, 0.0)
         assert constraint.njacobian_calls == 1
-        bkd.assert_allclose(jv.column(), bkd.asarray([[3.0]]))
-        bkd.assert_allclose(ajv.column(), bkd.asarray([[2.0], [2.0]]))
+        bkd.assert_allclose(_read(bkd, jv), bkd.asarray([[3.0]]))
+        bkd.assert_allclose(_read(bkd, ajv), bkd.asarray([[2.0], [2.0]]))
         rol_constraint.update(_column(bkd, [0.1, 0.1]), UpdateType.Trial, 1)
         rol_constraint.applyJacobian(jv, _column(bkd, [1.0, 2.0]), x, 0.0)
         assert constraint.njacobian_calls == 2
@@ -386,7 +398,7 @@ class TestBackendRolConstraint:
         rol_constraint.update(x, UpdateType.Initial, 0)
         c = _column(bkd, [0.0])
         rol_constraint.value(c, x, 0.0)
-        bkd.assert_allclose(c.column(), bkd.asarray([[-0.3]]))
+        bkd.assert_allclose(_read(bkd, c), bkd.asarray([[-0.3]]))
 
     def test_weighted_hessian_product(self, bkd: Backend[Array]) -> None:
         constraint = SumConstraintWithJacobianAndWHVP(bkd, 2, 1.0, 1.0)
@@ -398,7 +410,15 @@ class TestBackendRolConstraint:
             out, _column(bkd, [2.0]), _column(bkd, [1.0, 1.0]), x, 0.0
         )
         assert constraint.nwhvp_calls == 1
-        bkd.assert_allclose(out.column(), bkd.zeros((2, 1)))
+        bkd.assert_allclose(_read(bkd, out), bkd.zeros((2, 1)))
+
+    def test_refuses_a_foreign_vector(self, numpy_bkd: Backend[Array]) -> None:
+        bkd = numpy_bkd
+        rol_constraint = BackendRolConstraint(
+            SumConstraintWithJacobian(bkd, 2, 1.0, 1.0), bkd.zeros((1, 1))
+        )
+        with pytest.raises(TypeError, match="StdVector"):
+            rol_constraint.update(object(), UpdateType.Initial, 0)  # type: ignore[arg-type]
 
     def test_refuses_a_misshaped_shift(self, numpy_bkd: Backend[Array]) -> None:
         bkd = numpy_bkd
@@ -406,3 +426,55 @@ class TestBackendRolConstraint:
             BackendRolConstraint(
                 SumConstraintWithJacobian(bkd, 2, 1.0, 1.0), bkd.zeros((1,))
             )
+
+
+def _multiplier_rtol(bkd: Backend[Array]) -> float:
+    # The augmented Lagrangian updates its multiplier from constraint values
+    # computed in the backend's precision (1.2% off in single precision in
+    # a probe run).
+    return 5e-2 if bkd.precision() is Precision.SINGLE else 1e-5
+
+
+class TestConstrainedSolveOnRolsVectors:
+    @pytest.mark.parametrize("lb", [1.0, -INF], ids=["equality", "inequality"])
+    def test_columns_in_the_configured_dtype(
+        self, config_bkd: Backend[Array], lb: float
+    ) -> None:
+        """x0 + x1 = 1 and x0 + x1 <= 1 (whose iterate ROL partitions into
+        x and a slack): the optimum, the multiplier and the reported design
+        iterates are columns of the backend's dtype. The optimum is checked
+        to 1e-4, as single-precision evaluations bound what ROL's double
+        iterate reaches."""
+        bkd = config_bkd
+        recorder: CallbackRecorder[Array] = CallbackRecorder()
+        result = BackendRolSolver(bkd).minimize(
+            _formulation(bkd, SumConstraintWithJacobian(bkd, 2, lb, 1.0)),
+            _start(bkd),
+            callback=recorder,
+        )
+        dtype = bkd.real_dtype()
+        assert result.optima().dtype == dtype
+        bkd.assert_allclose(result.optima(), bkd.asarray(OPTIMUM), atol=1e-4)
+        multipliers = result.multipliers()
+        assert multipliers is not None and multipliers[0].dtype == dtype
+        bkd.assert_allclose(
+            multipliers[0], bkd.asarray([[3.0]]), rtol=_multiplier_rtol(bkd)
+        )
+        iterates = recorder.iterates()
+        assert iterates and all(
+            x.shape == (2, 1) and x.dtype == dtype for x in iterates
+        )
+
+    def test_lumped_linear_multiplier_in_the_configured_dtype(
+        self, config_bkd: Backend[Array]
+    ) -> None:
+        bkd = config_bkd
+        result = BackendRolSolver(bkd, linear=_lumped(bkd)).minimize(
+            _formulation(bkd, _sum_linear(bkd, 1.0, 1.0)), _start(bkd)
+        )
+        multipliers = result.multipliers()
+        assert multipliers is not None
+        assert multipliers[0].dtype == bkd.real_dtype()
+        bkd.assert_allclose(
+            multipliers[0], bkd.asarray([[3.0]]), rtol=_multiplier_rtol(bkd)
+        )

@@ -2,12 +2,9 @@
 
 from typing import Callable, Generic, Optional, TypeVar
 
-from pyapprox.optimization.minimize.rol.rol_vector import BackendRolVector
-from pyapprox.util.backends.protocols import Array
 from pyapprox.util.optional_deps import missing_dependency_message
 
 try:
-    import pyrol
     from pyrol.pyrol.ROL import UpdateType
 except ImportError as err:
     raise ImportError(
@@ -19,24 +16,6 @@ P = TypeVar("P")
 # pyrol replaces each class of its ROL module, UpdateType included, by a
 # tracking subclass; the values ROL passes are of the original class.
 _UPDATE_TYPE = type(UpdateType.Initial)
-
-
-class BackendVectorReader(Generic[Array]):
-    """For the adapters ROL calls with vectors: each vector ROL passes is
-    one of the backend vectors it was given, or a clone of one."""
-
-    def _vector(self, vector: pyrol.Vector) -> BackendRolVector[Array]:
-        """``vector`` as a backend vector.
-
-        Raises
-        ------
-        TypeError
-            If ``vector`` is not a ``BackendRolVector``.
-        """
-        if not isinstance(vector, BackendRolVector):
-            raise TypeError(f"expected a BackendRolVector, got {type(vector).__name__}")
-        held: BackendRolVector[Array] = vector
-        return held
 
 
 class HeldPoints(Generic[P]):

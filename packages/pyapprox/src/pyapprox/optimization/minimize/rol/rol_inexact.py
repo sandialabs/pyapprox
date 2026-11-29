@@ -2,12 +2,10 @@
 take ROL's tolerance, and the ``pyrol.Objective`` over them."""
 
 import functools
-from typing import Protocol, TypeVar, runtime_checkable
+from typing import Generic, Protocol, TypeVar, runtime_checkable
 
-from pyapprox.optimization.minimize.rol.rol_update import (
-    BackendVectorReader,
-    HeldPoints,
-)
+from pyapprox.optimization.minimize.rol.rol_update import HeldPoints
+from pyapprox.optimization.minimize.rol.rol_vector import RolVector, RolVectors
 from pyapprox.optimization.points import PointObjectiveProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import missing_dependency_message
@@ -62,8 +60,12 @@ class InexactPointObjectiveProtocol(PointObjectiveProtocol[V, A_co], Protocol[V,
         ...
 
 
-class BackendRolInexactObjective(pyrol.Objective, BackendVectorReader[Array]):
+class BackendRolInexactObjective(pyrol.Objective, Generic[Array]):
     """ROL's objective in inexact mode: ROL's ``tol`` reaches each point.
+
+    ROL's vectors are its C++ doubles; each evaluation reads its iterate as
+    a new backend column and writes the gradient into ROL's output vector
+    (see :class:`~pyapprox.optimization.minimize.rol.rol_vector.RolVectors`).
 
     Points are held by the roles of
     :class:`~pyapprox.optimization.minimize.rol.rol_update.HeldPoints`, as
@@ -104,12 +106,13 @@ class BackendRolInexactObjective(pyrol.Objective, BackendVectorReader[Array]):
             )
         super().__init__()
         self._objective, self._bkd = objective, bkd
+        self._vectors = RolVectors(bkd)
         self._held: HeldPoints[InexactPointProtocol[Array, Array]] = HeldPoints()
 
-    def _open(self, x: pyrol.Vector) -> InexactPointProtocol[Array, Array]:
-        return self._objective.at_inexact(self._vector(x).column())
+    def _open(self, x: RolVector) -> InexactPointProtocol[Array, Array]:
+        return self._objective.at_inexact(self._vectors.column(x))
 
-    def _point(self, x: pyrol.Vector) -> InexactPointProtocol[Array, Array]:
+    def _point(self, x: RolVector) -> InexactPointProtocol[Array, Array]:
         point = self._held.current()
         if point is None:
             point = self._open(x)
@@ -118,18 +121,16 @@ class BackendRolInexactObjective(pyrol.Objective, BackendVectorReader[Array]):
         self._held.replace_current(point)
         return point
 
-    def update(self, x: pyrol.Vector, type: UpdateType, iter: int) -> None:
+    def update(self, x: RolVector, type: UpdateType, iter: int) -> None:
         self._held.update(type, functools.partial(self._open, x))
 
-    def value(self, x: pyrol.Vector, tol: float) -> float:
+    def value(self, x: RolVector, tol: float) -> float:
         return self._bkd.to_float(self._point(x).value(tol)[0, 0])
 
-    def gradient(self, g: pyrol.Vector, x: pyrol.Vector, tol: float) -> None:
-        self._vector(g).set_column(self._point(x).gradient(tol))
+    def gradient(self, g: RolVector, x: RolVector, tol: float) -> None:
+        self._vectors.write(g, self._point(x).gradient(tol))
 
-    def hessVec(
-        self, hv: pyrol.Vector, v: pyrol.Vector, x: pyrol.Vector, tol: float
-    ) -> None:
+    def hessVec(self, hv: RolVector, v: RolVector, x: RolVector, tol: float) -> None:
         # ROL's finite difference of the gradient. This call must stay in
         # this method's own body: pybind11 runs the C++ base, rather than
         # this override again, only when the caller's frame is the override

@@ -6,9 +6,12 @@ import warnings
 from dataclasses import dataclass
 from typing import Callable, Generic, Optional, Protocol, runtime_checkable
 
-from pyapprox.optimization.minimize.rol.rol_update import BackendVectorReader
-from pyapprox.optimization.minimize.rol.rol_vector import BackendRolVector
-from pyapprox.util.backends.protocols import Array
+from pyapprox.optimization.minimize.rol.rol_vector import (
+    RolStdVector,
+    RolVector,
+    RolVectors,
+)
+from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import missing_dependency_message
 
 try:
@@ -23,26 +26,31 @@ MultiplierReader = Callable[[], Optional[Array]]
 computes none for it."""
 
 
-class BackendRolLinearOperator(pyrol.LinearOperator, BackendVectorReader[Array]):
+class BackendRolLinearOperator(pyrol.LinearOperator, Generic[Array]):
     """ROL's linear operator ``v -> A v`` for a backend matrix ``A``.
+
+    Each product reads ROL's vector as a new backend column and writes the
+    result into ROL's output vector (see
+    :class:`~pyapprox.optimization.minimize.rol.rol_vector.RolVectors`).
 
     Parameters
     ----------
     A : Array
         The matrix. Shape: ``(nrows, nvars)``.
+    bkd : Backend
+        The backend of ``A``.
     """
 
-    def __init__(self, A: Array) -> None:
+    def __init__(self, A: Array, bkd: Backend[Array]) -> None:
         super().__init__()
         self._A = A
+        self._vectors = RolVectors(bkd)
 
-    def apply(self, hv: pyrol.Vector, v: pyrol.Vector, tol: float) -> None:
-        column: Array = self._vector(v).column()
-        self._vector(hv).set_column(self._A @ column)
+    def apply(self, hv: RolVector, v: RolVector, tol: float) -> None:
+        self._vectors.write(hv, self._A @ self._vectors.column(v))
 
-    def applyAdjoint(self, hv: pyrol.Vector, v: pyrol.Vector, tol: float) -> None:
-        column: Array = self._vector(v).column()
-        self._vector(hv).set_column(self._A.T @ column)
+    def applyAdjoint(self, hv: RolVector, v: RolVector, tol: float) -> None:
+        self._vectors.write(hv, self._A.T @ self._vectors.column(v))
 
 
 @dataclass(frozen=True)
@@ -109,12 +117,14 @@ class LinearConstraintTreatmentProtocol(Protocol[Array]):
         problem: pyrol.Problem,
         name: str,
         constraint: pyrol.LinearConstraint,
-        multiplier: BackendRolVector[Array],
+        multiplier: RolStdVector,
+        read_multiplier: MultiplierReader[Array],
         bounds: Optional[pyrol.Bounds],
         start_given: bool,
     ) -> MultiplierReader[Array]:
         """Add one linear constraint, equality when ``bounds`` is None;
-        ``multiplier`` holds the start's block when ``start_given``."""
+        ``multiplier`` holds the start's block when ``start_given``, and
+        ``read_multiplier`` reads it after the run."""
         ...
 
     def finalize(self, problem: pyrol.Problem) -> None:
@@ -166,7 +176,8 @@ class ProjectedLinearConstraints(Generic[Array]):
         problem: pyrol.Problem,
         name: str,
         constraint: pyrol.LinearConstraint,
-        multiplier: BackendRolVector[Array],
+        multiplier: RolStdVector,
+        read_multiplier: MultiplierReader[Array],
         bounds: Optional[pyrol.Bounds],
         start_given: bool,
     ) -> MultiplierReader[Array]:
@@ -213,7 +224,8 @@ class LumpedLinearConstraints(Generic[Array]):
         problem: pyrol.Problem,
         name: str,
         constraint: pyrol.LinearConstraint,
-        multiplier: BackendRolVector[Array],
+        multiplier: RolStdVector,
+        read_multiplier: MultiplierReader[Array],
         bounds: Optional[pyrol.Bounds],
         start_given: bool,
     ) -> MultiplierReader[Array]:
@@ -221,7 +233,7 @@ class LumpedLinearConstraints(Generic[Array]):
             problem.addLinearConstraint(name, constraint, multiplier)
         else:
             problem.addLinearConstraint(name, constraint, multiplier, bounds)
-        return multiplier.column
+        return read_multiplier
 
     def finalize(self, problem: pyrol.Problem) -> None:
         problem.finalize(True, False, pyrol.getCout())

@@ -9,11 +9,16 @@ A ``ParameterList`` entry is a sublist or a scalar (Teuchos stores either
 under a name), so its item access is Any.
 """
 
-from typing import Any
+from typing import Any, Protocol
 
 from pyrol.pyrol.ROL import UpdateType, _AlgorithmState
 
 def __getattr__(name: str) -> Any: ...
+
+class _RolVector(Protocol):
+    """Any ROL vector (stub only): ``Vector`` or a bound C++ vector."""
+
+    def dimension(self) -> int: ...
 
 class Vector:
     array: Any
@@ -21,6 +26,7 @@ class Vector:
     def __getitem__(self, index: Any) -> Any: ...
     def __setitem__(self, index: Any, value: Any) -> None: ...
     def dual(self) -> Vector: ...
+    def dimension(self) -> int: ...
 
 class Objective:
     value: Any
@@ -61,7 +67,7 @@ class LinearConstraint(Constraint):
 
 class Bounds:
     def __init__(self, *args: Any, **kwargs: Any) -> None: ...
-    def project(self, x: Vector) -> None: ...
+    def project(self, x: _RolVector) -> None: ...
 
 class Problem:
     def __init__(self, *args: Any, **kwargs: Any) -> None: ...

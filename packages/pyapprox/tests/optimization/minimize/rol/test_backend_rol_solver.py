@@ -26,7 +26,8 @@ from pyapprox.optimization.minimize.rol.rol_solver import (  # noqa: E402
     BackendRolSolver,
 )
 from pyapprox.optimization.minimize.rol.rol_vector import (  # noqa: E402
-    BackendRolVector,
+    RolStdVector,
+    RolVectors,
 )
 from pyapprox.util.backends.protocols import Array, Backend  # noqa: E402
 from tests._helpers.optimizer_fixtures import (
@@ -55,8 +56,8 @@ def _params(step: str = "", iteration_limit: int = 0) -> pyrol.ParameterList:
     return params
 
 
-def _column(bkd: Backend[Array], entries: List[float]) -> BackendRolVector[Array]:
-    return BackendRolVector(bkd.asarray([[e] for e in entries]), bkd)
+def _column(bkd: Backend[Array], entries: List[float]) -> RolStdVector:
+    return RolVectors(bkd).vector(bkd.asarray([[e] for e in entries]))
 
 
 class TestBackendRolSolver:
@@ -277,7 +278,9 @@ class TestBackendRolObjective:
         objective.update(x, UpdateType.Initial, 0)
         g = x.clone()
         objective.gradient(g, x, 1e-8)
-        bkd.assert_allclose(g.column(), bkd.asarray([[-2.0], [2.0]]), atol=1e-5)
+        bkd.assert_allclose(
+            RolVectors(bkd).column(g), bkd.asarray([[-2.0], [2.0]]), atol=1e-5
+        )
 
     def test_refuses_the_legacy_boolean_update(self, numpy_bkd: Backend[Array]) -> None:
         objective, _ = self._objective(numpy_bkd)
@@ -302,3 +305,60 @@ class TestBackendRolSolverStop:
         assert last is not None
         stop: StopAt[Array] = StopAt(4)
         bkd.assert_allclose(run(stop=stop).optima(), last)
+
+
+def _bounded_rosenbrock(
+    bkd: Backend[Array], nvars: int
+) -> "tuple[Formulation[Array, Array], Iterate[Array]]":
+    x0 = bkd.asarray([[-1.2 if i % 2 == 0 else 1.0] for i in range(nvars)])
+    formulation = Formulation(
+        BackendObjective(Rosenbrock(bkd, nvars)), bkd.asarray([[-2.0, 2.0]] * nvars)
+    )
+    return formulation, Iterate(x0)
+
+
+class TestBackendRolSolverOnRolsVectors:
+    """ROL runs on its own C++ vectors in doubles; backend columns exist
+    only at evaluations, callbacks and the result."""
+
+    def test_columns_in_the_configured_dtype(self, config_bkd: Backend[Array]) -> None:
+        """Bounded Rosenbrock, n = 2: the optimum and every reported iterate
+        are columns of the backend's dtype. ROL's double iterate meets the
+        objective's single-precision gradient, so the optimum is checked to
+        1e-3."""
+        bkd = config_bkd
+        recorder: CallbackRecorder[Array] = CallbackRecorder()
+        formulation, start = _bounded_rosenbrock(bkd, 2)
+        result = BackendRolSolver(bkd).minimize(formulation, start, callback=recorder)
+        assert result.optima().dtype == bkd.real_dtype()
+        iterates = recorder.iterates()
+        assert iterates and all(x.dtype == bkd.real_dtype() for x in iterates)
+        bkd.assert_allclose(result.optima(), bkd.ones((2, 1)), atol=1e-3)
+
+    def test_torch_runs_rols_arithmetic_as_numpy(
+        self, numpy_bkd: Backend[Array], torch_bkd: Backend[Array]
+    ) -> None:
+        """Bounded Rosenbrock, n = 10 (31 iterations, to the local minimum
+        near x_1 = -1): ROL's arithmetic is the same C++ for both, so only
+        the objective's backend differs, and every iterate agrees."""
+
+        def run(bkd: Backend[Array]) -> "tuple[List[Array], Array, int]":
+            recorder: CallbackRecorder[Array] = CallbackRecorder()
+            formulation, start = _bounded_rosenbrock(bkd, 10)
+            result = BackendRolSolver(bkd).minimize(
+                formulation, start, callback=recorder
+            )
+            assert result.success()
+            return recorder.iterates(), result.optima(), result.nit()
+
+        np_iterates, np_x, np_nit = run(numpy_bkd)
+        torch_iterates, torch_x, torch_nit = run(torch_bkd)
+        assert np_nit == torch_nit == 31
+        assert len(np_iterates) == len(torch_iterates)
+        bkd = numpy_bkd
+        for np_iterate, torch_iterate in zip(
+            np_iterates + [np_x], torch_iterates + [torch_x]
+        ):
+            bkd.assert_allclose(
+                bkd.asarray(torch_bkd.to_numpy(torch_iterate)), np_iterate, rtol=1e-12
+            )

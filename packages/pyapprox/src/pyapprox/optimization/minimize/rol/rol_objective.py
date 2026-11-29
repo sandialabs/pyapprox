@@ -1,12 +1,11 @@
 """What ROL calls for the objective: a ``pyrol.Objective`` over points."""
 
 import functools
+from typing import Generic
 
 from pyapprox.functions.needs import Needs
-from pyapprox.optimization.minimize.rol.rol_update import (
-    BackendVectorReader,
-    HeldPoints,
-)
+from pyapprox.optimization.minimize.rol.rol_update import HeldPoints
+from pyapprox.optimization.minimize.rol.rol_vector import RolVector, RolVectors
 from pyapprox.optimization.points import PointObjectiveProtocol, PointProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import missing_dependency_message
@@ -20,8 +19,13 @@ except ImportError as err:
     ) from err
 
 
-class BackendRolObjective(pyrol.Objective, BackendVectorReader[Array]):
+class BackendRolObjective(pyrol.Objective, Generic[Array]):
     """ROL's objective, opening a point at each iterate ROL announces.
+
+    ROL's vectors are its C++ doubles; each evaluation reads its iterate
+    and directions as new backend columns and writes the gradient or
+    Hessian product into ROL's output vector (see
+    :class:`~pyapprox.optimization.minimize.rol.rol_vector.RolVectors`).
 
     ROL announces every iterate through ``update(x, type, iter)`` before it
     evaluates there; the value, gradient and Hessian products read the
@@ -54,15 +58,16 @@ class BackendRolObjective(pyrol.Objective, BackendVectorReader[Array]):
         super().__init__()
         capabilities = objective.capabilities()
         self._objective, self._bkd = objective, bkd
+        self._vectors = RolVectors(bkd)
         self._has_gradient = capabilities.gradient
         self._has_hvp = capabilities.hvp
         self._needs = Needs(gradient=capabilities.gradient, hvp=capabilities.hvp)
         self._held: HeldPoints[PointProtocol[Array, Array]] = HeldPoints()
 
-    def _open(self, x: pyrol.Vector) -> PointProtocol[Array, Array]:
-        return self._objective.at(self._vector(x).column(), self._needs)
+    def _open(self, x: RolVector) -> PointProtocol[Array, Array]:
+        return self._objective.at(self._vectors.column(x), self._needs)
 
-    def _point(self, x: pyrol.Vector) -> PointProtocol[Array, Array]:
+    def _point(self, x: RolVector) -> PointProtocol[Array, Array]:
         point = self._held.current()
         if point is None:
             point = self._open(x)
@@ -71,15 +76,15 @@ class BackendRolObjective(pyrol.Objective, BackendVectorReader[Array]):
         self._held.replace_current(point)
         return point
 
-    def update(self, x: pyrol.Vector, type: UpdateType, iter: int) -> None:
+    def update(self, x: RolVector, type: UpdateType, iter: int) -> None:
         self._held.update(type, functools.partial(self._open, x))
 
-    def value(self, x: pyrol.Vector, tol: float) -> float:
+    def value(self, x: RolVector, tol: float) -> float:
         return self._bkd.to_float(self._point(x).value()[0, 0])
 
-    def gradient(self, g: pyrol.Vector, x: pyrol.Vector, tol: float) -> None:
+    def gradient(self, g: RolVector, x: RolVector, tol: float) -> None:
         if self._has_gradient:
-            self._vector(g).set_column(self._point(x).gradient())
+            self._vectors.write(g, self._point(x).gradient())
         else:
             # ROL's finite-difference gradient. This call must stay in this
             # method's own body: pybind11 runs the C++ base, rather than this
@@ -87,12 +92,10 @@ class BackendRolObjective(pyrol.Objective, BackendVectorReader[Array]):
             # itself (same name, same self); from a helper it recurses.
             pyrol.Objective.gradient(self, g, x, tol)
 
-    def hessVec(
-        self, hv: pyrol.Vector, v: pyrol.Vector, x: pyrol.Vector, tol: float
-    ) -> None:
+    def hessVec(self, hv: RolVector, v: RolVector, x: RolVector, tol: float) -> None:
         if self._has_hvp:
-            product = self._point(x).hvp(self._vector(v).column())
-            self._vector(hv).set_column(product)
+            product = self._point(x).hvp(self._vectors.column(v))
+            self._vectors.write(hv, product)
         elif self._has_gradient:
             # ROL's finite difference of the gradient; inline for the same
             # reason as in gradient.

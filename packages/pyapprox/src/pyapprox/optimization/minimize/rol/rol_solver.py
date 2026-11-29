@@ -1,5 +1,6 @@
 """ROL's solver over a formulation's points."""
 
+import functools
 from typing import (
     Dict,
     Generic,
@@ -34,7 +35,11 @@ from pyapprox.optimization.minimize.rol.rol_linear import (
     ProjectedLinearConstraints,
 )
 from pyapprox.optimization.minimize.rol.rol_objective import BackendRolObjective
-from pyapprox.optimization.minimize.rol.rol_vector import BackendRolVector
+from pyapprox.optimization.minimize.rol.rol_vector import (
+    RolStdVector,
+    RolVector,
+    RolVectors,
+)
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import missing_dependency_message
 
@@ -97,7 +102,7 @@ class _PartitionedVectorProtocol(Protocol):
 
     def numVectors(self) -> int: ...
 
-    def get(self, i: int) -> pyrol.Vector: ...
+    def get(self, i: int) -> RolVector: ...
 
 
 class _RunStateProtocol(Protocol):
@@ -118,18 +123,21 @@ class RolIterationObserver(ROL.StatusTest_double_t, Generic[Array]):
     after the last step is reported by :meth:`report` once the run ends.
     With inequalities ROL's iterate holds the design iterate followed by
     slacks, and the design iterate is reported. When ROL's state holds no
-    design iterate (a reduced space), reports carry none.
+    design iterate (a reduced space), reports carry none. Reported iterates
+    are new columns read through ``vectors``.
     """
 
     def __init__(
         self,
         callback: Optional[IterationCallbackProtocol[Array]],
         iterates_in_design_space: bool,
+        vectors: RolVectors[Array],
         stop: Optional[StopTestProtocol[Array]] = None,
     ) -> None:
         super().__init__(pyrol.ParameterList())
         self._callback = callback
         self._iterates = iterates_in_design_space
+        self._vectors = vectors
         self._stop = stop
         self._stopped_at: Optional[int] = None
 
@@ -137,17 +145,12 @@ class RolIterationObserver(ROL.StatusTest_double_t, Generic[Array]):
         """The iteration after which the stop test ended the run, or None."""
         return self._stopped_at
 
-    def _design_iterate(self, vector: pyrol.Vector) -> Optional[Array]:
+    def _design_iterate(self, vector: RolVector) -> Optional[Array]:
         if not self._iterates:
             return None
         if isinstance(vector, _PartitionedVectorProtocol):
             vector = vector.get(0)
-        if not isinstance(vector, BackendRolVector):
-            raise TypeError(
-                f"expected a BackendRolVector iterate, got {type(vector).__name__}"
-            )
-        column: Array = vector.column()
-        return column
+        return self._vectors.column(vector)
 
     def _info(self, state: _RunStateProtocol) -> IterationInfo[Array]:
         x = self._design_iterate(state.iterateVec)
@@ -176,6 +179,7 @@ def rol_solve(
     callback: Optional[IterationCallbackProtocol[Array]],
     stop: Optional[StopTestProtocol[Array]],
     iterates_in_design_space: bool,
+    vectors: RolVectors[Array],
 ) -> Tuple[_RunStateProtocol, Optional[int]]:
     """Run ``solver`` with the callback and stop test; return ROL's final
     state and the iteration the stop test ended the run after, or None.
@@ -183,12 +187,13 @@ def rol_solve(
     The observer is combined with ROL's default status test, which still
     ends the run on its own criteria. The final state is reported to the
     callback unless the stop test ended the run (it has been reported).
+    Reported iterates are read through ``vectors``.
     """
     if callback is None and stop is None:
         solver.solve()
         state: _RunStateProtocol = solver.getAlgorithmState()
         return state, None
-    observer = RolIterationObserver(callback, iterates_in_design_space, stop)
+    observer = RolIterationObserver(callback, iterates_in_design_space, vectors, stop)
     solver.solve(observer, True)
     state = solver.getAlgorithmState()
     stopped_at = observer.stopped_at()
@@ -280,10 +285,18 @@ class BackendRolSolver(Generic[Array]):
     and every constraint has one (see ``linear``); otherwise None. A start's
     multipliers seed ROL's.
 
+    ROL works on its own C++ vectors, in doubles on the host: the start,
+    bounds and multipliers cross into them once, and the objective,
+    constraints, callback, stop test and result get new backend columns of
+    the backend's configured dtype on its device (see
+    :class:`~pyapprox.optimization.minimize.rol.rol_vector.RolVectors`).
+    The solve is not differentiable through; an objective's own autodiff
+    still works.
+
     Parameters
     ----------
     bkd : Backend
-        The backend of the design columns; ROL's vectors hold them.
+        The backend of the design columns.
     parameters : pyrol.ParameterList, optional
         ROL's parameters; :meth:`default_parameters` when None.
     linear : LinearConstraintTreatmentProtocol, optional
@@ -321,6 +334,7 @@ class BackendRolSolver(Generic[Array]):
                 f"{type(treatment).__name__}"
             )
         self._bkd, self._parameters, self._linear = bkd, params, treatment
+        self._vectors = RolVectors(bkd)
 
     @staticmethod
     def default_parameters() -> pyrol.ParameterList:
@@ -363,16 +377,15 @@ class BackendRolSolver(Generic[Array]):
 
     def _multiplier(
         self, nrows: int, block: Optional[Array], name: str
-    ) -> BackendRolVector[Array]:
-        bkd = self._bkd
+    ) -> RolStdVector:
         if block is None:
-            return BackendRolVector(bkd.zeros((nrows, 1)), bkd)
+            return self._vectors.vector(self._bkd.zeros((nrows, 1)))
         if tuple(block.shape) != (nrows, 1):
             raise ValueError(
                 f"the start's multipliers for {name} must have shape "
                 f"({nrows}, 1), got {tuple(block.shape)}"
             )
-        return BackendRolVector(block, bkd)
+        return self._vectors.vector(block)
 
     def _add_constraint(
         self,
@@ -381,26 +394,31 @@ class BackendRolSolver(Generic[Array]):
         constraint: RolConstraint[Array],
         block: Optional[Array],
     ) -> MultiplierReader[Array]:
-        bkd = self._bkd
+        bkd, vectors = self._bkd, self._vectors
         name = f"constraint {index}"
         lower, upper = constraint.lb()[:, None], constraint.ub()[:, None]
         equality = self._is_equality(constraint)
         bounds = (
             None
             if equality
-            else pyrol.Bounds(
-                BackendRolVector(lower, bkd), BackendRolVector(upper, bkd)
-            )
+            else pyrol.Bounds(vectors.vector(lower), vectors.vector(upper))
         )
         multiplier = self._multiplier(upper.shape[0], block, name)
+        read_multiplier = functools.partial(vectors.column, multiplier)
         if isinstance(constraint, LinearConstraintProtocol):
             # ROL's linear constraint is A x + b, zero for an equality.
             offset = -upper if equality else bkd.zeros_like(upper)
             linear = pyrol.LinearConstraint(
-                BackendRolLinearOperator(constraint.A()), BackendRolVector(offset, bkd)
+                BackendRolLinearOperator(constraint.A(), bkd), vectors.vector(offset)
             )
             return self._linear.add_linear(
-                problem, name, linear, multiplier, bounds, block is not None
+                problem,
+                name,
+                linear,
+                multiplier,
+                read_multiplier,
+                bounds,
+                block is not None,
             )
         if not isinstance(constraint, NonlinearConstraintProtocol):
             raise TypeError(
@@ -413,7 +431,7 @@ class BackendRolSolver(Generic[Array]):
             problem.addConstraint(name, rol_constraint, multiplier)
         else:
             problem.addConstraint(name, rol_constraint, multiplier, bounds)
-        return multiplier.column
+        return read_multiplier
 
     def minimize(
         self,
@@ -470,15 +488,14 @@ class BackendRolSolver(Generic[Array]):
             and used_step in _MULTIPLIER_STEPS
             and not scaled
         )
-        x = BackendRolVector(bkd.copy(start.x), bkd)
+        vectors = self._vectors
+        x = vectors.vector(start.x)
         problem = pyrol.Problem(
             BackendRolObjective(formulation.objective, bkd), x, x.dual()
         )
         if bounds is not None:
             problem.addBoundConstraint(
-                pyrol.Bounds(
-                    BackendRolVector(bounds[0], bkd), BackendRolVector(bounds[1], bkd)
-                )
+                pyrol.Bounds(vectors.vector(bounds[0]), vectors.vector(bounds[1]))
             )
         blocks = start.multipliers
         readers = [
@@ -490,7 +507,7 @@ class BackendRolSolver(Generic[Array]):
         self._linear.finalize(problem)
         solver = pyrol.Solver(problem, params)
         state, stopped_at = rol_solve(
-            solver, callback, stop, shape.iterates_in_design_space
+            solver, callback, stop, shape.iterates_in_design_space, vectors
         )
         multipliers: Optional[Tuple[Array, ...]] = None
         if reports:
@@ -499,7 +516,7 @@ class BackendRolSolver(Generic[Array]):
             if len(present) == len(read):
                 multipliers = tuple(present)
         return OptimizerResult(
-            x.column(),
+            vectors.column(x),
             float(state.value),
             *rol_outcome(state, stopped_at),
             int(state.iter),

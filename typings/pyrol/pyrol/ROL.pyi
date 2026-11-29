@@ -1,7 +1,7 @@
 """Minimal stubs for ``pyrol.pyrol.ROL``: the update and exit-status
 enumerations, the status-test base class and the run state it is given,
 the elementwise function bases with a few concrete functions, and the C++
-``StdVector`` that applies them.
+``StdVector`` the solvers give ROL.
 
 ``_AlgorithmState`` stands for the per-problem-type state classes
 (``TypeU.AlgorithmState_double_t``, ``TypeB...`` and so on), which share
@@ -78,10 +78,15 @@ class Elementwise:
 
 class StdVector_double_double_t:
     """ROL's C++ vector over a ``std::vector<double>``, built from a 1-D
-    float64 array. ``getVector`` returns a buffer over its C++ memory."""
+    float64 array. ``getVector`` returns a buffer over its C++ memory.
+    (At runtime it derives from ROL's vector base, as ``pyrol.Vector``
+    does; the stubs leave that base undeclared.)"""
 
     def __init__(self, values: NDArray[float64]) -> None: ...
     def getVector(self) -> Buffer: ...
+    def dimension(self) -> int: ...
+    def clone(self) -> StdVector_double_double_t: ...
+    def dual(self) -> StdVector_double_double_t: ...
     def applyUnary(self, f: Elementwise.UnaryFunction_double_t) -> None: ...
     def applyBinary(
         self, f: Elementwise.BinaryFunction_double_t, x: StdVector_double_double_t

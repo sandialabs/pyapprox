@@ -74,6 +74,26 @@ class TestBackendRolInexactTrustRegion:
         )
         assert min(quadratic.gradient_tols) > 0.0
 
+    def test_columns_in_the_configured_dtype(self, config_bkd: Backend[Array]) -> None:
+        """ROL runs on its own double vectors; the optimum and every
+        reported iterate are columns of the backend's dtype (checked to
+        1e-4 for single-precision evaluations)."""
+        bkd = config_bkd
+        recorder: CallbackRecorder[Array] = CallbackRecorder()
+        result = BackendRolInexactTrustRegion(bkd).minimize(
+            Formulation(
+                BackendInexactObjective(InexactQuadratic(bkd, CENTER)),
+                bkd.asarray(BOX),
+            ),
+            Iterate(bkd.zeros((3, 1))),
+            callback=recorder,
+        )
+        assert result.optima().dtype == bkd.real_dtype()
+        assert all(x.dtype == bkd.real_dtype() for x in recorder.iterates())
+        bkd.assert_allclose(
+            result.optima(), bkd.asarray([[1.0], [1.5], [-0.5]]), atol=1e-4
+        )
+
     def test_refuses_a_value_only_suite(self, numpy_bkd: Backend[Array]) -> None:
         """ROL's finite-difference gradient of inexact values is unusable
         (probed: iteration limit, 0.75 from the optimum)."""

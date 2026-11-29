@@ -20,7 +20,7 @@ from pyapprox.optimization.minimize.rol.rol_solver import (
     rol_setting,
     rol_solve,
 )
-from pyapprox.optimization.minimize.rol.rol_vector import BackendRolVector
+from pyapprox.optimization.minimize.rol.rol_vector import RolVectors
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import missing_dependency_message
 
@@ -79,10 +79,16 @@ class BackendRolInexactTrustRegion(Generic[Array]):
     The result reports success when ROL's exit status is converged; its
     value is ROL's, an inexact value at the last iterate.
 
+    ROL works on its own C++ vectors, in doubles on the host; the
+    objective, callback, stop test and result get new backend columns of
+    the backend's configured dtype on its device (see
+    :class:`~pyapprox.optimization.minimize.rol.rol_vector.RolVectors`).
+    The solve is not differentiable through.
+
     Parameters
     ----------
     bkd : Backend
-        The backend of the design columns; ROL's vectors hold them.
+        The backend of the design columns.
     parameters : pyrol.ParameterList, optional
         ROL's parameters; :meth:`BackendRolSolver.default_parameters` when
         None. They are copied, never changed.
@@ -210,18 +216,17 @@ class BackendRolInexactTrustRegion(Generic[Array]):
         bounds: Optional[Tuple[Array, Array]] = rol_bound_columns(
             bkd, formulation.bounds
         )
-        x = BackendRolVector(bkd.copy(start.x), bkd)
+        vectors = RolVectors(bkd)
+        x = vectors.vector(start.x)
         problem = pyrol.Problem(BackendRolInexactObjective(objective, bkd), x, x.dual())
         if bounds is not None:
             problem.addBoundConstraint(
-                pyrol.Bounds(
-                    BackendRolVector(bounds[0], bkd), BackendRolVector(bounds[1], bkd)
-                )
+                pyrol.Bounds(vectors.vector(bounds[0]), vectors.vector(bounds[1]))
             )
         solver = pyrol.Solver(problem, self._parameters)
-        state, stopped_at = rol_solve(solver, callback, stop, True)
+        state, stopped_at = rol_solve(solver, callback, stop, True, vectors)
         return OptimizerResult(
-            x.column(),
+            vectors.column(x),
             float(state.value),
             *rol_outcome(state, stopped_at),
             int(state.iter),

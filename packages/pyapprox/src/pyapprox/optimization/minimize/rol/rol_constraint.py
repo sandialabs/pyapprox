@@ -4,10 +4,8 @@ import functools
 from typing import Generic, Optional
 
 from pyapprox.functions.protocols.constraint import NonlinearConstraintProtocol
-from pyapprox.optimization.minimize.rol.rol_update import (
-    BackendVectorReader,
-    HeldPoints,
-)
+from pyapprox.optimization.minimize.rol.rol_update import HeldPoints
+from pyapprox.optimization.minimize.rol.rol_vector import RolVector, RolVectors
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.optional_deps import missing_dependency_message
 
@@ -51,9 +49,14 @@ class _ConstraintPoint(Generic[Array]):
         return self._jacobian
 
 
-class BackendRolConstraint(pyrol.Constraint, BackendVectorReader[Array]):
+class BackendRolConstraint(pyrol.Constraint, Generic[Array]):
     """ROL's constraint ``c(x) - shift`` over a nonlinear constraint, with
     one point per iterate ROL announces.
+
+    ROL's vectors are its C++ doubles; each evaluation reads them as new
+    columns of the constraint's backend and writes its result into ROL's
+    output vector (see
+    :class:`~pyapprox.optimization.minimize.rol.rol_vector.RolVectors`).
 
     The Jacobian at an iterate is computed once, for all of ROL's Jacobian
     and adjoint products there; points are held by the roles of
@@ -98,33 +101,34 @@ class BackendRolConstraint(pyrol.Constraint, BackendVectorReader[Array]):
         super().__init__()
         derivatives = constraint.derivatives()
         self._constraint, self._shift = constraint, shift
+        self._vectors = RolVectors(constraint.bkd())
         self._has_jacobian = derivatives.jacobian is not None
         self._whvp = derivatives.resolved_whvp(constraint.nqoi())
         self._held: HeldPoints[_ConstraintPoint[Array]] = HeldPoints()
 
-    def _open(self, x: pyrol.Vector) -> _ConstraintPoint[Array]:
-        column: Array = self._vector(x).column()
+    def _open(self, x: RolVector) -> _ConstraintPoint[Array]:
+        column = self._vectors.column(x)
         return _ConstraintPoint(self._constraint, self._shift, column)
 
-    def _point(self, x: pyrol.Vector) -> _ConstraintPoint[Array]:
+    def _point(self, x: RolVector) -> _ConstraintPoint[Array]:
         point = self._held.current()
         if point is None:
             point = self._open(x)
             self._held.replace_current(point)
         return point
 
-    def update(self, x: pyrol.Vector, type: UpdateType, iter: int) -> None:
+    def update(self, x: RolVector, type: UpdateType, iter: int) -> None:
         self._held.update(type, functools.partial(self._open, x))
 
-    def value(self, c: pyrol.Vector, x: pyrol.Vector, tol: float) -> None:
-        self._vector(c).set_column(self._point(x).value())
+    def value(self, c: RolVector, x: RolVector, tol: float) -> None:
+        self._vectors.write(c, self._point(x).value())
 
     def applyJacobian(
-        self, jv: pyrol.Vector, v: pyrol.Vector, x: pyrol.Vector, tol: float
+        self, jv: RolVector, v: RolVector, x: RolVector, tol: float
     ) -> None:
         if self._has_jacobian:
-            direction: Array = self._vector(v).column()
-            self._vector(jv).set_column(self._point(x).jacobian() @ direction)
+            direction = self._vectors.column(v)
+            self._vectors.write(jv, self._point(x).jacobian() @ direction)
         else:
             # ROL's finite difference. This call must stay in this method's
             # own body: pybind11 runs the C++ base, rather than this override
@@ -132,29 +136,29 @@ class BackendRolConstraint(pyrol.Constraint, BackendVectorReader[Array]):
             pyrol.Constraint.applyJacobian(self, jv, v, x, tol)
 
     def applyAdjointJacobian(
-        self, ajv: pyrol.Vector, v: pyrol.Vector, x: pyrol.Vector, tol: float
+        self, ajv: RolVector, v: RolVector, x: RolVector, tol: float
     ) -> None:
         if self._has_jacobian:
-            weights: Array = self._vector(v).column()
-            self._vector(ajv).set_column(self._point(x).jacobian().T @ weights)
+            weights = self._vectors.column(v)
+            self._vectors.write(ajv, self._point(x).jacobian().T @ weights)
         else:
             # ROL's finite difference; inline for the reason in applyJacobian.
             pyrol.Constraint.applyAdjointJacobian(self, ajv, v, x, tol)
 
     def applyAdjointHessian(
         self,
-        ahuv: pyrol.Vector,
-        u: pyrol.Vector,
-        v: pyrol.Vector,
-        x: pyrol.Vector,
+        ahuv: RolVector,
+        u: RolVector,
+        v: RolVector,
+        x: RolVector,
         tol: float,
     ) -> None:
         whvp = self._whvp
         if whvp is not None:
-            weights: Array = self._vector(u).column()
-            direction: Array = self._vector(v).column()
+            weights = self._vectors.column(u)
+            direction = self._vectors.column(v)
             product = whvp(self._point(x).x(), direction, weights)
-            self._vector(ahuv).set_column(product)
+            self._vectors.write(ahuv, product)
         else:
             # ROL's finite difference of the adjoint Jacobian product; inline
             # for the reason in applyJacobian.
