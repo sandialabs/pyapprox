@@ -62,12 +62,12 @@ from pyapprox.expdesign import (
     GaussianOEDInnerLoopLikelihood,
     StandardDeviationMeasure,
     EntropicDeviationMeasure,
-    SampleAverageMean,
     create_prediction_oed_objective,
     RelaxedOEDSolver,
     RelaxedOEDConfig,
     solve_prediction_oed,
 )
+from pyapprox.risk.mean import SampleAverageMean
 
 np.random.seed(2)
 bkd = NumpyBkd()

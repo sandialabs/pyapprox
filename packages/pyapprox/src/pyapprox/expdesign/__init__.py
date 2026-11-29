@@ -93,85 +93,43 @@ local
     Local OED for linear regression (D, A, C, I, G, R-optimal criteria).
 """
 
-# Analytical utilities (conjugate priors)
-from pyapprox.risk import (
-    SampleAverageEntropicRisk,
-    SampleAverageMean,
-    SampleAverageSmoothedAVaR,
-    SampleAverageStdev,
-    SampleAverageVariance,
-    SampleStatistic,
-)
-
-from .analytical import (
-    ConjugateGaussianOEDDataAVaRQoIMeanAVaRDev,
-    ConjugateGaussianOEDDataMeanQoIAVaRStdDev,
-    ConjugateGaussianOEDDataMeanQoIMeanEntropicDev,
-    ConjugateGaussianOEDDataMeanQoIMeanStdDev,
-    ConjugateGaussianOEDExpectedInformationGain,
-    ConjugateGaussianOEDExpectedPushforwardKLDivergence,
-    ConjugateGaussianOEDForLogNormalDataAVaRQoIMeanStdDev,
-    ConjugateGaussianOEDForLogNormalDataMeanQoIAVaRStdDev,
-    ConjugateGaussianOEDForLogNormalDataMeanQoIMeanStdDev,
-    ConjugateGaussianOEDForLogNormalDataMeanStdDevQoIMeanStdDev,
-    LogNormalDataMeanQoIAVaRStdDevObjective,
-)
-
-# Data generation and management
-from .data import OEDDataGenerator, OEDDataManager
-from .deviation import (
-    AVaRDeviationMeasure,
-    DeviationMeasure,
-    EntropicDeviationMeasure,
-    StandardDeviationMeasure,
-)
-from .evidence import Evidence, LogEvidence
-from .likelihood import (
+# The Bayesian OED main names, each from its leaf module. Local OED
+# (pyapprox.expdesign.local.*), the conjugate-Gaussian analytical
+# benchmarks (pyapprox.expdesign.analytical.*), the sample statistics
+# (pyapprox.risk.*) and the Halton/Sobol samplers
+# (pyapprox.quadrature.sampling.*) are imported from their own modules.
+from .data.generator import OEDDataGenerator
+from .data.manager import OEDDataManager
+from .deviation.avar import AVaRDeviationMeasure
+from .deviation.base import DeviationMeasure
+from .deviation.entropic import EntropicDeviationMeasure
+from .deviation.standard_deviation import StandardDeviationMeasure
+from .evidence.evidence import Evidence, LogEvidence
+from .likelihood.gaussian import (
     GaussianOEDInnerLoopLikelihood,
     GaussianOEDOuterLoopLikelihood,
 )
-
-# Local OED (linear regression design)
-from .local import (
-    AOptimalCriterion,
-    AVaRLocalOEDSolver,
-    COptimalCriterion,
-    # Criteria
-    DOptimalCriterion,
-    GOptimalCriterion,
-    IOptimalCriterion,
-    # Design matrices
-    LeastSquaresDesignMatrices,
-    MinimaxLocalOEDSolver,
-    QuantileDesignMatrices,
-    ROptimalCriterion,
-    # Solvers
-    ScipyLocalOEDSolver,
-)
-from .objective import (
-    DOptimalLinearModelObjective,
-    KLOEDObjective,
-    PredictionOEDObjective,
-    create_deviation_measure,
+from .objective.d_optimal_linear import DOptimalLinearModelObjective
+from .objective.factory import (
     create_kl_oed_objective,
     create_kl_oed_objective_from_data,
+)
+from .objective.kl_objective import KLOEDObjective
+from .objective.prediction_factory import (
+    create_deviation_measure,
     create_prediction_oed_objective,
     create_risk_measure,
 )
-from .quadrature import (
-    GaussianQuadratureSampler,
-    HaltonSampler,
-    MonteCarloSampler,
-    OEDQuadratureSampler,
-    SobolSampler,
-)
-from .solver import (
-    BruteForceKLOEDSolver,
+from .objective.prediction_objective import PredictionOEDObjective
+from .quadrature.gaussian import GaussianQuadratureSampler
+from .quadrature.monte_carlo import MonteCarloSampler
+from .quadrature.oed import OEDQuadratureSampler
+from .solver.brute_force import BruteForceKLOEDSolver
+from .solver.convenience import solve_kl_oed, solve_prediction_oed
+from .solver.relaxed import (
     RelaxedKLOEDSolver,
     RelaxedOEDConfig,
     RelaxedOEDSolver,
-    solve_kl_oed,
-    solve_prediction_oed,
 )
 
 __all__ = [
@@ -185,34 +143,13 @@ __all__ = [
     "KLOEDObjective",
     "PredictionOEDObjective",
     "DOptimalLinearModelObjective",
-    # Analytical utilities (conjugate priors)
-    "ConjugateGaussianOEDDataMeanQoIMeanStdDev",
-    "ConjugateGaussianOEDDataMeanQoIMeanEntropicDev",
-    "ConjugateGaussianOEDDataAVaRQoIMeanAVaRDev",
-    "ConjugateGaussianOEDDataMeanQoIAVaRStdDev",
-    "ConjugateGaussianOEDExpectedInformationGain",
-    "ConjugateGaussianOEDExpectedPushforwardKLDivergence",
-    "ConjugateGaussianOEDForLogNormalDataMeanQoIMeanStdDev",
-    "ConjugateGaussianOEDForLogNormalDataAVaRQoIMeanStdDev",
-    "ConjugateGaussianOEDForLogNormalDataMeanStdDevQoIMeanStdDev",
-    "ConjugateGaussianOEDForLogNormalDataMeanQoIAVaRStdDev",
-    "LogNormalDataMeanQoIAVaRStdDevObjective",
     # Deviation measures
     "DeviationMeasure",
     "StandardDeviationMeasure",
     "EntropicDeviationMeasure",
     "AVaRDeviationMeasure",
-    # Sample statistics
-    "SampleStatistic",
-    "SampleAverageMean",
-    "SampleAverageVariance",
-    "SampleAverageStdev",
-    "SampleAverageEntropicRisk",
-    "SampleAverageSmoothedAVaR",
     # Quadrature samplers
     "MonteCarloSampler",
-    "HaltonSampler",
-    "SobolSampler",
     "GaussianQuadratureSampler",
     "OEDQuadratureSampler",
     # Solvers
@@ -233,19 +170,4 @@ __all__ = [
     # Data generation and management
     "OEDDataGenerator",
     "OEDDataManager",
-    # Local OED - Design matrices
-    "LeastSquaresDesignMatrices",
-    "QuantileDesignMatrices",
-    # Local OED - Criteria
-    "DOptimalCriterion",
-    "AOptimalCriterion",
-    "COptimalCriterion",
-    "IOptimalCriterion",
-    "GOptimalCriterion",
-    "ROptimalCriterion",
-    # Local OED - Solvers
-    "ScipyLocalOEDSolver",
-    "MinimaxLocalOEDSolver",
-    "AVaRLocalOEDSolver",
-    # Local OED - Factory
 ]

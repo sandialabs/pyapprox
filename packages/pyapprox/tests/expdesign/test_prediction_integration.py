@@ -13,14 +13,14 @@ import pytest
 
 from pyapprox.expdesign import (
     EntropicDeviationMeasure,
-    SampleAverageMean,
-    SampleAverageVariance,
     StandardDeviationMeasure,
     create_deviation_measure,
     create_prediction_oed_objective,
     create_risk_measure,
 )
 from pyapprox.probability.risk.gaussian import GaussianAnalyticalRiskMeasures
+from pyapprox.risk.mean import SampleAverageMean
+from pyapprox.risk.variance import SampleAverageVariance
 from pyapprox.util.backends.numpy import NumpyBkd
 
 

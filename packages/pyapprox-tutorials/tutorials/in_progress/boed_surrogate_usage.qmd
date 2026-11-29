@@ -82,10 +82,10 @@ from pyapprox.expdesign.data import OEDDataGenerator
 from pyapprox.expdesign import (
     GaussianOEDInnerLoopLikelihood,
     StandardDeviationMeasure,
-    SampleAverageMean,
     solve_prediction_oed,
     RelaxedOEDConfig,
 )
+from pyapprox.risk.mean import SampleAverageMean
 
 np.random.seed(1)
 bkd = NumpyBkd()

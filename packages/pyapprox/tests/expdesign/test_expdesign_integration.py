@@ -12,7 +12,6 @@ import numpy as np
 
 from pyapprox.expdesign import (
     GaussianOEDInnerLoopLikelihood,
-    HaltonSampler,
     KLOEDObjective,
     MonteCarloSampler,
     RelaxedKLOEDSolver,
@@ -20,6 +19,7 @@ from pyapprox.expdesign import (
 )
 from pyapprox.probability.joint import IndependentJoint
 from pyapprox.probability.univariate import GaussianMarginal
+from pyapprox.quadrature.sampling.halton import HaltonSampler
 
 
 class TestFullOEDWorkflow:
@@ -70,9 +70,7 @@ class TestFullOEDWorkflow:
         # Weights should sum to 1
         weight_sum = bkd.sum(optimal_weights)
         expected = bkd.asarray(1.0)
-        bkd.assert_allclose(
-            weight_sum.reshape(-1), expected.reshape(-1), rtol=1e-4
-        )
+        bkd.assert_allclose(weight_sum.reshape(-1), expected.reshape(-1), rtol=1e-4)
 
         # Weights should be non-negative
         weights_np = bkd.to_numpy(optimal_weights)
@@ -165,9 +163,7 @@ class TestFullOEDWorkflow:
             inner_shapes = bkd.asarray(np.random.randn(nobs, n))
             latent_samples = bkd.asarray(np.random.randn(nobs, n))
 
-            inner_likelihood = GaussianOEDInnerLoopLikelihood(
-                noise_variances, bkd
-            )
+            inner_likelihood = GaussianOEDInnerLoopLikelihood(noise_variances, bkd)
 
             objective = KLOEDObjective(
                 inner_likelihood,
