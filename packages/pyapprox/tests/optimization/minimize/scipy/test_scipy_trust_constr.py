@@ -141,6 +141,16 @@ class TestScipyTrustConstr:
         )
         assert Needs(value=False, hvp=True) in counting.opened
 
+    def test_hessian_products_get_floats(self, bkd: Backend[Array]) -> None:
+        """trust-constr probes its Hessian with an int8 vector; the
+        objective receives it in the backend's float dtype."""
+        quadratic = QuadraticWithJacobianAndHVP(bkd, [1.0, -0.5])
+        result = ScipyTrustConstr(BackendCoordinates(bkd)).minimize(
+            Formulation(BackendObjective(quadratic)), Iterate(bkd.zeros((2, 1)))
+        )
+        assert quadratic.nhvp_calls > 0 and quadratic.foreign_vec_dtypes == []
+        bkd.assert_allclose(result.optima(), bkd.asarray([[1.0], [-0.5]]), atol=1e-6)
+
     def test_callback_gets_library_iterates(self, bkd: Backend[Array]) -> None:
         recorder: CallbackRecorder[Array] = CallbackRecorder()
         result = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-10).minimize(
