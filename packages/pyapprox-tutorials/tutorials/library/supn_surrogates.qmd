@@ -89,7 +89,7 @@ np.random.seed(42)
 
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.surrogates.supn import create_supn
-from pyapprox.surrogates.supn.fitters import SUPNMSEFitter
+from pyapprox.surrogates.supn.fitters.mse_fitter import SUPNMSEFitter
 
 bkd = NumpyBkd()
 ```
@@ -161,7 +161,7 @@ print(f"Converged           : {result.converged()}")
 print(f"Relative L2 error   : {rel_l2:.4e}")
 ```
 
-The default fitter chains Adam warm-starting (500 iterations) with trust-region Newton--CG, matching the two-phase training procedure in @morrow2025supn. Adam navigates the non-convex loss landscape to a good basin; the second-order optimizer then converges rapidly to a high-accuracy local minimum using analytical gradient and Hessian-vector product.
+The default fitter chains Adam warm-starting (500 iterations) with SciPy's trust-region method `trust-constr` (up to 1000 iterations), matching the two-phase training procedure in @morrow2025supn. Adam navigates the non-convex loss landscape to a good basin; the second-order optimizer then converges rapidly to a high-accuracy local minimum using analytical gradient and Hessian-vector product.
 
 ```{python}
 #| fig-cap: "SUPN fit (N=5, M=5, P=30) to the Runge function with c=5. The dashed line is the target; the solid line is the SUPN prediction. Even with only 30 parameters, the fit captures the central peak and the falloff in the tails."
@@ -210,10 +210,22 @@ z_true = bkd.to_numpy(rastrigin_sum(bkd.to_numpy(samples_grid))).reshape(
 X_np, Y_np = bkd.to_numpy(X), bkd.to_numpy(Y)
 ```
 
-and fit a 2D SUPN.
+and fit a 2D SUPN. With nearly a thousand parameters, the default's budget of up to 1000 trust-constr iterations, each taking hundreds of Hessian-vector products, costs minutes. Here we cap the second stage at 100 iterations and a gradient tolerance of $10^{-6}$. In our runs this was about a hundred times faster at almost the same test error, since the extra iterations mostly lower the training loss. Any optimizer is passed to the fitter with `set_optimizer`.
 
 ```{python}
 from scipy.stats.qmc import Sobol
+
+from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
+
+budget_optimizer = Chained(
+    BackendAdam(bkd, lr=1e-3, maxiter=500),
+    ScipyTrustConstr(BackendCoordinates(bkd), maxiter=100, gtol=1e-6),
+)
 
 np.random.seed(3)
 supn2d = create_supn(nvars=2, width=8, max_level=14, bkd=bkd)
@@ -225,6 +237,7 @@ x_train = (2.0 * sobol_sampler.random(K) - 1.0).T  # (2, K) on [-1,1]^2
 y_train = rastrigin_sum(x_train)
 
 fitter_2d = SUPNMSEFitter(bkd)
+fitter_2d.set_optimizer(budget_optimizer)
 result_2d = fitter_2d.fit(supn2d, bkd.asarray(x_train), bkd.asarray(y_train))
 fitted_2d = result_2d.surrogate()
 
@@ -280,6 +293,7 @@ for i, N_val in enumerate(N_values):
         y_tr = rastrigin_sum(x_tr)
 
         fitter_ij = SUPNMSEFitter(bkd)
+        fitter_ij.set_optimizer(budget_optimizer)
         result_ij = fitter_ij.fit(
             supn_ij, bkd.asarray(x_tr), bkd.asarray(y_tr),
         )
@@ -312,7 +326,8 @@ The heat-map gives a practical recipe: pick `max_level` large enough to resolve 
 
 - For smooth 1D targets, $K \approx 2P$ random uniform samples often suffices. For harder or higher-dimensional targets, use low-discrepancy sequences (Sobol) with $K \approx 4P$ for better coverage.
 - If the loss plateaus, increase `max_level` before increasing `width`. The polynomial degree governs the expressivity of the inner sum, which is usually the limiting factor.
-- The default fitter chains Adam warm-starting with trust-region Newton--CG. Adam navigates the non-convex landscape to a good basin; the second-order optimizer then converges rapidly. You can customize the optimizer via `fitter.set_optimizer(...)`.
+- The default fitter chains Adam warm-starting with SciPy's trust-constr. Adam navigates the non-convex landscape to a good basin; the second-order optimizer then refines it. For large networks, cap the second stage's iterations, as above, via `fitter.set_optimizer(...)`.
+- ROL (the optional `rol` extra, `pip install pyapprox[rol]`) trains these networks faster. On the largest fit of the heat map above, Adam followed by ROL's truncated-CG trust region (`BackendRolSolver` with `"Status Test"` / `"Iteration Limit"` 2000) reached a test error of $1.5 \times 10^{-2}$ in about 2 seconds. trust-constr took about 3 seconds to reach $2.0 \times 10^{-2}$ at 100 iterations, and about 5 minutes to reach $1.4 \times 10^{-2}$ at 1000. Pass it with `fitter.set_optimizer(Chained(BackendAdam(...), BackendRolSolver(bkd, parameters=...)))`.
 - Multiple random initializations are cheap insurance for difficult targets --- refit two or three times and keep the best.
 :::
 
@@ -320,7 +335,7 @@ The heat-map gives a practical recipe: pick `max_level` large enough to resolve 
 
 - A SUPN is a single-hidden-layer network whose first stage is a fixed Chebyshev polynomial lift; the trainable parameters are the inner coefficients $a_{n,m}$ and the output weights $c_n$.
 - `create_supn(nvars, width, max_level, bkd)` builds a SUPN; the parameter count is $P = NM + QN$ where $M = |\Lambda|$ is the size of the multi-index set.
-- `SUPNMSEFitter` trains the network with Adam warm-starting followed by trust-region Newton--CG using analytical gradient and Hessian-vector product; check `result.converged()` after fitting.
+- `SUPNMSEFitter` trains the network with Adam warm-starting followed by SciPy's trust-constr using the analytical gradient and Hessian-vector product; check `result.converged()` after fitting, and inject a cheaper or faster optimizer (such as ROL) with `set_optimizer` for large networks.
 - On smooth targets, SUPN test error decays rapidly with $P$.
 - For a fixed parameter budget, increasing `max_level` usually buys more accuracy than increasing `width`, especially on oscillatory targets.
 
@@ -329,7 +344,7 @@ The heat-map gives a practical recipe: pick `max_level` large enough to resolve 
 1. **Width vs degree trade-off.** Re-run the heat-map with $K = 8P$ Sobol training samples instead of $4P$. Does the optimal $(N, \texttt{max\_level})$ pair change, or just the absolute error level?
 2. **Hyperbolic cross.** Pass `pnorm=0.5` to `create_supn` to use a hyperbolic-cross index set instead of total-degree. How does the parameter count change at fixed `max_level`, and how does the error on the 2D Rastrigin sum compare?
 3. **Sample-count sensitivity.** For the Runge example at $(N, L) = (4, 6)$, sweep the training-sample multiplier $K/P \in \{1, 2, 4, 8\}$ and plot the relative $L^2$ error. Where does the error stop improving?
-4. **Custom optimizer.** The default fitter chains `AdamOptimizer` with trust-region Newton--CG. Import `AdamOptimizer` and `ScipyTrustConstrOptimizer`, build a `ChainedOptimizer` with `maxiter=2000` for Adam and `gtol=1e-10` for trust-constr, and pass it to `fitter.set_optimizer(...)`. Does the longer warm-start improve the 2D Rastrigin error?
+4. **Custom optimizer.** The default fitter chains Adam with SciPy's trust-constr. Import `BackendAdam` (`pyapprox.optimization.minimize.adam.backend_adam`), `ScipyTrustConstr` and `BackendCoordinates` (`pyapprox.optimization.minimize.scipy`) and `Chained` (`pyapprox.optimization.minimize.chained.chained`), build `Chained(BackendAdam(bkd, lr=1e-3, maxiter=2000), ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-10))`, and pass it to `fitter.set_optimizer(...)`. Does the longer warm-start improve the 2D Rastrigin error?
 
 ## Next Steps
 
