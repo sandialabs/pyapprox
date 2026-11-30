@@ -1,4 +1,9 @@
-"""Multi-start acquisition function optimization."""
+"""Multi-start acquisition function optimization.
+
+Each restart is one run of a local optimizer the caller injects (or the
+default): it minimizes a bounded objective from one starting point. The
+optimizer holds only its options, so one instance serves every restart.
+"""
 
 from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
@@ -11,10 +16,44 @@ from pyapprox.bayesopt.protocols import (
     SurrogateProtocol,
 )
 from pyapprox.functions.derivatives import Derivatives, JacobianFn
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
-)
-from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.util.backends.protocols import Array, Array_co, Backend
+
+
+@runtime_checkable
+class AcquisitionRunResultProtocol(Protocol, Generic[Array_co]):
+    """The result of one local run, as the acquisition optimizer reads it."""
+
+    def optima(self) -> Array_co:
+        """The point the run ended at, shape (nvars, 1)."""
+        ...
+
+
+@runtime_checkable
+class AcquisitionLocalOptimizerProtocol(Protocol, Generic[Array]):
+    """The local run each restart makes: minimize a bounded objective from
+    ``start``."""
+
+    def minimize(
+        self,
+        formulation: Formulation[Array, Array],
+        start: Iterate[Array],
+    ) -> AcquisitionRunResultProtocol[Array]: ...
+
+
+def default_acquisition_local_optimizer(
+    bkd: Backend[Array],
+) -> AcquisitionLocalOptimizerProtocol[Array]:
+    """SciPy's SLSQP with maxiter 100, on ``bkd``'s arrays: the local run
+    each restart makes when none is injected."""
+    from pyapprox.optimization.minimize.scipy.coordinates import (
+        BackendCoordinates,
+    )
+    from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+
+    return ScipySLSQP(BackendCoordinates(bkd), maxiter=100)
 
 
 @runtime_checkable
@@ -68,9 +107,7 @@ class UniformRandomCandidateGenerator(Generic[Array]):
         lb = np_bounds[:, 0]
         ub = np_bounds[:, 1]
         nvars = len(lb)
-        raw_np = np.random.uniform(
-            lb[:, None], ub[:, None], size=(nvars, n_candidates)
-        )
+        raw_np = np.random.uniform(lb[:, None], ub[:, None], size=(nvars, n_candidates))
         return bkd.array(raw_np)
 
 
@@ -289,9 +326,7 @@ class _SurrogateMeanObjective(Generic[Array]):
         """
         surrogate_jac = self._surrogate_jac
         if surrogate_jac is None:
-            raise RuntimeError(
-                "_jacobian requires the surrogate to declare a jacobian"
-            )
+            raise RuntimeError("_jacobian requires the surrogate to declare a jacobian")
         jac = surrogate_jac(sample)  # (nqoi, nvars)
         return self._sign * jac[0:1, :]
 
@@ -305,8 +340,9 @@ class AcquisitionOptimizer(Generic[Array]):
 
     Parameters
     ----------
-    optimizer : BindableOptimizerProtocol[Array]
-        Local optimizer template (will be copied per restart).
+    optimizer : AcquisitionLocalOptimizerProtocol[Array] or None
+        The local run each restart makes; options (iterations,
+        tolerances) belong to it. None uses :meth:`default_optimizer`.
     bkd : Backend[Array]
         Computational backend.
     n_restarts : int
@@ -317,16 +353,29 @@ class AcquisitionOptimizer(Generic[Array]):
         Generator for initial candidate points. Default
         SobolCandidateGenerator (quasi-random, better space coverage
         than uniform random).
+
+    Raises
+    ------
+    TypeError
+        If ``optimizer`` does not satisfy
+        :class:`AcquisitionLocalOptimizerProtocol`.
     """
 
     def __init__(
         self,
-        optimizer: BindableOptimizerProtocol[Array],
+        optimizer: Optional[AcquisitionLocalOptimizerProtocol[Array]],
         bkd: Backend[Array],
         n_restarts: int = 20,
         n_raw_candidates: int = 512,
         candidate_generator: Optional[CandidateGeneratorProtocol[Array]] = None,
     ) -> None:
+        if optimizer is not None and not isinstance(
+            optimizer, AcquisitionLocalOptimizerProtocol
+        ):
+            raise TypeError(
+                "optimizer must satisfy AcquisitionLocalOptimizerProtocol, got "
+                f"{type(optimizer).__name__}"
+            )
         self._optimizer = optimizer
         self._bkd = bkd
         self._n_restarts = n_restarts
@@ -336,6 +385,29 @@ class AcquisitionOptimizer(Generic[Array]):
             if candidate_generator is not None
             else SobolCandidateGenerator()
         )
+
+    def optimizer(self) -> Optional[AcquisitionLocalOptimizerProtocol[Array]]:
+        """The injected local optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> AcquisitionLocalOptimizerProtocol[Array]:
+        """The local run made when none is injected: SciPy's SLSQP with
+        maxiter 100."""
+        return default_acquisition_local_optimizer(self._bkd)
+
+    def _local_optimizer(self) -> AcquisitionLocalOptimizerProtocol[Array]:
+        return self.default_optimizer() if self._optimizer is None else self._optimizer
+
+    def _run(
+        self,
+        optimizer: AcquisitionLocalOptimizerProtocol[Array],
+        objective: BackendObjective[Array],
+        bounds: Array,
+        init_guess: Array,
+    ) -> Array:
+        """The point one local run from ``init_guess`` ends at."""
+        result = optimizer.minimize(Formulation(objective, bounds), Iterate(init_guess))
+        return result.optima()
 
     def generate_candidates(
         self,
@@ -414,9 +486,7 @@ class AcquisitionOptimizer(Generic[Array]):
         bounds = domain.bounds()
 
         # Generate candidates for initial screening
-        raw_X = self._candidate_generator.generate(
-            self._n_raw_candidates, bounds, bkd
-        )
+        raw_X = self._candidate_generator.generate(self._n_raw_candidates, bounds, bkd)
 
         # Evaluate acquisition at all candidates
         acq_vals = acquisition.evaluate(raw_X, ctx)  # (n_raw_candidates,)
@@ -428,20 +498,14 @@ class AcquisitionOptimizer(Generic[Array]):
 
         best_x: Optional[Array] = None
         best_val = float("-inf")
+        optimizer = self._local_optimizer()
+        # The acquisition negated, since the optimizer minimizes.
+        obj = BackendObjective(_AcquisitionObjective(acquisition, ctx, domain))
 
         for idx in top_indices:
             init_guess = bkd.reshape(raw_X[:, int(idx)], (nvars, 1))
-
-            # Create objective that negates acquisition (optimizer minimizes)
-            obj = _AcquisitionObjective(acquisition, ctx, domain)
-
-            # Copy optimizer and bind
-            opt = self._optimizer.copy()
-            opt.bind(obj, bounds)
-
             try:
-                result = opt.minimize(init_guess)
-                opt_x = result.optima()  # (nvars, 1)
+                opt_x = self._run(optimizer, obj, bounds, init_guess)  # (nvars, 1)
                 # Evaluate acquisition at optimum
                 opt_acq = acquisition.evaluate(opt_x, ctx)
                 opt_val = bkd.to_float(opt_acq[0])
@@ -493,9 +557,7 @@ class AcquisitionOptimizer(Generic[Array]):
         bounds = domain.bounds()
 
         # Generate candidates for initial screening
-        raw_X = self._candidate_generator.generate(
-            self._n_raw_candidates, bounds, bkd
-        )
+        raw_X = self._candidate_generator.generate(self._n_raw_candidates, bounds, bkd)
 
         # Evaluate surrogate mean at all candidates
         pred = surrogate.predict(raw_X)  # (nqoi, n_raw_candidates)
@@ -508,20 +570,18 @@ class AcquisitionOptimizer(Generic[Array]):
         else:
             top_indices = np.argsort(pred_np)[::-1][:n_restarts]
 
-        obj = _SurrogateMeanObjective(surrogate, domain, bkd, minimize)
+        obj = BackendObjective(
+            _SurrogateMeanObjective(surrogate, domain, bkd, minimize)
+        )
+        optimizer = self._local_optimizer()
 
         best_x: Optional[Array] = None
         best_val = float("inf") if minimize else float("-inf")
 
         for idx in top_indices:
             init_guess = bkd.reshape(raw_X[:, int(idx)], (nvars, 1))
-
-            opt = self._optimizer.copy()
-            opt.bind(obj, bounds)
-
             try:
-                result = opt.minimize(init_guess)
-                opt_x = result.optima()  # (nvars, 1)
+                opt_x = self._run(optimizer, obj, bounds, init_guess)  # (nvars, 1)
                 opt_pred = surrogate.predict(opt_x)
                 opt_val = bkd.to_float(opt_pred[0][0])
 

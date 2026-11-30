@@ -10,9 +10,8 @@ from pyapprox.bayesopt.acquisition_optimizer import (
 )
 from pyapprox.bayesopt.domain.box import BoxDomain
 from pyapprox.bayesopt.protocols import AcquisitionContext
-from pyapprox.optimization.minimize.scipy.slsqp import (
-    ScipySLSQPOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 
 
 class _MockSurrogateForMinimize:
@@ -59,7 +58,7 @@ class TestAcquisitionOptimizer:
         )
 
         ei = ExpectedImprovement()
-        optimizer = ScipySLSQPOptimizer(maxiter=100)
+        optimizer = ScipySLSQP(BackendCoordinates(bkd), maxiter=100)
         acq_opt = AcquisitionOptimizer(
             optimizer, bkd, n_restarts=5, n_raw_candidates=100
         )
@@ -85,7 +84,7 @@ class TestAcquisitionOptimizer:
         )
 
         ei = ExpectedImprovement()
-        optimizer = ScipySLSQPOptimizer(maxiter=100)
+        optimizer = ScipySLSQP(BackendCoordinates(bkd), maxiter=100)
         acq_opt = AcquisitionOptimizer(
             optimizer, bkd, n_restarts=5, n_raw_candidates=100
         )

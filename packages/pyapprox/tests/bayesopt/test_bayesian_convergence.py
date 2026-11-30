@@ -17,7 +17,8 @@ from pyapprox.bayesopt.domain.box import BoxDomain
 from pyapprox.bayesopt.fitter_adapter import GPFitterAdapter
 from pyapprox.bayesopt.optimizer import BayesianOptimizer
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import (
     GPMaximumLikelihoodFitter,
@@ -31,10 +32,8 @@ def _make_bo(bkd, convergence=None, budget_hint=20):
     domain = BoxDomain(bkd.array([[0.0, 1.0]]), bkd)
     fitter = GPFitterAdapter(GPMaximumLikelihoodFitter(bkd))
     ei = ExpectedImprovement()
-    scipy_opt = ScipySLSQPOptimizer(maxiter=100)
-    acq_opt = AcquisitionOptimizer(
-        scipy_opt, bkd, n_restarts=5, n_raw_candidates=100
-    )
+    scipy_opt = ScipySLSQP(BackendCoordinates(bkd), maxiter=100)
+    acq_opt = AcquisitionOptimizer(scipy_opt, bkd, n_restarts=5, n_raw_candidates=100)
     return BayesianOptimizer(
         domain=domain,
         fitter=fitter,

@@ -13,9 +13,8 @@ from pyapprox.bayesopt.domain.box import BoxDomain
 from pyapprox.bayesopt.fitter_adapter import GPFitterAdapter
 from pyapprox.bayesopt.protocols import AcquisitionContext
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.minimize.scipy.slsqp import (
-    ScipySLSQPOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import (
     GPMaximumLikelihoodFitter,
@@ -40,7 +39,7 @@ class TestKrigingBeliever:
 
         domain = BoxDomain(bkd.array([[0.0, 1.0]]), bkd)
         ei = ExpectedImprovement()
-        scipy_opt = ScipySLSQPOptimizer(maxiter=100)
+        scipy_opt = ScipySLSQP(BackendCoordinates(bkd), maxiter=100)
         acq_opt = AcquisitionOptimizer(
             scipy_opt, bkd, n_restarts=5, n_raw_candidates=100
         )
@@ -78,6 +77,4 @@ class TestKrigingBeliever:
         for i in range(3):
             for j in range(i + 1, 3):
                 dist = abs(batch_np[i] - batch_np[j])
-                assert dist > 0.05, (
-                    f"Points {i} and {j} too close: {dist:.4f}"
-                )
+                assert dist > 0.05, f"Points {i} and {j} too close: {dist:.4f}"

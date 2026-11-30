@@ -20,9 +20,8 @@ from pyapprox.bayesopt.hp_schedule import (
 )
 from pyapprox.bayesopt.optimizer import BayesianOptimizer
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.optimization.minimize.scipy.slsqp import (
-    ScipySLSQPOptimizer,
-)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import (
     GPMaximumLikelihoodFitter,
@@ -31,7 +30,11 @@ from tests._helpers.markers import slow_test
 
 
 def _make_bo(
-    bkd, nvars=1, bounds_list=None, minimize=True, hp_schedule=None,
+    bkd,
+    nvars=1,
+    bounds_list=None,
+    minimize=True,
+    hp_schedule=None,
     convergence=None,
 ):
     """Helper to create a BayesianOptimizer for testing."""
@@ -46,9 +49,12 @@ def _make_bo(
     domain = BoxDomain(bkd.array(bounds_list), bkd)
     fitter = GPFitterAdapter(GPMaximumLikelihoodFitter(bkd))
     ei = ExpectedImprovement()
-    scipy_opt = ScipySLSQPOptimizer(maxiter=100)
+    scipy_opt = ScipySLSQP(BackendCoordinates(bkd), maxiter=100)
     acq_opt = AcquisitionOptimizer(
-        scipy_opt, bkd, n_restarts=5, n_raw_candidates=100,
+        scipy_opt,
+        bkd,
+        n_restarts=5,
+        n_raw_candidates=100,
         candidate_generator=SobolCandidateGenerator(seed=42),
     )
     return BayesianOptimizer(
@@ -132,7 +138,7 @@ class TestBayesianOptimizerBasic:
         domain = BoxDomain(bkd.array([[0.0, 1.0]]), bkd)
         fitter = GPFitterAdapter(GPMaximumLikelihoodFitter(bkd))
         ei = ExpectedImprovement()
-        scipy_opt = ScipySLSQPOptimizer(maxiter=100)
+        scipy_opt = ScipySLSQP(BackendCoordinates(bkd), maxiter=100)
         acq_opt = AcquisitionOptimizer(
             scipy_opt, bkd, n_restarts=5, n_raw_candidates=100
         )
@@ -305,7 +311,7 @@ class TestBayesianOptimizerSchedule:
         domain = BoxDomain(bkd.array([[0.0, 1.0]]), bkd)
         fitter = GPFitterAdapter(GPMaximumLikelihoodFitter(bkd))
         ei = ExpectedImprovement()
-        scipy_opt = ScipySLSQPOptimizer(maxiter=100)
+        scipy_opt = ScipySLSQP(BackendCoordinates(bkd), maxiter=100)
         acq_opt = AcquisitionOptimizer(
             scipy_opt, bkd, n_restarts=5, n_raw_candidates=100
         )
