@@ -156,9 +156,9 @@ class ObstructedFlowControlProblem:
     (:mod:`pyapprox.pde.zoo.obstructed_flow`) with the transient
     galerkin adjoint stack: the returned model satisfies
     ``ObjectiveProtocol`` with an adjoint gradient and a
-    second-order-adjoint HVP, ready for
-    ``ScipyTrustConstrOptimizer(...).bind(problem.model(),
-    problem.bounds())``.
+    second-order-adjoint HVP, ready for an optimizer's
+    ``minimize(Formulation(BackendObjective(problem.model()),
+    problem.bounds()), Iterate(start))``, e.g. ``ScipyTrustConstr``.
 
     Parameters
     ----------

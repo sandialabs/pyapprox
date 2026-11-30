@@ -224,15 +224,17 @@ class LagrangeBasis1D(Generic[Array]):
     >>> from pyapprox.polynomials.leja import (
     ...     LejaSequence1D, ChristoffelWeighting
     ... )
-    >>> from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ...     ScipyTrustConstrOptimizer,
+    >>> from pyapprox.optimization.minimize.scipy.coordinates import (
+    ...     BackendCoordinates,
+    ... )
+    >>> from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ...     ScipyTrustConstr,
     ... )
     >>> bkd = NumpyBkd()
     >>> poly = JacobiPolynomial1D(0.0, 0.0, bkd)
     >>> weighting = ChristoffelWeighting(bkd)
-    >>> leja_seq = LejaSequence1D(
-    ...     bkd, poly, weighting, (-1.0, 1.0), ScipyTrustConstrOptimizer(gtol=1e-8)
-    ... )
+    >>> optimizer = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-8)
+    >>> leja_seq = LejaSequence1D(bkd, poly, weighting, (-1.0, 1.0), optimizer)
     >>> basis = LagrangeBasis1D(bkd, leja_seq.quadrature_rule)
     >>> basis.set_nterms(5)
     >>> samples = bkd.asarray([[0.0, 0.5, -0.5]])

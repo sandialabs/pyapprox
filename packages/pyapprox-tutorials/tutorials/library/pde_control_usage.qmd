@@ -30,8 +30,8 @@ After completing this tutorial, you will be able to:
 
 - Assemble a PDE-constrained control problem from a benchmark substrate,
   a parameterized coefficient, and a functional
-- Bind a bound-constrained optimizer to an objective carrying an adjoint
-  gradient, and read the strategy it learns
+- Minimize an objective carrying an adjoint gradient with a
+  bound-constrained optimizer, and read the strategy it learns
 - Price actuation effort with the mass matrix so the cost means
   $\int_0^T\!\!\int_\Omega r^2$ rather than a sum over coefficients
 - Extend a control that is constant in time to one discretized in time,
@@ -359,15 +359,20 @@ and a negative rate would let the optimizer manufacture concentration
 and drive $J$ below zero.
 
 ```{python}
-from pyapprox.optimization.minimize.scipy.lbfgsb import LBFGSBOptimizer
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
 
 start = bkd.asarray(0.5 * np.ones((ndev, 1)))
 uncontrolled = bkd.asarray(np.zeros((ndev, 1)))
 J_uncontrolled = float(bkd.to_numpy(steady_model(uncontrolled))[0, 0])
 
-optimizer = LBFGSBOptimizer(verbosity=0, maxiter=200)
-optimizer.bind(steady_model, problem.bounds())
-steady_rates = optimizer.minimize(start).optima()
+optimizer = ScipyLBFGSB(BackendCoordinates(bkd), maxiter=200)
+steady_rates = optimizer.minimize(
+    Formulation(BackendObjective(steady_model), problem.bounds()), Iterate(start)
+).optima()
 J_steady = float(bkd.to_numpy(steady_model(steady_rates))[0, 0])
 
 print(f"J(0) = {J_uncontrolled:.5f}")
@@ -587,10 +592,9 @@ tv_model, tv_trajectory = build_model(reaction, FROM_FIELD, spacetime_weight)
 nparams = tv_model.nvars()
 print(f"{nparams} parameters")
 tv_bounds = bkd.asarray(np.tile([0.0, 10.0], (nparams, 1)))
-tv_optimizer = LBFGSBOptimizer(verbosity=0, maxiter=200)
-tv_optimizer.bind(tv_model, tv_bounds)
-tv_rates = tv_optimizer.minimize(
-    bkd.asarray(0.5 * np.ones((nparams, 1)))
+tv_rates = optimizer.minimize(
+    Formulation(BackendObjective(tv_model), tv_bounds),
+    Iterate(bkd.asarray(0.5 * np.ones((nparams, 1)))),
 ).optima()
 J_tv = float(bkd.to_numpy(tv_model(tv_rates))[0, 0])
 print(f"J* = {J_tv:.5f}  (steady was {J_steady:.5f})")

@@ -28,9 +28,13 @@ if TYPE_CHECKING:
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.optimization.minimize.scipy.lbfgsb import LBFGSBOptimizer
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox_benchmarks.problems.optimization import (
@@ -318,16 +322,18 @@ class TestObstructedFlowControlAcceptance:
         # and p = 0 sits on the extraction lower bound.
         interior_start = bkd.asarray(0.5 * np.ones((problem.ncontrols(), 1)))
 
-        lbfgs: LBFGSBOptimizer[NumpyArray] = LBFGSBOptimizer(verbosity=0, maxiter=100)
-        lbfgs.bind(model, problem.bounds())
-        p_lbfgs = lbfgs.minimize(interior_start).optima()
+        formulation = Formulation(BackendObjective(model), problem.bounds())
+        coordinates = BackendCoordinates(bkd)
+        lbfgs: ScipyLBFGSB[NumpyArray, NumpyArray] = ScipyLBFGSB(
+            coordinates, maxiter=100
+        )
+        p_lbfgs = lbfgs.minimize(formulation, Iterate(interior_start)).optima()
         j_lbfgs = float(bkd.to_numpy(model(p_lbfgs))[0, 0])
 
-        newton: ScipyTrustConstrOptimizer[NumpyArray] = ScipyTrustConstrOptimizer(
-            verbosity=0, maxiter=50, gtol=1e-8
+        newton: ScipyTrustConstr[NumpyArray] = ScipyTrustConstr(
+            coordinates, maxiter=50, gtol=1e-8
         )
-        newton.bind(model, problem.bounds())
-        p_newton = newton.minimize(interior_start).optima()
+        p_newton = newton.minimize(formulation, Iterate(interior_start)).optima()
         j_newton = float(bkd.to_numpy(model(p_newton))[0, 0])
 
         print(

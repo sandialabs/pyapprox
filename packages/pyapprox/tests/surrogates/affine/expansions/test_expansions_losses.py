@@ -3,9 +3,16 @@
 import numpy as np
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
@@ -17,22 +24,24 @@ from pyapprox.surrogates.affine.expansions.fitters import (
 from pyapprox.surrogates.affine.expansions.losses import (
     BasisExpansionMSELoss,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class TestBasisExpansionMSELoss:
-
     @pytest.fixture(autouse=True)
-    def _seed(self):
+    def _seed(self) -> None:
         np.random.seed(42)
 
-    def _create_expansion(self, bkd, nvars: int, max_level: int, nqoi: int = 1):
+    def _create_expansion(
+        self, bkd: Backend[Array], nvars: int, max_level: int, nqoi: int = 1
+    ) -> BasisExpansion[Array]:
         marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(nvars)]
         bases_1d = create_bases_1d(marginals, bkd)
         indices = compute_hyperbolic_indices(nvars, max_level, 1.0, bkd)
         basis = OrthonormalPolynomialBasis(bases_1d, bkd, indices)
         return BasisExpansion(basis, bkd, nqoi=nqoi)
 
-    def test_loss_value_correct(self, bkd) -> None:
+    def test_loss_value_correct(self, bkd: Backend[Array]) -> None:
         """Loss computes correct MSE."""
         expansion = self._create_expansion(bkd, nvars=2, max_level=3)
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, 20)))
@@ -54,8 +63,9 @@ class TestBasisExpansionMSELoss:
             rtol=1e-10,
         )
 
-    def test_jacobian_matches_finite_difference(self, bkd) -> None:
-        """Gradient matches finite difference."""
+    def test_jacobian_matches_finite_difference(self, bkd: Backend[Array]) -> None:
+        """The gradient passes DerivativeChecker (error ratio at most
+        1e-6)."""
         expansion = self._create_expansion(bkd, nvars=2, max_level=3)
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, 20)))
         values = bkd.asarray(np.random.randn(1, 20))
@@ -63,44 +73,31 @@ class TestBasisExpansionMSELoss:
         loss = BasisExpansionMSELoss(expansion, samples, values, bkd)
         params = bkd.asarray(np.random.randn(loss.nvars(), 1))
 
-        analytical = bkd.flatten(loss.jacobian(params))
-
-        # Finite difference
-        eps = 1e-6
-        fd_grad = []
-        for i in range(loss.nvars()):
-            p_plus = bkd.copy(params)
-            p_minus = bkd.copy(params)
-            p_plus[i, 0] = p_plus[i, 0] + eps
-            p_minus[i, 0] = p_minus[i, 0] - eps
-            fd_grad.append(
-                (float(loss(p_plus)[0, 0]) - float(loss(p_minus)[0, 0])) / (2 * eps)
-            )
-
-        bkd.assert_allclose(analytical, bkd.asarray(fd_grad), rtol=1e-5)
+        checker = DerivativeChecker(loss)
+        errors = checker.check_derivatives(params, relative=True, verbosity=0)
+        assert bkd.to_float(checker.error_ratio(errors[0])) <= 1e-6
 
     @pytest.mark.slow_on("TorchBkd")
-    def test_hvp_matches_finite_difference(self, bkd) -> None:
-        """HVP matches finite difference of gradient."""
+    def test_hvp_matches_finite_difference(self, bkd: Backend[Array]) -> None:
+        """The HVP passes DerivativeChecker against differences of the
+        gradient. The gradient of the MSE is affine, so the differences
+        carry no truncation error and the smallest relative error is
+        bounded (below 1e-6) rather than the ratio."""
         expansion = self._create_expansion(bkd, nvars=2, max_level=3)
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, 20)))
         values = bkd.asarray(np.random.randn(1, 20))
 
         loss = BasisExpansionMSELoss(expansion, samples, values, bkd)
         params = bkd.asarray(np.random.randn(loss.nvars(), 1))
-        vec = bkd.asarray(np.random.randn(loss.nvars(), 1))
 
-        analytical_hvp = bkd.flatten(loss.hvp(params, vec))
+        checker = DerivativeChecker(loss)
+        errors = checker.check_derivatives(params, relative=True, verbosity=0)
+        assert len(errors) == 2
+        assert bkd.to_float(bkd.min(errors[1])) <= 1e-6
 
-        # Finite difference: (grad(x + eps*v) - grad(x - eps*v)) / (2*eps)
-        eps = 1e-6
-        grad_plus = loss.jacobian(params + eps * vec)
-        grad_minus = loss.jacobian(params - eps * vec)
-        fd_hvp = bkd.flatten((grad_plus - grad_minus) / (2 * eps))
-
-        bkd.assert_allclose(analytical_hvp, fd_hvp, rtol=1e-4)
-
-    def test_scipy_trust_constr_recovers_lstsq_solution(self, bkd) -> None:
+    def test_scipy_trust_constr_recovers_lstsq_solution(
+        self, bkd: Backend[Array]
+    ) -> None:
         """ScipyTrustConstr minimizing MSE gives same result as LeastSquaresFitter."""
         expansion_direct = self._create_expansion(bkd, nvars=2, max_level=3)
         expansion_iter = self._create_expansion(bkd, nvars=2, max_level=3)
@@ -108,14 +105,12 @@ class TestBasisExpansionMSELoss:
         values = bkd.asarray(np.random.randn(1, 50))
 
         # Direct solver
-        direct_result = LeastSquaresFitter(bkd).fit(
-            expansion_direct, samples, values
-        )
+        direct_result = LeastSquaresFitter(bkd).fit(expansion_direct, samples, values)
 
         # Iterative via ScipyTrustConstr
         loss = BasisExpansionMSELoss(expansion_iter, samples, values, bkd)
 
-        optimizer = ScipyTrustConstrOptimizer(maxiter=1000, gtol=1e-10)
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=1000, gtol=1e-10)
         nvars = loss.nvars()
         bounds = bkd.hstack(
             [
@@ -123,10 +118,10 @@ class TestBasisExpansionMSELoss:
                 bkd.full((nvars, 1), 1e10),
             ]
         )
-        optimizer.bind(loss, bounds)
-
         init_params = bkd.zeros((nvars, 1))
-        result = optimizer.minimize(init_params)
+        result = optimizer.minimize(
+            Formulation(BackendObjective(loss), bounds), Iterate(init_params)
+        )
 
         iter_params = bkd.reshape(result.optima()[:, 0], (-1, 1))
 
@@ -138,7 +133,7 @@ class TestBasisExpansionMSELoss:
             atol=1e-6,
         )
 
-    def test_multi_qoi(self, bkd) -> None:
+    def test_multi_qoi(self, bkd: Backend[Array]) -> None:
         """Loss works with multiple QoIs."""
         expansion = self._create_expansion(bkd, nvars=2, max_level=2, nqoi=2)
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, 30)))
