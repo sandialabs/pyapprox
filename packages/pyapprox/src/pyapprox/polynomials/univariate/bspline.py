@@ -105,7 +105,6 @@ class BSpline1D(Generic[Array]):
         self._bkd = bkd
         self._degree = degree
         self._nterms = nterms if nterms is not None else degree + 1
-        self._knots: Optional[Array] = None
         self._setup_knots()
 
     def _setup_knots(self) -> None:
@@ -148,8 +147,6 @@ class BSpline1D(Generic[Array]):
 
     def knots(self) -> Array:
         """Return the knot vector."""
-        if self._knots is None:
-            self._setup_knots()
         return self._knots
 
     def __call__(self, samples: Array) -> Array:
@@ -165,17 +162,18 @@ class BSpline1D(Generic[Array]):
         Array
             Basis values. Shape: (nsamples, nterms)
         """
+        return self._evaluate_all(samples, derivative=0)
+
+    def _evaluate_all(self, samples: Array, derivative: int) -> Array:
+        """Stack the basis functions' values (or derivatives) as columns."""
         x = samples[0, :]
-        nsamples = x.shape[0]
-        result = self._bkd.zeros((nsamples, self._nterms))
-
-        for i in range(self._nterms):
-            vals = _evaluate_bspline_basis(
-                self._bkd, x, i, self._degree, self._knots, derivative=0
+        columns = [
+            _evaluate_bspline_basis(
+                self._bkd, x, i, self._degree, self._knots, derivative=derivative
             )
-            result[:, i] = vals
-
-        return result
+            for i in range(self._nterms)
+        ]
+        return self._bkd.stack(columns, axis=1)
 
     def jacobian_batch(self, samples: Array) -> Array:
         """Evaluate first derivatives of B-spline basis functions.
@@ -195,17 +193,7 @@ class BSpline1D(Generic[Array]):
         ValueError
             If samples is not 2D with shape (1, nsamples).
         """
-        x = samples[0, :]
-        nsamples = x.shape[0]
-        result = self._bkd.zeros((nsamples, self._nterms))
-
-        for i in range(self._nterms):
-            vals = _evaluate_bspline_basis(
-                self._bkd, x, i, self._degree, self._knots, derivative=1
-            )
-            result[:, i] = vals
-
-        return result
+        return self._evaluate_all(samples, derivative=1)
 
     def hessian_batch(self, samples: Array) -> Array:
         """Evaluate second derivatives of B-spline basis functions.
@@ -225,17 +213,7 @@ class BSpline1D(Generic[Array]):
         ValueError
             If samples is not 2D with shape (1, nsamples).
         """
-        x = samples[0, :]
-        nsamples = x.shape[0]
-        result = self._bkd.zeros((nsamples, self._nterms))
-
-        for i in range(self._nterms):
-            vals = _evaluate_bspline_basis(
-                self._bkd, x, i, self._degree, self._knots, derivative=2
-            )
-            result[:, i] = vals
-
-        return result
+        return self._evaluate_all(samples, derivative=2)
 
     def __repr__(self) -> str:
         return f"BSpline1D(degree={self._degree}, nterms={self._nterms})"
@@ -443,15 +421,11 @@ class HierarchicalBSpline1D(Generic[Array]):
         Array
             Basis values. Shape: (nsamples, nterms)
         """
-        nsamples = samples.shape[1]
-        result = self._bkd.zeros((nsamples, self._nterms))
-
-        for flat_idx in range(self._nterms):
-            level, index = self.flat_to_level_index(flat_idx)
-            vals = self.evaluate_hierarchical(samples, level, index)
-            result[:, flat_idx] = vals
-
-        return result
+        columns = [
+            self.evaluate_hierarchical(samples, *self.flat_to_level_index(flat_idx))
+            for flat_idx in range(self._nterms)
+        ]
+        return self._bkd.stack(columns, axis=1)
 
     def jacobian_batch(self, samples: Array) -> Array:
         """Evaluate first derivatives of all basis functions.
@@ -471,15 +445,13 @@ class HierarchicalBSpline1D(Generic[Array]):
         ValueError
             If samples is not 2D with shape (1, nsamples).
         """
-        nsamples = samples.shape[1]
-        result = self._bkd.zeros((nsamples, self._nterms))
-
-        for flat_idx in range(self._nterms):
-            level, index = self.flat_to_level_index(flat_idx)
-            vals = self.evaluate_hierarchical_derivative(samples, level, index)
-            result[:, flat_idx] = vals
-
-        return result
+        columns = [
+            self.evaluate_hierarchical_derivative(
+                samples, *self.flat_to_level_index(flat_idx)
+            )
+            for flat_idx in range(self._nterms)
+        ]
+        return self._bkd.stack(columns, axis=1)
 
     def __repr__(self) -> str:
         return (
