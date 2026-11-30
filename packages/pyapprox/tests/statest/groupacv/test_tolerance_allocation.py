@@ -3,17 +3,17 @@
 import numpy as np
 import pytest
 
-from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
-from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
-    ScipyTrustConstr,
-)
-from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.functions.autograd import WithAutogradJacobian
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
-from pyapprox.optimization.minimize.objective.validation import (
-    validate_objective,
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.objective import ObjectiveProtocol
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.statest.cv_estimator import CVEstimator
 from pyapprox.statest.groupacv import (
@@ -84,8 +84,7 @@ def _make_all_known_mlblue(bkd, nmodels=3, nqoi=1, nsamples=5000):
     pilot = [np.random.normal(0, 1, (nqoi, nsamples))]
     for k in range(1, nmodels):
         pilot.append(
-            pilot[0] * (0.9**k)
-            + 0.1 * np.random.normal(0, 1, (nqoi, nsamples))
+            pilot[0] * (0.9**k) + 0.1 * np.random.normal(0, 1, (nqoi, nsamples))
         )
     stat = MultiOutputMean(nqoi, bkd)
     stat.set_pilot_quantities(
@@ -93,8 +92,7 @@ def _make_all_known_mlblue(bkd, nmodels=3, nqoi=1, nsamples=5000):
     )
     costs = bkd.array([4.0, 2.0, 1.0][:nmodels])
     known = [
-        KnownMean(m, bkd.array(np.mean(pilot[m], axis=1)))
-        for m in range(1, nmodels)
+        KnownMean(m, bkd.array(np.mean(pilot[m], axis=1))) for m in range(1, nmodels)
     ]
     mlblue = MLBLUEEstimator(stat, costs, known_quantities=known)
     return mlblue, CVEstimator(stat, costs)
@@ -104,11 +102,15 @@ class TestGroupACVCostObjective:
     """The cost objective, dual of the cost constraint's budget row."""
 
     def test_satisfies_objective_protocol(self, bkd) -> None:
-        """nqoi must be 1; the optimizer rejects anything else."""
+        """nqoi must be 1; BackendObjective, through which every optimizer
+        reads it, rejects anything else. Its bundle declares a jacobian."""
         est = _make_estimator(bkd)
         obj = GroupACVCostObjective(bkd)
         obj.set_estimator(est)
-        validate_objective(obj)
+        assert isinstance(obj, ObjectiveProtocol)
+        assert isinstance(obj.derivatives(), Derivatives)
+        assert obj.derivatives().jacobian is not None
+        BackendObjective(obj)
         bkd.assert_allclose(
             bkd.asarray([obj.nqoi(), obj.nvars()]),
             bkd.asarray([1, est.npartitions()]),
@@ -175,8 +177,6 @@ class TestGroupACVCostObjective:
             obj.nvars()
 
 
-
-
 class TestGroupACVToleranceAllocator:
     """Tolerance-driven allocation."""
 
@@ -189,9 +189,7 @@ class TestGroupACVToleranceAllocator:
         using its Hessian handles and sequential least squares, which
         linearizes it, does not reliably.
         """
-        assert isinstance(
-            default_tolerance_optimizer(bkd), ScipyTrustConstr
-        )
+        assert isinstance(default_tolerance_optimizer(bkd), ScipyTrustConstr)
         alloc = GroupACVToleranceAllocator(_make_estimator(bkd))
         assert alloc._config.variable_scaling == "log"
 
@@ -214,15 +212,11 @@ class TestGroupACVToleranceAllocator:
         est = _make_estimator(bkd)
         alloc = GroupACVToleranceAllocator(est)
         tolerance = -2.0
-        result = alloc.allocate_for_tolerance(
-            LogDeterminantConstraint(tolerance, bkd)
-        )
+        result = alloc.allocate_for_tolerance(LogDeterminantConstraint(tolerance, bkd))
         assert result.success
         assert float(result.constraint_value[0]) <= tolerance + 1e-9
 
-    def test_rounding_up_is_what_preserves_the_requirement(
-        self, bkd
-    ) -> None:
+    def test_rounding_up_is_what_preserves_the_requirement(self, bkd) -> None:
         """Flooring the relaxed solution would violate the tolerance.
 
         The relaxed optimum sits on the boundary, so discarding
@@ -234,9 +228,7 @@ class TestGroupACVToleranceAllocator:
         alloc = GroupACVToleranceAllocator(est)
         tolerance = -2.0
         requirement = LogDeterminantConstraint(tolerance, bkd)
-        relaxed = alloc.allocate_for_tolerance(
-            requirement, round_nsamples=False
-        )
+        relaxed = alloc.allocate_for_tolerance(requirement, round_nsamples=False)
         floored = bkd.floor(relaxed.npartition_samples)
         floored_value = bkd.to_float(
             requirement.value(est._covariance_from_npartition_samples(floored))
@@ -249,9 +241,7 @@ class TestGroupACVToleranceAllocator:
         """A loose tolerance returns the cheapest feasible allocation."""
         est = _make_estimator(bkd)
         alloc = GroupACVToleranceAllocator(est)
-        result = alloc.allocate_for_tolerance(
-            LogDeterminantConstraint(1e6, bkd)
-        )
+        result = alloc.allocate_for_tolerance(LogDeterminantConstraint(1e6, bkd))
         assert result.success
         assert "minimum feasible allocation" in result.message
 
@@ -307,27 +297,21 @@ class TestAutogradComposition:
     role, so the constraint can lack them too.
     """
 
-    def test_nested_criterion_has_no_analytical_jacobian(
-        self, torch_bkd
-    ) -> None:
+    def test_nested_criterion_has_no_analytical_jacobian(self, torch_bkd) -> None:
         """The precondition, so the test below is not vacuous."""
         est = _make_nested_estimator(torch_bkd)
         criterion = GroupACVLogDetObjective(torch_bkd)
         criterion.set_estimator(est)
         assert criterion.derivatives().jacobian is None
 
-    def test_autograd_supplies_the_missing_jacobian(
-        self, torch_bkd
-    ) -> None:
+    def test_autograd_supplies_the_missing_jacobian(self, torch_bkd) -> None:
         est = _make_nested_estimator(torch_bkd)
         criterion = GroupACVLogDetObjective(torch_bkd)
         criterion.set_estimator(est)
         wrapped = WithAutogradJacobian(criterion, torch_bkd)
         assert wrapped.derivatives().jacobian is not None
 
-    def test_constraint_capability_follows_the_covariance(
-        self, torch_bkd
-    ) -> None:
+    def test_constraint_capability_follows_the_covariance(self, torch_bkd) -> None:
         """Absent stays absent rather than becoming a zero stub."""
         est = _make_nested_estimator(torch_bkd)
         constraint = GroupACVRequirementConstraint(
@@ -349,7 +333,10 @@ class TestAutogradComposition:
         """
         est = _make_nested_estimator(torch_bkd)
         alloc = GroupACVToleranceAllocator(
-            est, optimizer=ScipySLSQP(BackendCoordinates(torch_bkd), maxiter=2000, ftol=1e-10)
+            est,
+            optimizer=ScipySLSQP(
+                BackendCoordinates(torch_bkd), maxiter=2000, ftol=1e-10
+            ),
         )
         # The assertion is feasibility, not the solver's exit status.
         # This requirement drives the two funded partitions together until
@@ -439,9 +426,7 @@ class TestFailureRaisesByDefault:
     caller reading the cost gets a needlessly expensive allocation.
     """
 
-    def test_the_error_carries_the_solvers_reason_and_both_costs(
-        self, bkd
-    ) -> None:
+    def test_the_error_carries_the_solvers_reason_and_both_costs(self, bkd) -> None:
         alloc = GroupACVToleranceAllocator(
             _make_estimator(bkd), optimizer=_FailingOptimizer(bkd)
         )
@@ -454,9 +439,7 @@ class TestFailureRaisesByDefault:
         assert "it took no step" in message
         assert "allow_failures=True" in message
 
-    def test_a_failed_solve_can_be_restarted_from_its_final_iterate(
-        self, bkd
-    ) -> None:
+    def test_a_failed_solve_can_be_restarted_from_its_final_iterate(self, bkd) -> None:
         """Whether more steps would finish the job: cut a solve short,
         restart from where it stopped, and it completes at the cost an
         uninterrupted solve reaches."""
@@ -534,14 +517,10 @@ class TestFeasibilityIsVerifiedNotAssumed:
         # the requirement, to debug or restart from.
         stopped = result.final_iterate
         assert stopped is not None
-        missed = requirement.value(
-            est._covariance_from_npartition_samples(stopped)
-        )
+        missed = requirement.value(est._covariance_from_npartition_samples(stopped))
         assert float(missed[0]) > -2.0
 
-    def test_converged_boundary_solutions_are_accepted(
-        self, torch_bkd
-    ) -> None:
+    def test_converged_boundary_solutions_are_accepted(self, torch_bkd) -> None:
         """The check must not reject solutions that merely round.
 
         The optimum lies on the constraint boundary, so a converged
@@ -610,9 +589,7 @@ class TestDuality:
         # than below it.
         assert achieved >= tolerance - 1e-3
 
-    def test_scaling_the_allocation_down_breaks_the_requirement(
-        self, bkd
-    ) -> None:
+    def test_scaling_the_allocation_down_breaks_the_requirement(self, bkd) -> None:
         """A uniformly cheaper allocation is infeasible.
 
         The integer result carries slack from rounding up, so single
@@ -625,9 +602,7 @@ class TestDuality:
         requirement = LogDeterminantConstraint(tolerance, bkd)
         result = alloc.allocate_for_tolerance(requirement)
         assert result.success
-        samples = bkd.asarray(
-            result.npartition_samples, dtype=bkd.real_dtype()
-        )
+        samples = bkd.asarray(result.npartition_samples, dtype=bkd.real_dtype())
         smaller = est._covariance_from_npartition_samples(0.9 * samples)
         assert bkd.to_float(requirement.value(smaller)) > tolerance
 
@@ -651,9 +626,7 @@ class TestCrossFamilyEquivalence:
         npartition_samples[full_subset] = nsamples
         bkd.assert_allclose(
             mlblue._covariance_from_npartition_samples(npartition_samples),
-            cv._covariance_from_nsamples_per_model(
-                bkd.full((cv._nmodels,), nsamples)
-            ),
+            cv._covariance_from_nsamples_per_model(bkd.full((cv._nmodels,), nsamples)),
             rtol=1e-10,
         )
 
@@ -674,9 +647,7 @@ class TestCrossFamilyEquivalence:
         concentrated[npartitions - 1] = budget / bkd.to_float(
             partition_costs[npartitions - 1]
         )
-        best = float(
-            mlblue._covariance_from_npartition_samples(concentrated)[0, 0]
-        )
+        best = float(mlblue._covariance_from_npartition_samples(concentrated)[0, 0])
         np.random.seed(3)
         for _ in range(200):
             weights = np.random.dirichlet(np.ones(npartitions))
@@ -686,9 +657,7 @@ class TestCrossFamilyEquivalence:
                     for i in range(npartitions)
                 ]
             )
-            value = float(
-                mlblue._covariance_from_npartition_samples(spread)[0, 0]
-            )
+            value = float(mlblue._covariance_from_npartition_samples(spread)[0, 0])
             if value > 0:
                 assert best <= value * (1 + 1e-9)
 
@@ -696,9 +665,7 @@ class TestCrossFamilyEquivalence:
         """Both families reach an accuracy target at the same cost."""
         mlblue, cv = _make_all_known_mlblue(bkd)
         requirement = MaxMarginalStandardErrorConstraint(0.02, bkd)
-        cv_result = CVToleranceAllocator(cv).allocate_for_tolerance(
-            requirement
-        )
+        cv_result = CVToleranceAllocator(cv).allocate_for_tolerance(requirement)
         # The same requirement object prices both families.
         result = GroupACVToleranceAllocator(mlblue).allocate_for_tolerance(
             requirement, round_nsamples=False
@@ -720,14 +687,10 @@ class TestVariableSpaceConsistency:
         est = _make_estimator(bkd)
         alloc = GroupACVToleranceAllocator(
             est,
-            problem_config=AllocationProblemConfig(
-                variable_scaling=variable_scaling
-            ),
+            problem_config=AllocationProblemConfig(variable_scaling=variable_scaling),
         )
         tolerance = -2.0
-        result = alloc.allocate_for_tolerance(
-            LogDeterminantConstraint(tolerance, bkd)
-        )
+        result = alloc.allocate_for_tolerance(LogDeterminantConstraint(tolerance, bkd))
         assert result.success
         assert float(result.constraint_value[0]) <= tolerance + 1e-9
 
@@ -772,9 +735,7 @@ class TestGroupACVRequirementConstraint:
         checker = DerivativeChecker(constraint)
         errors = checker.check_derivatives(
             bkd.asarray(np.linspace(20, 60, est.npartitions())[:, None]),
-            weights=bkd.asarray(
-                np.linspace(0.7, 1.3, constraint.nqoi())[:, None]
-            ),
+            weights=bkd.asarray(np.linspace(0.7, 1.3, constraint.nqoi())[:, None]),
         )
         assert float(checker.error_ratio(errors[0])) <= 1e-6
         assert float(checker.error_ratio(errors[1])) <= 1e-6
@@ -803,7 +764,8 @@ class TestGroupACVRequirementConstraint:
         cost_constraint.set_budget(100.0, 1)
         iterate = est._init_guess(100.0)
         bkd.assert_allclose(
-            constraint(iterate)[-1, 0], cost_constraint(iterate)[1, 0],
+            constraint(iterate)[-1, 0],
+            cost_constraint(iterate)[1, 0],
             rtol=1e-12,
         )
 
@@ -815,9 +777,7 @@ class TestGroupACVRequirementConstraint:
         constraint.set_estimator(est)
         assert constraint.nqoi() == 3 + 1
 
-    def test_no_analytical_derivatives_without_independent_sampling(
-        self, bkd
-    ) -> None:
+    def test_no_analytical_derivatives_without_independent_sampling(self, bkd) -> None:
         """Left to autograd, which the solve composes."""
         constraint = GroupACVRequirementConstraint(
             MaxMarginalStandardErrorConstraint(0.05, bkd)
@@ -836,9 +796,7 @@ class TestFittedFromATolerance:
     def test_it_fits_and_meets_the_requirement(self, bkd) -> None:
         est = _make_estimator(bkd)
         requirement = MaxMarginalStandardErrorConstraint(0.05, bkd)
-        result = GroupACVToleranceAllocator(est).allocate_for_tolerance(
-            requirement
-        )
+        result = GroupACVToleranceAllocator(est).allocate_for_tolerance(requirement)
         fitted = FittedGroupACVEstimator(est, result)
         assert bkd.to_bool(bkd.all(requirement.rows(fitted.covariance()) <= 0.0))
         bkd.assert_allclose(
@@ -868,9 +826,7 @@ class TestFittedFromATolerance:
             for nsamples in bkd.to_numpy(tolerance.nsamples_per_model)
         ]
         bkd.assert_allclose(from_tolerance(values), from_budget(values))
-        bkd.assert_allclose(
-            from_tolerance.covariance(), from_budget.covariance()
-        )
+        bkd.assert_allclose(from_tolerance.covariance(), from_budget.covariance())
 
     def test_anything_else_is_refused(self, numpy_bkd) -> None:
         with pytest.raises(TypeError, match="GroupACVAllocationProtocol"):
@@ -934,9 +890,7 @@ class TestAllocateForRequirement:
                 bkd.asarray(costs),
                 known_quantities=known[: len(values) - 1],
             )
-            return GroupACVToleranceAllocator(est).allocate_for_tolerance(
-                requirement
-            )
+            return GroupACVToleranceAllocator(est).allocate_for_tolerance(requirement)
 
         with_it = allocate([model, useful, useless], [1.0, 0.01, 0.01])
         without = allocate([model, useful], [1.0, 0.01])
@@ -984,9 +938,7 @@ class TestAllocateForRequirement:
 
         def worst(result):
             covariance = est._covariance_from_npartition_samples(
-                bkd.asarray(
-                    result.npartition_samples, dtype=bkd.real_dtype()
-                )
+                bkd.asarray(result.npartition_samples, dtype=bkd.real_dtype())
             )
             return bkd.to_float(bkd.max(bkd.sqrt(bkd.diag(covariance))))
 

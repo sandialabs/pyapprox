@@ -8,17 +8,13 @@ from typing import Tuple
 import numpy as np
 import pytest
 
-from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
 from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
 from pyapprox.optimization.minimize.chained.chained import Chained
-from pyapprox.optimization.minimize.chained.chained_optimizer import (
-    ChainedOptimizer,
-)
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
 from pyapprox.surrogates.supn import create_supn
 from pyapprox.surrogates.supn.fitters.mse_fitter import SUPNMSEFitter
 from pyapprox.surrogates.supn.losses import SUPNMSELoss
@@ -30,19 +26,19 @@ class TestSUPNMSEFitter:
     """Tests for SUPNMSEFitter."""
 
     @pytest.fixture(autouse=True)
-    def _seed(self):
+    def _seed(self) -> None:
         np.random.seed(42)
 
-    def test_rejects_non_supn(self, bkd) -> None:
+    def test_rejects_non_supn(self, bkd: Backend[Array]) -> None:
         """Test that fitter raises TypeError for non-SUPN."""
         fitter = SUPNMSEFitter(bkd)
         samples = bkd.asarray(np.random.uniform(-1, 1, (1, 10)))
         values = bkd.asarray(np.random.randn(1, 10))
 
         with pytest.raises(TypeError, match="SUPNMSEFitter only works with SUPN"):
-            fitter.fit("not_a_supn", samples, values)
+            fitter.fit("not_a_supn", samples, values)  # type: ignore[arg-type]
 
-    def test_shape_validation_samples(self, bkd) -> None:
+    def test_shape_validation_samples(self, bkd: Backend[Array]) -> None:
         """Test ValueError for wrong sample dimension."""
         supn = create_supn(nvars=2, width=3, max_level=2, bkd=bkd)
         fitter = SUPNMSEFitter(bkd)
@@ -52,7 +48,7 @@ class TestSUPNMSEFitter:
         with pytest.raises(ValueError, match="samples has 3 variables"):
             fitter.fit(supn, samples, values)
 
-    def test_shape_validation_values(self, bkd) -> None:
+    def test_shape_validation_values(self, bkd: Backend[Array]) -> None:
         """Test ValueError for wrong value dimension."""
         supn = create_supn(nvars=2, width=3, max_level=2, bkd=bkd)
         fitter = SUPNMSEFitter(bkd)
@@ -62,7 +58,7 @@ class TestSUPNMSEFitter:
         with pytest.raises(ValueError, match="values has 3 QoIs"):
             fitter.fit(supn, samples, values)
 
-    def test_fits_own_output(self, bkd) -> None:
+    def test_fits_own_output(self, bkd: Backend[Array]) -> None:
         """Test SUPN can fit its own output (exact recovery)."""
         supn = create_supn(nvars=1, width=2, max_level=2, bkd=bkd)
         true_params = bkd.asarray(np.random.randn(supn.nparams()))
@@ -80,7 +76,7 @@ class TestSUPNMSEFitter:
 
         assert result.final_loss() < 1e-10
 
-    def test_fit_sin(self, bkd) -> None:
+    def test_fit_sin(self, bkd: Backend[Array]) -> None:
         """Test fitting sin(pi*x) on [-1, 1]."""
         supn = create_supn(nvars=1, width=5, max_level=4, bkd=bkd)
 
@@ -102,7 +98,7 @@ class TestSUPNMSEFitter:
         pred = result(test_samples)
         bkd.assert_allclose(pred, test_values, atol=1e-2)
 
-    def test_fit_2d(self, bkd) -> None:
+    def test_fit_2d(self, bkd: Backend[Array]) -> None:
         """Test fitting exp(x1-0.7)*sin(1.3*x2) on [-1,1]^2."""
         supn = create_supn(nvars=2, width=8, max_level=3, bkd=bkd)
 
@@ -117,7 +113,7 @@ class TestSUPNMSEFitter:
 
         assert result.final_loss() < 1e-4
 
-    def test_fit_multi_qoi(self, bkd) -> None:
+    def test_fit_multi_qoi(self, bkd: Backend[Array]) -> None:
         """Test fitting with nqoi > 1."""
         nqoi = 2
         supn = create_supn(nvars=1, width=4, max_level=3, bkd=bkd, nqoi=nqoi)
@@ -140,7 +136,7 @@ class TestSUPNMSEFitter:
 
         assert result.final_loss() < 1e-4
 
-    def test_result_properties(self, bkd) -> None:
+    def test_result_properties(self, bkd: Backend[Array]) -> None:
         """Test SUPNFitterResult properties."""
         supn = create_supn(nvars=1, width=2, max_level=2, bkd=bkd)
         nsamples = 30
@@ -156,7 +152,7 @@ class TestSUPNMSEFitter:
         assert isinstance(result.converged(), bool)
         assert result.optimizer_result() is not None
 
-    def test_1d_values_auto_reshape(self, bkd) -> None:
+    def test_1d_values_auto_reshape(self, bkd: Backend[Array]) -> None:
         """Test that 1D values array is automatically reshaped."""
         supn = create_supn(nvars=1, width=2, max_level=2, bkd=bkd)
         nsamples = 20
@@ -167,7 +163,7 @@ class TestSUPNMSEFitter:
         result = fitter.fit(supn, samples, values)
         assert result.surrogate() is not None
 
-    def test_custom_optimizer(self, bkd) -> None:
+    def test_custom_optimizer(self, bkd: Backend[Array]) -> None:
         """Test setting a custom optimizer."""
         supn = create_supn(nvars=1, width=2, max_level=2, bkd=bkd)
         nsamples = 20
@@ -182,7 +178,7 @@ class TestSUPNMSEFitter:
         result = fitter.fit(supn, samples, values)
         assert result.surrogate() is not None
 
-    def test_immutability(self, bkd) -> None:
+    def test_immutability(self, bkd: Backend[Array]) -> None:
         """Test that fitting does not modify the original SUPN."""
         supn = create_supn(nvars=1, width=2, max_level=2, bkd=bkd)
         original_params = supn._flatten_params()
@@ -210,23 +206,33 @@ def _own_output(bkd: Backend[Array]) -> Tuple[SUPN[Array], Array, Array]:
 
 
 class TestSUPNMSEFitterOptimizers:
-    def test_default_matches_todays_scipy_default(self, bkd: Backend[Array]) -> None:
-        """The default (Adam then trust-constr) reaches the loss today's
-        default reached without pyrol."""
+    def test_default_recovers_a_supn_from_its_own_output(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """The default (Adam then trust-constr) fits the output of another
+        SUPN of the same shape to loss below 1e-10, and reproduces it at
+        30 points off the training set (atol 1e-4)."""
         start, samples, values = _own_output(bkd)
-        result = SUPNMSEFitter(bkd).fit(start, samples, values)
+        fitter = SUPNMSEFitter(bkd)
+        assert isinstance(fitter.default_optimizer(), Chained)
+        result = fitter.fit(start, samples, values)
+        assert result.final_loss() < 1e-10
+        rng = np.random.RandomState(42)
+        target = start.with_params(bkd.asarray(rng.randn(start.nparams())))
+        test_samples = bkd.asarray(np.linspace(-0.95, 0.95, 30)[None, :])
+        bkd.assert_allclose(result(test_samples), target(test_samples), atol=1e-4)
+
+    def test_loss_derivatives(self, bkd: Backend[Array]) -> None:
+        """The gradient and HVP the fitter hands the optimizer pass
+        DerivativeChecker (error ratio at most 1e-6)."""
+        start, samples, values = _own_output(bkd)
         loss = SUPNMSELoss(start, samples, values, bkd)
-        old: ChainedOptimizer[Array] = ChainedOptimizer(
-            AdamOptimizer[Array](lr=1e-3, maxiter=500),
-            ScipyTrustConstrOptimizer[Array](verbosity=0, maxiter=1000),
-        )
-        nparams = start.nparams()
-        unbounded = bkd.asarray(np.full((nparams, 2), [-np.inf, np.inf]))
-        old_x = old.bind(loss, unbounded).minimize(
-            bkd.reshape(start._flatten_params(), (-1, 1))
-        )
-        old_loss = bkd.to_float(loss(old_x.optima())[0, 0])
-        assert result.final_loss() < 1e-10 and old_loss < 1e-10
+        checker = DerivativeChecker(loss)
+        params = bkd.reshape(start._flatten_params(), (-1, 1))
+        errors = checker.check_derivatives(params, relative=True, verbosity=0)
+        assert len(errors) == 2
+        for error in errors:
+            assert bkd.to_float(checker.error_ratio(error)) <= 1e-6
 
     def test_injected_rol_with_the_papers_parameters(
         self, numpy_bkd: Backend[Array]

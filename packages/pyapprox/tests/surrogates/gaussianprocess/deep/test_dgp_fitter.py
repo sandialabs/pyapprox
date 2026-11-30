@@ -6,11 +6,13 @@ import networkx as nx
 import numpy as np
 import pytest
 
+from pyapprox.functions.derivative_checks.derivative_checker import (
+    DerivativeChecker,
+)
 from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.optimization.backend_objective import BackendObjective
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
 from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
 from pyapprox.optimization.minimize.chained.chained import Chained
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
@@ -223,33 +225,6 @@ class TestDGPFitterSingleLayer:
         )
 
 
-class TestTorchAdamOptimizer:
-    def test_torch_adam_matches_generic_adam(self, torch_bkd):
-        """The stateful TorchAdamOptimizer, run directly on the ELBO loss,
-        reaches the generic AdamOptimizer's fit."""
-        import torch
-
-        bkd = torch_bkd
-
-        def _fit_with(optimizer_cls, seed=42):
-            torch.manual_seed(seed)
-            np.random.seed(seed)
-            loss = _dgp_loss(bkd)
-            optimizer = optimizer_cls(lr=1e-2, maxiter=200, verbosity=0)
-            optimizer.bind(loss, loss.hyp_list().get_active_bounds())
-            x = optimizer.minimize(_dgp_start(loss)).optima()
-            return float(bkd.to_numpy(loss(x))[0, 0])
-
-        from pyapprox.optimization.minimize.adam.torch_adam_optimizer import (
-            TorchAdamOptimizer,
-        )
-
-        nll_generic = _fit_with(AdamOptimizer)
-        nll_torch = _fit_with(TorchAdamOptimizer)
-
-        assert abs(nll_generic - nll_torch) / abs(nll_generic) < 1e-4
-
-
 def _dgp_loss(bkd: Backend[Array]) -> DGPELBOLoss[Array]:
     """The ELBO loss of a one-layer deep GP fit to sin(x) at 10 points,
     built afresh so each run starts from the same hyperparameters."""
@@ -267,24 +242,32 @@ def _dgp_start(loss: DGPELBOLoss[Array]) -> Array:
 
 
 class TestBackendAdamOnDeepGP:
-    def test_matches_todays_adam(self, torch_bkd: Backend[Array]) -> None:
-        """200 steps at lr 1e-2 through the loss's autograd gradient: the
-        same fit as ``AdamOptimizer``."""
+    def test_adam_lowers_the_elbo_loss(self, torch_bkd: Backend[Array]) -> None:
+        """200 steps at lr 1e-2 through the loss's autograd gradient: all
+        200 taken, the reported value is the loss at the optimum, and the
+        loss falls below its starting value."""
         bkd = torch_bkd
-        old_loss = _dgp_loss(bkd)
-        old: AdamOptimizer[Array] = AdamOptimizer(lr=1e-2, maxiter=200)
-        old.bind(old_loss, old_loss.hyp_list().get_active_bounds())
-        old_x = old.minimize(_dgp_start(old_loss)).optima()
         loss = _dgp_loss(bkd)
+        start = _dgp_start(loss)
+        initial = bkd.to_float(loss(start)[0, 0])
         result = BackendAdam(bkd, lr=1e-2, maxiter=200).minimize(
             Formulation(BackendObjective(loss), loss.hyp_list().get_active_bounds()),
-            Iterate(_dgp_start(loss)),
+            Iterate(start),
         )
         assert result.success() and result.nit() == 200
-        bkd.assert_allclose(loss(result.optima()), old_loss(old_x), rtol=1e-4)
         bkd.assert_allclose(
             bkd.asarray([result.fun()]), loss(result.optima())[0], rtol=1e-12
         )
+        assert result.fun() < initial
+
+    def test_the_loss_gradient(self, torch_bkd: Backend[Array]) -> None:
+        """The autograd gradient the optimizer reads passes DerivativeChecker
+        (error ratio at most 1e-6)."""
+        bkd = torch_bkd
+        loss = _dgp_loss(bkd)
+        checker = DerivativeChecker(loss)
+        errors = checker.check_derivatives(_dgp_start(loss), relative=True, verbosity=0)
+        assert bkd.to_float(checker.error_ratio(errors[0])) <= 1e-6
 
 
 class TestDGPFitterChain:
@@ -468,7 +451,7 @@ class TestDGPFitterConvergence:
         tiny). The Titsias formula gives layer 1's closed-form optimum
         for this fixed augmented input.
 
-        EXERCISES: 2-layer propagation with GH, ChainedOptimizer
+        EXERCISES: 2-layer propagation with GH, Chained
         (Adam -> L-BFGS-B), Titsias closed-form comparison at layer 1.
         """
         from pyapprox.kernels.linear import LinearKernel
