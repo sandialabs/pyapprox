@@ -269,7 +269,7 @@ For multiple outputs, use multi-output kernels:
 ```{python}
 #| eval: false
 from pyapprox.surrogates.gaussianprocess.multioutput import MultiOutputGP
-from pyapprox.kernels.multioutput import MultiLevelKernel
+from pyapprox.kernels.multioutput.multilevel import MultiLevelKernel
 
 # Create multi-level kernel
 ml_kernel = MultiLevelKernel([k0, k1], [rho_0])

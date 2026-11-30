@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from pyapprox.kernels.matern import Matern52Kernel
-from pyapprox.kernels.multioutput import (
+from pyapprox.kernels.multioutput.multilevel import (
     MultiLevelKernel,
 )
 from pyapprox.kernels.scalings import (

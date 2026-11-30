@@ -96,6 +96,10 @@ section is renamed to the version number when a release is tagged (see
     `format_index_axes` and `plot_index_sets` from
     `pyapprox.multiindex.plot` (importing `pyapprox.multiindex` no longer
     loads matplotlib).
+  - from `pyapprox.kernels.multioutput`: `DAGMultiOutputKernel` from
+    `.dag_kernel` and `MultiLevelKernel` from `.multilevel` (also no
+    longer re-exported by `pyapprox.kernels`); both use networkx, which
+    importing `pyapprox.kernels` no longer loads.
   - from `pyapprox.probability` and `pyapprox.probability.univariate`:
     `ScipyContinuousMarginal` from
     `pyapprox.probability.univariate.scipy_continuous`,

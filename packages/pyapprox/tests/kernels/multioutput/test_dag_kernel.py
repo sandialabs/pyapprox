@@ -9,7 +9,7 @@ from pyapprox.kernels import (
     Matern52Kernel,
     SquaredExponentialKernel,
 )
-from pyapprox.kernels.multioutput import (
+from pyapprox.kernels.multioutput.dag_kernel import (
     DAGMultiOutputKernel,
 )
 from pyapprox.kernels.scalings import PolynomialScalingFunction

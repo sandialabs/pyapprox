@@ -34,7 +34,9 @@ Multi-Output Kernels
 -------------------
 - IndependentMultiOutputKernel: Independent kernels per output (block-diagonal)
 - LinearCoregionalizationKernel: Linear model of coregionalization (LMC)
-- MultiLevelKernel: Autoregressive multi-level kernel with spatially varying scalings
+- MultiLevelKernel: Autoregressive multi-level kernel with spatially varying
+  scalings (``pyapprox.kernels.multioutput.multilevel``; it uses networkx,
+  so this package does not import it)
 - ScalingFunction: Spatially varying scaling functions for multi-level kernels
 
 Examples
@@ -81,12 +83,9 @@ from .matern import (
     MaternKernel,
     SquaredExponentialKernel,
 )
-from .multioutput import (
-    IndependentMultiOutputKernel,
-    LinearCoregionalizationKernel,
-    MultiLevelKernel,
-    MultiOutputKernelProtocol,
-)
+from .multioutput.independent import IndependentMultiOutputKernel
+from .multioutput.linear_coregionalization import LinearCoregionalizationKernel
+from .multioutput.protocols import MultiOutputKernelProtocol
 from .protocols import (
     KernelProtocol,
     SeparableKernelProtocol,
@@ -126,7 +125,6 @@ __all__ = [
     # Multi-output kernels
     "IndependentMultiOutputKernel",
     "LinearCoregionalizationKernel",
-    "MultiLevelKernel",
     # Dimension selection
     "KernelOnDimensions",
 ]

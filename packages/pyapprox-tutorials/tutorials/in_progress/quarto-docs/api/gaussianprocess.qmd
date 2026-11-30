@@ -90,7 +90,7 @@ Multi-output GP with structured kernels.
 
 ```python
 from pyapprox.surrogates.gaussianprocess.multioutput import MultiOutputGP
-from pyapprox.kernels.multioutput import MultiLevelKernel
+from pyapprox.kernels.multioutput.multilevel import MultiLevelKernel
 
 # Create multi-level kernel
 k0 = MaternKernel(2.5, [1.0], (0.1, 10.0), 1, bkd)

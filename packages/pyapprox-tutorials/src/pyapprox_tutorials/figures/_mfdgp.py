@@ -141,7 +141,7 @@ def _fit_ar1():
 
     import networkx as nx
 
-    from pyapprox.kernels.multioutput import (
+    from pyapprox.kernels.multioutput.dag_kernel import (
         DAGMultiOutputKernel,
     )
     from pyapprox.kernels.scalings import PolynomialScalingFunction

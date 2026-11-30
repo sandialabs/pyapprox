@@ -25,7 +25,7 @@ import matplotlib.pyplot as plt
 import networkx as nx
 
 from pyapprox.kernels import MaternKernel, PolynomialScaling
-from pyapprox.kernels.multioutput import DAGMultiOutputKernel
+from pyapprox.kernels.multioutput.dag_kernel import DAGMultiOutputKernel
 from pyapprox.surrogates.gaussianprocess.multioutput import MultiOutputGP
 from pyapprox.util.backends.numpy import NumpyBkd
 ```

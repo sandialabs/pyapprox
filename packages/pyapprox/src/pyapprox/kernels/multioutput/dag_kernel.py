@@ -79,7 +79,7 @@ class DAGMultiOutputKernel(Generic[Array]):
     --------
     >>> import networkx as nx
     >>> from pyapprox.kernels import MaternKernel, PolynomialScalingFunction
-    >>> from pyapprox.kernels.multioutput import DAGMultiOutputKernel
+    >>> from pyapprox.kernels.multioutput.dag_kernel import DAGMultiOutputKernel
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
     >>>

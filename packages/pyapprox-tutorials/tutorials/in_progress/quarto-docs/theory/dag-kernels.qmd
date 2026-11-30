@@ -139,7 +139,7 @@ $$ {#eq-sequential-cov02}
 ```{python}
 #| eval: false
 import networkx as nx
-from pyapprox.kernels.multioutput import DAGMultiOutputKernel
+from pyapprox.kernels.multioutput.dag_kernel import DAGMultiOutputKernel
 
 # Define sequential DAG
 dag = nx.DiGraph()

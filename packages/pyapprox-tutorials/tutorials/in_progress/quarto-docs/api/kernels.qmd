@@ -112,7 +112,7 @@ Sequential multi-fidelity dependencies (autoregressive structure).
 
 **Example:**
 ```python
-from pyapprox.kernels.multioutput import MultiLevelKernel
+from pyapprox.kernels.multioutput.multilevel import MultiLevelKernel
 from pyapprox.surrogates.scalings import ConstantScaling
 
 k0 = MaternKernel(2.5, [1.0], (0.1, 10.0), 1, bkd)
@@ -135,7 +135,7 @@ Arbitrary DAG-structured dependencies.
 
 **Example:**
 ```python
-from pyapprox.kernels.multioutput import DAGMultiOutputKernel
+from pyapprox.kernels.multioutput.dag_kernel import DAGMultiOutputKernel
 
 # Define DAG structure
 # Level 2 depends on both Level 0 and Level 1

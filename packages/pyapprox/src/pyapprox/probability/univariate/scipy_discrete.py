@@ -7,7 +7,6 @@ Provides a wrapper for SciPy discrete distributions.
 from typing import Any, Dict, Generic, Optional, Tuple
 
 import numpy as np
-from scipy.stats import _discrete_distns
 
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -46,6 +45,11 @@ class ScipyDiscreteMarginal(Generic[Array]):
 
     def _validate_marginal(self, scipy_rv: Any) -> None:
         """Validate that this is a discrete SciPy random variable."""
+        # Imported here: the marginal registry imports this module whenever
+        # the polynomials package is imported, and the caller has already
+        # loaded scipy.stats to build ``scipy_rv``.
+        from scipy.stats import _discrete_distns
+
         if scipy_rv.dist.name not in _discrete_distns._distn_names:
             raise ValueError("marginal is not a discrete SciPy variable")
 

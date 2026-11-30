@@ -12,7 +12,6 @@ Classes:
 from typing import Generic, Optional, Tuple
 
 import numpy as np
-from scipy.interpolate import BSpline as ScipyBSpline
 
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -47,6 +46,10 @@ def _evaluate_bspline_basis(
     Array
         B-spline values. Shape: (npoints,)
     """
+    # scipy.interpolate loads scipy.optimize; import it here so importing
+    # the polynomials package does not.
+    from scipy.interpolate import BSpline as ScipyBSpline
+
     x_np = bkd.to_numpy(x)
     knots_np = bkd.to_numpy(knots)
     nterms = len(knots_np) - degree - 1

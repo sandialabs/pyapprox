@@ -186,7 +186,7 @@ $$ {#eq-spatially-varying-cov}
 
 ```{python}
 #| eval: false
-from pyapprox.kernels.multioutput import MultiLevelKernel
+from pyapprox.kernels.multioutput.multilevel import MultiLevelKernel
 from pyapprox.kernels import PolynomialScaling
 
 # Create kernels for each level

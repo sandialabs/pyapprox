@@ -14,7 +14,12 @@ Kernel Implementations
 - IndependentMultiOutputKernel: Independent kernels per output (block-diagonal)
 - LinearCoregionalizationKernel: Linear model of coregionalization (LMC)
 - MultiLevelKernel: Sequential autoregressive multi-level kernel
+  (``pyapprox.kernels.multioutput.multilevel``)
 - DAGMultiOutputKernel: General DAG-based autoregressive kernel
+  (``pyapprox.kernels.multioutput.dag_kernel``)
+
+The two autoregressive kernels use networkx, so they are imported from
+their own modules; importing this package does not load networkx.
 
 Supporting Classes
 ------------------
@@ -41,7 +46,7 @@ DAG-based autoregressive kernel:
 
 >>> import networkx as nx
 >>> from pyapprox.kernels import PolynomialScalingFunction
->>> from pyapprox.kernels.multioutput import DAGMultiOutputKernel
+>>> from pyapprox.kernels.multioutput.dag_kernel import DAGMultiOutputKernel
 >>> # Define structure: 0 -> 1 -> 2 <- 3 (diamond)
 >>> dag = nx.DiGraph()
 >>> dag.add_nodes_from([0, 1, 2, 3])
@@ -56,10 +61,8 @@ from ..scalings import (
     ScalingFunctionProtocol,
 )
 from .covariance_hyperparameter import CovarianceHyperParameter
-from .dag_kernel import DAGMultiOutputKernel
 from .independent import IndependentMultiOutputKernel
 from .linear_coregionalization import LinearCoregionalizationKernel
-from .multilevel import MultiLevelKernel
 from .protocols import MultiOutputKernelProtocol
 
 __all__ = [
@@ -69,8 +72,6 @@ __all__ = [
     # Kernel implementations
     "IndependentMultiOutputKernel",
     "LinearCoregionalizationKernel",
-    "MultiLevelKernel",
-    "DAGMultiOutputKernel",
     # Supporting classes
     "PolynomialScalingFunction",
     "PolynomialScalingKernel",
