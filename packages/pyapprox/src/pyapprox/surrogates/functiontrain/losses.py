@@ -21,7 +21,6 @@ from pyapprox.surrogates.functiontrain.compute import (
     left_products,
     params_vjp,
     right_products,
-    sweep_cotangents,
     value_from_left_products,
 )
 from pyapprox.surrogates.functiontrain.core import FunctionTrainCore
@@ -73,11 +72,10 @@ class _MSEData(Generic[Array]):
         residual: Array,
     ) -> Array:
         """``J^T residual / n``, shape (nparams,), without forming J."""
-        bkd = self.bkd
-        cotangents = sweep_cotangents(lefts, rights, residual, bkd)
-        return params_vjp(cores, self.samples, self.cache, cotangents, bkd) / (
-            self.nsamples
+        vjp = params_vjp(
+            cores, self.samples, self.cache, lefts, rights, residual, self.bkd
         )
+        return vjp / self.nsamples
 
 
 class FunctionTrainMSELoss(Generic[Array]):

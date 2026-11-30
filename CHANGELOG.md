@@ -127,6 +127,10 @@ section is renamed to the version number when a release is tagged (see
   `optimizer=` in its constructor in place of `set_optimizer`, and
   `MSEFitterResult.optimizer_result()` is the optimizer's own result
   (`nit()` in place of `get_raw_result().nit`).
+- **Breaking: `FunctionTrain` input derivatives come from `derivatives()`.**
+  `jacobian` and `jacobian_batch` are no longer public methods: read
+  `ft.derivatives().jacobian`, `.jacobian_batch` or `.jvp`, which are None
+  when an expansion has no input Jacobian.
 - **Breaking: removed** `pyapprox.expdesign.local.adjoint` (`AdjointModel`,
   `LinearResidual`, `QuadraticFunctional`) and `M1inv` from the local OED
   design matrices. The A-, C-, I-, G- and R-optimal criteria solve the

@@ -6,14 +6,13 @@ Tests validate Jacobian computations using DerivativeChecker. Tests cover:
 - FunctionTrain (full input Jacobian via forward-backward sweep)
 """
 
+from typing import Callable
+
 import numpy as np
 import pytest
 
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
-)
-from pyapprox.functions.fromcallable.jacobian import (
-    FunctionWithJacobianFromCallable,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.polynomials.univariate import create_bases_1d
@@ -197,7 +196,7 @@ class TestFunctionTrainInputJacobian:
 
         nsamples = 5
         samples = bkd.asarray(np.random.uniform(-1, 1, (nvars, nsamples)))
-        jac = ft.jacobian_batch(samples)
+        jac = _jacobian_batch(ft)(samples)
 
         # Shape: (nsamples, nqoi, nvars)
         assert jac.shape == (nsamples, 1, nvars)
@@ -215,7 +214,7 @@ class TestFunctionTrainInputJacobian:
 
         nsamples = 4
         samples = bkd.asarray(np.random.uniform(-1, 1, (nvars, nsamples)))
-        jac = ft.jacobian_batch(samples)
+        jac = _jacobian_batch(ft)(samples)
 
         # Shape: (nsamples, nqoi, nvars)
         assert jac.shape == (nsamples, nqoi, nvars)
@@ -232,7 +231,7 @@ class TestFunctionTrainInputJacobian:
         ft = ft.with_params(params)
 
         sample = bkd.asarray(np.random.uniform(-1, 1, (nvars, 1)))
-        jac = ft.jacobian(sample)
+        jac = _jacobian(ft)(sample)
 
         # Shape: (nqoi, nvars)
         assert jac.shape == (nqoi, nvars)
@@ -254,7 +253,7 @@ class TestFunctionTrainInputJacobian:
 
         nsamples = 5
         samples = bkd.asarray(np.random.uniform(-1, 1, (1, nsamples)))
-        jac = ft.jacobian_batch(samples)
+        jac = _jacobian_batch(ft)(samples)
 
         # Shape: (nsamples, nqoi, nvars=1)
         assert jac.shape == (nsamples, nqoi, 1)
@@ -271,22 +270,8 @@ class TestFunctionTrainInputJacobian:
         params = bkd.asarray(np.random.randn(nparams))
         ft = ft.with_params(params)
 
-        # Create wrapper: x -> f(x)
-        def fun(x):
-            return ft(x)
-
-        def jacobian_func(x):
-            return ft.jacobian(x)
-
-        function_obj = FunctionWithJacobianFromCallable(
-            nqoi=nqoi,
-            nvars=nvars,
-            fun=fun,
-            jacobian=jacobian_func,
-            bkd=bkd,
-        )
-
-        checker = DerivativeChecker(function_obj)
+        # The checker checks every field the train's bundle declares.
+        checker = DerivativeChecker(ft)
         sample = bkd.asarray(np.random.uniform(-1, 1, (nvars, 1)))
         errors = checker.check_derivatives(sample, verbosity=0)
 
@@ -305,22 +290,7 @@ class TestFunctionTrainInputJacobian:
         params = bkd.asarray(np.random.randn(nparams))
         ft = ft.with_params(params)
 
-        # Create wrapper
-        def fun(x):
-            return ft(x)
-
-        def jacobian_func(x):
-            return ft.jacobian(x)
-
-        function_obj = FunctionWithJacobianFromCallable(
-            nqoi=nqoi,
-            nvars=nvars,
-            fun=fun,
-            jacobian=jacobian_func,
-            bkd=bkd,
-        )
-
-        checker = DerivativeChecker(function_obj)
+        checker = DerivativeChecker(ft)
         sample = bkd.asarray(np.random.uniform(-1, 1, (nvars, 1)))
         # Multi-QoI requires weights
         weights = bkd.asarray(np.random.randn(nqoi, 1))
@@ -343,26 +313,26 @@ class TestFunctionTrainInputJacobian:
         core = FunctionTrainCore([[exp]], bkd)
         ft = FunctionTrain([core], bkd, nqoi)
 
-        def fun(x):
-            return ft(x)
-
-        def jacobian_func(x):
-            return ft.jacobian(x)
-
-        function_obj = FunctionWithJacobianFromCallable(
-            nqoi=nqoi,
-            nvars=1,
-            fun=fun,
-            jacobian=jacobian_func,
-            bkd=bkd,
-        )
-
-        checker = DerivativeChecker(function_obj)
+        checker = DerivativeChecker(ft)
         sample = bkd.asarray(np.random.uniform(-1, 1, (1, 1)))
         errors = checker.check_derivatives(sample, verbosity=0)
 
         error_ratio = checker.error_ratio(errors[0])
         assert float(error_ratio) < 1e-6
+
+
+def _jacobian_batch(ft: FunctionTrain[Array]) -> Callable[[Array], Array]:
+    """The train's declared batch input Jacobian."""
+    jacobian_batch = ft.derivatives().jacobian_batch
+    assert jacobian_batch is not None
+    return jacobian_batch
+
+
+def _jacobian(ft: FunctionTrain[Array]) -> Callable[[Array], Array]:
+    """The train's declared single-sample input Jacobian."""
+    jacobian = ft.derivatives().jacobian
+    assert jacobian is not None
+    return jacobian
 
 
 def _additive_ft(
@@ -397,7 +367,7 @@ class TestFunctionTrainInputJacobianAutograd:
         ft = ft.with_params(bkd.asarray(np.random.randn(ft.nparams())))
         samples = bkd.asarray(np.random.uniform(-1, 1, (nvars, nsamples)))
 
-        analytical_jac = ft.jacobian_batch(samples)  # (nsamples, nqoi, nvars)
+        analytical_jac = _jacobian_batch(ft)(samples)  # (nsamples, nqoi, nvars)
 
         def flat_output(x: Array) -> Array:
             # One sample's (nqoi, 1) output as a vector of its (nvars,) inputs.

@@ -2,6 +2,20 @@
 
 from typing import Dict, Generic, List, Self
 
+from pyapprox.functions._field_types import validate_sample
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.surrogates.functiontrain.compute import (
+    cache_basis_matrices,
+    core_input_derivatives,
+    ft_eval_cached,
+    ft_jacobian_wrt_params_cached,
+    input_jacobian,
+    input_perturbations,
+    left_products,
+    right_products,
+    sweep_jvp,
+    value_from_left_products,
+)
 from pyapprox.surrogates.functiontrain.core import FunctionTrainCore
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -27,6 +41,14 @@ class FunctionTrain(Generic[Array]):
         Computational backend.
     nqoi : int
         Number of quantities of interest. Default: 1.
+
+    Notes
+    -----
+    Derivatives with respect to the inputs are declared by
+    :meth:`derivatives`: a Jacobian (single and batch) and a
+    Jacobian-vector product when every expansion has an input Jacobian,
+    none otherwise. Parameter derivatives are the named
+    ``jacobian_wrt_params`` methods.
     """
 
     def __init__(
@@ -39,6 +61,13 @@ class FunctionTrain(Generic[Array]):
         self._bkd = bkd
         self._nqoi = nqoi
         self._validate_ranks()
+        self._derivs: Derivatives[Array] = (
+            Derivatives.first_order(
+                self._jacobian, jvp=self._jvp, jacobian_batch=self._jacobian_batch
+            )
+            if all(core.supports_input_jacobian() for core in cores)
+            else Derivatives.none()
+        )
 
     def _validate_ranks(self) -> None:
         """Validate that core ranks are compatible."""
@@ -87,6 +116,14 @@ class FunctionTrain(Generic[Array]):
         """Return list of cores."""
         return self._cores
 
+    def derivatives(self) -> Derivatives[Array]:
+        """Derivatives with respect to the inputs (see the class Notes)."""
+        return self._derivs
+
+    def _core_values(self, samples: Array) -> List[Array]:
+        """Each core at its variable's samples, (r_k, r_{k+1}, nsamples, nqoi)."""
+        return [core(samples[kk : kk + 1]) for kk, core in enumerate(self._cores)]
+
     def __call__(self, samples: Array) -> Array:
         """Evaluate FunctionTrain at samples.
 
@@ -100,23 +137,8 @@ class FunctionTrain(Generic[Array]):
         Array
             Values at samples. Shape: (nqoi, nsamples)
         """
-        # Evaluate first core: (1, r_1, nsamples, nqoi)
-        values = self._cores[0](samples[:1])
-
-        # Contract with remaining cores
-        for ii in range(1, self.nvars()):
-            # Core evaluation: (r_{i-1}, r_i, nsamples, nqoi)
-            core_val = self._cores[ii](samples[ii : ii + 1])
-            # Contraction: "ijkl, jmkl->imkl"
-            # i = left rank of accumulated (starts at 1)
-            # j = right rank of accumulated = left rank of new core
-            # m = right rank of new core
-            # k = sample index
-            # l = QoI index
-            values = self._bkd.einsum("ijkl, jmkl->imkl", values, core_val)
-
-        # Final shape: (1, 1, nsamples, nqoi) -> (nqoi, nsamples)
-        return values[0, 0].T
+        lefts = left_products(self._core_values(samples), self._bkd)
+        return value_from_left_products(lefts)
 
     def with_params(self, params: Array) -> Self:
         """Return NEW FunctionTrain with given parameters.
@@ -393,111 +415,36 @@ class FunctionTrain(Generic[Array]):
             df/d(theta_k) = F_{<k} * dF_k/d(theta) * F_{>k}
 
         where F_{<k} is the left product and F_{>k} is the right product.
+        Each trainable expansion contributes its q-diagonal block
+        directly, so nothing of the size of a whole core's parameter
+        Jacobian is formed. A loss gradient needs only ``J^T w``: see
+        :func:`~pyapprox.surrogates.functiontrain.compute.params_vjp`.
         """
-        nsamples = samples.shape[1]
-        nparams = self.nparams()
-        nqoi = self.nqoi()
-
-        # Edge case: no trainable params
-        if nparams == 0:
-            return self._bkd.zeros((nsamples, nqoi, 0))
-
-        # Edge case: single variable FT (nvars=1)
-        if self.nvars() == 1:
-            # Only one core, no left/right products needed
-            core_jac = self._cores[0].jacobian_wrt_params(samples[0:1])
-            # core_jac shape: (r_left, r_right, nsamples, nqoi, core_nparams)
-            # For first/last core: r_left=1, r_right=1
-            return core_jac[0, 0]  # (nsamples, nqoi, nparams)
-
-        # Normal case: forward-backward sweep
-        # 1. Forward sweep: compute and cache left products L_k = F_0 * ... * F_{k-1}
-        left_products: List[Array] = []
-        # L_0 doesn't exist (no cores to the left of core 0)
-        # L_1 = F_0
-        left_products.append(self._cores[0](samples[:1]))
-        for kk in range(1, self.nvars() - 1):
-            # L_{k+1} = L_k * F_k
-            left_products.append(
-                self._bkd.einsum(
-                    "ijkl, jmkl->imkl",
-                    left_products[-1],
-                    self._cores[kk](samples[kk : kk + 1]),
-                )
-            )
-
-        # 2. Backward sweep: compute right products R_k = F_{k+1} * ... * F_{d-1}
-        # R_{d-1} doesn't exist (no cores to the right of last core)
-        # R_{d-2} = F_{d-1}
-        right_products: List[Array] = [
-            self._bkd.zeros((1,))
-        ] * self.nvars()  # placeholder
-        right_products[self.nvars() - 2] = self._cores[self.nvars() - 1](
-            samples[self.nvars() - 1 : self.nvars()]
-        )
-        for kk in range(self.nvars() - 3, -1, -1):
-            # R_k = F_{k+1} * R_{k+1}
-            right_products[kk] = self._bkd.einsum(
-                "ijkl, jmkl->imkl",
-                self._cores[kk + 1](samples[kk + 1 : kk + 2]),
-                right_products[kk + 1],
-            )
-
-        # 3. Assemble Jacobian: contribution from each core (vectorized)
-        jac_parts = []
-
-        for kk in range(self.nvars()):
-            core = self._cores[kk]
-            core_nparams = core.nparams()
-
-            if core_nparams == 0:
-                continue
-
-            # Get core Jacobian: (r_left, r_right, nsamples, nqoi, core_nparams)
-            core_jac = core.jacobian_wrt_params(samples[kk : kk + 1])
-            r_left, r_right = core.ranks()
-
-            # Compute weights vectorized: L[0, :, :, :] * R[:, 0, :, :]
-            # L_weight shape: (r_left, nsamples, nqoi)
-            # R_weight shape: (r_right, nsamples, nqoi)
-            if kk == 0:
-                L_weight = self._bkd.ones((r_left, nsamples, nqoi))
-            else:
-                # left_products[kk-1]: (1, r_left, nsamples, nqoi)
-                L_weight = left_products[kk - 1][0, :, :, :]
-
-            if kk == self.nvars() - 1:
-                R_weight = self._bkd.ones((r_right, nsamples, nqoi))
-            else:
-                # right_products[kk]: (r_right, 1, nsamples, nqoi)
-                R_weight = right_products[kk][:, 0, :, :]
-
-            # Combined weights: (r_left, r_right, nsamples, nqoi)
-            # Broadcasting: (r_left, 1, nsamples, nqoi) * (1, r_right, nsamples, nqoi)
-            weights = L_weight[:, None, :, :] * R_weight[None, :, :, :]
-
-            # Vectorized contribution using einsum:
-            # weights: (r_left, r_right, nsamples, nqoi)
-            # core_jac: (r_left, r_right, nsamples, nqoi, core_nparams)
-            # result: (nsamples, nqoi, core_nparams)
-            core_contribution = self._bkd.einsum("ijkl,ijklm->klm", weights, core_jac)
-
-            jac_parts.append(core_contribution)
-
-        # Concatenate all core contributions along the parameter dimension
-        return self._bkd.concatenate(jac_parts, axis=2)
+        cache = cache_basis_matrices(self._cores, samples, self._bkd)
+        return ft_jacobian_wrt_params_cached(self._cores, samples, cache, self._bkd)
 
     # =========================================================================
     # Jacobian w.r.t. input variables
     # =========================================================================
 
-    def jacobian_batch(self, samples: Array) -> Array:
-        """Compute Jacobian of output w.r.t. input variables.
+    def _refuse_without_input_jacobian(self) -> None:
+        if self._derivs.jacobian is None:
+            raise RuntimeError(
+                "input Jacobian is unavailable: an expansion has no input "
+                "Jacobian; check derivatives() before calling"
+            )
 
-        Uses the forward-backward sweep algorithm:
-            df/dx_k = L_k * (dG_k/dx_k) * R_k
+    def _sweeps(self, samples: Array) -> "tuple[List[Array], List[Array]]":
+        """The forward and backward sweeps at ``samples``."""
+        values = self._core_values(samples)
+        return left_products(values, self._bkd), right_products(values, self._bkd)
 
-        where L_k and R_k are left/right products of cores.
+    def _jacobian_batch(self, samples: Array) -> Array:
+        """Jacobian of the output w.r.t. the inputs, at each sample.
+
+        Input k enters only core k, so column k is the one contraction
+        ``L_{k-1} dG_k/dx_k R_{k+1}``; all columns together cost about one
+        evaluation of the train.
 
         Parameters
         ----------
@@ -508,116 +455,29 @@ class FunctionTrain(Generic[Array]):
         -------
         Array
             Jacobian. Shape: (nsamples, nqoi, nvars)
-
-        Raises
-        ------
-        RuntimeError
-            If any core does not support input Jacobian computation.
         """
-        nsamples = samples.shape[1]
-        nvars = self.nvars()
-        nqoi = self.nqoi()
+        self._refuse_without_input_jacobian()
+        lefts, rights = self._sweeps(samples)
+        derivatives = core_input_derivatives(self._cores, samples)
+        return input_jacobian(lefts, rights, derivatives, self._bkd)
 
-        # Check that all cores support input jacobian
-        for kk, core in enumerate(self._cores):
-            if not core.supports_input_jacobian():
-                raise RuntimeError(
-                    f"Core {kk} does not support input Jacobian. "
-                    "All basis expansions must have jacobian_batch method."
-                )
+    def _jacobian(self, sample: Array) -> Array:
+        """Jacobian at a single sample (nvars, 1). Shape: (nqoi, nvars)."""
+        validate_sample(self.nvars(), sample)
+        return self._jacobian_batch(sample)[0]
 
-        # Edge case: nvars=1
-        if nvars == 1:
-            # df/dx_0 = dG_0/dx_0 (no left or right products)
-            core_jac = self._cores[0].jacobian_wrt_input(samples[0:1])
-            # core_jac shape: (1, 1, nsamples, nqoi)
-            # Return shape: (nsamples, nqoi, nvars=1)
-            result = core_jac[0, 0]  # (nsamples, nqoi)
-            return self._bkd.reshape(result, (nsamples, nqoi, 1))
-
-        # Forward sweep: compute and cache left products L_k = G_0 * ... * G_{k-1}
-        left_products: List[Array] = []
-        # L_1 = G_0
-        left_products.append(self._cores[0](samples[:1]))
-        for kk in range(1, nvars - 1):
-            # L_{k+1} = L_k * G_k
-            left_products.append(
-                self._bkd.einsum(
-                    "ijkl, jmkl->imkl",
-                    left_products[-1],
-                    self._cores[kk](samples[kk : kk + 1]),
-                )
-            )
-
-        # Backward sweep: compute right products R_k = G_{k+1} * ... * G_{d-1}
-        # R_{d-1} doesn't exist (no cores to the right of last core)
-        # R_{d-2} = G_{d-1}
-        right_products: List[Array] = [self._bkd.zeros((1,))] * nvars  # placeholder
-        right_products[nvars - 2] = self._cores[nvars - 1](samples[nvars - 1 : nvars])
-        for kk in range(nvars - 3, -1, -1):
-            # R_k = G_{k+1} * R_{k+1}
-            right_products[kk] = self._bkd.einsum(
-                "ijkl, jmkl->imkl",
-                self._cores[kk + 1](samples[kk + 1 : kk + 2]),
-                right_products[kk + 1],
-            )
-
-        # Assemble Jacobian: one column per input variable
-        jac_columns = []
-
-        for kk in range(nvars):
-            # Get core input jacobian: (r_left, r_right, nsamples, nqoi)
-            core_jac = self._cores[kk].jacobian_wrt_input(samples[kk : kk + 1])
-            r_left, r_right = self._cores[kk].ranks()
-
-            # Compute contribution: L_k * dG_k/dx_k * R_k
-            contribution = self._bkd.zeros((nsamples, nqoi))
-
-            for ii in range(r_left):
-                for jj in range(r_right):
-                    # Get weight from left product
-                    if kk == 0:
-                        # No left product for first core
-                        L_weight = self._bkd.ones((nsamples, nqoi))
-                    else:
-                        # left_products[kk-1] is L_k: (1, r_left, nsamples, nqoi)
-                        L_weight = left_products[kk - 1][0, ii, :, :]
-
-                    # Get weight from right product
-                    if kk == nvars - 1:
-                        # No right product for last core
-                        R_weight = self._bkd.ones((nsamples, nqoi))
-                    else:
-                        # right_products[kk]: (r_right, 1, nsamples, nqoi)
-                        R_weight = right_products[kk][jj, 0, :, :]
-
-                    # Combined weight: (nsamples, nqoi)
-                    weight = L_weight * R_weight
-
-                    # core_jac[ii, jj] has shape (nsamples, nqoi)
-                    contribution = contribution + weight * core_jac[ii, jj]
-
-            jac_columns.append(contribution)
-
-        # Stack columns: (nvars, nsamples, nqoi) -> transpose to (nsamples, nqoi, nvars)
-        jac_stacked = self._bkd.stack(jac_columns, axis=0)  # (nvars, nsamples, nqoi)
-        return self._bkd.transpose(jac_stacked, (1, 2, 0))  # (nsamples, nqoi, nvars)
-
-    def jacobian(self, sample: Array) -> Array:
-        """Compute Jacobian at a single sample.
-
-        Parameters
-        ----------
-        sample : Array
-            Single sample point. Shape: (nvars, 1)
-
-        Returns
-        -------
-        Array
-            Jacobian. Shape: (nqoi, nvars)
-        """
-        jac_batch = self.jacobian_batch(sample)  # (1, nqoi, nvars)
-        return jac_batch[0, :, :]  # (nqoi, nvars)
+    def _jvp(self, sample: Array, vec: Array) -> Array:
+        """Jacobian of a single sample (nvars, 1) applied to ``vec``
+        (nvars, 1), from the sweeps without forming the Jacobian.
+        Shape: (nqoi, 1)."""
+        self._refuse_without_input_jacobian()
+        validate_sample(self.nvars(), sample)
+        validate_sample(self.nvars(), vec)
+        lefts, rights = self._sweeps(sample)
+        derivatives = core_input_derivatives(self._cores, sample)
+        return sweep_jvp(
+            lefts, rights, input_perturbations(derivatives, vec), self._bkd
+        )
 
     def eval_cached(self, samples: Array, cache: Dict[int, Array]) -> Array:
         """Evaluate using cached basis matrices.
@@ -634,10 +494,6 @@ class FunctionTrain(Generic[Array]):
         Array
             Values at samples. Shape: (nqoi, nsamples)
         """
-        from pyapprox.surrogates.functiontrain.compute import (
-            ft_eval_cached,
-        )
-
         return ft_eval_cached(self._cores, samples, cache, self._bkd)
 
     def jacobian_wrt_params_cached(
@@ -657,10 +513,6 @@ class FunctionTrain(Generic[Array]):
         Array
             Jacobian. Shape: (nsamples, nqoi, nparams)
         """
-        from pyapprox.surrogates.functiontrain.compute import (
-            ft_jacobian_wrt_params_cached,
-        )
-
         return ft_jacobian_wrt_params_cached(self._cores, samples, cache, self._bkd)
 
     def __repr__(self) -> str:

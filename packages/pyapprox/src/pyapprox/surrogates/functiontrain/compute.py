@@ -12,14 +12,14 @@ perturbation dF_k of one core,
 
     df = sum_k L_{k-1} dF_k R_{k+1}            (jvp)
 
-and, for a cotangent w of the output, the core cotangent
-
-    C_k[i, j] = w * L_{k-1}[i] * R_{k+1}[j]      (vjp)
-
-which contracts with a core's parameter or input derivative. Each costs
-about one evaluation of the train; neither forms the Jacobian. The
-parameter functions assume every trainable expansion is linear in its
-coefficients (values Phi @ coef).
+and, for a cotangent w of the output, the pullback onto entry (i, j) of
+core k, ``w * L_{k-1}[i] * R_{k+1}[j]``, which contracts with that
+entry's parameter derivative (vjp). Each costs about one evaluation of
+the train; neither forms the Jacobian. Perturbations list only the
+entries that change and the vjp contracts only trainable entries, so
+entries a change cannot reach cost nothing. The parameter functions
+assume every trainable expansion is linear in its coefficients (values
+Phi @ coef).
 """
 
 from collections import defaultdict
@@ -229,85 +229,84 @@ def value_from_left_products(lefts: List[Array]) -> Array:
     return lefts[-1][0, 0].T
 
 
+CorePerturbation = Dict[Tuple[int, int], Array]
+"""A change of one core's value: its changed entries only, (ii, jj) ->
+(nsamples, nqoi). An entry not listed does not change."""
+
+
 def _environments(
-    lefts: List[Array], rights: List[Array], kk: int, bkd: Backend[Array]
-) -> Tuple[Array, Array]:
+    lefts: List[Array], rights: List[Array], kk: int
+) -> Tuple[Optional[Array], Optional[Array]]:
     """What core ``kk`` is multiplied by on each side.
 
     Returns
     -------
-    left : Array
-        ``L_{k-1}``, shape (r_k, nsamples, nqoi); ones for the first core.
-    right : Array
-        ``R_{k+1}``, shape (r_{k+1}, nsamples, nqoi); ones for the last.
+    left : Optional[Array]
+        ``L_{k-1}``, shape (r_k, nsamples, nqoi); None for the first core,
+        which has nothing on its left.
+    right : Optional[Array]
+        ``R_{k+1}``, shape (r_{k+1}, nsamples, nqoi); None for the last.
     """
-    nsamples, nqoi = lefts[0].shape[2], lefts[0].shape[3]
-    if kk == 0:
-        left = bkd.ones((1, nsamples, nqoi))
-    else:
-        left = lefts[kk - 1][0]
-    if kk == len(lefts) - 1:
-        right = bkd.ones((1, nsamples, nqoi))
-    else:
-        right = rights[kk + 1][:, 0]
+    left = None if kk == 0 else lefts[kk - 1][0]
+    right = None if kk == len(lefts) - 1 else rights[kk + 1][:, 0]
     return left, right
+
+
+def _entry_weight(
+    left: Optional[Array], right: Optional[Array], ii: int, jj: int
+) -> Optional[Array]:
+    """``L[ii] * R[jj]`` (nsamples, nqoi); None when both sides are absent
+    (a one-core train), where the weight is one."""
+    if left is None:
+        return None if right is None else right[jj]
+    return left[ii] if right is None else left[ii] * right[jj]
+
+
+def _weighted(
+    entry: Array,
+    left: Optional[Array],
+    right: Optional[Array],
+    ii: int,
+    jj: int,
+) -> Array:
+    """``L[ii] * entry * R[jj]`` (nsamples, nqoi), skipping absent sides."""
+    if left is not None:
+        entry = left[ii] * entry
+    if right is not None:
+        entry = entry * right[jj]
+    return entry
 
 
 def sweep_jvp(
     lefts: List[Array],
     rights: List[Array],
-    perturbations: List[Optional[Array]],
+    perturbations: List[CorePerturbation[Array]],
     bkd: Backend[Array],
 ) -> Array:
     """The train's change when core ``k`` changes by ``perturbations[k]``.
 
+    Only the listed entries are contracted, so entries that do not change
+    cost nothing.
+
     Parameters
     ----------
-    perturbations : List[Optional[Array]]
-        One per core, shape (r_k, r_{k+1}, nsamples, nqoi), or None for a
-        core that does not change.
+    perturbations : List[CorePerturbation]
+        One per core: its changed entries.
 
     Returns
     -------
     Array
         ``sum_k L_{k-1} dF_k R_{k+1}``, shape (nqoi, nsamples).
     """
-    nsamples, nqoi = lefts[0].shape[2], lefts[0].shape[3]
-    total = bkd.zeros((nsamples, nqoi))
+    terms: List[Array] = []
     for kk, perturbation in enumerate(perturbations):
-        if perturbation is None:
-            continue
-        left, right = _environments(lefts, rights, kk, bkd)
-        total = total + bkd.einsum("inq,ijnq,jnq->nq", left, perturbation, right)
-    return total.T
-
-
-def sweep_cotangents(
-    lefts: List[Array],
-    rights: List[Array],
-    cotangent: Array,
-    bkd: Backend[Array],
-) -> List[Array]:
-    """The output cotangent pulled back onto each core.
-
-    Parameters
-    ----------
-    cotangent : Array
-        Weights on the train's outputs, shape (nqoi, nsamples).
-
-    Returns
-    -------
-    List[Array]
-        One per core, ``C_k[i, j] = w * L_{k-1}[i] * R_{k+1}[j]``, shape
-        (r_k, r_{k+1}, nsamples, nqoi): the change of ``<w, f>`` per unit
-        change of each entry of each core's value.
-    """
-    weights = cotangent.T  # (nsamples, nqoi)
-    cotangents = []
-    for kk in range(len(lefts)):
-        left, right = _environments(lefts, rights, kk, bkd)
-        cotangents.append(bkd.einsum("nq,inq,jnq->ijnq", weights, left, right))
-    return cotangents
+        left, right = _environments(lefts, rights, kk)
+        for (ii, jj), entry in perturbation.items():
+            terms.append(_weighted(entry, left, right, ii, jj))
+    if not terms:
+        nsamples, nqoi = lefts[0].shape[2], lefts[0].shape[3]
+        return bkd.zeros((nqoi, nsamples))
+    return bkd.sum(bkd.stack(terms, axis=0), axis=0).T
 
 
 def _trainable_positions(
@@ -341,29 +340,44 @@ def params_vjp(
     cores: List[FunctionTrainCore[Array]],
     samples: Array,
     cache: BasisCache[Array],
-    cotangents: List[Array],
+    lefts: List[Array],
+    rights: List[Array],
+    cotangent: Array,
     bkd: Backend[Array],
 ) -> Array:
     """``J^T w`` for the train's parameter Jacobian ``J``, without forming J.
 
+    The cotangent is folded into each core's left product once, and only
+    trainable expansions are contracted:
+    ``Phi^T (w * L[i] * R[j])`` per trainable entry (i, j).
+
     Parameters
     ----------
-    cotangents : List[Array]
-        :func:`sweep_cotangents` of the output weights ``w``.
+    lefts, rights : List[Array]
+        The forward and backward sweeps at ``samples``.
+    cotangent : Array
+        Weights ``w`` on the train's outputs, shape (nqoi, nsamples).
 
     Returns
     -------
     Array
         Shape (nparams,), in the train's parameter order: for each core,
-        each trainable expansion's ``Phi^T C[i, j]`` (nterms, nqoi)
-        flattened row-major.
+        each trainable expansion's (nterms, nqoi) block flattened
+        row-major.
     """
+    weights = cotangent.T  # (nsamples, nqoi)
     blocks: List[Array] = []
     for kk, core in enumerate(cores):
-        for ii, jj in _trainable_positions(core):
+        positions = _trainable_positions(core)
+        if not positions:
+            continue
+        left, right = _environments(lefts, rights, kk)
+        # w folded into the left product: (r_k, nsamples, nqoi)
+        weighted_left = weights[None] if left is None else weights[None] * left
+        for ii, jj in positions:
             phi = _basis_matrix(core, ii, jj, samples[kk : kk + 1], cache)
-            block = bkd.einsum("np,nq->pq", phi, cotangents[kk][ii, jj])
-            blocks.append(bkd.flatten(block))
+            pulled = _weighted(weighted_left[ii], None, right, ii, jj)
+            blocks.append(bkd.flatten(bkd.einsum("np,nq->pq", phi, pulled)))
     if not blocks:
         return bkd.zeros((0,))
     return bkd.concatenate(blocks, axis=0)
@@ -375,8 +389,10 @@ def params_perturbations(
     cache: BasisCache[Array],
     direction: Array,
     bkd: Backend[Array],
-) -> List[Optional[Array]]:
+) -> List[CorePerturbation[Array]]:
     """Each core's change for a change ``direction`` of the parameters.
+
+    Only trainable expansions change; the others are not listed.
 
     Parameters
     ----------
@@ -385,22 +401,16 @@ def params_perturbations(
 
     Returns
     -------
-    List[Optional[Array]]
-        One per core, shape (r_k, r_{k+1}, nsamples, nqoi), or None for a
-        core with no trainable expansion; input to :func:`sweep_jvp`.
+    List[CorePerturbation]
+        One per core, ``Phi @ dcoef`` per trainable entry; input to
+        :func:`sweep_jvp`.
     """
-    nsamples = samples.shape[1]
-    perturbations: List[Optional[Array]] = []
+    perturbations: List[CorePerturbation[Array]] = []
     offset = 0
     for kk, core in enumerate(cores):
-        positions = _trainable_positions(core)
-        if not positions:
-            perturbations.append(None)
-            continue
-        r_left, r_right = core.ranks()
         nqoi = core.nqoi()
-        entries: Dict[Tuple[int, int], Array] = {}
-        for ii, jj in positions:
+        entries: CorePerturbation[Array] = {}
+        for ii, jj in _trainable_positions(core):
             phi = _basis_matrix(core, ii, jj, samples[kk : kk + 1], cache)
             nterms = phi.shape[1]
             coef = bkd.reshape(
@@ -408,15 +418,7 @@ def params_perturbations(
             )
             entries[(ii, jj)] = phi @ coef
             offset += nterms * nqoi
-        zeros = bkd.zeros((nsamples, nqoi))
-        ordered = [
-            entries.get((ii, jj), zeros)
-            for ii in range(r_left)
-            for jj in range(r_right)
-        ]
-        perturbations.append(
-            bkd.reshape(bkd.stack(ordered, axis=0), (r_left, r_right, nsamples, nqoi))
-        )
+        perturbations.append(entries)
     return perturbations
 
 
@@ -450,16 +452,107 @@ def ft_jacobian_wrt_params_cached(
     values = core_values(cores, samples, cache, bkd)
     lefts, rights = left_products(values, bkd), right_products(values, bkd)
     # Each output's coefficients enter only that output:
-    # d f_q / d c_{l, q'} = L R phi_l if q == q', so the block is q-diagonal.
-    eye = bkd.eye(nqoi)
+    # d f_q / d c_{l, q'} = L R phi_l if q == q', so for nqoi > 1 the dense
+    # block is q-diagonal; its zeros are part of this dense return.
+    eye = bkd.eye(nqoi) if nqoi > 1 else None
     blocks: List[Array] = []
     for kk, core in enumerate(cores):
-        left, right = _environments(lefts, rights, kk, bkd)
+        left, right = _environments(lefts, rights, kk)
         for ii, jj in _trainable_positions(core):
             phi = _basis_matrix(core, ii, jj, samples[kk : kk + 1], cache)
-            weight = left[ii] * right[jj]  # (nsamples, nqoi)
-            block = bkd.einsum("nq,np,qr->nqpr", weight, phi, eye)
-            blocks.append(bkd.reshape(block, (nsamples, nqoi, -1)))
+            weight = _entry_weight(left, right, ii, jj)  # (nsamples, nqoi)
+            # (nsamples, nqoi, nterms)
+            weighted = (
+                phi[:, None, :]
+                if weight is None
+                else weight[:, :, None] * phi[:, None, :]
+            )
+            if eye is None:
+                blocks.append(weighted)
+            else:
+                block = bkd.einsum("nqp,qr->nqpr", weighted, eye)
+                blocks.append(bkd.reshape(block, (nsamples, nqoi, -1)))
     if not blocks:
         return bkd.zeros((nsamples, nqoi, 0))
     return bkd.concatenate(blocks, axis=2)
+
+
+def core_input_derivatives(
+    cores: List[FunctionTrainCore[Array]], samples: Array
+) -> List[Array]:
+    """Each core's derivative with respect to its own variable.
+
+    Returns
+    -------
+    List[Array]
+        One per core, ``dF_k/dx_k``, shape (r_k, r_{k+1}, nsamples, nqoi).
+    """
+    return [
+        core.jacobian_wrt_input(samples[kk : kk + 1]) for kk, core in enumerate(cores)
+    ]
+
+
+def input_jacobian(
+    lefts: List[Array],
+    rights: List[Array],
+    derivatives: List[Array],
+    bkd: Backend[Array],
+) -> Array:
+    """The train's Jacobian with respect to its inputs.
+
+    Input k enters only core k, so column k is the one contraction
+    ``L_{k-1} dF_k/dx_k R_{k+1}``; all columns cost about one evaluation.
+
+    Parameters
+    ----------
+    derivatives : List[Array]
+        :func:`core_input_derivatives` at the samples.
+
+    Returns
+    -------
+    Array
+        Shape (nsamples, nqoi, nvars).
+    """
+    columns = []
+    for kk, derivative in enumerate(derivatives):
+        left, right = _environments(lefts, rights, kk)
+        # Contract the right side first: (r_k, nsamples, nqoi)
+        if right is None:
+            partial = derivative[:, 0]
+        else:
+            partial = bkd.einsum("ijnq,jnq->inq", derivative, right)
+        columns.append(
+            partial[0] if left is None else bkd.einsum("inq,inq->nq", left, partial)
+        )
+    return bkd.stack(columns, axis=2)
+
+
+def input_perturbations(
+    derivatives: List[Array], direction: Array
+) -> List[CorePerturbation[Array]]:
+    """Each core's change for a change ``direction`` of one sample.
+
+    Parameters
+    ----------
+    derivatives : List[Array]
+        :func:`core_input_derivatives` at a single sample.
+    direction : Array
+        Shape (nvars, 1).
+
+    Returns
+    -------
+    List[CorePerturbation]
+        ``dF_k/dx_k * direction[k]`` for every entry of each core; input
+        to :func:`sweep_jvp`.
+    """
+    perturbations: List[CorePerturbation[Array]] = []
+    for kk, derivative in enumerate(derivatives):
+        r_left, r_right = derivative.shape[0], derivative.shape[1]
+        perturbations.append(
+            {
+                (ii, jj): derivative[ii, jj] * direction[kk, 0]
+                for ii in range(r_left)
+                for jj in range(r_right)
+            }
+        )
+    return perturbations

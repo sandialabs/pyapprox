@@ -37,7 +37,6 @@ from pyapprox.surrogates.functiontrain.compute import (
     params_perturbations,
     params_vjp,
     right_products,
-    sweep_cotangents,
     sweep_jvp,
     value_from_left_products,
 )
@@ -109,9 +108,7 @@ class TestSweepPrimitives:
             assert jac.shape == (nsamples, nqoi, ft.nparams()), name
 
             w = bkd.asarray(np.random.randn(nqoi, nsamples))
-            vjp = params_vjp(
-                ft.cores(), samples, cache, sweep_cotangents(lefts, rights, w, bkd), bkd
-            )
+            vjp = params_vjp(ft.cores(), samples, cache, lefts, rights, w, bkd)
             bkd.assert_allclose(vjp, bkd.einsum("qn,nqp->p", w, jac), rtol=1e-12)
 
             v = bkd.asarray(np.random.randn(ft.nparams()))
@@ -135,9 +132,7 @@ class TestSweepPrimitives:
                 params_perturbations(ft.cores(), samples, cache, v, bkd),
                 bkd,
             )
-            vjp = params_vjp(
-                ft.cores(), samples, cache, sweep_cotangents(lefts, rights, w, bkd), bkd
-            )
+            vjp = params_vjp(ft.cores(), samples, cache, lefts, rights, w, bkd)
             bkd.assert_allclose(
                 bkd.reshape(bkd.sum(jvp * w), (1,)),
                 bkd.reshape(bkd.sum(v * vjp), (1,)),
@@ -158,11 +153,10 @@ class TestSweepPrimitives:
             def gradient(params: Array, ft: FunctionTrain[Array] = ft) -> Array:
                 cores = ft.with_params(bkd.flatten(params)).cores()
                 values = core_values(cores, samples, cache, bkd)
-                cotangents = sweep_cotangents(
-                    left_products(values, bkd), right_products(values, bkd), w, bkd
-                )
+                lefts = left_products(values, bkd)
+                rights = right_products(values, bkd)
                 return bkd.reshape(
-                    params_vjp(cores, samples, cache, cotangents, bkd), (1, -1)
+                    params_vjp(cores, samples, cache, lefts, rights, w, bkd), (1, -1)
                 )
 
             function = FunctionWithJacobianFromCallable(
@@ -172,6 +166,30 @@ class TestSweepPrimitives:
             params = bkd.reshape(ft._flatten_params(), (-1, 1))
             errors = checker.check_derivatives(params, relative=True, verbosity=0)
             assert float(checker.error_ratio(errors[0])) <= 1e-6
+
+    def test_input_bundle_jvp_is_the_jacobian_applied(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """The train declares jacobian, jacobian_batch and jvp; the jvp
+        equals J v and the batch rows equal the single-sample Jacobians."""
+        for name, ft in _trains(bkd):
+            derivatives = ft.derivatives()
+            jacobian, batch, jvp = (
+                derivatives.jacobian,
+                derivatives.jacobian_batch,
+                derivatives.jvp,
+            )
+            assert jacobian is not None and batch is not None and jvp is not None
+            samples = bkd.asarray(np.random.uniform(-1, 1, (ft.nvars(), 4)))
+            jacobians = batch(samples)
+            assert jacobians.shape == (4, ft.nqoi(), ft.nvars()), name
+            for ii in range(4):
+                sample = samples[:, ii : ii + 1]
+                bkd.assert_allclose(jacobian(sample), jacobians[ii], rtol=1e-12)
+                vec = bkd.asarray(np.random.randn(ft.nvars(), 1))
+                bkd.assert_allclose(
+                    jvp(sample, vec), jacobians[ii] @ vec, rtol=1e-12, atol=1e-14
+                )
 
     def test_no_trainable_core_has_no_perturbation(self, bkd: Backend[Array]) -> None:
         """A zero direction gives a zero change; the additive train's

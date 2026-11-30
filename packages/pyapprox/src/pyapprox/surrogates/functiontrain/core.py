@@ -85,14 +85,17 @@ class FunctionTrainCore(Generic[Array]):
         nsamples = sample_1d.shape[1]
         nqoi = self.nqoi()
 
-        # Pre-allocate result tensor to avoid list appending and stacking
-        result = self._bkd.zeros((self._r_left, self._r_right, nsamples, nqoi))
-        for ii in range(self._r_left):
-            for jj in range(self._r_right):
-                # BasisExpansion.__call__ returns (nqoi, nsamples)
-                # We want (nsamples, nqoi) for einsum compatibility
-                result[ii, jj] = self._basisexps[ii][jj](sample_1d).T
-        return result
+        # BasisExpansion.__call__ returns (nqoi, nsamples); each entry is
+        # stored as (nsamples, nqoi) for the train's contractions.
+        entries = [
+            self._basisexps[ii][jj](sample_1d).T
+            for ii in range(self._r_left)
+            for jj in range(self._r_right)
+        ]
+        return self._bkd.reshape(
+            self._bkd.stack(entries, axis=0),
+            (self._r_left, self._r_right, nsamples, nqoi),
+        )
 
     def get_basisexp(self, ii: int, jj: int) -> BasisExpansionProtocol[Array]:
         """Get univariate expansion at position (ii, jj).
@@ -364,40 +367,12 @@ class FunctionTrainCore(Generic[Array]):
         """
         phi = bexp.basis_matrix(sample_1d)  # (nsamples, nterms)
         nsamples = phi.shape[0]
-        nterms = bexp.nterms()
         nqoi = bexp.nqoi()
-        bexp.nparams()
-
-        # For linear, nparams = nterms * nqoi (row-major: all terms for q=0, then q=1,
-        # etc.)
-        # jac[s, q, l + q*nterms] = phi[s, l]
-        jac_parts = []
-        for qq in range(nqoi):
-            # For QoI qq, the jacobian w.r.t. its nterms params is phi
-            # But we need to place it in the right position in the nparams dimension
-            # Params for qq are at indices [qq*nterms : (qq+1)*nterms]
-            # Before: zeros of shape (nsamples, 1, qq*nterms)
-            # Middle: phi reshaped to (nsamples, 1, nterms)
-            # After: zeros of shape (nsamples, 1, (nqoi-qq-1)*nterms)
-            before = self._bkd.zeros((nsamples, 1, qq * nterms))
-            middle = self._bkd.reshape(phi, (nsamples, 1, nterms))
-            after = self._bkd.zeros((nsamples, 1, (nqoi - qq - 1) * nterms))
-
-            row_parts = []
-            if qq > 0:
-                row_parts.append(before)
-            row_parts.append(middle)
-            if qq < nqoi - 1:
-                row_parts.append(after)
-
-            if len(row_parts) == 1:
-                qoi_jac = row_parts[0]
-            else:
-                qoi_jac = self._bkd.concatenate(row_parts, axis=2)
-            jac_parts.append(qoi_jac)
-
-        # Stack along axis 1 to get (nsamples, nqoi, nparams)
-        return self._bkd.concatenate(jac_parts, axis=1)
+        # Parameters are the (nterms, nqoi) coefficients flattened row-major,
+        # as with_params reads them: c_{l, q} is entry l * nqoi + q, and
+        # df_q / dc_{l, q'} = phi_l if q == q' else 0.
+        jac = self._bkd.einsum("nl,qr->nqlr", phi, self._bkd.eye(nqoi))
+        return self._bkd.reshape(jac, (nsamples, nqoi, -1))
 
     def supports_input_jacobian(self) -> bool:
         """Check if all basis expansions support input Jacobian.
@@ -438,8 +413,7 @@ class FunctionTrainCore(Generic[Array]):
         nsamples = sample_1d.shape[1]
         nqoi = self.nqoi()
 
-        # Pre-allocate result tensor to avoid list appending and stacking
-        result = self._bkd.zeros((self._r_left, self._r_right, nsamples, nqoi))
+        entries = []
         for ii in range(self._r_left):
             for jj in range(self._r_right):
                 bexp = self._basisexps[ii][jj]
@@ -451,10 +425,11 @@ class FunctionTrainCore(Generic[Array]):
                         "bases."
                     )
                 # jacobian_batch returns (nsamples, nqoi, nvars=1)
-                jac = bexp_jac_batch(sample_1d)
-                # Extract the single variable dimension: (nsamples, nqoi)
-                result[ii, jj] = jac[:, :, 0]
-        return result
+                entries.append(bexp_jac_batch(sample_1d)[:, :, 0])
+        return self._bkd.reshape(
+            self._bkd.stack(entries, axis=0),
+            (self._r_left, self._r_right, nsamples, nqoi),
+        )
 
     def __repr__(self) -> str:
         return f"FunctionTrainCore(ranks={self.ranks()})"
