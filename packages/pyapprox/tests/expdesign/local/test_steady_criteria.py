@@ -5,9 +5,13 @@ points, 4 basis functions, noise multipliers in :math:`[0.5, 1.5]`), 6
 prediction points, random weights on the simplex, :math:`c = (1, -0.5,
 2, 0.3)`, uniform prediction weights for I-optimality:
 
-- Values, Jacobians and Hessian-vector products equal those of the
-  allclose-cached adjoint model, one model per right-hand-side vector
-  summed (A, C, I) or stacked (G, R), to 1e-12.
+- Values, Jacobians and Hessian-vector products equal a dense reference
+  (``bkd.solve`` of :math:`M_1` against :math:`C`, the adjoint gradient
+  and second-order formulas written out per column), summed (A, C, I) or
+  per column (G, R), to 1e-12.
+- Homoscedastic A equals :math:`\mathrm{tr}(M_1^{-1})`, and I with
+  custom prediction weights :math:`p` equals :math:`\mathrm{tr}(M_1^{-1}
+  M_0 M_1^{-1} \Phi^\top \mathrm{diag}(p) \Phi)`, to 1e-12.
 - Values equal the closed forms to 1e-12: A :math:`\mathrm{tr}(M_1^{-1}
   M_0 M_1^{-1})`, C :math:`c^\top M_1^{-1} M_0 M_1^{-1} c`, I
   :math:`\mathrm{tr}(M_1^{-1} M_0 M_1^{-1} B)` with :math:`B =
@@ -31,7 +35,6 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.expdesign.local.adjoint.model import AdjointModel
 from pyapprox.expdesign.local.criteria.a_optimal import AOptimalCriterion
 from pyapprox.expdesign.local.criteria.c_optimal import COptimalCriterion
 from pyapprox.expdesign.local.criteria.g_optimal import GOptimalCriterion
@@ -106,38 +109,58 @@ class _Data(Generic[Array]):
             return GOptimalCriterion(dm, self.pred, bkd, solver)
         return ROptimalCriterion(dm, self.pred, bkd, solver)
 
-    def vectors(self, name: str) -> List[Array]:
-        """The right-hand-side vectors of the criterion."""
+    def rhs(self, name: str) -> Array:
+        """The right-hand side C of the criterion, ``(NVARS, m)``."""
         bkd = self.bkd
         if name == "A":
-            eye = bkd.eye(NVARS)
-            return [eye[:, i] for i in range(NVARS)]
+            return bkd.eye(NVARS)
         if name == "C":
-            return [self.c]
+            return bkd.reshape(self.c, (NVARS, 1))
         if name == "I":
             weights = bkd.full((NPRED,), 1.0 / NPRED)
-            chol = bkd.cholesky(self.pred.T @ (weights[:, None] * self.pred))
-            return [chol[:, i] for i in range(NVARS)]
-        return [self.pred[j, :] for j in range(NPRED)]
+            return bkd.cholesky(self.pred.T @ (weights[:, None] * self.pred))
+        return self.pred.T
 
-    def legacy(self, name: str, w: Array, v: Array) -> Tuple[Array, Array, Array]:
-        """Value, Jacobian and summed HVP from one adjoint model per
-        vector; summed for the scalar criteria, stacked for G and R."""
-        bkd = self.bkd
-        values, jacobians, hvps = [], [], []
-        for vec in self.vectors(name):
-            model: AdjointModel[Array] = AdjointModel(self.matrices(), bkd)
-            model.set_vector(vec)
-            values.append(model.value(w))
-            jacobians.append(model.jacobian(w))
-            hvps.append(model.hvp(w, v))
+    def dense_reference(
+        self, name: str, w: Array, v: Array
+    ) -> Tuple[Array, Array, Array]:
+        r"""Per column :math:`j` of :math:`X = M_1^{-1} C`, by dense solves:
+        the values :math:`q_j = x_j^\top M_0 x_j` ``(m, 1)``, the
+        Jacobian ``(m, NPTS)`` and the HVPs along ``v`` ``(NPTS, m)``.
+        Summed over the columns for the scalar criteria.
+
+        With symmetric :math:`M_{0,k}, M_{1,k}` (least squares) and
+        :math:`\lambda_j = 2 M_1^{-1} M_0 x_j`:
+        :math:`\partial q_j/\partial w_k = x_j^\top M_{0,k} x_j -
+        \lambda_j^\top M_{1,k} x_j`. Along :math:`v`,
+        :math:`\dot x_j = -M_1^{-1} M_1(v) x_j`, :math:`\dot\lambda_j =
+        M_1^{-1}(2 M_0(v) x_j + 2 M_0 \dot x_j - M_1(v) \lambda_j)`, and
+        the HVP is :math:`2 \dot x_j^\top M_{0,k} x_j - \dot\lambda_j^\top
+        M_{1,k} x_j - \lambda_j^\top M_{1,k} \dot x_j`."""
+        bkd, dm = self.bkd, self.matrices()
+        m0k, m1k = dm.M0k(), dm.M1k()
+        m0, m1 = dm.M0(w), dm.M1(w)
+        m0v = bkd.einsum("k,kab->ab", v[:, 0], m0k)
+        m1v = bkd.einsum("k,kab->ab", v[:, 0], m1k)
+        x = bkd.solve(m1, self.rhs(name))
+        lam = bkd.solve(m1, 2.0 * m0 @ x)
+        dx = -bkd.solve(m1, m1v @ x)
+        dlam = bkd.solve(m1, 2.0 * m0v @ x + 2.0 * m0 @ dx - m1v @ lam)
+
+        def forms(left: Array, mats: Array, right: Array) -> Array:
+            """``(k, j)`` entries ``left_j^T mats_k right_j``."""
+            return bkd.einsum("aj,kab,bj->kj", left, mats, right)
+
+        values = bkd.einsum("aj,ab,bj->j", x, m0, x)[:, None]
+        jacobian = (forms(x, m0k, x) - forms(lam, m1k, x)).T
+        hvps = 2.0 * forms(dx, m0k, x) - forms(dlam, m1k, x) - forms(lam, m1k, dx)
         if name in SCALAR:
             return (
-                bkd.sum(bkd.vstack(values), axis=0, keepdims=True),
-                bkd.sum(bkd.vstack(jacobians), axis=0, keepdims=True),
-                bkd.sum(bkd.hstack(hvps), axis=1, keepdims=True),
+                bkd.sum(values, axis=0, keepdims=True),
+                bkd.sum(jacobian, axis=0, keepdims=True),
+                bkd.sum(hvps, axis=1, keepdims=True),
             )
-        return bkd.vstack(values), bkd.vstack(jacobians), bkd.hstack(hvps)
+        return values, jacobian, hvps
 
     def closed_form(self, name: str, w: Array) -> Array:
         bkd, dm = self.bkd, self.matrices()
@@ -171,12 +194,12 @@ class TestSteadyCriteria:
             assert derivs.hvp is None and not hasattr(crit, "hvp")
 
     @ALL
-    def test_matches_the_adjoint_model(self, bkd: Backend[Array], name: str) -> None:
+    def test_matches_the_dense_reference(self, bkd: Backend[Array], name: str) -> None:
         data = _Data(bkd)
         crit = data.criterion(name)
         w = data.w()
         v = bkd.asarray(data.rng.normal(size=(NPTS, 1)))
-        value, jacobian, hvp = data.legacy(name, w, v)
+        value, jacobian, hvp = data.dense_reference(name, w, v)
         bkd.assert_allclose(crit(w), value, rtol=1e-12)
         # Entries far below the largest are differences of large terms:
         # compare them on the largest entry's scale.
@@ -198,6 +221,31 @@ class TestSteadyCriteria:
         bkd.assert_allclose(
             data.criterion(name)(w), data.closed_form(name, w), rtol=1e-12
         )
+
+    def test_homoscedastic_a_is_the_trace_of_the_inverse(
+        self, bkd: Backend[Array]
+    ) -> None:
+        data = _Data(bkd)
+        dm: LeastSquaresDesignMatrices[Array] = LeastSquaresDesignMatrices(
+            data.factors, bkd
+        )
+        w = data.w()
+        expected = bkd.reshape(bkd.trace(bkd.inv(dm.M1(w))), (1, 1))
+        bkd.assert_allclose(AOptimalCriterion(dm, bkd)(w), expected, rtol=1e-12)
+
+    def test_i_with_prediction_weights(self, bkd: Backend[Array]) -> None:
+        data = _Data(bkd)
+        raw = bkd.asarray(data.rng.uniform(0.2, 1.0, size=(NPRED,)))
+        p = raw / bkd.sum(raw)
+        dm = data.matrices()
+        w = data.w()
+        crit: IOptimalCriterion[Array] = IOptimalCriterion(
+            dm, data.pred, bkd, pred_weights=p
+        )
+        m1inv = bkd.inv(dm.M1(w))
+        b = data.pred.T @ (p[:, None] * data.pred)
+        expected = bkd.trace(m1inv @ dm.M0(w) @ m1inv @ b)
+        bkd.assert_allclose(crit(w), bkd.reshape(expected, (1, 1)), rtol=1e-12)
 
     @ALL
     def test_derivative_checker(self, bkd: Backend[Array], name: str) -> None:

@@ -124,6 +124,11 @@ section is renamed to the version number when a release is tagged (see
   and `solve_prediction_oed` likewise take `optimizer=`, and
   `RelaxedOEDConfig` keeps only `weight_floor` (`verbosity`, `maxiter`,
   `gtol` and `xtol` removed).
+- **Breaking: removed** `pyapprox.expdesign.local.adjoint` (`AdjointModel`,
+  `LinearResidual`, `QuadraticFunctional`) and `M1inv` from the local OED
+  design matrices. The A-, C-, I-, G- and R-optimal criteria solve the
+  design state equation through the steady implicit-function engine, and
+  `M1(w)` no longer caches an inverse.
 - **Breaking: renamed** `ScipyLocalOEDSolver` to `LocalOEDSolver`, in
   `pyapprox.expdesign.local.solver.scalar_solver` (was `.scipy_solver`):
   it poses the scalar-criterion design problem and runs whichever

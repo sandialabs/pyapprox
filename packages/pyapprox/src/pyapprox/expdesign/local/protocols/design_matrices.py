@@ -36,8 +36,6 @@ class DesignMatricesProtocol(Protocol, Generic[Array]):
         Compute weighted information matrix M0.
     M1(design_weights)
         Compute information matrix M1.
-    M1inv(design_weights)
-        Compute inverse of M1.
     M0k()
         Get individual design matrices for M0.
     M1k()
@@ -116,22 +114,6 @@ class DesignMatricesProtocol(Protocol, Generic[Array]):
         -------
         Array
             M1 matrix. Shape: (ndesign_vars, ndesign_vars)
-        """
-        ...
-
-    def M1inv(self, design_weights: Array) -> Array:
-        """
-        Compute inverse of M1.
-
-        Parameters
-        ----------
-        design_weights : Array
-            Design weights. Shape: (ndesign_pts, 1)
-
-        Returns
-        -------
-        Array
-            Inverse of M1. Shape: (ndesign_vars, ndesign_vars)
         """
         ...
 
