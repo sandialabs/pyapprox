@@ -16,7 +16,7 @@ from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
-from pyapprox.optimization.minimize.utils import assemble_full_samples
+from pyapprox.riskopt.full_samples import assemble_full_samples
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.protocols.statistics import (
     DifferentiableSampleStatisticProtocol,
@@ -79,8 +79,7 @@ class SampleAverageConstraint(Generic[Array]):
             )
         if not isinstance(stat, SampleStatisticProtocol):
             raise TypeError(
-                f"stat must satisfy SampleStatisticProtocol, "
-                f"got {type(stat).__name__}"
+                f"stat must satisfy SampleStatisticProtocol, got {type(stat).__name__}"
             )
         self._model = model
         self._quad_samples = quad_samples
@@ -105,12 +104,8 @@ class SampleAverageConstraint(Generic[Array]):
 
         # Construction-time capability branching: jacobian is available
         # only when both the model and the statistic can differentiate.
-        self._model_jac: Optional[JacobianFn[Array]] = (
-            model.derivatives().jacobian
-        )
-        self._stat_jac: Optional[Callable[[Array, Array, Array], Array]] = (
-            None
-        )
+        self._model_jac: Optional[JacobianFn[Array]] = model.derivatives().jacobian
+        self._stat_jac: Optional[Callable[[Array, Array, Array], Array]] = None
         if (
             isinstance(stat, DifferentiableSampleStatisticProtocol)
             and stat.jacobian_implemented()
@@ -214,18 +209,16 @@ class SampleAverageConstraint(Generic[Array]):
         model_values = self._model(full_samples)
 
         # Collect model jacobians at each quad point
-        n_design = len(self._design_indices)
         n_quad = self._n_quad_pts
-        nqoi = self._nqoi
-
-        # jac_values: (nqoi, n_quad_pts, n_design)
-        jac_values = bkd.zeros((nqoi, n_quad, n_design))
+        design_columns = []
         for qq in range(n_quad):
             single_sample = full_samples[:, qq : qq + 1]
             # Full jacobian: (nqoi, nvars_full)
             jac_full = model_jac(single_sample)
             # Extract design columns: (nqoi, n_design)
-            jac_values[:, qq, :] = jac_full[:, self._design_indices]
+            design_columns.append(jac_full[:, self._design_indices])
+        # jac_values: (nqoi, n_quad_pts, n_design)
+        jac_values = bkd.stack(design_columns, axis=1)
 
         # Apply stat jacobian: (nqoi, n_quad, n_design), -> (nqoi, n_design)
         return stat_jac(model_values, jac_values, self._quad_weights)

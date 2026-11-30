@@ -19,7 +19,7 @@ from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
-from pyapprox.optimization.minimize.utils import assemble_full_samples
+from pyapprox.riskopt.full_samples import assemble_full_samples
 from pyapprox.riskopt.inexact.protocols import (
     InexactGradientStrategyProtocol,
 )
@@ -81,8 +81,7 @@ class InexactWrapper(Generic[Array]):
             )
         if not isinstance(stat, SampleStatisticProtocol):
             raise TypeError(
-                f"stat must satisfy SampleStatisticProtocol, "
-                f"got {type(stat).__name__}"
+                f"stat must satisfy SampleStatisticProtocol, got {type(stat).__name__}"
             )
         self._model = model
         self._stat = stat
@@ -103,12 +102,8 @@ class InexactWrapper(Generic[Array]):
         # only when both the model and the statistic can differentiate.
         md = model.derivatives()
         self._model_jac: Optional[JacobianFn[Array]] = md.jacobian
-        self._model_jac_batch: Optional[JacobianBatchFn[Array]] = (
-            md.jacobian_batch
-        )
-        self._stat_jac: Optional[Callable[[Array, Array, Array], Array]] = (
-            None
-        )
+        self._model_jac_batch: Optional[JacobianBatchFn[Array]] = md.jacobian_batch
+        self._stat_jac: Optional[Callable[[Array, Array, Array], Array]] = None
         if (
             isinstance(stat, DifferentiableSampleStatisticProtocol)
             and stat.jacobian_implemented()
@@ -125,9 +120,7 @@ class InexactWrapper(Generic[Array]):
                 ),
             )
         else:
-            self._derivs = Derivatives(
-                inexact=InexactSuite(value=self.inexact_value)
-            )
+            self._derivs = Derivatives(inexact=InexactSuite(value=self.inexact_value))
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
@@ -158,7 +151,10 @@ class InexactWrapper(Generic[Array]):
         return self._derivs
 
     def _evaluate_with_samples(
-        self, design_sample: Array, quad_samples: Array, quad_weights: Array,
+        self,
+        design_sample: Array,
+        quad_samples: Array,
+        quad_weights: Array,
     ) -> Array:
         """Evaluate stat(model(random, design), weights).
 
@@ -190,7 +186,10 @@ class InexactWrapper(Generic[Array]):
         return self._stat(model_values, weights_2d)
 
     def _jacobian_with_samples(
-        self, design_sample: Array, quad_samples: Array, quad_weights: Array,
+        self,
+        design_sample: Array,
+        quad_samples: Array,
+        quad_weights: Array,
     ) -> Array:
         """Compute stat jacobian w.r.t. design variables.
 
@@ -224,9 +223,7 @@ class InexactWrapper(Generic[Array]):
         )
         model_values = self._model(full_samples)
 
-        n_design = len(self._design_indices)
         n_quad = quad_samples.shape[1]
-        nqoi = self._nqoi
 
         # Collect model jacobians at each quad point
         if self._model_jac_batch is not None:
@@ -234,21 +231,20 @@ class InexactWrapper(Generic[Array]):
             jac_batch = self._model_jac_batch(full_samples)
             # Select design columns -> (n_quad, nqoi, n_design)
             # Transpose to (nqoi, n_quad, n_design)
-            jac_values = bkd.transpose(
-                jac_batch[:, :, self._design_indices], [1, 0, 2]
-            )
+            jac_values = bkd.transpose(jac_batch[:, :, self._design_indices], [1, 0, 2])
         else:
             model_jac = self._model_jac
             if model_jac is None:
                 raise RuntimeError(
-                    "jacobian is unavailable; check derivatives() before "
-                    "calling"
+                    "jacobian is unavailable; check derivatives() before calling"
                 )
-            jac_values = bkd.zeros((nqoi, n_quad, n_design))
+            design_columns = []
             for qq in range(n_quad):
                 single_sample = full_samples[:, qq : qq + 1]
                 jac_full = model_jac(single_sample)
-                jac_values[:, qq, :] = jac_full[:, self._design_indices]
+                design_columns.append(jac_full[:, self._design_indices])
+            # (nqoi, n_quad, n_design)
+            jac_values = bkd.stack(design_columns, axis=1)
 
         weights_2d = bkd.reshape(quad_weights, (1, -1))
         return stat_jac(model_values, jac_values, weights_2d)
@@ -318,5 +314,7 @@ class InexactWrapper(Generic[Array]):
         """
         quad_samples, quad_weights = self._strategy.samples_and_weights(tol)
         return self._jacobian_with_samples(
-            sample, quad_samples, quad_weights,
+            sample,
+            quad_samples,
+            quad_weights,
         )
