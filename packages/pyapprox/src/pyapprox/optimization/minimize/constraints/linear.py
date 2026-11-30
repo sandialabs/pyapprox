@@ -5,22 +5,19 @@ from pyapprox.util.backends.protocols import Array, Backend
 
 class PyApproxLinearConstraint(Generic[Array]):
     """
-    Generic array version of SciPy's LinearConstraint.
-
-    This class supports different array backends (e.g., NumPy, PyTorch) and
-    ensures
-    compatibility with SciPy optimizers.
+    The linear constraint ``lb <= A x <= ub`` on backend arrays; satisfies
+    ``LinearConstraintProtocol``.
 
     Parameters
     ----------
     A : Array
-        Coefficient matrix for the linear constraint.
+        Coefficient matrix, shape (nconstraints, nvars).
     lb : Array
-        Lower bounds for the constraint.
+        Lower bounds, shape (nconstraints,); -inf where open.
     ub : Array
-        Upper bounds for the constraint.
-    backend : Backend[Array]
-        Backend used for computations (e.g., NumPy, PyTorch).
+        Upper bounds, shape (nconstraints,); inf where open.
+    bkd : Backend[Array]
+        Computational backend.
     """
 
     def __init__(self, A: Array, lb: Array, ub: Array, bkd: Backend[Array]):

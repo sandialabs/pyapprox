@@ -6,11 +6,8 @@ from pyapprox.util.backends.protocols import Array_co
 @runtime_checkable
 class OptimizerResultProtocol(Generic[Array_co], Protocol):
     """
-    Protocol for the return class of optimizers.
-
-    Defines the required attributes and methods for optimizer results, including
-    the minimum value, success status, solution vector (optima), termination message,
-    and access to the raw result.
+    What callers read from an optimizer's result: the minimum value,
+    success status, solution vector (optima) and termination message.
     """
 
     def fun(self) -> float:
@@ -41,8 +38,8 @@ class OptimizerResultProtocol(Generic[Array_co], Protocol):
 
         Returns
         -------
-        Optional[Array]
-            Solution vector if available, otherwise None.
+        Array
+            Solution vector, shape (nvars, 1).
         """
         ...
 

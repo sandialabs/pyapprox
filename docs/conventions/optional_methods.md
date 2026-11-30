@@ -208,8 +208,9 @@ check that raises, never an unchecked annotation.
 
 ## Validation and checking
 
-- `validate_objective` requires `ObjectiveProtocol` conformance, a
-  well-formed bundle from `derivatives()`, and nqoi == 1.
+- `BackendObjective` (the optimizers' objective adapter) requires
+  `ObjectiveProtocol` conformance and nqoi == 1, and reads its gradient
+  and Hessian-product capability from the bundle once, at construction.
 - `with_shape_validation(d, nvars, nqoi)` wraps populated fields with
   boundary shape checks (opt-in, picklable wrappers).
 - `DerivativeChecker` finite-difference-validates every populated field

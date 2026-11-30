@@ -26,10 +26,8 @@ from .linear import PyApproxLinearConstraint
 from .protocols import (
     LinearConstraintProtocol,
 )
-from .validation import validate_linear_constraint
 
 __all__ = [
     "LinearConstraintProtocol",
     "PyApproxLinearConstraint",
-    "validate_linear_constraint",
 ]

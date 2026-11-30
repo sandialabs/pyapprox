@@ -1,4 +1,4 @@
-"""Constraint protocols for optimizer binding.
+"""Constraint protocols the optimizers accept in a formulation.
 
 ``NonlinearConstraintProtocol`` lives at its canonical location,
 ``pyapprox.functions.protocols.objective`` (evaluation, bounds,
@@ -28,6 +28,10 @@ __all__ = [
 
 @runtime_checkable
 class LinearConstraintProtocol(Protocol, Generic[Array]):
+    """``lb <= A x <= ub``: ``A`` of shape (nconstraints, nvars), ``lb``
+    and ``ub`` of shape (nconstraints,), infinite where a side is open.
+    The optimizers treat anything satisfying this as linear."""
+
     def A(self) -> Array: ...
 
     def lb(self) -> Array: ...

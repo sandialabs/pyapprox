@@ -127,6 +127,19 @@ section is renamed to the version number when a release is tagged (see
   `optimizer=` in its constructor in place of `set_optimizer`, and
   `MSEFitterResult.optimizer_result()` is the optimizer's own result
   (`nit()` in place of `get_raw_result().nit`).
+- **Breaking: removed the stateful optimizers** (`bind(...).minimize(x0)`):
+  `ScipySLSQPOptimizer`, `ScipyTrustConstrOptimizer`, `LBFGSBOptimizer`,
+  `ScipyDirectOptimizer`, `ScipyDifferentialEvolutionOptimizer`,
+  `AdamOptimizer`, `TorchAdamOptimizer`, `ChainedOptimizer`,
+  `MultiStartOptimizer`, `ROLOptimizer`, their results
+  (`ScipyOptimizerResultWrapper`, `ROLOptimizerResult`),
+  `BindableOptimizerProtocol`, `validate_objective` and the
+  `validate_*constraint*` functions. Use the stateless optimizers, which
+  minimize a `Formulation(BackendObjective(objective), bounds,
+  constraints)` from an `Iterate(x0)`: `ScipySLSQP`, `ScipyTrustConstr`,
+  `ScipyLBFGSB`, `ScipyDirect`, `ScipyDifferentialEvolution` (each taking
+  `BackendCoordinates(bkd)`), `BackendAdam`, `Chained`, `MultiStart` and
+  `BackendRolSolver`. `AcquisitionOptimizer` requires its optimizer.
 - **Breaking: `FunctionTrain` input derivatives come from `derivatives()`.**
   `jacobian` and `jacobian_batch` are no longer public methods: read
   `ft.derivatives().jacobian`, `.jacobian_batch` or `.jvp`, which are None
