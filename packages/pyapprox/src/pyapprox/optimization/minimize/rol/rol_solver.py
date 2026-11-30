@@ -420,11 +420,6 @@ class BackendRolSolver(Generic[Array]):
                 bounds,
                 block is not None,
             )
-        if not isinstance(constraint, NonlinearConstraintProtocol):
-            raise TypeError(
-                "constraints must be linear or nonlinear constraints, got "
-                f"{type(constraint).__name__}"
-            )
         shift = upper if equality else bkd.zeros_like(upper)
         rol_constraint = BackendRolConstraint(constraint, shift)
         if bounds is None:
@@ -464,6 +459,15 @@ class BackendRolSolver(Generic[Array]):
         bkd, params = self._bkd, self._parameters
         bounds = rol_bound_columns(bkd, formulation.bounds)
         constraints = formulation.constraints
+        # Refused before anything reads a constraint's bounds.
+        for constraint in constraints:
+            if not isinstance(
+                constraint, (LinearConstraintProtocol, NonlinearConstraintProtocol)
+            ):
+                raise TypeError(
+                    "constraints must be linear or nonlinear constraints, got "
+                    f"{type(constraint).__name__}"
+                )
         shape = self._linear.shape(self._counts(bounds is not None, constraints))
         kind = shape.kind
         step = rol_setting(params, ("Step",), "Type")

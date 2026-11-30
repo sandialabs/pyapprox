@@ -192,6 +192,20 @@ class TestScipyTrustConstr:
                 Iterate(bkd.asarray([[0.0], [0.0]])),
             )
 
+    def test_refuses_a_non_constraint(self, numpy_bkd: Backend[Array]) -> None:
+        """An objective among the constraints, being neither a linear nor
+        a nonlinear constraint, is refused."""
+        bkd = numpy_bkd
+        with pytest.raises(TypeError, match="NonlinearConstraintProtocol"):
+            ScipyTrustConstr(BackendCoordinates(bkd)).minimize(
+                Formulation(
+                    BackendObjective(QuadraticWithJacobian(bkd, [0.0, 0.0])),
+                    bkd.asarray(BOX),
+                    (QuadraticWithJacobian(bkd, [0.0, 0.0]),),  # type: ignore[arg-type]
+                ),
+                Iterate(bkd.asarray([[0.0], [0.0]])),
+            )
+
     def test_value_only_objective(self, bkd: Backend[Array]) -> None:
         """With no gradient, SciPy differences the value and approximates
         the Hessian by BFGS: |x - (1, 1)|^2 reaches (1, 1)."""

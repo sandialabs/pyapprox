@@ -179,6 +179,16 @@ class TestConstrainedSolve:
         assert [info.nit for info in recorder.infos] == list(range(1, result.nit() + 1))
         bkd.assert_allclose(recorder.iterates()[-1], result.optima(), rtol=1e-12)
 
+    def test_refuses_a_non_constraint(self, numpy_bkd: Backend[Array]) -> None:
+        """An object that is neither a linear nor a nonlinear constraint is
+        refused before anything reads its bounds."""
+        bkd = numpy_bkd
+        with pytest.raises(TypeError, match="linear or nonlinear constraints"):
+            BackendRolSolver(bkd).minimize(
+                _formulation(bkd, object()),  # type: ignore[arg-type]
+                _start(bkd),
+            )
+
 
 class TestLinearTreatments:
     def test_projected_keeps_every_iterate_feasible(self, bkd: Backend[Array]) -> None:

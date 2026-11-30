@@ -115,6 +115,18 @@ class TestScipySLSQP:
             result = ScipySLSQP(BackendCoordinates(bkd)).minimize(formulation, start)
         assert result.multipliers() is None
 
+    def test_refuses_a_non_constraint(self, numpy_bkd: Backend[Array]) -> None:
+        """An objective among the constraints, being neither a linear nor
+        a nonlinear constraint, is refused."""
+        bkd = numpy_bkd
+        with pytest.raises(TypeError, match="NonlinearConstraintProtocol"):
+            _solve(
+                bkd,
+                QuadraticWithJacobian(bkd, [0.0, 0.0]),
+                [0.0, 0.0],
+                (QuadraticWithJacobian(bkd, [0.0, 0.0]),),  # type: ignore[arg-type]
+            )
+
     def test_value_only_objective(self, bkd: Backend[Array]) -> None:
         # No jacobian: SciPy differences the objective. Optimum (1, -0.5).
         result = _solve(bkd, QuadraticNoDerivatives(bkd, [1.0, -0.5]), [0.0, 0.0])
