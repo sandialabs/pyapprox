@@ -123,7 +123,10 @@ section is renamed to the version number when a release is tagged (see
   unchanged. `RelaxedOEDSolver`, `RelaxedKLOEDSolver`, `solve_kl_oed`
   and `solve_prediction_oed` likewise take `optimizer=`, and
   `RelaxedOEDConfig` keeps only `weight_floor` (`verbosity`, `maxiter`,
-  `gtol` and `xtol` removed).
+  `gtol` and `xtol` removed). The function-train `MSEFitter` takes
+  `optimizer=` in its constructor in place of `set_optimizer`, and
+  `MSEFitterResult.optimizer_result()` is the optimizer's own result
+  (`nit()` in place of `get_raw_result().nit`).
 - **Breaking: removed** `pyapprox.expdesign.local.adjoint` (`AdjointModel`,
   `LinearResidual`, `QuadraticFunctional`) and `M1inv` from the local OED
   design matrices. The A-, C-, I-, G- and R-optimal criteria solve the
