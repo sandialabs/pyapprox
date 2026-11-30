@@ -3,18 +3,23 @@
 from typing import Generic
 from typing import List
 from typing import Optional
+from typing import Protocol
 from typing import Sequence
 from typing import Tuple
+from typing import runtime_checkable
 import numpy as np
 from pyapprox.ode.stepping_methods import SteppingMethodProtocol
-from pyapprox.optimization.minimize.protocols import BindableOptimizerProtocol
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.result_protocol import OptimizerResultProtocol
-from pyapprox.optimization.minimize.scipy.trust_constr import ScipyTrustConstrOptimizer
 from pyapprox.sysid.batched_ode_residual import BatchedBoundODEResidual
 from pyapprox.sysid.losses.trajectory_matching import TrajectoryMatchingLoss
 from pyapprox.sysid.protocols import LearnedFunctionProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.sysid.fitters.trajectory_matching_fitter import TrajectoryMatchingOptimizerProtocol as TrajectoryMatchingOptimizerProtocol
+from pyapprox.sysid.fitters.trajectory_matching_fitter import default_trajectory_matching_optimizer as default_trajectory_matching_optimizer
 from pyapprox.sysid.fitters.trajectory_matching_fitter import TrajectoryMatchingFitResult as TrajectoryMatchingFitResult
 from pyapprox.sysid.fitters.trajectory_matching_fitter import TrajectoryMatchingFitter as TrajectoryMatchingFitter
-__all__ = ['TrajectoryMatchingFitResult', 'TrajectoryMatchingFitter']
+__all__ = ['TrajectoryMatchingOptimizerProtocol', 'default_trajectory_matching_optimizer', 'TrajectoryMatchingFitResult', 'TrajectoryMatchingFitter']

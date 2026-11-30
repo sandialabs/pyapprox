@@ -3,23 +3,21 @@
 Fits a learned function F_eta by minimizing trajectory MSE:
     L(eta) = (1/2sigma^2) sum_k sum_i ||y_k(t_i; eta) - obs_k(t_i)||^2
 
-Uses a bindable optimizer (BindableOptimizerProtocol) following the same
-pattern as GPMaximumLikelihoodFitter and MSEFitter.
+The loss is minimized by an optimizer the caller injects (or the
+default); the optimizer holds only its options, so one instance serves
+every fit.
 """
 
-from typing import Generic, List, Optional, Sequence, Tuple
+from typing import Generic, List, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
 import numpy as np
 
 from pyapprox.ode.stepping_methods import SteppingMethodProtocol
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
-)
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.result_protocol import (
     OptimizerResultProtocol,
-)
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
 )
 from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
@@ -31,6 +29,34 @@ from pyapprox.sysid.protocols import (
     LearnedFunctionProtocol,
 )
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+@runtime_checkable
+class TrajectoryMatchingOptimizerProtocol(Protocol[Array]):
+    """The run the trajectory-matching fitter makes: minimize the loss over
+    the learned function's parameters, within their bounds, from their
+    current values."""
+
+    def minimize(
+        self,
+        formulation: Formulation[Array, Array],
+        start: Iterate[Array],
+    ) -> OptimizerResultProtocol[Array]: ...
+
+
+def default_trajectory_matching_optimizer(
+    bkd: Backend[Array],
+) -> TrajectoryMatchingOptimizerProtocol[Array]:
+    """SciPy's trust-constr with maxiter 1000, on ``bkd``'s arrays: the run
+    the fitter makes when none is injected."""
+    from pyapprox.optimization.minimize.scipy.coordinates import (
+        BackendCoordinates,
+    )
+    from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+        ScipyTrustConstr,
+    )
+
+    return ScipyTrustConstr(BackendCoordinates(bkd), maxiter=1000)
 
 
 class TrajectoryMatchingFitResult(Generic[Array]):
@@ -91,7 +117,9 @@ class TrajectoryMatchingFitter(Generic[Array]):
     >>> wrapper = BatchedBoundODEResidual(expansion, n_dynamic=2, mu_batch=mu)
     >>> times = [0.01 * n for n in range(31)]
     >>> fitter = TrajectoryMatchingFitter(wrapper, RungeKutta(forward_euler()), times)
-    >>> fitter.set_optimizer(ScipyTrustConstrOptimizer(maxiter=200, gtol=1e-10))
+    >>> fitter.set_optimizer(
+    ...     ScipyTrustConstr(BackendCoordinates(bkd), maxiter=200, gtol=1e-10)
+    ... )
     >>> result = fitter.fit(init_states, observations)
     >>> fitted = result.surrogate()
     """
@@ -108,24 +136,43 @@ class TrajectoryMatchingFitter(Generic[Array]):
         self._times = list(times)
         self._noise_std = noise_std
         self._bkd = wrapper.bkd()
-        self._optimizer: Optional[BindableOptimizerProtocol[Array]] = None
+        self._optimizer: Optional[TrajectoryMatchingOptimizerProtocol[Array]] = None
 
     def bkd(self) -> Backend[Array]:
         return self._bkd
 
-    def set_optimizer(self, optimizer: BindableOptimizerProtocol[Array]) -> None:
-        """Set custom optimizer.
+    def set_optimizer(
+        self, optimizer: TrajectoryMatchingOptimizerProtocol[Array]
+    ) -> None:
+        """Set the run each fit makes, in place of the default.
 
         Parameters
         ----------
-        optimizer : BindableOptimizerProtocol[Array]
-            Configured optimizer (e.g., ScipyTrustConstrOptimizer).
-            Cloned during fit() to avoid shared state.
+        optimizer : TrajectoryMatchingOptimizerProtocol[Array]
+            A run over formulations, e.g. ``ScipyTrustConstr``; it holds no
+            per-fit state, so one serves every fit.
+
+        Raises
+        ------
+        TypeError
+            If ``optimizer`` does not satisfy
+            :class:`TrajectoryMatchingOptimizerProtocol`.
         """
+        if not isinstance(optimizer, TrajectoryMatchingOptimizerProtocol):
+            raise TypeError(
+                "optimizer must satisfy TrajectoryMatchingOptimizerProtocol, got "
+                f"{type(optimizer).__name__}"
+            )
         self._optimizer = optimizer
 
-    def optimizer(self) -> Optional[BindableOptimizerProtocol[Array]]:
+    def optimizer(self) -> Optional[TrajectoryMatchingOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
         return self._optimizer
+
+    def default_optimizer(self) -> TrajectoryMatchingOptimizerProtocol[Array]:
+        """The run made when none is injected: SciPy's trust-constr with
+        maxiter 1000."""
+        return default_trajectory_matching_optimizer(self._bkd)
 
     def fit(
         self,
@@ -172,24 +219,21 @@ class TrajectoryMatchingFitter(Generic[Array]):
         nparams = self._wrapper.nparams()
 
         if bounds is None:
-            bounds = self._bkd.hstack([
-                self._bkd.full((nparams, 1), -np.inf),
-                self._bkd.full((nparams, 1), np.inf),
-            ])
+            bounds = self._bkd.hstack(
+                [
+                    self._bkd.full((nparams, 1), -np.inf),
+                    self._bkd.full((nparams, 1), np.inf),
+                ]
+            )
 
-        optimizer: BindableOptimizerProtocol[Array]
-        if self._optimizer is not None:
-            optimizer = self._optimizer.copy()
-        else:
-            optimizer = ScipyTrustConstrOptimizer[Array](verbosity=0, maxiter=1000)
-
-        optimizer.bind(loss, bounds)
-
-        init_guess = self._bkd.reshape(
-            self._wrapper.get_param(), (nparams, 1)
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
         )
+        init_guess = self._bkd.reshape(self._wrapper.get_param(), (nparams, 1))
 
-        result = optimizer.minimize(init_guess)
+        result = optimizer.minimize(
+            Formulation(BackendObjective(loss), bounds), Iterate(init_guess)
+        )
 
         optimal_params = result.optima()
         if optimal_params.ndim == 2:

@@ -43,8 +43,9 @@ from pyapprox.ode.tableau import (
     crank_nicolson,
     forward_euler,
 )
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
@@ -73,10 +74,20 @@ def _vdp_rhs(states: Array, mu: Array, bkd: Backend[Array]) -> Array:
 
 # VDP exact monomials: (0,0,0), (1,0,0), (0,1,0), (0,0,1), (0,1,1), (2,1,1)
 # Plus 3 extra terms to test identifiability of zero-coefficient directions
-_VDP_INDICES = np.array([
-    [0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 1], [2, 1, 1],
-    [1, 1, 0], [2, 0, 0], [0, 2, 0],
-], dtype=np.int64).T
+_VDP_INDICES = np.array(
+    [
+        [0, 0, 0],
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+        [0, 1, 1],
+        [2, 1, 1],
+        [1, 1, 0],
+        [2, 0, 0],
+        [0, 2, 0],
+    ],
+    dtype=np.int64,
+).T
 
 
 def _build_fitted_expansion(
@@ -181,9 +192,7 @@ class TestTrajectoryMatchingLoss:
         assert bkd.to_float(ratio) <= 2e-6, f"error_ratio={bkd.to_float(ratio):.2e}"
 
     @pytest.mark.slow_on("TorchBkd")
-    def test_batched_gradient_equals_sum_of_singles(
-        self, bkd: Backend[Array]
-    ) -> None:
+    def test_batched_gradient_equals_sum_of_singles(self, bkd: Backend[Array]) -> None:
         fitted = _build_fitted_expansion(bkd)
 
         mu_vals = [0.5, 1.0, 1.5]
@@ -317,9 +326,7 @@ class TestTheSetupStrategy:
         loss.jacobian(_column(bkd, eta + 0.05))
         assert counting.clears == 2
 
-    def test_a_cleared_strategy_matches_a_fresh_loss(
-        self, bkd: Backend[Array]
-    ) -> None:
+    def test_a_cleared_strategy_matches_a_fresh_loss(self, bkd: Backend[Array]) -> None:
         wrapper, eta = self._wrapper(bkd)
         fitted, perturbed = _column(bkd, eta), _column(bkd, eta + 0.05)
         loss = self._loss(bkd, wrapper, KeepAll(wrapper.mass_form_system().solver))
@@ -404,6 +411,22 @@ class TestAgainstTheOldPath:
 
 
 class TestTrajectoryMatchingFitter:
+    def test_the_default_and_a_refusal(self, numpy_bkd: NumpyBkd) -> None:
+        """No optimizer injected: the default is trust-constr; a
+        non-optimizer is refused."""
+        bkd = numpy_bkd
+        wrapper = BatchedBoundODEResidual(
+            _build_fitted_expansion(bkd), n_dynamic=2, mu_batch=bkd.array([[1.0]])
+        )
+        method: SteppingMethodProtocol[NDArray[Any], NDArray[Any]] = RungeKutta(
+            forward_euler()
+        )
+        fitter = TrajectoryMatchingFitter(wrapper, method, step_times(0.0, 1.0, 0.1))
+        assert fitter.optimizer() is None
+        assert isinstance(fitter.default_optimizer(), ScipyTrustConstr)
+        with pytest.raises(TypeError, match="TrajectoryMatchingOptimizerProtocol"):
+            fitter.set_optimizer(3.0)  # type: ignore[arg-type]
+
     @pytest.mark.slow_on("*")
     def test_optimizer_recovers_params(self, numpy_bkd: NumpyBkd) -> None:
         """Recover all 18 params from noiseless trajectory data.
@@ -470,10 +493,11 @@ class TestTrajectoryMatchingFitter:
         fitted.hyp_list().set_active_values(bkd.array(perturbed_eta))
 
         fitter = TrajectoryMatchingFitter(wrapper, method, times)
-        optimizer: ScipyTrustConstrOptimizer[NDArray[Any]] = ScipyTrustConstrOptimizer(
-            maxiter=500, gtol=1e-14
+        optimizer: ScipyTrustConstr[NDArray[Any]] = ScipyTrustConstr(
+            BackendCoordinates(bkd), maxiter=500, gtol=1e-14
         )
         fitter.set_optimizer(optimizer)
+        assert fitter.optimizer() is optimizer
         result = fitter.fit(init_flat, observations)
 
         recovered = bkd.to_numpy(result.surrogate().hyp_list().get_active_values())
