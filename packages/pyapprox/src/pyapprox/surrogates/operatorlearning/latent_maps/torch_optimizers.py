@@ -8,14 +8,12 @@ solves that and creates a worse problem: ``SGD(momentum=0.9)`` and
 every optimizer needs a new fitter class, or a fitter grows a union of
 every optimizer's knobs.
 
-This is the deferred-binding pattern
-:class:`~pyapprox.optimization.minimize.protocols.BindableOptimizerProtocol`
-uses -- configure with options first, attach to a problem later --
-narrowed to what torch needs. The wider protocol does not fit here: it
-takes one flat parameter vector and requires bounds, while a network has
-many unbounded tensors of different shapes, so satisfying it would mean
-packing and unpacking every iteration to duplicate what ``torch.optim``
-already does.
+So the optimizer is configured with options first and attached to the
+parameters later, when the fitter has them. The library's optimizers,
+which minimize a ``Formulation`` over one flat parameter vector, do not
+fit here: a network has many unbounded tensors of different shapes, so
+using them would mean packing and unpacking every iteration to
+duplicate what ``torch.optim`` already does.
 
 Chaining falls out. Adam has no line search, so it drifts away from an
 exact optimum once the gradient is numerical noise; L-BFGS has one but

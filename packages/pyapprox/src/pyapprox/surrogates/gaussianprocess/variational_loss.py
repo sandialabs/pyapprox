@@ -26,7 +26,7 @@ class VariationalGPELBOLoss(Generic[Array]):
     ELBO loss for variational GP hyperparameter optimization.
 
     Wraps the variational GP's neg_log_marginal_likelihood() (negative ELBO)
-    for use with BindableOptimizerProtocol. No analytical jacobian is
+    as an ObjectiveProtocol an optimizer minimizes. No analytical jacobian is
     provided; on autodiff backends the loss supplies autograd-based
     gradients.
 

@@ -15,8 +15,9 @@ class BasisExpansionMSELoss(Generic[Array]):
     Provides analytical jacobian and hvp for efficient optimization.
     Works with any BasisExpansionProtocol.
 
-    Conforms to ObjectiveProtocol for use with ScipyTrustConstrOptimizer.
-    The optimizer auto-detects jacobian() and hvp() methods.
+    Conforms to ObjectiveProtocol, the objective an optimizer minimizes
+    through ``BackendObjective``; its derivatives bundle declares the
+    jacobian and HVP.
 
     Parameters
     ----------

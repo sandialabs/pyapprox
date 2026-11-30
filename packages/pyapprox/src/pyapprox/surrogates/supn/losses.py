@@ -17,8 +17,8 @@ class SUPNMSELoss(Generic[Array]):
 
     L(params) = (1/2K) ||f_params(X) - Y||_F^2
 
-    Provides analytical jacobian and HVP for use with
-    ScipyTrustConstrOptimizer (trust-region Newton-CG).
+    Provides analytical jacobian and HVP for second-order optimizers such
+    as ``ScipyTrustConstr`` (trust-region Newton-CG).
 
     The basis matrix B = basis(train_samples) is cached at construction
     since it is independent of trainable parameters. Intermediate quantities
@@ -105,7 +105,7 @@ class SUPNMSELoss(Generic[Array]):
 
         Z = bkd.dot(supn.inner_coefs(), self._B.T)  # (N, K)
         self._cached_H = bkd.tanh(Z)  # (N, K)
-        self._cached_S = 1.0 - self._cached_H ** 2  # (N, K)
+        self._cached_S = 1.0 - self._cached_H**2  # (N, K)
 
         pred = bkd.dot(self._cached_C, self._cached_H)  # (Q, K)
         self._cached_residual = pred - self._train_values  # (Q, K)
@@ -142,9 +142,7 @@ class SUPNMSELoss(Generic[Array]):
         params_flat = bkd.flatten(samples)
         self._ensure_cached(params_flat)
 
-        mse = (
-            0.5 * bkd.sum(self._cached_residual ** 2) / self._nsamples
-        )
+        mse = 0.5 * bkd.sum(self._cached_residual**2) / self._nsamples
         return bkd.reshape(mse, (1, 1))
 
     def jacobian(self, sample: Array) -> Array:
@@ -201,9 +199,7 @@ class SUPNMSELoss(Generic[Array]):
             weighted = bkd.einsum("qn,qk,nk->nk", C, R, S)  # (N, K)
             grad_A = bkd.dot(weighted, B) / K  # (N, M)
 
-            grad = bkd.hstack([
-                bkd.flatten(grad_C), bkd.flatten(grad_A)
-            ])
+            grad = bkd.hstack([bkd.flatten(grad_C), bkd.flatten(grad_A)])
 
         return bkd.reshape(grad, (1, -1))
 
@@ -285,18 +281,14 @@ class SUPNMSELoss(Generic[Array]):
 
         # --- Jv (uses einsum to avoid 2 separate dot calls) ---
         # Jv[k] = sum_n v_c[n]*H[n,k] + sum_n c[n]*SW[n,k]
-        Jv = bkd.einsum("n,nk->k", v_c, H) + bkd.einsum(
-            "n,nk->k", c, SW
-        )  # (K,)
+        Jv = bkd.einsum("n,nk->k", v_c, H) + bkd.einsum("n,nk->k", c, SW)  # (K,)
 
         # --- hvp_c: fuse gn_c + T2_c into one product ---
         # gn_c[n] = sum_k Jv[k]*H[n,k]
         # T2_c[n] = sum_k r[k]*S[n,k]*W[n,k]
         # Combined: hvp_c[n] = (1/K) * H[n,:] @ Jv + (1/K) * sum(rS*W)
         # = (1/K) * sum_k (Jv[k]*H[n,k] + r[k]*S[n,k]*W[n,k])
-        hvp_c_K = bkd.einsum("nk,k->n", H, Jv) + bkd.sum(
-            rS * W, axis=1
-        )  # (N,)
+        hvp_c_K = bkd.einsum("nk,k->n", H, Jv) + bkd.sum(rS * W, axis=1)  # (N,)
 
         # --- dot 2+3 fused: hvp_A from one (N,K)@(K,M) matmul ---
         # gn_A[n,j] = sum_k c[n]*S[n,k]*Jv[k]*B[k,j]

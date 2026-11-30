@@ -6,7 +6,7 @@ This module provides:
 """
 
 from abc import ABC, abstractmethod
-from typing import Generic, Optional
+from typing import Generic, List, Optional
 
 import numpy as np
 
@@ -16,45 +16,57 @@ from pyapprox.statest.statistics import log_determinant_variance
 from pyapprox.util.backends.protocols import Array, Backend
 
 
-def _get_allocation_matrix_gmf(recursion_index: Array, bkd: Backend[Array]) -> Array:
+def _recursion_columns(
+    recursion_index: Array, bkd: Backend[Array]
+) -> List[List[float]]:
+    """The columns, as plain lists, of the allocation matrix every variant
+    starts from: model ``ii`` in its own second partition (column
+    ``2 ii + 1``), and the first partition of each model ``ii > 0`` (column
+    ``2 ii``) that of its recursion parent's second. Built from plain
+    integers: the matrix is constant data."""
     nmodels = len(recursion_index) + 1
-    mat = bkd.zeros((nmodels, 2 * nmodels))
+    columns = [[0.0] * nmodels for _ in range(2 * nmodels)]
     for ii in range(nmodels):
-        mat[ii, 2 * ii + 1] = 1.0
+        columns[2 * ii + 1][ii] = 1.0
     for ii in range(1, nmodels):
-        mat[:, 2 * ii] = mat[:, recursion_index[ii - 1] * 2 + 1]
-    for ii in range(2, 2 * nmodels):
-        II = int(bkd.where(bkd.equal(mat[:, ii], 1))[0][-1])
-        mat[:II, ii] = 1.0
-    return mat
+        parent = bkd.to_int(recursion_index[ii - 1])
+        columns[2 * ii] = list(columns[2 * parent + 1])
+    return columns
+
+
+def _matrix_of_columns(columns: List[List[float]], bkd: Backend[Array]) -> Array:
+    """The ``(nmodels, 2 nmodels)`` backend matrix of plain columns."""
+    rows = [list(row) for row in zip(*columns)]
+    return bkd.asarray(rows, dtype=bkd.real_dtype())
+
+
+def _get_allocation_matrix_gmf(recursion_index: Array, bkd: Backend[Array]) -> Array:
+    columns = _recursion_columns(recursion_index, bkd)
+    for column in columns[2:]:
+        # Every row above the column's last nonzero joins the partition.
+        last = max(row for row, entry in enumerate(column) if entry == 1.0)
+        column[:last] = [1.0] * last
+    return _matrix_of_columns(columns, bkd)
 
 
 def _get_allocation_matrix_acvis(recursion_index: Array, bkd: Backend[Array]) -> Array:
-    nmodels = len(recursion_index) + 1
-    mat = bkd.zeros((nmodels, 2 * nmodels))
-    for ii in range(nmodels):
-        mat[ii, 2 * ii + 1] = 1
-    for ii in range(1, nmodels):
-        mat[:, 2 * ii] = mat[:, recursion_index[ii - 1] * 2 + 1]
-    for ii in range(1, nmodels):
-        mat[:, 2 * ii + 1] = bkd.maximum(mat[:, 2 * ii], mat[:, 2 * ii + 1])
-    return mat
+    columns = _recursion_columns(recursion_index, bkd)
+    for ii in range(1, len(recursion_index) + 1):
+        columns[2 * ii + 1] = [
+            max(first, second)
+            for first, second in zip(columns[2 * ii], columns[2 * ii + 1])
+        ]
+    return _matrix_of_columns(columns, bkd)
 
 
 def _get_allocation_matrix_acvrd(recursion_index: Array, bkd: Backend[Array]) -> Array:
-    nmodels = len(recursion_index) + 1
-    allocation_mat = bkd.zeros((nmodels, 2 * nmodels))
-    for ii in range(nmodels):
-        allocation_mat[ii, 2 * ii + 1] = 1
-    for ii in range(1, nmodels):
-        allocation_mat[:, 2 * ii] = allocation_mat[:, recursion_index[ii - 1] * 2 + 1]
-    return allocation_mat
+    return _matrix_of_columns(_recursion_columns(recursion_index, bkd), bkd)
 
 
 class ACVObjective(ABC, Generic[Array]):
     """Abstract base for ACV optimization objectives.
 
-    Satisfies ObjectiveProtocol for use with ScipyTrustConstrOptimizer.
+    Satisfies ObjectiveProtocol, the objective an optimizer minimizes.
     """
 
     def __init__(
@@ -129,8 +141,8 @@ class ACVLogDeterminantObjective(ACVObjective[Array]):
 class ACVPartitionConstraint(Generic[Array]):
     """Constraint ensuring valid partition sample counts.
 
-    Satisfies NonlinearConstraintProtocol for use with
-    ScipyTrustConstrOptimizer.
+    Satisfies NonlinearConstraintProtocol, a constraint an optimizer
+    takes.
     """
 
     def __init__(

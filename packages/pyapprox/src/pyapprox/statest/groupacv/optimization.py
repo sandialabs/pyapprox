@@ -73,9 +73,7 @@ def _psi_and_derivatives(
     for m in range(npartitions):
         n_m = npartition_samples_1d[m]
         subset = est._subsets[m]
-        sigma_m = _grouped_acv_sigma_block(
-            subset, subset, n_m, n_m, n_m, est._stat
-        )
+        sigma_m = _grouped_acv_sigma_block(subset, subset, n_m, n_m, n_m, est._stat)
         if bkd.allclose(sigma_m, bkd.zeros_like(sigma_m), rtol=0.0, atol=0.0):
             dpsi_blocks.append(zero_block)
             d2psi_blocks.append(zero_block)
@@ -89,8 +87,7 @@ def _psi_and_derivatives(
         dpsi_m = -R_m @ sinv_d1_sinv @ R_m.T
         # d²(Σ⁻¹)/dn² = 2 Σ⁻¹ Σ' Σ⁻¹ Σ' Σ⁻¹ - Σ⁻¹ Σ'' Σ⁻¹
         d2_sinv = (
-            2 * sinv_d1_sinv @ d1_m @ sigma_m_inv
-            - sigma_m_inv @ d2_m @ sigma_m_inv
+            2 * sinv_d1_sinv @ d1_m @ sigma_m_inv - sigma_m_inv @ d2_m @ sigma_m_inv
         )
         d2psi_m = R_m @ d2_sinv @ R_m.T
         dpsi_blocks.append(dpsi_m)
@@ -102,7 +99,7 @@ def _psi_and_derivatives(
 class GroupACVObjective(ABC, Generic[Array]):
     """Abstract base class for GroupACV optimization objectives.
 
-    Satisfies ObjectiveProtocol for use with ScipyTrustConstrOptimizer.
+    Satisfies ObjectiveProtocol, the objective an optimizer minimizes.
     """
 
     def __init__(self, bkd: Optional[Backend[Array]] = None):
@@ -193,9 +190,7 @@ class GroupACVObjective(ABC, Generic[Array]):
         """
         return self._objective_value(samples)
 
-    def _psi_cache_get(
-        self, arr: Array
-    ) -> Optional[Tuple[Array, Array, Array, Array]]:
+    def _psi_cache_get(self, arr: Array) -> Optional[Tuple[Array, Array, Array, Array]]:
         """Cached results for ``arr``, or None to recompute.
 
         Arrays being differentiated through are never served: the
@@ -268,9 +263,7 @@ class GroupACVObjective(ABC, Generic[Array]):
         return bkd.einsum("mij,pji->mp", A_stack, B_stack)
 
     @staticmethod
-    def _batch_trace_single(
-        bkd: Backend[Array], G: Array, B_stack: Array
-    ) -> Array:
+    def _batch_trace_single(bkd: Backend[Array], G: Array, B_stack: Array) -> Array:
         """Compute tr(G @ B_m) for all m via einsum.
 
         Parameters
@@ -323,9 +316,7 @@ class GroupACVObjective(ABC, Generic[Array]):
 
         Returns shape (nvars, nvars) from input shape (nvars, 1).
         """
-        raise RuntimeError(
-            "hessian is unavailable; check derivatives() before calling"
-        )
+        raise RuntimeError("hessian is unavailable; check derivatives() before calling")
 
     def _hvp(self, npartition_samples: Array, vec: Array) -> Array:
         hess = self._hessian(npartition_samples)
@@ -342,14 +333,10 @@ class GroupACVTraceObjective(GroupACVObjective[Array]):
     def _objective_wrapper(self, npartition_samples_1d: Array) -> Array:
         bkd, est = self._ensure_bound()
         if self._use_analytical:
-            _, psi_inv, _, _ = self._compute_psi_and_derivs(
-                npartition_samples_1d
-            )
+            _, psi_inv, _, _ = self._compute_psi_and_derivs(npartition_samples_1d)
             cov = est._asketch @ psi_inv @ est._asketch.T
         else:
-            cov = est._covariance_from_npartition_samples(
-                npartition_samples_1d
-            )
+            cov = est._covariance_from_npartition_samples(npartition_samples_1d)
         trace = bkd.trace(cov)
         # conversion below is necessary for torch
         return bkd.hstack((trace,))[:, None]
@@ -380,19 +367,13 @@ class GroupACVTraceObjective(GroupACVObjective[Array]):
             return super()._hessian(npartition_samples)
         bkd, est = self._ensure_bound()
         n1d = npartition_samples[:, 0]
-        _, psi_inv, dpsi_stack, d2psi_stack = self._compute_psi_and_derivs(
-            n1d
-        )
+        _, psi_inv, dpsi_stack, d2psi_stack = self._compute_psi_and_derivs(n1d)
         A_tilde = est._asketch.T @ est._asketch
         G = psi_inv @ A_tilde @ psi_inv
         # G_dpsi_psiinv[m] = G @ dpsi[m] @ Ψ⁻¹, stacked as (M, d, d)
-        G_dpsi_psiinv_stack = bkd.einsum(
-            "ij,mjk,kl->mil", G, dpsi_stack, psi_inv
-        )
+        G_dpsi_psiinv_stack = bkd.einsum("ij,mjk,kl->mil", G, dpsi_stack, psi_inv)
         # H[m,p] = 2 tr(G_dpsi_psiinv[m] @ dpsi[p])
-        H = 2 * self._batch_trace_product(
-            bkd, G_dpsi_psiinv_stack, dpsi_stack
-        )
+        H = 2 * self._batch_trace_product(bkd, G_dpsi_psiinv_stack, dpsi_stack)
         # diagonal correction: H[m,m] -= tr(G @ d2psi[m])
         diag_corr = self._batch_trace_single(bkd, G, d2psi_stack)
         H = H - bkd.diag(diag_corr)
@@ -409,14 +390,10 @@ class GroupACVLogDetObjective(GroupACVObjective[Array]):
     def _objective_wrapper(self, npartition_samples_1d: Array) -> Array:
         bkd, est = self._ensure_bound()
         if self._use_analytical:
-            _, psi_inv, _, _ = self._compute_psi_and_derivs(
-                npartition_samples_1d
-            )
+            _, psi_inv, _, _ = self._compute_psi_and_derivs(npartition_samples_1d)
             cov = est._asketch @ psi_inv @ est._asketch.T
         else:
-            cov = est._covariance_from_npartition_samples(
-                npartition_samples_1d
-            )
+            cov = est._covariance_from_npartition_samples(npartition_samples_1d)
         sign, logdet = bkd.slogdet(cov)
         if logdet < -1e16:
             # when cov is singular logdet returns np.inf
@@ -428,9 +405,7 @@ class GroupACVLogDetObjective(GroupACVObjective[Array]):
         # conversion below is necessary for torch
         return bkd.hstack((logdet,))[:, None]
 
-    def _compute_logdet_matrices(
-        self, psi_inv: Array
-    ) -> Array:
+    def _compute_logdet_matrices(self, psi_inv: Array) -> Array:
         """Compute Λ = Ψ⁻¹ Aᵀ C⁻¹ A Ψ⁻¹ from precomputed psi_inv."""
         bkd, est = self._ensure_bound()
         A = est._asketch
@@ -466,24 +441,16 @@ class GroupACVLogDetObjective(GroupACVObjective[Array]):
             return super()._hessian(npartition_samples)
         bkd, est = self._ensure_bound()
         n1d = npartition_samples[:, 0]
-        _, psi_inv, dpsi_stack, d2psi_stack = self._compute_psi_and_derivs(
-            n1d
-        )
+        _, psi_inv, dpsi_stack, d2psi_stack = self._compute_psi_and_derivs(n1d)
         Lambda = self._compute_logdet_matrices(psi_inv)
         # Lam_dpsi[m] = Λ @ dpsi[m], stacked as (M, d, d)
         Lam_dpsi_stack = bkd.einsum("ij,mjk->mik", Lambda, dpsi_stack)
         # Lam_dpsi_psiinv[m] = Λ @ dpsi[m] @ Ψ⁻¹, stacked as (M, d, d)
-        Lam_dpsi_psiinv_stack = bkd.einsum(
-            "mij,jk->mik", Lam_dpsi_stack, psi_inv
-        )
+        Lam_dpsi_psiinv_stack = bkd.einsum("mij,jk->mik", Lam_dpsi_stack, psi_inv)
         # cross[m,p] = -tr(Lam_dpsi[m] @ Lam_dpsi[p])
-        cross = -self._batch_trace_product(
-            bkd, Lam_dpsi_stack, Lam_dpsi_stack
-        )
+        cross = -self._batch_trace_product(bkd, Lam_dpsi_stack, Lam_dpsi_stack)
         # linear[m,p] = 2 tr(Lam_dpsi_psiinv[m] @ dpsi[p])
-        linear = 2 * self._batch_trace_product(
-            bkd, Lam_dpsi_psiinv_stack, dpsi_stack
-        )
+        linear = 2 * self._batch_trace_product(bkd, Lam_dpsi_psiinv_stack, dpsi_stack)
         H = cross + linear
         # diagonal correction: H[m,m] -= tr(Λ @ d2psi[m])
         diag_corr = self._batch_trace_single(bkd, Lambda, d2psi_stack)
@@ -565,16 +532,10 @@ class MLBLUEObjective(GroupACVTraceObjective[Array]):
         Rmats = est._restriction_matrices
         nblocks = len(Sigma_blocks)
         hess: List[List[Array]] = [
-            [bkd.zeros((1, 1)) for _jj in range(nblocks)]
-            for _ii in range(nblocks)
+            [bkd.zeros((1, 1)) for _jj in range(nblocks)] for _ii in range(nblocks)
         ]
-        sigma_invs = [
-            est._inv(Sigma_blocks[ii][ii]) for ii in range(nblocks)
-        ]
-        psi_derivs = [
-            Rmats[ii] @ sigma_invs[ii] @ Rmats[ii].T
-            for ii in range(nblocks)
-        ]
+        sigma_invs = [est._inv(Sigma_blocks[ii][ii]) for ii in range(nblocks)]
+        psi_derivs = [Rmats[ii] @ sigma_invs[ii] @ Rmats[ii].T for ii in range(nblocks)]
         for kk in range(est._stat.nstats()):
             gamma = psi_inv @ est._asketch[kk : kk + 1].T
             for ii in range(nblocks):
@@ -593,7 +554,7 @@ class GroupACVCostConstraint(Generic[Array]):
     1. Total cost <= target_cost
     2. Number of HF samples >= min_nhf_samples
 
-    Satisfies NonlinearConstraintProtocol for use with ScipyTrustConstrOptimizer.
+    Satisfies NonlinearConstraintProtocol, a constraint an optimizer takes.
     """
 
     def __init__(self, bkd: Optional[Backend[Array]] = None):
@@ -746,9 +707,7 @@ class GroupACVCostConstraint(Generic[Array]):
         return bkd.array(
             [
                 target_cost - est._estimator_cost(npartition_samples_1d),
-                bkd.sum(
-                    est._partitions_per_model[0] * npartition_samples_1d
-                )
+                bkd.sum(est._partitions_per_model[0] * npartition_samples_1d)
                 - min_nhf_samples,
             ]
         )
@@ -864,9 +823,7 @@ class GroupACVCostObjective(Generic[Array]):
             raise RuntimeError("Call set_estimator() before using objective")
         return self._bkd, self._est
 
-    def set_estimator(
-        self, estimator: "BaseGroupACVEstimator[Array]"
-    ) -> None:
+    def set_estimator(self, estimator: "BaseGroupACVEstimator[Array]") -> None:
         """Bind to an estimator and build the derivative bundle."""
         self._est = estimator
         self._bkd = estimator._bkd
@@ -914,9 +871,7 @@ class GroupACVCostObjective(Generic[Array]):
     def _jacobian(self, npartition_samples: Array) -> Array:
         """Constant cost gradient, shape (1, nvars)."""
         bkd, est = self._ensure_bound()
-        return bkd.atleast_2d(
-            est._costs[None, :] @ est._partitions_per_model
-        )
+        return bkd.atleast_2d(est._costs[None, :] @ est._partitions_per_model)
 
     def _hessian(self, npartition_samples: Array) -> Array:
         """Zero Hessian, shape (nvars, nvars); cost is linear."""
@@ -1034,9 +989,7 @@ class GroupACVCovarianceDerivatives(Generic[Array]):
         inner = (
             bkd.einsum("ij,jk,mkl->mil", psi_inv, dpsi_dot, sandwiched)
             + bkd.einsum("mij,jk,kl->mil", sandwiched, dpsi_dot, psi_inv)
-            - bkd.einsum(
-                "m,ij,mjk,kl->mil", vec, psi_inv, d2psi, psi_inv
-            )
+            - bkd.einsum("m,ij,mjk,kl->mil", vec, psi_inv, d2psi, psi_inv)
         )
         sketch = self._est._asketch
         return bkd.einsum("ij,mjk,lk->mil", sketch, inner, sketch)
@@ -1081,9 +1034,7 @@ class GroupACVRequirementConstraint(Generic[Array]):
 
     def _ensure_floor(self) -> int:
         if self._min_nhf_samples is None:
-            raise RuntimeError(
-                "Call set_min_nhf_samples() before using constraint"
-            )
+            raise RuntimeError("Call set_min_nhf_samples() before using constraint")
         return self._min_nhf_samples
 
     def set_estimator(self, estimator: BaseGroupACVEstimator[Array]) -> None:
@@ -1156,9 +1107,7 @@ class GroupACVRequirementConstraint(Generic[Array]):
         n1d = samples[:, 0]
         rows = self._req.rows(cov.covariance(n1d))
         nhf = bkd.sum(est._partitions_per_model[0] * n1d)
-        return bkd.hstack(
-            (-rows, bkd.atleast_1d(nhf - min_nhf_samples))
-        )[:, None]
+        return bkd.hstack((-rows, bkd.atleast_1d(nhf - min_nhf_samples)))[:, None]
 
     def _jacobian(self, samples: Array) -> Array:
         """Shape ``(nqoi, nvars)``: the rows by the chain rule, then the
