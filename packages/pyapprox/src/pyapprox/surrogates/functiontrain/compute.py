@@ -1,21 +1,55 @@
-"""Optimized FunctionTrain evaluation using cached basis matrices.
+"""FunctionTrain evaluation and derivative sweeps on cached basis matrices.
 
-Eliminates redundant basis evaluations by computing basis matrices once
-per unique Basis object and reusing them across all positions within cores.
+Basis matrices are computed once per unique Basis object and reused across
+all positions within cores. Caching uses id(basis_object) as key, which is
+safe because the Basis objects are owned by expansions inside the
+FunctionTrain, which outlives the cache.
 
-Caching uses id(basis_object) as key, which is safe because:
-- Basis objects are owned by BasisExpansion objects inside FunctionTrain
-- FunctionTrain is held alive throughout the cache lifetime
-- No object can be GC'd and have its id reused within scope
+The derivative functions follow the tensor-train sweep. With core values
+F_k(x_k) of shape (r_k, r_{k+1}, nsamples, nqoi), the left products
+L_k = F_0 ... F_k and right products R_k = F_k ... F_{d-1} give, for a
+perturbation dF_k of one core,
+
+    df = sum_k L_{k-1} dF_k R_{k+1}            (jvp)
+
+and, for a cotangent w of the output, the core cotangent
+
+    C_k[i, j] = w * L_{k-1}[i] * R_{k+1}[j]      (vjp)
+
+which contracts with a core's parameter or input derivative. Each costs
+about one evaluation of the train; neither forms the Jacobian. The
+parameter functions assume every trainable expansion is linear in its
+coefficients (values Phi @ coef).
 """
 
 from collections import defaultdict
-from typing import Dict, List, Tuple
+from typing import Dict, Generic, List, Optional, Protocol, Tuple, runtime_checkable
 
 from pyapprox.surrogates.functiontrain.core import FunctionTrainCore
 from pyapprox.util.backends.protocols import Array, Backend
 
 BasisCache = Dict[int, Array]
+
+
+@runtime_checkable
+class _BasisMatrixSourceProtocol(Protocol, Generic[Array]):
+    """A univariate basis, evaluated as a basis matrix."""
+
+    def __call__(self, samples: Array) -> Array:
+        """Basis matrix at ``samples`` (1, nsamples): shape (nsamples, nterms)."""
+        ...
+
+
+@runtime_checkable
+class SharedBasisExpansionProtocol(Protocol, Generic[Array]):
+    """An expansion whose basis can be shared and cached by identity.
+
+    Expansions without one (a constant) are evaluated directly.
+    """
+
+    def get_basis(self) -> _BasisMatrixSourceProtocol[Array]:
+        """The basis object; equal identities share a basis matrix."""
+        ...
 
 
 def cache_basis_matrices(
@@ -26,9 +60,9 @@ def cache_basis_matrices(
     """Build a deduplicated cache of basis matrices for all cores.
 
     Iterates all expansion positions across all cores and evaluates each
-    unique Basis object exactly once. Expansions without a get_basis method
-    (e.g., ConstantExpansion) are skipped since they don't benefit from
-    caching.
+    unique Basis object exactly once. Expansions that are not
+    :class:`SharedBasisExpansionProtocol` (e.g., ConstantExpansion) are
+    skipped since they don't benefit from caching.
 
     Parameters
     ----------
@@ -50,7 +84,7 @@ def cache_basis_matrices(
         for ii in range(r_left):
             for jj in range(r_right):
                 bexp = core.get_basisexp(ii, jj)
-                if not hasattr(bexp, "get_basis"):
+                if not isinstance(bexp, SharedBasisExpansionProtocol):
                     continue
                 basis = bexp.get_basis()
                 key = id(basis)
@@ -67,8 +101,9 @@ def core_eval_cached(
 ) -> Array:
     """Evaluate core tensor using cached basis matrices.
 
-    Groups expansions by basis identity for batched matmul. Falls back to
-    direct evaluation for ConstantExpansion or other types without get_basis.
+    Groups expansions by basis identity for one batched contraction per
+    basis. Expansions that are not :class:`SharedBasisExpansionProtocol`
+    (e.g., ConstantExpansion) are evaluated directly.
 
     Parameters
     ----------
@@ -88,53 +123,32 @@ def core_eval_cached(
     nsamples = sample_1d.shape[1]
     nqoi = core.nqoi()
 
-    result = bkd.zeros((r_left, r_right, nsamples, nqoi))
-
-    # Group expansions by basis identity for batched matmul
+    # Group expansions by basis identity for batched contraction
     groups: Dict[int, List[Tuple[int, int]]] = defaultdict(list)
-    constants: List[Tuple[int, int]] = []
-
+    entries: Dict[Tuple[int, int], Array] = {}
     for ii in range(r_left):
         for jj in range(r_right):
             bexp = core.get_basisexp(ii, jj)
-            if hasattr(bexp, "get_basis"):
-                key = id(bexp.get_basis())
-                groups[key].append((ii, jj))
+            if isinstance(bexp, SharedBasisExpansionProtocol):
+                groups[id(bexp.get_basis())].append((ii, jj))
             else:
-                constants.append((ii, jj))
+                # No basis to cache (e.g., a constant): (nsamples, nqoi)
+                entries[(ii, jj)] = bexp(sample_1d).T
 
-    # Batch matmul per group of expansions sharing the same basis
     for basis_id, members in groups.items():
         basis_matrix = cache[basis_id]  # (nsamples, nterms)
-        nterms = basis_matrix.shape[1]
-
-        # Stack coefficients: each is (nterms, nqoi)
-        coefs_list = [
-            core.get_basisexp(ii, jj).get_coefficients() for ii, jj in members
-        ]
         # (group_size, nterms, nqoi)
-        coefs_stacked = bkd.stack(coefs_list, axis=0)
-        group_size = len(members)
-
-        # Reshape to (nterms, group_size * nqoi) for single matmul
-        coefs_flat = bkd.reshape(
-            bkd.transpose(coefs_stacked, (1, 0, 2)),
-            (nterms, group_size * nqoi),
+        coefs = bkd.stack(
+            [core.get_basisexp(ii, jj).get_coefficients() for ii, jj in members],
+            axis=0,
         )
+        # (group_size, nsamples, nqoi)
+        vals = bkd.einsum("np,mpq->mnq", basis_matrix, coefs)
+        for idx, position in enumerate(members):
+            entries[position] = vals[idx]
 
-        # (nsamples, nterms) @ (nterms, group_size*nqoi) -> (nsamples, group*nqoi)
-        vals_flat = basis_matrix @ coefs_flat
-
-        # Scatter results into (r_left, r_right, nsamples, nqoi)
-        for idx, (ii, jj) in enumerate(members):
-            result[ii, jj] = vals_flat[:, idx * nqoi : (idx + 1) * nqoi]
-
-    # Handle constant expansions (no basis to cache)
-    for ii, jj in constants:
-        bexp = core.get_basisexp(ii, jj)
-        result[ii, jj] = bexp(sample_1d).T
-
-    return result
+    ordered = [entries[(ii, jj)] for ii in range(r_left) for jj in range(r_right)]
+    return bkd.reshape(bkd.stack(ordered, axis=0), (r_left, r_right, nsamples, nqoi))
 
 
 def ft_eval_cached(
@@ -158,149 +172,252 @@ def ft_eval_cached(
     Array
         Shape: (nqoi, nsamples)
     """
-    nvars = len(cores)
-
-    # Evaluate first core
-    values = core_eval_cached(cores[0], samples[:1], cache, bkd)
-
-    # Contract with remaining cores
-    for kk in range(1, nvars):
-        core_val = core_eval_cached(cores[kk], samples[kk : kk + 1], cache, bkd)
-        values = bkd.einsum("ijkl, jmkl->imkl", values, core_val)
-
-    return values[0, 0].T
+    lefts = left_products(core_values(cores, samples, cache, bkd), bkd)
+    return value_from_left_products(lefts)
 
 
-def _forward_backward_sweep(
+def core_values(
     cores: List[FunctionTrainCore[Array]],
     samples: Array,
     cache: BasisCache[Array],
     bkd: Backend[Array],
-) -> Tuple[List[Array], List[Array]]:
-    """Compute forward/backward sweep products using cached basis matrices.
-
-    Parameters
-    ----------
-    cores : List[FunctionTrainCore]
-    samples : Array
-        Shape: (nvars, nsamples)
-    cache : BasisCache
-    bkd : Backend
+) -> List[Array]:
+    """Each core evaluated at its variable's samples.
 
     Returns
     -------
-    left_products : List[Array]
-        left_products[k] is the product of cores [0..k].
-        Shape: (1, r_{k+1}, nsamples, nqoi)
-        Length: nvars - 1
-    right_products : List[Array]
-        right_products[k] is the product of cores [k+1..nvars-1].
-        Shape: (r_{k+1}, 1, nsamples, nqoi)
-        Length: nvars (indices 0..nvars-2 are valid, nvars-1 is placeholder)
+    List[Array]
+        One per core, shape (r_k, r_{k+1}, nsamples, nqoi).
     """
-    nvars = len(cores)
-
-    # Forward sweep: L_k = F_0 * ... * F_k
-    left_products: List[Array] = []
-    left_products.append(core_eval_cached(cores[0], samples[:1], cache, bkd))
-    for kk in range(1, nvars - 1):
-        core_val = core_eval_cached(cores[kk], samples[kk : kk + 1], cache, bkd)
-        left_products.append(
-            bkd.einsum("ijkl, jmkl->imkl", left_products[-1], core_val)
-        )
-
-    # Backward sweep: R_k = F_{k+1} * ... * F_{nvars-1}
-    right_products: List[Array] = [bkd.zeros((1,))] * nvars
-    right_products[nvars - 2] = core_eval_cached(
-        cores[nvars - 1], samples[nvars - 1 : nvars], cache, bkd
-    )
-    for kk in range(nvars - 3, -1, -1):
-        core_val = core_eval_cached(cores[kk + 1], samples[kk + 1 : kk + 2], cache, bkd)
-        right_products[kk] = bkd.einsum(
-            "ijkl, jmkl->imkl", core_val, right_products[kk + 1]
-        )
-
-    return left_products, right_products
+    return [
+        core_eval_cached(core, samples[kk : kk + 1], cache, bkd)
+        for kk, core in enumerate(cores)
+    ]
 
 
-def _core_jacobian_direct(
-    core: FunctionTrainCore[Array],
-    sample_1d: Array,
-    cache: BasisCache[Array],
-    L_weight: Array,
-    R_weight: Array,
+def left_products(values: List[Array], bkd: Backend[Array]) -> List[Array]:
+    """The forward sweep: ``lefts[k] = F_0 ... F_k``.
+
+    Returns
+    -------
+    List[Array]
+        One per core, shape (1, r_{k+1}, nsamples, nqoi); the last is the
+        train's value.
+    """
+    lefts = [values[0]]
+    for value in values[1:]:
+        lefts.append(bkd.einsum("ijnq,jmnq->imnq", lefts[-1], value))
+    return lefts
+
+
+def right_products(values: List[Array], bkd: Backend[Array]) -> List[Array]:
+    """The backward sweep: ``rights[k] = F_k ... F_{d-1}``.
+
+    Returns
+    -------
+    List[Array]
+        One per core, shape (r_k, 1, nsamples, nqoi).
+    """
+    rights = [values[-1]]
+    for value in reversed(values[:-1]):
+        rights.append(bkd.einsum("ijnq,jmnq->imnq", value, rights[-1]))
+    return rights[::-1]
+
+
+def value_from_left_products(lefts: List[Array]) -> Array:
+    """The train's value from its forward sweep: shape (nqoi, nsamples)."""
+    return lefts[-1][0, 0].T
+
+
+def _environments(
+    lefts: List[Array], rights: List[Array], kk: int, bkd: Backend[Array]
+) -> Tuple[Array, Array]:
+    """What core ``kk`` is multiplied by on each side.
+
+    Returns
+    -------
+    left : Array
+        ``L_{k-1}``, shape (r_k, nsamples, nqoi); ones for the first core.
+    right : Array
+        ``R_{k+1}``, shape (r_{k+1}, nsamples, nqoi); ones for the last.
+    """
+    nsamples, nqoi = lefts[0].shape[2], lefts[0].shape[3]
+    if kk == 0:
+        left = bkd.ones((1, nsamples, nqoi))
+    else:
+        left = lefts[kk - 1][0]
+    if kk == len(lefts) - 1:
+        right = bkd.ones((1, nsamples, nqoi))
+    else:
+        right = rights[kk + 1][:, 0]
+    return left, right
+
+
+def sweep_jvp(
+    lefts: List[Array],
+    rights: List[Array],
+    perturbations: List[Optional[Array]],
     bkd: Backend[Array],
 ) -> Array:
-    """Compute weighted core Jacobian via direct scatter.
-
-    Instead of building a sparse 5D tensor (r_left, r_right, nsamples,
-    nqoi, nparams) that is ~94% zeros and then contracting with weights,
-    directly scatters weight * basis_matrix into the result.
+    """The train's change when core ``k`` changes by ``perturbations[k]``.
 
     Parameters
     ----------
-    core : FunctionTrainCore
-    sample_1d : Array
-        Shape: (1, nsamples)
-    cache : BasisCache
-    L_weight : Array
-        Left product weight. Shape: (r_left, nsamples, nqoi)
-    R_weight : Array
-        Right product weight. Shape: (r_right, nsamples, nqoi)
-    bkd : Backend
+    perturbations : List[Optional[Array]]
+        One per core, shape (r_k, r_{k+1}, nsamples, nqoi), or None for a
+        core that does not change.
 
     Returns
     -------
     Array
-        Weighted core Jacobian. Shape: (nsamples, nqoi, core_nparams)
+        ``sum_k L_{k-1} dF_k R_{k+1}``, shape (nqoi, nsamples).
     """
+    nsamples, nqoi = lefts[0].shape[2], lefts[0].shape[3]
+    total = bkd.zeros((nsamples, nqoi))
+    for kk, perturbation in enumerate(perturbations):
+        if perturbation is None:
+            continue
+        left, right = _environments(lefts, rights, kk, bkd)
+        total = total + bkd.einsum("inq,ijnq,jnq->nq", left, perturbation, right)
+    return total.T
+
+
+def sweep_cotangents(
+    lefts: List[Array],
+    rights: List[Array],
+    cotangent: Array,
+    bkd: Backend[Array],
+) -> List[Array]:
+    """The output cotangent pulled back onto each core.
+
+    Parameters
+    ----------
+    cotangent : Array
+        Weights on the train's outputs, shape (nqoi, nsamples).
+
+    Returns
+    -------
+    List[Array]
+        One per core, ``C_k[i, j] = w * L_{k-1}[i] * R_{k+1}[j]``, shape
+        (r_k, r_{k+1}, nsamples, nqoi): the change of ``<w, f>`` per unit
+        change of each entry of each core's value.
+    """
+    weights = cotangent.T  # (nsamples, nqoi)
+    cotangents = []
+    for kk in range(len(lefts)):
+        left, right = _environments(lefts, rights, kk, bkd)
+        cotangents.append(bkd.einsum("nq,inq,jnq->ijnq", weights, left, right))
+    return cotangents
+
+
+def _trainable_positions(
+    core: FunctionTrainCore[Array],
+) -> List[Tuple[int, int]]:
+    """The core's trainable expansions, in parameter order (row-major)."""
     r_left, r_right = core.ranks()
-    nsamples = sample_1d.shape[1]
-    nqoi = core.nqoi()
-    core_nparams = core.nparams()
+    return [
+        (ii, jj)
+        for ii in range(r_left)
+        for jj in range(r_right)
+        if core.get_basisexp(ii, jj).nparams() > 0
+    ]
 
-    if core_nparams == 0:
-        return bkd.zeros((nsamples, nqoi, 0))
 
-    result = bkd.zeros((nsamples, nqoi, core_nparams))
+def _basis_matrix(
+    core: FunctionTrainCore[Array],
+    ii: int,
+    jj: int,
+    sample_1d: Array,
+    cache: BasisCache[Array],
+) -> Array:
+    """The basis matrix of expansion (ii, jj): shape (nsamples, nterms)."""
+    bexp = core.get_basisexp(ii, jj)
+    if isinstance(bexp, SharedBasisExpansionProtocol):
+        return cache[id(bexp.get_basis())]
+    return bexp.basis_matrix(sample_1d)
 
-    # Track parameter offset for each (ii, jj) position
-    param_idx = 0
-    for ii in range(r_left):
-        for jj in range(r_right):
-            bexp = core.get_basisexp(ii, jj)
-            bexp_nparams = bexp.nparams()
 
-            if bexp_nparams == 0:
-                continue
+def params_vjp(
+    cores: List[FunctionTrainCore[Array]],
+    samples: Array,
+    cache: BasisCache[Array],
+    cotangents: List[Array],
+    bkd: Backend[Array],
+) -> Array:
+    """``J^T w`` for the train's parameter Jacobian ``J``, without forming J.
 
-            # Combined weight: (nsamples, nqoi)
-            weight = L_weight[ii, :, :] * R_weight[jj, :, :]
+    Parameters
+    ----------
+    cotangents : List[Array]
+        :func:`sweep_cotangents` of the output weights ``w``.
 
-            # Get basis matrix from cache
-            if hasattr(bexp, "get_basis"):
-                basis_matrix = cache[id(bexp.get_basis())]
-            else:
-                basis_matrix = bexp.basis_matrix(sample_1d)
+    Returns
+    -------
+    Array
+        Shape (nparams,), in the train's parameter order: for each core,
+        each trainable expansion's ``Phi^T C[i, j]`` (nterms, nqoi)
+        flattened row-major.
+    """
+    blocks: List[Array] = []
+    for kk, core in enumerate(cores):
+        for ii, jj in _trainable_positions(core):
+            phi = _basis_matrix(core, ii, jj, samples[kk : kk + 1], cache)
+            block = bkd.einsum("np,nq->pq", phi, cotangents[kk][ii, jj])
+            blocks.append(bkd.flatten(block))
+    if not blocks:
+        return bkd.zeros((0,))
+    return bkd.concatenate(blocks, axis=0)
 
-            nterms = bexp.nterms()
 
-            if nqoi == 1:
-                # Fast path: weight is (nsamples, 1), basis is (nsamples, nterms)
-                # Result slice: (nsamples, 1, nterms)
-                result[:, 0, param_idx : param_idx + nterms] = weight * basis_matrix
-            else:
-                # Multi-QoI: params are (nterms, nqoi).flatten() row-major
-                # c_{i,q} at param index i*nqoi + q
-                # d(f_q)/d(c_{i,q'}) = phi_i(x) * weight if q==q' else 0
-                for qq in range(nqoi):
-                    for ll in range(nterms):
-                        p = param_idx + ll * nqoi + qq
-                        result[:, qq, p] = weight[:, qq] * basis_matrix[:, ll]
+def params_perturbations(
+    cores: List[FunctionTrainCore[Array]],
+    samples: Array,
+    cache: BasisCache[Array],
+    direction: Array,
+    bkd: Backend[Array],
+) -> List[Optional[Array]]:
+    """Each core's change for a change ``direction`` of the parameters.
 
-            param_idx += bexp_nparams
+    Parameters
+    ----------
+    direction : Array
+        Shape (nparams,), in the train's parameter order.
 
-    return result
+    Returns
+    -------
+    List[Optional[Array]]
+        One per core, shape (r_k, r_{k+1}, nsamples, nqoi), or None for a
+        core with no trainable expansion; input to :func:`sweep_jvp`.
+    """
+    nsamples = samples.shape[1]
+    perturbations: List[Optional[Array]] = []
+    offset = 0
+    for kk, core in enumerate(cores):
+        positions = _trainable_positions(core)
+        if not positions:
+            perturbations.append(None)
+            continue
+        r_left, r_right = core.ranks()
+        nqoi = core.nqoi()
+        entries: Dict[Tuple[int, int], Array] = {}
+        for ii, jj in positions:
+            phi = _basis_matrix(core, ii, jj, samples[kk : kk + 1], cache)
+            nterms = phi.shape[1]
+            coef = bkd.reshape(
+                direction[offset : offset + nterms * nqoi], (nterms, nqoi)
+            )
+            entries[(ii, jj)] = phi @ coef
+            offset += nterms * nqoi
+        zeros = bkd.zeros((nsamples, nqoi))
+        ordered = [
+            entries.get((ii, jj), zeros)
+            for ii in range(r_left)
+            for jj in range(r_right)
+        ]
+        perturbations.append(
+            bkd.reshape(bkd.stack(ordered, axis=0), (r_left, r_right, nsamples, nqoi))
+        )
+    return perturbations
 
 
 def ft_jacobian_wrt_params_cached(
@@ -311,8 +428,9 @@ def ft_jacobian_wrt_params_cached(
 ) -> Array:
     """Compute FT Jacobian w.r.t. params using cached basis matrices.
 
-    Uses forward-backward sweep with cached core evaluations and direct
-    scatter for core Jacobians. No redundant basis evaluations.
+    Assembles the Jacobian from one forward and one backward sweep. A loss
+    gradient needs only ``J^T w``; use :func:`params_vjp`, which does not
+    form it.
 
     Parameters
     ----------
@@ -327,54 +445,21 @@ def ft_jacobian_wrt_params_cached(
     Array
         Shape: (nsamples, nqoi, nparams)
     """
-    nvars = len(cores)
     nsamples = samples.shape[1]
     nqoi = cores[0].nqoi()
-    nparams = sum(c.nparams() for c in cores)
-
-    if nparams == 0:
+    values = core_values(cores, samples, cache, bkd)
+    lefts, rights = left_products(values, bkd), right_products(values, bkd)
+    # Each output's coefficients enter only that output:
+    # d f_q / d c_{l, q'} = L R phi_l if q == q', so the block is q-diagonal.
+    eye = bkd.eye(nqoi)
+    blocks: List[Array] = []
+    for kk, core in enumerate(cores):
+        left, right = _environments(lefts, rights, kk, bkd)
+        for ii, jj in _trainable_positions(core):
+            phi = _basis_matrix(core, ii, jj, samples[kk : kk + 1], cache)
+            weight = left[ii] * right[jj]  # (nsamples, nqoi)
+            block = bkd.einsum("nq,np,qr->nqpr", weight, phi, eye)
+            blocks.append(bkd.reshape(block, (nsamples, nqoi, -1)))
+    if not blocks:
         return bkd.zeros((nsamples, nqoi, 0))
-
-    # Edge case: single variable
-    if nvars == 1:
-        core = cores[0]
-        if not hasattr(core.get_basisexp(0, 0), "get_basis"):
-            # All constant -- no params
-            return bkd.zeros((nsamples, nqoi, 0))
-        L_weight = bkd.ones((1, nsamples, nqoi))
-        R_weight = bkd.ones((1, nsamples, nqoi))
-        return _core_jacobian_direct(core, samples[0:1], cache, L_weight, R_weight, bkd)
-
-    # Forward-backward sweep
-    left_products, right_products = _forward_backward_sweep(cores, samples, cache, bkd)
-
-    # Assemble Jacobian: contribution from each core
-    jac_parts = []
-
-    for kk in range(nvars):
-        core = cores[kk]
-        core_nparams = core.nparams()
-
-        if core_nparams == 0:
-            continue
-
-        r_left, r_right = core.ranks()
-
-        # Left weight
-        if kk == 0:
-            L_weight = bkd.ones((r_left, nsamples, nqoi))
-        else:
-            L_weight = left_products[kk - 1][0, :, :, :]
-
-        # Right weight
-        if kk == nvars - 1:
-            R_weight = bkd.ones((r_right, nsamples, nqoi))
-        else:
-            R_weight = right_products[kk][:, 0, :, :]
-
-        core_contribution = _core_jacobian_direct(
-            core, samples[kk : kk + 1], cache, L_weight, R_weight, bkd
-        )
-        jac_parts.append(core_contribution)
-
-    return bkd.concatenate(jac_parts, axis=2)
+    return bkd.concatenate(blocks, axis=2)
