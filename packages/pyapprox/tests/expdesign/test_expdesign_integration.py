@@ -15,7 +15,10 @@ from pyapprox.expdesign import (
     KLOEDObjective,
     MonteCarloSampler,
     RelaxedKLOEDSolver,
-    RelaxedOEDConfig,
+)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.probability.joint import IndependentJoint
 from pyapprox.probability.univariate import GaussianMarginal
@@ -59,8 +62,10 @@ class TestFullOEDWorkflow:
         )
 
         # 6. Create solver and optimize
-        config = RelaxedOEDConfig(verbosity=0, maxiter=50)
-        solver = RelaxedKLOEDSolver(objective, config)
+        solver = RelaxedKLOEDSolver(
+            objective,
+            optimizer=ScipyTrustConstr(BackendCoordinates(bkd), maxiter=50),
+        )
         optimal_weights, optimal_eig = solver.solve()
 
         # 7. Verify results
@@ -259,8 +264,10 @@ class TestLinearGaussianOED:
             bkd,
         )
 
-        config = RelaxedOEDConfig(verbosity=0, maxiter=100)
-        solver = RelaxedKLOEDSolver(objective, config)
+        solver = RelaxedKLOEDSolver(
+            objective,
+            optimizer=ScipyTrustConstr(BackendCoordinates(bkd), maxiter=100),
+        )
         optimal_weights, _ = solver.solve()
 
         weights_np = bkd.to_numpy(optimal_weights)

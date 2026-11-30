@@ -12,7 +12,12 @@ from pyapprox.expdesign.objective.prediction_factory import (
 from pyapprox.risk.base import SampleStatistic
 from pyapprox.util.backends.protocols import Array, Backend
 
-from .relaxed import RelaxedKLOEDSolver, RelaxedOEDConfig, RelaxedOEDSolver
+from .relaxed import (
+    RelaxedKLOEDSolver,
+    RelaxedOEDConfig,
+    RelaxedOEDOptimizerProtocol,
+    RelaxedOEDSolver,
+)
 
 
 def solve_kl_oed(
@@ -22,6 +27,7 @@ def solve_kl_oed(
     latent_samples: Array,
     bkd: Backend[Array],
     config: Optional[RelaxedOEDConfig] = None,
+    optimizer: Optional[RelaxedOEDOptimizerProtocol[Array]] = None,
 ) -> Tuple[Array, float]:
     """Solve KL-OED problem in one function call.
 
@@ -41,6 +47,9 @@ def solve_kl_oed(
         Computational backend.
     config : RelaxedOEDConfig, optional
         Solver configuration.
+    optimizer : RelaxedOEDOptimizerProtocol, optional
+        The run that minimizes the objective. If None, the solver's
+        default (SciPy's trust-constr) is used.
 
     Returns
     -------
@@ -52,7 +61,7 @@ def solve_kl_oed(
     objective = create_kl_oed_objective_from_data(
         noise_variances, outer_shapes, inner_shapes, latent_samples, bkd
     )
-    solver = RelaxedKLOEDSolver(objective, config)
+    solver = RelaxedKLOEDSolver(objective, config, optimizer)
     return solver.solve()
 
 
@@ -74,6 +83,7 @@ def solve_prediction_oed(
     noise_stat: Optional[SampleStatistic[Array]] = None,
     risk_kwargs: Optional[Dict[str, Any]] = None,
     noise_stat_kwargs: Optional[Dict[str, Any]] = None,
+    optimizer: Optional[RelaxedOEDOptimizerProtocol[Array]] = None,
 ) -> Tuple[Array, float]:
     """Solve prediction OED problem in one function call.
 
@@ -118,6 +128,9 @@ def solve_prediction_oed(
         Extra kwargs for ``create_risk_measure`` (risk measure).
     noise_stat_kwargs : dict, optional
         Extra kwargs for ``create_risk_measure`` (noise statistic).
+    optimizer : RelaxedOEDOptimizerProtocol, optional
+        The run that minimizes the objective. If None, the solver's
+        default (SciPy's trust-constr) is used.
 
     Returns
     -------
@@ -144,5 +157,5 @@ def solve_prediction_oed(
         risk_kwargs=risk_kwargs,
         noise_stat_kwargs=noise_stat_kwargs,
     )
-    solver = RelaxedOEDSolver(objective, config)
+    solver = RelaxedOEDSolver(objective, config, optimizer)
     return solver.solve()

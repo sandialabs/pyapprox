@@ -19,9 +19,12 @@ from pyapprox.expdesign.quadrature.oed import (
     build_oed_joint_distribution,
 )
 from pyapprox.expdesign.solver import (
-    RelaxedOEDConfig,
     RelaxedOEDSolver,
     solve_prediction_oed,
+)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.quadrature.sampling.halton import HaltonSampler
 from pyapprox_benchmarks.expdesign.nonlinear_gaussian import (
@@ -33,8 +36,7 @@ def _make_halton_sampler(benchmark, bkd, start_index=0):
     """Create Halton-based OEDQuadratureSampler from benchmark."""
     joint_dist = build_oed_joint_distribution(benchmark.problem(), bkd)
     ndim = benchmark.problem().nparams() + benchmark.problem().nobs()
-    halton = HaltonSampler(ndim, bkd, distribution=joint_dist,
-                           start_index=start_index)
+    halton = HaltonSampler(ndim, bkd, distribution=joint_dist, start_index=start_index)
     return OEDQuadratureSampler(halton, benchmark.problem().nparams(), bkd)
 
 
@@ -55,27 +57,35 @@ class TestAnalyticalVsMCDesign:
 
     def _build_benchmark(self, bkd):
         return build_nonlinear_gaussian_pred_benchmark(
-            self._nobs, self._degree, self._noise_std, self._prior_std,
-            bkd, npred=self._npred,
+            self._nobs,
+            self._degree,
+            self._noise_std,
+            self._prior_std,
+            bkd,
+            npred=self._npred,
         )
 
     def _solve_analytical(self, benchmark, alpha, bkd):
         """Optimise using the analytical objective."""
         problem = benchmark.problem()
-        prior_mean = problem.prior_mean().reshape(
-            problem.nparams(), 1
-        )
+        prior_mean = problem.prior_mean().reshape(problem.nparams(), 1)
         prior_cov = problem.prior_covariance()
         obs_mat = benchmark.design_matrix()
         qoi_mat = benchmark.qoi_matrix()
         noise_variances = problem.noise_variances()
 
         obj = LogNormalDataMeanQoIAVaRStdDevObjective(
-            obs_mat, prior_mean, prior_cov, qoi_mat,
-            noise_variances, alpha, bkd,
+            obs_mat,
+            prior_mean,
+            prior_cov,
+            qoi_mat,
+            noise_variances,
+            alpha,
+            bkd,
         )
-        config = RelaxedOEDConfig(maxiter=500)
-        solver = RelaxedOEDSolver(obj, config)
+        solver = RelaxedOEDSolver(
+            obj, optimizer=ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500)
+        )
         weights, value = solver.solve()
         return weights, value, obj
 
@@ -86,12 +96,14 @@ class TestAnalyticalVsMCDesign:
         inner_sampler = _make_halton_sampler(benchmark, bkd, start_index=10000)
 
         data = generate_oed_data(
-            benchmark.problem(), outer_sampler, inner_sampler,
-            self._nouter, self._ninner,
+            benchmark.problem(),
+            outer_sampler,
+            inner_sampler,
+            self._nouter,
+            self._ninner,
         )
 
         risk_kwargs = {"alpha": alpha} if alpha > 0.0 else {}
-        config = RelaxedOEDConfig(maxiter=500)
 
         weights, value = solve_prediction_oed(
             benchmark.problem().noise_variances(),
@@ -104,7 +116,7 @@ class TestAnalyticalVsMCDesign:
             risk_type="avar" if alpha > 0.0 else "mean",
             noise_stat_type="mean",
             risk_kwargs=risk_kwargs,
-            config=config,
+            optimizer=ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500),
         )
         return weights, value
 

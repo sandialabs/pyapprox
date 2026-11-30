@@ -2,41 +2,80 @@
 Relaxed (continuous) solver for OED problems.
 
 The relaxed solver treats design weights as continuous variables and
-searches the feasible set given by a design space, using trust-region
-constrained optimization. By default the set is ``[weight_floor, 1]`` per
-weight with a sum-to-one constraint.
+searches the feasible set given by a design space with an optimizer the
+caller injects (SciPy's trust-constr by default). By default the set is
+``[weight_floor, 1]`` per weight with a sum-to-one constraint.
 """
 
 from dataclasses import dataclass
-from typing import Generic, Optional, Tuple
+from typing import Generic, Optional, Protocol, Tuple, Union, runtime_checkable
 
 from pyapprox.expdesign.design_space import BoxBudgetDesignSpace
 from pyapprox.expdesign.objective import KLOEDObjective
 from pyapprox.expdesign.protocols.design_space import DesignSpaceProtocol
 from pyapprox.expdesign.protocols.objective import OEDObjectiveProtocol
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
+from pyapprox.functions.protocols.constraint import NonlinearConstraintProtocol
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.constraints.protocols import (
+    LinearConstraintProtocol,
 )
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
-from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.backends.protocols import Array, Array_co, Backend
+
+RelaxedOEDConstraint = Union[
+    NonlinearConstraintProtocol[Array], LinearConstraintProtocol[Array]
+]
+"""A constraint a design space places on the weights."""
+
+
+@runtime_checkable
+class RelaxedOEDResultProtocol(Protocol, Generic[Array_co]):
+    """The result of a relaxed design solve, as the solver reads it."""
+
+    def optima(self) -> Array_co:
+        """The optimum, shape (nobs, 1)."""
+        ...
+
+
+@runtime_checkable
+class RelaxedOEDOptimizerProtocol(Protocol, Generic[Array]):
+    """The run the relaxed solver makes: minimize the formulation's
+    objective from ``start`` under the design space's bounds and
+    constraints."""
+
+    def minimize(
+        self,
+        formulation: Formulation[Array, Array, RelaxedOEDConstraint[Array]],
+        start: Iterate[Array],
+    ) -> RelaxedOEDResultProtocol[Array]: ...
+
+
+def default_relaxed_oed_optimizer(
+    bkd: Backend[Array],
+) -> RelaxedOEDOptimizerProtocol[Array]:
+    """SciPy's trust-constr with SciPy's default options, on ``bkd``'s
+    arrays: the run the relaxed solver makes when none is injected."""
+    from pyapprox.optimization.minimize.scipy.coordinates import (
+        BackendCoordinates,
+    )
+    from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+        ScipyTrustConstr,
+    )
+
+    return ScipyTrustConstr(BackendCoordinates(bkd))
 
 
 @dataclass
 class RelaxedOEDConfig:
     """Configuration for relaxed OED solver.
 
+    Optimizer options (iterations, tolerances) belong to the optimizer
+    the solver is given, e.g.
+    ``ScipyTrustConstr(BackendCoordinates(bkd), maxiter=200)``.
+
     Parameters
     ----------
-    verbosity : int
-        Optimizer verbosity level. Default 0.
-    maxiter : int, optional
-        Maximum optimizer iterations. None uses SciPy default.
-    gtol : float, optional
-        Gradient tolerance. None uses SciPy default.
-    xtol : float, optional
-        Step tolerance. None uses SciPy default.
     weight_floor : float
         Lower bound on every design weight. MC OED objectives divide
         by the weights (effective noise variance ``sigma^2 / w_i``),
@@ -50,10 +89,6 @@ class RelaxedOEDConfig:
         a ``design_space``.
     """
 
-    verbosity: int = 0
-    maxiter: Optional[int] = None
-    gtol: Optional[float] = None
-    xtol: Optional[float] = None
     weight_floor: float = 1e-6
 
 
@@ -73,28 +108,39 @@ class RelaxedOEDSolver(Generic[Array]):
     objective : OEDObjectiveProtocol[Array]
         Any OED objective function satisfying the protocol.
     config : RelaxedOEDConfig, optional
-        Solver configuration for the default optimizer. Uses defaults
-        if None. Ignored when ``optimizer`` is provided.
-    optimizer : BindableOptimizerProtocol, optional
-        Configured unbound optimizer (e.g. ``ScipyTrustConstrOptimizer``).
-        Cloned during ``solve()`` to avoid shared state. If None, a
-        ``ScipyTrustConstrOptimizer`` is built from ``config``.
+        Solver configuration. Uses defaults if None.
+    optimizer : RelaxedOEDOptimizerProtocol, optional
+        The run that minimizes the objective; it holds only options, so
+        one instance serves every solve. If None,
+        :meth:`default_optimizer` is used.
     design_space : DesignSpaceProtocol, optional
         Feasible set of the weights, supplying bounds, constraints and
         the default starting point. If None, weights lie in
         ``[config.weight_floor, 1]`` and sum to one.
+
+    Raises
+    ------
+    TypeError
+        If ``optimizer`` or ``design_space`` does not satisfy its protocol.
     """
 
     def __init__(
         self,
         objective: OEDObjectiveProtocol[Array],
         config: Optional[RelaxedOEDConfig] = None,
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[RelaxedOEDOptimizerProtocol[Array]] = None,
         design_space: Optional[DesignSpaceProtocol[Array]] = None,
     ) -> None:
         self._objective = objective
         self._bkd = objective.bkd()
         self._config = config or RelaxedOEDConfig()
+        if optimizer is not None and not isinstance(
+            optimizer, RelaxedOEDOptimizerProtocol
+        ):
+            raise TypeError(
+                "optimizer must satisfy RelaxedOEDOptimizerProtocol, got "
+                f"{type(optimizer).__name__}"
+            )
         self._optimizer = optimizer
         self._nobs = objective.nvars()
         if design_space is None:
@@ -129,6 +175,15 @@ class RelaxedOEDSolver(Generic[Array]):
         """Feasible set of the weights."""
         return self._design_space
 
+    def optimizer(self) -> Optional[RelaxedOEDOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> RelaxedOEDOptimizerProtocol[Array]:
+        """The run made when no optimizer is injected: SciPy's
+        trust-constr with its default options."""
+        return default_relaxed_oed_optimizer(self._bkd)
+
     def solve(self, init_weights: Optional[Array] = None) -> Tuple[Array, float]:
         """Solve the relaxed OED problem.
 
@@ -148,26 +203,17 @@ class RelaxedOEDSolver(Generic[Array]):
         if init_weights is None:
             init_weights = self._design_space.initial()
 
-        optimizer: BindableOptimizerProtocol[Array]
-        if self._optimizer is not None:
-            optimizer = self._optimizer.copy()
-        else:
-            # Explicit type application: the constructor takes no
-            # Array-typed arguments, so inference cannot bind Array
-            optimizer = ScipyTrustConstrOptimizer[Array](
-                verbosity=self._config.verbosity,
-                maxiter=self._config.maxiter,
-                gtol=self._config.gtol,
-                xtol=self._config.xtol,
-            )
-        optimizer.bind(
-            self._objective,
-            self._design_space.bounds(),
-            self._design_space.constraints(),
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
         )
-
-        # Run optimization
-        result = optimizer.minimize(init_weights)
+        result = optimizer.minimize(
+            Formulation(
+                BackendObjective(self._objective),
+                self._design_space.bounds(),
+                tuple(self._design_space.constraints()),
+            ),
+            Iterate(init_weights),
+        )
 
         # Extract optimal weights (optima() returns (nvars, 1))
         optimal_weights = result.optima()
@@ -196,10 +242,9 @@ class RelaxedKLOEDSolver(RelaxedOEDSolver[Array]):
     objective : KLOEDObjective[Array]
         The KL-OED objective function.
     config : RelaxedOEDConfig, optional
-        Solver configuration for the default optimizer. Uses defaults
-        if None. Ignored when ``optimizer`` is provided.
-    optimizer : BindableOptimizerProtocol, optional
-        Configured unbound optimizer, cloned during ``solve()``.
+        Solver configuration. Uses defaults if None.
+    optimizer : RelaxedOEDOptimizerProtocol, optional
+        The run that minimizes the objective. See ``RelaxedOEDSolver``.
     design_space : DesignSpaceProtocol, optional
         Feasible set of the weights. See ``RelaxedOEDSolver``.
     """
@@ -208,7 +253,7 @@ class RelaxedKLOEDSolver(RelaxedOEDSolver[Array]):
         self,
         objective: KLOEDObjective[Array],
         config: Optional[RelaxedOEDConfig] = None,
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[RelaxedOEDOptimizerProtocol[Array]] = None,
         design_space: Optional[DesignSpaceProtocol[Array]] = None,
     ) -> None:
         super().__init__(objective, config, optimizer, design_space)

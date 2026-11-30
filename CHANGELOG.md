@@ -115,7 +115,10 @@ section is renamed to the version number when a release is tagged (see
   and `AVaRLocalOEDSolver` take `optimizer=` (a stateless optimizer,
   e.g. `ScipyTrustConstr(BackendCoordinates(bkd), maxiter=..., gtol=...)`)
   in place of `verbosity`, `maxiter` and `gtol`; their defaults are
-  unchanged.
+  unchanged. `RelaxedOEDSolver`, `RelaxedKLOEDSolver`, `solve_kl_oed`
+  and `solve_prediction_oed` likewise take `optimizer=`, and
+  `RelaxedOEDConfig` keeps only `weight_floor` (`verbosity`, `maxiter`,
+  `gtol` and `xtol` removed).
 - **Breaking: renamed** `ScipyLocalOEDSolver` to `LocalOEDSolver`, in
   `pyapprox.expdesign.local.solver.scalar_solver` (was `.scipy_solver`):
   it poses the scalar-criterion design problem and runs whichever

@@ -23,7 +23,12 @@ Basic KL-OED workflow:
     ...     GaussianOEDInnerLoopLikelihood,
     ...     KLOEDObjective,
     ...     RelaxedKLOEDSolver,
-    ...     RelaxedOEDConfig,
+    ... )
+    >>> from pyapprox.optimization.minimize.scipy.coordinates import (
+    ...     BackendCoordinates,
+    ... )
+    >>> from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ...     ScipyTrustConstr,
     ... )
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> import numpy as np
@@ -47,7 +52,8 @@ Basic KL-OED workflow:
     ... )
     >>>
     >>> # Optimize
-    >>> solver = RelaxedKLOEDSolver(objective, RelaxedOEDConfig(maxiter=100))
+    >>> optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=100)
+    >>> solver = RelaxedKLOEDSolver(objective, optimizer=optimizer)
     >>> optimal_weights, eig = solver.solve()
 
 Basic Prediction OED workflow:

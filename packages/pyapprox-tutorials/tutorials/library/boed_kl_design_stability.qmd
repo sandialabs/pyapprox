@@ -82,7 +82,10 @@ from pyapprox.expdesign import (
     GaussianOEDInnerLoopLikelihood,
     create_kl_oed_objective_from_data,
     RelaxedKLOEDSolver,
-    RelaxedOEDConfig,
+)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 
 np.random.seed(1)
@@ -130,7 +133,9 @@ def solve_oed(M, seed):
         noise_variances, o_shapes, i_shapes, latent_o, bkd,
         outer_quad_weights=outer_w, inner_quad_weights=inner_w,
     )
-    solver = RelaxedKLOEDSolver(obj, RelaxedOEDConfig(maxiter=200, verbosity=0))
+    solver = RelaxedKLOEDSolver(
+        obj, optimizer=ScipyTrustConstr(BackendCoordinates(bkd), maxiter=200)
+    )
     w_opt, eig = solver.solve()
     return bkd.to_numpy(w_opt).reshape((2, -1)), eig
 ```

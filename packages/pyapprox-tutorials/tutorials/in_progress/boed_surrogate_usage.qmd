@@ -83,7 +83,10 @@ from pyapprox.expdesign import (
     GaussianOEDInnerLoopLikelihood,
     StandardDeviationMeasure,
     solve_prediction_oed,
-    RelaxedOEDConfig,
+)
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.risk.mean import SampleAverageMean
 
@@ -254,7 +257,7 @@ design_weights, utility = solve_prediction_oed(
     bkd=bkd,
     deviation_type="stdev",
     risk_type="mean",
-    config=RelaxedOEDConfig(maxiter=200, verbose=0),
+    optimizer=ScipyTrustConstr(BackendCoordinates(bkd), maxiter=200),
 )
 print(f"Objective value: {utility:.6f}")
 ```

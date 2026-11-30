@@ -20,11 +20,18 @@ from pyapprox.expdesign.solver import (
     RelaxedOEDConfig,
     solve_kl_oed,
 )
-from pyapprox.optimization.minimize.multistart import MultiStartOptimizer
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.minimize.multistart_runs import MultiStart
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+def _trust_constr(bkd: Backend[Array], maxiter: int) -> ScipyTrustConstr[Array]:
+    """SciPy's trust-constr on ``bkd``'s arrays, capped at ``maxiter``."""
+    return ScipyTrustConstr(BackendCoordinates(bkd), maxiter=maxiter)
 
 
 class TestRelaxedKLOEDSolver:
@@ -38,15 +45,9 @@ class TestRelaxedKLOEDSolver:
 
         np.random.seed(123)
         self._noise_variances = bkd.asarray(np.array([0.1, 0.15, 0.2, 0.12]))
-        self._outer_shapes = bkd.asarray(
-            np.random.randn(self._nobs, self._nouter)
-        )
-        self._inner_shapes = bkd.asarray(
-            np.random.randn(self._nobs, self._ninner)
-        )
-        self._latent_samples = bkd.asarray(
-            np.random.randn(self._nobs, self._nouter)
-        )
+        self._outer_shapes = bkd.asarray(np.random.randn(self._nobs, self._nouter))
+        self._inner_shapes = bkd.asarray(np.random.randn(self._nobs, self._ninner))
+        self._latent_samples = bkd.asarray(np.random.randn(self._nobs, self._nouter))
 
         self._inner_likelihood = GaussianOEDInnerLoopLikelihood(
             self._noise_variances, bkd
@@ -64,20 +65,16 @@ class TestRelaxedKLOEDSolver:
 
     def test_weights_sum_to_one(self, bkd):
         """Test that optimal weights sum to 1."""
-        config = RelaxedOEDConfig(verbosity=0, maxiter=50)
-        solver = RelaxedKLOEDSolver(self._objective, config)
+        solver = RelaxedKLOEDSolver(self._objective, optimizer=_trust_constr(bkd, 50))
         weights, _ = solver.solve()
 
         weight_sum = bkd.sum(weights)
         expected = bkd.asarray(1.0)
-        bkd.assert_allclose(
-            weight_sum.reshape(-1), expected.reshape(-1), rtol=1e-4
-        )
+        bkd.assert_allclose(weight_sum.reshape(-1), expected.reshape(-1), rtol=1e-4)
 
     def test_weights_in_bounds(self, bkd):
         """Test that weights are in [0, 1]."""
-        config = RelaxedOEDConfig(verbosity=0, maxiter=50)
-        solver = RelaxedKLOEDSolver(self._objective, config)
+        solver = RelaxedKLOEDSolver(self._objective, optimizer=_trust_constr(bkd, 50))
         weights, _ = solver.solve()
 
         assert bkd.to_bool(bkd.all(weights >= -1e-6))
@@ -86,10 +83,10 @@ class TestRelaxedKLOEDSolver:
     def test_weight_floor_enforced(self, bkd):
         """Inactive weights sit at the floor, not below it."""
         floor = 1e-4
-        config = RelaxedOEDConfig(
-            verbosity=0, maxiter=50, weight_floor=floor,
+        config = RelaxedOEDConfig(weight_floor=floor)
+        solver = RelaxedKLOEDSolver(
+            self._objective, config, optimizer=_trust_constr(bkd, 50)
         )
-        solver = RelaxedKLOEDSolver(self._objective, config)
         weights, _ = solver.solve()
 
         # trust-constr satisfies bounds to within its own tolerance.
@@ -97,8 +94,7 @@ class TestRelaxedKLOEDSolver:
 
     def test_custom_initial_weights(self, bkd):
         """Test solver with custom initial weights."""
-        config = RelaxedOEDConfig(verbosity=0, maxiter=50)
-        solver = RelaxedKLOEDSolver(self._objective, config)
+        solver = RelaxedKLOEDSolver(self._objective, optimizer=_trust_constr(bkd, 50))
 
         # Non-uniform initial weights
         init_weights = bkd.asarray([[0.4], [0.3], [0.2], [0.1]])
@@ -107,11 +103,14 @@ class TestRelaxedKLOEDSolver:
         assert weights.shape == (self._nobs, 1)
         assert np.isfinite(eig)
 
-    def test_nondefault_optimizer(self, bkd):
-        """A configured unbound optimizer passed in is used to solve."""
-        optimizer = ScipyTrustConstrOptimizer(verbosity=0, maxiter=40)
+    def test_nondefault_optimizer(self, bkd: Backend[Array]) -> None:
+        """An injected optimizer is used, and serves repeated solves: it
+        holds only options, so a second solve gives the same design."""
+        optimizer = _trust_constr(bkd, 40)
         solver = RelaxedKLOEDSolver(self._objective, optimizer=optimizer)
+        assert solver.optimizer() is optimizer
         weights, eig = solver.solve()
+        weights_again, eig_again = solver.solve()
 
         assert weights.shape == (self._nobs, 1)
         assert np.isfinite(eig)
@@ -120,33 +119,48 @@ class TestRelaxedKLOEDSolver:
             bkd.asarray([1.0]),
             rtol=1e-4,
         )
-        # The template optimizer is cloned per solve, never bound itself
-        assert not optimizer.is_bound()
+        bkd.assert_allclose(weights_again, weights, rtol=1e-12)
+        bkd.assert_allclose(bkd.asarray([eig_again]), bkd.asarray([eig]), rtol=1e-12)
+
+    def test_default_optimizer(self, bkd: Backend[Array]) -> None:
+        """Without an injected optimizer the solver reports None and
+        solves with its default, trust-constr."""
+        solver = RelaxedKLOEDSolver(self._objective)
+        assert solver.optimizer() is None
+        assert isinstance(solver.default_optimizer(), ScipyTrustConstr)
+        weights, eig = solver.solve()
+        bkd.assert_allclose(bkd.sum(weights).reshape(-1), bkd.asarray([1.0]), rtol=1e-4)
+        assert np.isfinite(eig)
+
+    def test_rejects_non_optimizer(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="RelaxedOEDOptimizerProtocol"):
+            RelaxedKLOEDSolver(
+                self._objective,
+                optimizer=object(),  # type: ignore[arg-type]
+            )
 
     @pytest.mark.slow_on("NumpyBkd")
-    def test_multistart_optimizer(self, bkd):
-        """Multistart via an injected MultiStartOptimizer: EIG >= the
+    def test_multistart_optimizer(self, bkd: Backend[Array]) -> None:
+        """Multistart via an injected MultiStart: EIG >= the
         single-start EIG, weights on the simplex."""
 
-        def simplex_sampler(rng, objective):
-            raw = rng.exponential(size=(objective.nvars(),))
-            sample = raw / raw.sum()
-            b = objective.bkd()
-            return b.reshape(b.asarray(sample), (-1, 1))
+        def simplex_sampler(
+            formulation: Formulation[Array, Array, object],
+            rng: np.random.Generator,
+        ) -> Array:
+            raw = rng.exponential(size=(self._nobs, 1))
+            return bkd.asarray(raw / raw.sum())
 
-        config = RelaxedOEDConfig(verbosity=0, maxiter=50)
-        solver = RelaxedKLOEDSolver(self._objective, config)
+        solver = RelaxedKLOEDSolver(self._objective, optimizer=_trust_constr(bkd, 50))
         weights_single, eig_single = solver.solve()
 
-        multistart = MultiStartOptimizer(
-            ScipyTrustConstrOptimizer(verbosity=0, maxiter=50),
+        multistart = MultiStart(
+            _trust_constr(bkd, 50),
             nstarts=3,
-            start_sampler=simplex_sampler,
+            sampler=simplex_sampler,
             seed=42,
         )
-        solver_ms = RelaxedKLOEDSolver(
-            self._objective, optimizer=multistart
-        )
+        solver_ms = RelaxedKLOEDSolver(self._objective, optimizer=multistart)
         weights_ms, eig_ms = solver_ms.solve()
 
         bkd.assert_allclose(
@@ -159,15 +173,15 @@ class TestRelaxedKLOEDSolver:
 
     def test_solver_accessors(self, bkd):
         """Test bkd() and nobs() accessors."""
-        config = RelaxedOEDConfig(verbosity=0)
-        solver = RelaxedKLOEDSolver(self._objective, config)
+        solver = RelaxedKLOEDSolver(self._objective)
         assert solver.nobs() == self._nobs
         assert solver.bkd() is not None
 
     def test_default_design_space_unchanged(self, bkd: Backend[Array]) -> None:
         """The default is the floored simplex, giving identical optima."""
-        config = RelaxedOEDConfig(verbosity=0, maxiter=50, weight_floor=1e-4)
-        default = RelaxedKLOEDSolver(self._objective, config)
+        config = RelaxedOEDConfig(weight_floor=1e-4)
+        optimizer = _trust_constr(bkd, 50)
+        default = RelaxedKLOEDSolver(self._objective, config, optimizer)
         space = default.design_space()
         assert isinstance(space, BoxBudgetDesignSpace)
         assert space.budget() == 1.0
@@ -179,6 +193,7 @@ class TestRelaxedKLOEDSolver:
         explicit = RelaxedKLOEDSolver(
             self._objective,
             config,
+            optimizer,
             design_space=BoxBudgetDesignSpace(
                 self._nobs, 1.0, bkd, lower=1e-4, upper=1.0
             ),
@@ -195,7 +210,7 @@ class TestRelaxedKLOEDSolver:
         space = BoxBudgetDesignSpace(self._nobs, 2.0, bkd, lower=1e-6, upper=1.0)
         solver = RelaxedKLOEDSolver(
             self._objective,
-            RelaxedOEDConfig(verbosity=0, maxiter=50),
+            optimizer=_trust_constr(bkd, 50),
             design_space=space,
         )
         bkd.assert_allclose(
@@ -233,15 +248,9 @@ class TestBruteForceKLOEDSolver:
 
         np.random.seed(456)
         self._noise_variances = bkd.asarray(np.array([0.1, 0.15, 0.2, 0.12]))
-        self._outer_shapes = bkd.asarray(
-            np.random.randn(self._nobs, self._nouter)
-        )
-        self._inner_shapes = bkd.asarray(
-            np.random.randn(self._nobs, self._ninner)
-        )
-        self._latent_samples = bkd.asarray(
-            np.random.randn(self._nobs, self._nouter)
-        )
+        self._outer_shapes = bkd.asarray(np.random.randn(self._nobs, self._nouter))
+        self._inner_shapes = bkd.asarray(np.random.randn(self._nobs, self._ninner))
+        self._latent_samples = bkd.asarray(np.random.randn(self._nobs, self._nouter))
 
         self._inner_likelihood = GaussianOEDInnerLoopLikelihood(
             self._noise_variances, bkd
@@ -344,9 +353,7 @@ class TestBruteForceKLOEDSolver:
             results_default, results_explicit
         ):
             assert k1 == k2
-            bkd.assert_allclose(
-                bkd.asarray([eig1]), bkd.asarray([eig2])
-            )
+            bkd.assert_allclose(bkd.asarray([eig1]), bkd.asarray([eig2]))
             assert idx1 == idx2
 
     def test_brute_force_accessors(self, bkd):
@@ -368,15 +375,9 @@ class TestSolverConsistency:
 
         np.random.seed(789)
         self._noise_variances = bkd.asarray(np.array([0.1, 0.15, 0.2]))
-        self._outer_shapes = bkd.asarray(
-            np.random.randn(self._nobs, self._nouter)
-        )
-        self._inner_shapes = bkd.asarray(
-            np.random.randn(self._nobs, self._ninner)
-        )
-        self._latent_samples = bkd.asarray(
-            np.random.randn(self._nobs, self._nouter)
-        )
+        self._outer_shapes = bkd.asarray(np.random.randn(self._nobs, self._nouter))
+        self._inner_shapes = bkd.asarray(np.random.randn(self._nobs, self._ninner))
+        self._latent_samples = bkd.asarray(np.random.randn(self._nobs, self._nouter))
 
         self._inner_likelihood = GaussianOEDInnerLoopLikelihood(
             self._noise_variances, bkd
@@ -404,15 +405,9 @@ class TestSolveKLOED:
 
         np.random.seed(123)
         self._noise_variances = bkd.asarray(np.array([0.1, 0.15, 0.2, 0.12]))
-        self._outer_shapes = bkd.asarray(
-            np.random.randn(self._nobs, self._nouter)
-        )
-        self._inner_shapes = bkd.asarray(
-            np.random.randn(self._nobs, self._ninner)
-        )
-        self._latent_samples = bkd.asarray(
-            np.random.randn(self._nobs, self._nouter)
-        )
+        self._outer_shapes = bkd.asarray(np.random.randn(self._nobs, self._nouter))
+        self._inner_shapes = bkd.asarray(np.random.randn(self._nobs, self._ninner))
+        self._latent_samples = bkd.asarray(np.random.randn(self._nobs, self._nouter))
 
     def test_solve_kl_oed_matches_manual(self, bkd):
         """Test solve_kl_oed matches manual objective+solver pipeline."""
@@ -423,13 +418,11 @@ class TestSolveKLOED:
             self._inner_shapes,
             self._latent_samples,
             bkd,
-            config=RelaxedOEDConfig(verbosity=0, maxiter=50),
+            optimizer=_trust_constr(bkd, 50),
         )
 
         # Manual pipeline (same seed -> same data -> same uniform init)
-        inner_likelihood = GaussianOEDInnerLoopLikelihood(
-            self._noise_variances, bkd
-        )
+        inner_likelihood = GaussianOEDInnerLoopLikelihood(self._noise_variances, bkd)
         objective = KLOEDObjective(
             inner_likelihood,
             self._outer_shapes,
@@ -439,9 +432,7 @@ class TestSolveKLOED:
             None,
             bkd,
         )
-        solver = RelaxedKLOEDSolver(
-            objective, RelaxedOEDConfig(verbosity=0, maxiter=50)
-        )
+        solver = RelaxedKLOEDSolver(objective, optimizer=_trust_constr(bkd, 50))
         weights_manual, eig_manual = solver.solve()
 
         # Both should converge to same EIG (same init = uniform)
