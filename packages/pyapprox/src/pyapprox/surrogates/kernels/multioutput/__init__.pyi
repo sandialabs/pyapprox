@@ -4,9 +4,7 @@ from pyapprox.kernels.scalings import PolynomialScalingFunction
 from pyapprox.kernels.scalings import PolynomialScalingKernel
 from pyapprox.kernels.scalings import ScalingFunctionProtocol
 from pyapprox.kernels.multioutput.covariance_hyperparameter import CovarianceHyperParameter
-from pyapprox.kernels.multioutput.dag_kernel import DAGMultiOutputKernel
 from pyapprox.kernels.multioutput.independent import IndependentMultiOutputKernel
 from pyapprox.kernels.multioutput.linear_coregionalization import LinearCoregionalizationKernel
-from pyapprox.kernels.multioutput.multilevel import MultiLevelKernel
 from pyapprox.kernels.multioutput.protocols import MultiOutputKernelProtocol
-__all__ = ['MultiOutputKernelProtocol', 'ScalingFunctionProtocol', 'IndependentMultiOutputKernel', 'LinearCoregionalizationKernel', 'MultiLevelKernel', 'DAGMultiOutputKernel', 'PolynomialScalingFunction', 'PolynomialScalingKernel', 'CovarianceHyperParameter']
+__all__ = ['MultiOutputKernelProtocol', 'ScalingFunctionProtocol', 'IndependentMultiOutputKernel', 'LinearCoregionalizationKernel', 'PolynomialScalingFunction', 'PolynomialScalingKernel', 'CovarianceHyperParameter']

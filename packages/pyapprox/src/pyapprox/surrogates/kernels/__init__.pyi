@@ -14,13 +14,12 @@ from pyapprox.kernels.matern import Matern32Kernel
 from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.kernels.matern import MaternKernel
 from pyapprox.kernels.matern import SquaredExponentialKernel
-from pyapprox.kernels.multioutput import IndependentMultiOutputKernel
-from pyapprox.kernels.multioutput import LinearCoregionalizationKernel
-from pyapprox.kernels.multioutput import MultiLevelKernel
-from pyapprox.kernels.multioutput import MultiOutputKernelProtocol
+from pyapprox.kernels.multioutput.independent import IndependentMultiOutputKernel
+from pyapprox.kernels.multioutput.linear_coregionalization import LinearCoregionalizationKernel
+from pyapprox.kernels.multioutput.protocols import MultiOutputKernelProtocol
 from pyapprox.kernels.protocols import KernelProtocol
 from pyapprox.kernels.protocols import SeparableKernelProtocol
 from pyapprox.kernels.scalings import PolynomialScalingFunction
 from pyapprox.kernels.scalings import PolynomialScalingKernel
 from pyapprox.kernels.scalings import ScalingFunctionProtocol
-__all__ = ['KernelProtocol', 'SeparableKernelProtocol', 'MultiOutputKernelProtocol', 'ScalingFunctionProtocol', 'Kernel', 'MaternKernel', 'SquaredExponentialKernel', 'Matern52Kernel', 'Matern32Kernel', 'ExponentialKernel', 'ConstantKernel', 'IIDGaussianNoise', 'LinearKernel', 'PolynomialScalingFunction', 'PolynomialScalingKernel', 'CompositionKernel', 'ProductKernel', 'SumKernel', 'SeparableProductKernel', 'IndependentMultiOutputKernel', 'LinearCoregionalizationKernel', 'MultiLevelKernel', 'KernelOnDimensions']
+__all__ = ['KernelProtocol', 'SeparableKernelProtocol', 'MultiOutputKernelProtocol', 'ScalingFunctionProtocol', 'Kernel', 'MaternKernel', 'SquaredExponentialKernel', 'Matern52Kernel', 'Matern32Kernel', 'ExponentialKernel', 'ConstantKernel', 'IIDGaussianNoise', 'LinearKernel', 'PolynomialScalingFunction', 'PolynomialScalingKernel', 'CompositionKernel', 'ProductKernel', 'SumKernel', 'SeparableProductKernel', 'IndependentMultiOutputKernel', 'LinearCoregionalizationKernel', 'KernelOnDimensions']

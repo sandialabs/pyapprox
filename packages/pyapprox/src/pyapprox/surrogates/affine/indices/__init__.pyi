@@ -22,10 +22,6 @@ from pyapprox.multiindex.growth_rules import IndexGrowthRule
 from pyapprox.multiindex.growth_rules import LinearGrowthRule
 from pyapprox.multiindex.growth_rules import inverse_growth_rule
 from pyapprox.multiindex.growth_rules import max_level_for_univariate_npoints
-from pyapprox.multiindex.plot import format_index_axes
-from pyapprox.multiindex.plot import plot_index_sets
-from pyapprox.multiindex.plot import plot_indices_2d
-from pyapprox.multiindex.plot import plot_indices_3d
 from pyapprox.multiindex.priority_queue import PriorityQueue
 from pyapprox.multiindex.refinement import CostFunction
 from pyapprox.multiindex.refinement import CostWeightedRefinementCriteria
@@ -42,4 +38,4 @@ from pyapprox.multiindex.utils import hash_index
 from pyapprox.multiindex.utils import indices_pnorm
 from pyapprox.multiindex.utils import restrict_indices_to_leading_vars
 from pyapprox.multiindex.utils import sort_indices_lexiographically
-__all__ = ['hash_index', 'compute_hyperbolic_indices', 'compute_hyperbolic_level_indices', 'sort_indices_lexiographically', 'argsort_indices_lexiographically', 'indices_pnorm', 'compute_downward_closure', 'restrict_indices_to_leading_vars', 'AdmissibilityCriteria', 'AlwaysAdmissible', 'MaxLevelCriteria', 'Max1DLevelsCriteria', 'MaxIndicesCriteria', 'CompositeCriteria', 'IndexGrowthRule', 'LinearGrowthRule', 'ClenshawCurtisGrowthRule', 'ConstantGrowthRule', 'ExponentialGrowthRule', 'CubicNestedGrowthRule', 'inverse_growth_rule', 'max_level_for_univariate_npoints', 'IndexGenerator', 'IterativeIndexGenerator', 'HyperbolicIndexGenerator', 'IsotropicSparseGridBasisIndexGenerator', 'HyperbolicIndexSequence', 'SparseGridIndexSequence', 'PriorityQueue', 'CostFunction', 'UnitCostFunction', 'LevelCostFunction', 'ExponentialCostFunction', 'RefinementCriteria', 'LevelRefinementCriteria', 'CostWeightedRefinementCriteria', 'BasisIndexGenerator', 'AdaptiveIndexRefinement', 'plot_indices_2d', 'plot_indices_3d', 'format_index_axes', 'plot_index_sets']
+__all__ = ['hash_index', 'compute_hyperbolic_indices', 'compute_hyperbolic_level_indices', 'sort_indices_lexiographically', 'argsort_indices_lexiographically', 'indices_pnorm', 'compute_downward_closure', 'restrict_indices_to_leading_vars', 'AdmissibilityCriteria', 'AlwaysAdmissible', 'MaxLevelCriteria', 'Max1DLevelsCriteria', 'MaxIndicesCriteria', 'CompositeCriteria', 'IndexGrowthRule', 'LinearGrowthRule', 'ClenshawCurtisGrowthRule', 'ConstantGrowthRule', 'ExponentialGrowthRule', 'CubicNestedGrowthRule', 'inverse_growth_rule', 'max_level_for_univariate_npoints', 'IndexGenerator', 'IterativeIndexGenerator', 'HyperbolicIndexGenerator', 'IsotropicSparseGridBasisIndexGenerator', 'HyperbolicIndexSequence', 'SparseGridIndexSequence', 'PriorityQueue', 'CostFunction', 'UnitCostFunction', 'LevelCostFunction', 'ExponentialCostFunction', 'RefinementCriteria', 'LevelRefinementCriteria', 'CostWeightedRefinementCriteria', 'BasisIndexGenerator', 'AdaptiveIndexRefinement']

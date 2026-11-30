@@ -4,7 +4,6 @@ from typing import Generic
 from typing import Optional
 from typing import Tuple
 import numpy as np
-from scipy.interpolate import BSpline as ScipyBSpline
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.polynomials.univariate.bspline import _evaluate_bspline_basis as _evaluate_bspline_basis

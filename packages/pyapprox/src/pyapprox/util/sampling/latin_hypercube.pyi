@@ -5,11 +5,9 @@ from typing import Literal
 from typing import Optional
 from typing import Tuple
 import numpy as np
-from scipy import stats
-from scipy.stats import qmc
-from pyapprox.util.backends.protocols import Array
-from pyapprox.util.backends.protocols import Backend
 from pyapprox.quadrature.sampling.halton import DistributionWithInvCDF
 from pyapprox.quadrature.sampling.halton import _validate_distribution
+from pyapprox.util.backends.protocols import Array
+from pyapprox.util.backends.protocols import Backend
 from pyapprox.quadrature.sampling.latin_hypercube import LatinHypercubeSampler as LatinHypercubeSampler
 __all__ = ['LatinHypercubeSampler']
