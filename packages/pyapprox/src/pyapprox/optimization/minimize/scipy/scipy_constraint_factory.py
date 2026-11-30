@@ -27,10 +27,8 @@ from pyapprox.functions.numpy.adapter import (
 from pyapprox.functions.protocols.constraint import (
     NonlinearConstraintProtocol,
 )
-from pyapprox.optimization.minimize.constraints.linear import (
-    PyApproxLinearConstraint,
-)
 from pyapprox.optimization.minimize.constraints.protocols import (
+    LinearConstraintProtocol,
     SequenceOfConstraintProtocols,
 )
 from pyapprox.util.backends.protocols import Array
@@ -59,59 +57,56 @@ def _numpy_constraint_hess_from_whvp(
     return np.stack(actions, axis=1)
 
 
+def convert_constraint(
+    constraint: Union[
+        NonlinearConstraintProtocol[Array], LinearConstraintProtocol[Array]
+    ],
+) -> Union[ScipyLinearConstraint, NonlinearConstraint]:
+    """Convert one constraint into its SciPy counterpart.
+
+    Anything satisfying ``LinearConstraintProtocol`` becomes a SciPy
+    ``LinearConstraint``; anything else must satisfy
+    ``NonlinearConstraintProtocol``.
+
+    Raises
+    ------
+    TypeError
+        If ``constraint`` is neither linear nor nonlinear.
+    """
+    if isinstance(constraint, LinearConstraintProtocol):
+        bkd = constraint.bkd()
+        return ScipyLinearConstraint(
+            bkd.to_numpy(constraint.A()),
+            bkd.to_numpy(constraint.lb()),
+            bkd.to_numpy(constraint.ub()),
+        )
+    if not isinstance(constraint, NonlinearConstraintProtocol):
+        raise TypeError(
+            "constraint must satisfy NonlinearConstraintProtocol or "
+            f"LinearConstraintProtocol, got {type(constraint).__name__}"
+        )
+    adapter = NumpyDerivativesAdapter(constraint, constraint.derivatives())
+    # capability captured once; SciPy reacts to what is available
+    np_jac = adapter.jacobian()
+    np_whvp = adapter.whvp()  # resolved with the constraint's OWN nqoi
+    bkd = constraint.bkd()
+    return NonlinearConstraint(
+        partial(_nonlinear_constraint_fun, adapter),
+        bkd.to_numpy(constraint.lb()),
+        bkd.to_numpy(constraint.ub()),
+        jac="2-point" if np_jac is None else partial(_nonlinear_constraint_jac, np_jac),
+        hess=None
+        if np_whvp is None
+        else partial(_numpy_constraint_hess_from_whvp, np_whvp),
+    )
+
+
 def convert_constraints(
     constraints: SequenceOfConstraintProtocols[Array],
 ) -> List[Union[ScipyLinearConstraint, NonlinearConstraint]]:
+    """Convert constraints into SciPy constraints, in the order given.
+
+    SciPy reports multipliers in the order its constraints are given, so
+    the order is the caller's.
     """
-    Convert constraints into SciPy-compatible constraints.
-
-    Parameters
-    ----------
-    constraints : SequenceOfUnionOfConstraintProtocols[Array]
-        List of constraints to convert.
-
-    Returns
-    -------
-    List[Union[ScipyLinearConstraint, NonlinearConstraint]]
-        List of SciPy-compatible constraints.
-    """
-    converted_linear_constraints = []
-    converted_nonlinear_constraints = []
-
-    for constraint in constraints:
-        if isinstance(constraint, PyApproxLinearConstraint):
-            # Convert PyApproxLinearConstraint to SciPy LinearConstraint
-            bkd = constraint.bkd()
-            converted_linear_constraints.append(
-                ScipyLinearConstraint(
-                    bkd.to_numpy(constraint.A()),
-                    bkd.to_numpy(constraint.lb()),
-                    bkd.to_numpy(constraint.ub()),
-                )
-            )
-            continue
-        if not isinstance(constraint, NonlinearConstraintProtocol):
-            raise TypeError(
-                "constraint must satisfy NonlinearConstraintProtocol or be "
-                f"a PyApproxLinearConstraint, got {type(constraint).__name__}"
-            )
-        adapter = NumpyDerivativesAdapter(constraint, constraint.derivatives())
-        # capability captured once; SciPy reacts to what is available
-        np_jac = adapter.jacobian()
-        np_whvp = adapter.whvp()  # resolved with the constraint's OWN nqoi
-        bkd = constraint.bkd()
-        converted_nonlinear_constraints.append(
-            NonlinearConstraint(
-                partial(_nonlinear_constraint_fun, adapter),
-                bkd.to_numpy(constraint.lb()),
-                bkd.to_numpy(constraint.ub()),
-                jac="2-point"
-                if np_jac is None
-                else partial(_nonlinear_constraint_jac, np_jac),
-                hess=None
-                if np_whvp is None
-                else partial(_numpy_constraint_hess_from_whvp, np_whvp),
-            )
-        )
-
-    return converted_linear_constraints + converted_nonlinear_constraints
+    return [convert_constraint(constraint) for constraint in constraints]

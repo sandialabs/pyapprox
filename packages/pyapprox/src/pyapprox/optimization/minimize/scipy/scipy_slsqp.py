@@ -17,10 +17,8 @@ from pyapprox.functions.protocols.constraint import (
 )
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.constraints.linear import (
-    PyApproxLinearConstraint,
-)
 from pyapprox.optimization.minimize.constraints.protocols import (
+    LinearConstraintProtocol,
     SequenceOfConstraintProtocols,
 )
 from pyapprox.optimization.minimize.iteration import IterationCallbackProtocol
@@ -136,7 +134,7 @@ def _convert_constraints_for_slsqp(
     slsqp_constraints: List[Dict[str, Any]] = []
 
     for constraint in constraints:
-        if isinstance(constraint, PyApproxLinearConstraint):
+        if isinstance(constraint, LinearConstraintProtocol):
             bkd = constraint.bkd()
             matrix_np = bkd.to_numpy(constraint.A())
             lb_np = bkd.to_numpy(constraint.lb())
@@ -169,8 +167,8 @@ def _convert_constraints_for_slsqp(
         # Nonlinear constraint: capability read from its Derivatives bundle
         if not isinstance(constraint, NonlinearConstraintProtocol):
             raise TypeError(
-                "constraint must satisfy NonlinearConstraintProtocol or be "
-                f"a PyApproxLinearConstraint, got {type(constraint).__name__}"
+                "constraint must satisfy NonlinearConstraintProtocol or "
+                f"LinearConstraintProtocol, got {type(constraint).__name__}"
             )
         adapter = NumpyDerivativesAdapter(constraint, constraint.derivatives())
         np_jac = adapter.jacobian()

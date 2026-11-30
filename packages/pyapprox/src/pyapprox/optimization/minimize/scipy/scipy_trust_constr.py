@@ -111,9 +111,8 @@ class ScipyTrustConstr(Generic[Array]):
         objective = formulation.objective
         fun = ScipyValueAndGradient(objective, coordinates)
         constraints = formulation.constraints
-        # One at a time: convert_constraints puts linear ones first, and the
-        # multipliers must follow the formulation's order.
-        converted = [convert_constraints([constraint])[0] for constraint in constraints]
+        # In the formulation's order, which SciPy's multipliers follow.
+        converted = convert_constraints(constraints)
         run_callback = scipy_run_callback(callback, stop, coordinates)
         result = scipy_minimize(
             fun,
