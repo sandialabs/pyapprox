@@ -7,32 +7,40 @@ C-optimal designs minimize the variance of a linear combination of parameters:
 This is equivalent to x^T @ M0 @ x where M1 @ x = c.
 """
 
-from typing import Generic
+from typing import Generic, Optional
 
-from pyapprox.expdesign.local.adjoint import AdjointModel
-from pyapprox.expdesign.local.protocols import DesignMatricesProtocol
-from pyapprox.functions.derivatives import Derivatives
+from pyapprox.expdesign.local.criteria.steady_criterion import (
+    ScalarSteadyDesignCriterion,
+    require_design_matrices,
+)
+from pyapprox.expdesign.local.protocols.design_matrices import (
+    DesignMatricesProtocol,
+)
+from pyapprox.linalg.backend_block_diagonal import BlockDiagonalFormat
+from pyapprox.linalg.operators import LinearSolverProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
-from .base import LocalOEDCriterionBase
 
-
-class COptimalCriterion(LocalOEDCriterionBase[Array], Generic[Array]):
+class COptimalCriterion(ScalarSteadyDesignCriterion[Array], Generic[Array]):
     """
     C-optimal design criterion.
 
     Minimizes the variance of a linear combination c^T @ theta, where
-    theta are the regression parameters. Uses the adjoint method for
-    efficient gradient and HVP computation.
+    theta are the regression parameters: the column form of
+    :math:`x = M_1^{-1} c`, with adjoint gradients and Hessian-vector
+    products.
 
     Parameters
     ----------
     design_matrices : DesignMatricesProtocol[Array]
-        Object that computes M0, M1 matrices from design weights.
+        Supplies the per-point matrices M0_k and M1_k.
     vec : Array
         Linear combination vector. Shape: (ndesign_vars,)
     bkd : Backend[Array]
         Computational backend.
+    solver : LinearSolverProtocol, optional
+        Factors the block-diagonal state Jacobian. Default:
+        ``BlockDiagonalLU``.
 
     Notes
     -----
@@ -43,8 +51,10 @@ class COptimalCriterion(LocalOEDCriterionBase[Array], Generic[Array]):
 
     where x(w) = M1(w)^{-1} @ c.
 
-    For homoscedastic noise, this requires creating design matrices with
-    explicit noise_mult = ones, since the adjoint method needs M0.
+    Raises
+    ------
+    ValueError
+        If ``vec`` does not have shape ``(ndesign_vars,)``.
     """
 
     def __init__(
@@ -52,66 +62,15 @@ class COptimalCriterion(LocalOEDCriterionBase[Array], Generic[Array]):
         design_matrices: DesignMatricesProtocol[Array],
         vec: Array,
         bkd: Backend[Array],
+        solver: Optional[
+            LinearSolverProtocol[Array, BlockDiagonalFormat[Array]]
+        ] = None,
     ) -> None:
-        super().__init__(design_matrices, bkd)
+        nvars = require_design_matrices(design_matrices).ndesign_vars()
+        if tuple(vec.shape) != (nvars,):
+            raise ValueError(f"vec must have shape ({nvars},), got {tuple(vec.shape)}")
         self._vec = vec
-        self._adjoint = AdjointModel(design_matrices, bkd)
-        self._adjoint.set_vector(vec)
-
-    def __call__(self, design_weights: Array) -> Array:
-        """
-        Evaluate C-optimal criterion.
-
-        Parameters
-        ----------
-        design_weights : Array
-            Design weights. Shape: (nvars, 1)
-
-        Returns
-        -------
-        Array
-            Criterion value. Shape: (1, 1)
-        """
-        return self._adjoint.value(design_weights)
-
-    def jacobian(self, design_weights: Array) -> Array:
-        """
-        Jacobian of C-optimal criterion.
-
-        Parameters
-        ----------
-        design_weights : Array
-            Design weights. Shape: (nvars, 1)
-
-        Returns
-        -------
-        Array
-            Jacobian. Shape: (1, nvars)
-        """
-        return self._adjoint.jacobian(design_weights)
-
-    def _build_derivatives(self) -> Derivatives[Array]:
-        return Derivatives.second_order(
-            jacobian=self.jacobian, hvp=self.hvp
-        )
-
-    def hvp(self, design_weights: Array, vec: Array) -> Array:
-        """
-        Hessian-vector product.
-
-        Parameters
-        ----------
-        design_weights : Array
-            Design weights. Shape: (nvars, 1)
-        vec : Array
-            Direction vector. Shape: (nvars, 1)
-
-        Returns
-        -------
-        Array
-            Hessian-vector product. Shape: (nvars, 1)
-        """
-        return self._adjoint.hvp(design_weights, vec)
+        super().__init__(design_matrices, bkd.reshape(vec, (nvars, 1)), bkd, solver)
 
 
 class COptimalLeastSquaresCriterion(COptimalCriterion[Array], Generic[Array]):

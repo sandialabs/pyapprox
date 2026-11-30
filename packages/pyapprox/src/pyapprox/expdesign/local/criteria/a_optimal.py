@@ -7,29 +7,36 @@ A-optimal designs minimize the trace of the covariance matrix:
 This is equivalent to sum_i e_i^T @ Cov @ e_i where e_i are unit vectors.
 """
 
-from typing import Generic
+from typing import Generic, Optional
 
-from pyapprox.expdesign.local.adjoint import AdjointModel
-from pyapprox.expdesign.local.protocols import DesignMatricesProtocol
-from pyapprox.functions.derivatives import Derivatives
+from pyapprox.expdesign.local.criteria.steady_criterion import (
+    ScalarSteadyDesignCriterion,
+    require_design_matrices,
+)
+from pyapprox.expdesign.local.protocols.design_matrices import (
+    DesignMatricesProtocol,
+)
+from pyapprox.linalg.backend_block_diagonal import BlockDiagonalFormat
+from pyapprox.linalg.operators import LinearSolverProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
-from .base import LocalOEDCriterionBase
 
-
-class AOptimalCriterion(LocalOEDCriterionBase[Array], Generic[Array]):
+class AOptimalCriterion(ScalarSteadyDesignCriterion[Array], Generic[Array]):
     """
     A-optimal design criterion.
 
-    Minimizes the trace of the parameter covariance matrix. This is
-    implemented as the sum of C-optimal objectives for each unit vector.
+    Minimizes the trace of the parameter covariance matrix: the summed
+    column forms of :math:`X = M_1^{-1} I`.
 
     Parameters
     ----------
     design_matrices : DesignMatricesProtocol[Array]
-        Object that computes M0, M1 matrices from design weights.
+        Supplies the per-point matrices M0_k and M1_k.
     bkd : Backend[Array]
         Computational backend.
+    solver : LinearSolverProtocol, optional
+        Factors the block-diagonal state Jacobian. Default:
+        ``BlockDiagonalLU``.
 
     Notes
     -----
@@ -45,83 +52,12 @@ class AOptimalCriterion(LocalOEDCriterionBase[Array], Generic[Array]):
         self,
         design_matrices: DesignMatricesProtocol[Array],
         bkd: Backend[Array],
+        solver: Optional[
+            LinearSolverProtocol[Array, BlockDiagonalFormat[Array]]
+        ] = None,
     ) -> None:
-        super().__init__(design_matrices, bkd)
-
-        # Create adjoint models for each unit vector
-        ndesign_vars = design_matrices.ndesign_vars()
-        self._adjoints = []
-        for i in range(ndesign_vars):
-            adjoint = AdjointModel(design_matrices, bkd)
-            # Unit vector e_i
-            vec = bkd.zeros((ndesign_vars,))
-            vec[i] = 1.0
-            adjoint.set_vector(vec)
-            self._adjoints.append(adjoint)
-
-    def __call__(self, design_weights: Array) -> Array:
-        """
-        Evaluate A-optimal criterion.
-
-        Parameters
-        ----------
-        design_weights : Array
-            Design weights. Shape: (nvars, 1)
-
-        Returns
-        -------
-        Array
-            Criterion value. Shape: (1, 1)
-        """
-        val = self._bkd.zeros((1, 1))
-        for adjoint in self._adjoints:
-            val = val + adjoint.value(design_weights)
-        return val
-
-    def jacobian(self, design_weights: Array) -> Array:
-        """
-        Jacobian of A-optimal criterion.
-
-        Parameters
-        ----------
-        design_weights : Array
-            Design weights. Shape: (nvars, 1)
-
-        Returns
-        -------
-        Array
-            Jacobian. Shape: (1, nvars)
-        """
-        jac = self._bkd.zeros((1, self.nvars()))
-        for adjoint in self._adjoints:
-            jac = jac + adjoint.jacobian(design_weights)
-        return jac
-
-    def _build_derivatives(self) -> Derivatives[Array]:
-        return Derivatives.second_order(
-            jacobian=self.jacobian, hvp=self.hvp
-        )
-
-    def hvp(self, design_weights: Array, vec: Array) -> Array:
-        """
-        Hessian-vector product.
-
-        Parameters
-        ----------
-        design_weights : Array
-            Design weights. Shape: (nvars, 1)
-        vec : Array
-            Direction vector. Shape: (nvars, 1)
-
-        Returns
-        -------
-        Array
-            Hessian-vector product. Shape: (nvars, 1)
-        """
-        hvp_result = self._bkd.zeros((self.nvars(), 1))
-        for adjoint in self._adjoints:
-            hvp_result = hvp_result + adjoint.hvp(design_weights, vec)
-        return hvp_result
+        identity = bkd.eye(require_design_matrices(design_matrices).ndesign_vars())
+        super().__init__(design_matrices, identity, bkd, solver)
 
 
 class AOptimalLeastSquaresCriterion(AOptimalCriterion[Array], Generic[Array]):
