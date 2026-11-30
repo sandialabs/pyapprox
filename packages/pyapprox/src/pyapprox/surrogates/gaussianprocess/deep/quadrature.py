@@ -11,7 +11,6 @@ from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 from numpy.polynomial.hermite_e import hermegauss
-from scipy.stats import norm, qmc
 
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -33,15 +32,15 @@ class PropagationRule(Protocol, Generic[Array]):
         n_samples: int,
         n_layers: int,
         bkd: Backend[Array],
-    ) -> Tuple[Array, Array]:
-        ...
+    ) -> Tuple[Array, Array]: ...
 
 
 class MonteCarloRule:
     """IID standard-normal draws with equal weights 1/S."""
 
     def __init__(
-        self, rng: Optional[np.random.Generator] = None,
+        self,
+        rng: Optional[np.random.Generator] = None,
     ) -> None:
         self._rng = rng if rng is not None else np.random.default_rng()
 
@@ -60,7 +59,9 @@ class SobolRule:
     """Quasi-Monte Carlo via scrambled Sobol in the joint L-dim space."""
 
     def __init__(
-        self, scramble: bool = True, seed: Optional[int] = None,
+        self,
+        scramble: bool = True,
+        seed: Optional[int] = None,
     ) -> None:
         self._scramble = scramble
         self._seed = seed
@@ -71,8 +72,14 @@ class SobolRule:
         n_layers: int,
         bkd: Backend[Array],
     ) -> Tuple[Array, Array]:
+        # Imported here so the other rules in this module do not load
+        # scipy.stats (and scipy.optimize with it).
+        from scipy.stats import norm, qmc
+
         sampler = qmc.Sobol(
-            d=n_layers, scramble=self._scramble, seed=self._seed,
+            d=n_layers,
+            scramble=self._scramble,
+            seed=self._seed,
         )
         u = sampler.random(n_samples)
         u = np.clip(u, 1e-10, 1.0 - 1e-10)
@@ -95,7 +102,8 @@ class TensorProductGHRule:
         self._cache: dict[Tuple[int, int], Tuple[np.ndarray, np.ndarray]] = {}
 
     def _get_numpy_nodes_weights(
-        self, n_layers: int,
+        self,
+        n_layers: int,
     ) -> Tuple[np.ndarray, np.ndarray]:
         Q = self._order
         key = (Q, n_layers)
@@ -112,7 +120,8 @@ class TensorProductGHRule:
             grids = np.meshgrid(*[nodes_1d] * n_layers, indexing="ij")
             nodes_np = np.stack([g.ravel() for g in grids], axis=1)
             weight_grids = np.meshgrid(
-                *[weights_1d] * n_layers, indexing="ij",
+                *[weights_1d] * n_layers,
+                indexing="ij",
             )
             weights_np = np.prod(
                 np.stack([w.ravel() for w in weight_grids], axis=1),
@@ -129,7 +138,7 @@ class TensorProductGHRule:
         bkd: Backend[Array],
     ) -> Tuple[Array, Array]:
         Q = self._order
-        expected = Q ** n_layers
+        expected = Q**n_layers
         if n_samples != expected:
             raise ValueError(
                 f"TensorProductGHRule(order={Q}) with n_layers={n_layers} "

@@ -92,6 +92,11 @@ section is renamed to the version number when a release is tagged (see
     `.sobol`; local OED criteria, design matrices and solvers from
     `pyapprox.expdesign.local.<subpackage>.<module>`; the
     conjugate-Gaussian benchmarks from `pyapprox.expdesign.analytical.*`.
+  - from `pyapprox.surrogates.gaussianprocess.fitters`:
+    `DGPMaximumLikelihoodFitter` and `MFDGPSequentialFitter` from
+    `.deep_gp_fitter`, `ExactNARGPFitter` and `ExactNARGPFitResult` from
+    `.nargp_fitter` (they take networkx graphs; importing the GP package
+    no longer loads networkx).
   - from `pyapprox.sensitivity`: the `plot_*` functions from
     `pyapprox.sensitivity.plots`; from `pyapprox.surrogates.sparsegrids`:
     `plot_sparse_grid_points` from `.plot` (neither package import loads

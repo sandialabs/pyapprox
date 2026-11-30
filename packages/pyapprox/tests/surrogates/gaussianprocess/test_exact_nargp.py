@@ -9,9 +9,11 @@ from pyapprox.surrogates.gaussianprocess.exact_nargp import (
     ExactNARGPModel,
 )
 from pyapprox.surrogates.gaussianprocess.fitters import (
+    GPMaximumLikelihoodFitter,
+)
+from pyapprox.surrogates.gaussianprocess.fitters.nargp_fitter import (
     ExactNARGPFitResult,
     ExactNARGPFitter,
-    GPMaximumLikelihoodFitter,
 )
 from pyapprox.surrogates.gaussianprocess.mean_functions import (
     ParentPassthroughMean,
@@ -74,7 +76,7 @@ class TestExactNARGPFitter:
 
         pred = model.gps()[0].predict(X_low)
         residual = bkd.to_numpy(pred) - bkd.to_numpy(Y_low)
-        rmse = float(np.sqrt(np.mean(residual ** 2)))
+        rmse = float(np.sqrt(np.mean(residual**2)))
         assert rmse < 0.15
 
     def test_predict_shape(self, bkd):
@@ -109,11 +111,12 @@ class TestExactNARGPFitter:
         nargp_rmse = float(np.sqrt(np.mean((nargp_mean - y_truth) ** 2)))
 
         baseline_gp = ExactGaussianProcess(
-            _se_factory(1, bkd), 1, bkd, nugget=1e-6,
+            _se_factory(1, bkd),
+            1,
+            bkd,
+            nugget=1e-6,
         )
-        result = GPMaximumLikelihoodFitter(bkd).fit(
-            baseline_gp, X_high, Y_high
-        )
+        result = GPMaximumLikelihoodFitter(bkd).fit(baseline_gp, X_high, Y_high)
         baseline_gp = result.surrogate()
         baseline_mean = bkd.to_numpy(baseline_gp.predict(X_test)).ravel()
         baseline_rmse = float(np.sqrt(np.mean((baseline_mean - y_truth) ** 2)))
@@ -172,12 +175,9 @@ class TestExactNARGPModel3Level:
         dag.add_edges_from([(0, 1), (1, 2)])
 
         data = {
-            0: (bkd.array(x.reshape(1, -1)),
-                bkd.array(y0.reshape(1, -1))),
-            1: (bkd.array(x1.reshape(1, -1)),
-                bkd.array(y1.reshape(1, -1))),
-            2: (bkd.array(x2.reshape(1, -1)),
-                bkd.array(y2.reshape(1, -1))),
+            0: (bkd.array(x.reshape(1, -1)), bkd.array(y0.reshape(1, -1))),
+            1: (bkd.array(x1.reshape(1, -1)), bkd.array(y1.reshape(1, -1))),
+            2: (bkd.array(x2.reshape(1, -1)), bkd.array(y2.reshape(1, -1))),
         }
 
         fitter = ExactNARGPFitter(bkd, _se_factory, nvars=1)

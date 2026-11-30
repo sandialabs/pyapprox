@@ -253,7 +253,7 @@ def _fit_nargp():
 
     import networkx as nx
 
-    from pyapprox.surrogates.gaussianprocess.fitters import (
+    from pyapprox.surrogates.gaussianprocess.fitters.nargp_fitter import (
         ExactNARGPFitter,
     )
     from pyapprox.util.backends.torch import TorchBkd

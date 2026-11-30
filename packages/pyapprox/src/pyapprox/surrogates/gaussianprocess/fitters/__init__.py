@@ -13,16 +13,18 @@ internally and fitted parameters are stored on the copy (immutable pattern).
     The legacy ``gp.fit()`` method still works but delegates to these fitters
     internally. Prefer using fitters directly for cleaner separation of
     concerns.
+
+The fitters of DAG-structured models take a networkx graph, so they are
+imported from their own modules and importing this package does not load
+networkx: DGPMaximumLikelihoodFitter and MFDGPSequentialFitter from
+``.deep_gp_fitter``, ExactNARGPFitter and ExactNARGPFitResult from
+``.nargp_fitter``.
 """
 
 from pyapprox.surrogates.gaussianprocess.fitters.composition import (
     DGPChainedFitResult,
     DGPFitterChain,
     DGPFitterProtocol,
-)
-from pyapprox.surrogates.gaussianprocess.fitters.deep_gp_fitter import (
-    DGPMaximumLikelihoodFitter,
-    MFDGPSequentialFitter,
 )
 from pyapprox.surrogates.gaussianprocess.fitters.fixed_hyperparameter_fitter import (
     GPFixedHyperparameterFitter,
@@ -37,10 +39,6 @@ from pyapprox.surrogates.gaussianprocess.fitters.multioutput_fitter import (
     MultiOutputGPFixedHyperparameterFitter,
     MultiOutputGPMaximumLikelihoodFitter,
 )
-from pyapprox.surrogates.gaussianprocess.fitters.nargp_fitter import (
-    ExactNARGPFitResult,
-    ExactNARGPFitter,
-)
 from pyapprox.surrogates.gaussianprocess.fitters.results import (
     GPFitResult,
     GPOptimizedFitResult,
@@ -54,15 +52,11 @@ __all__ = [
     "DGPChainedFitResult",
     "DGPFitterChain",
     "DGPFitterProtocol",
-    "DGPMaximumLikelihoodFitter",
-    "ExactNARGPFitResult",
-    "ExactNARGPFitter",
     "GPFitResult",
     "GPOptimizedFitResult",
     "GPFixedHyperparameterFitter",
     "GPIncrementalFitter",
     "GPMaximumLikelihoodFitter",
-    "MFDGPSequentialFitter",
     "VariationalGPFixedHyperparameterFitter",
     "VariationalGPMaximumLikelihoodFitter",
     "MultiOutputGPFixedHyperparameterFitter",
