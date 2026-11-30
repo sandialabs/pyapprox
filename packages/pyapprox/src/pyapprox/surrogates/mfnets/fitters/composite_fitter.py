@@ -7,14 +7,13 @@ optimizer.
 
 from typing import Generic, List, Optional
 
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
-)
 from pyapprox.surrogates.mfnets.fitters.als_fitter import (
     MFNetALSFitter,
 )
 from pyapprox.surrogates.mfnets.fitters.gradient_fitter import (
     MFNetGradientFitter,
+    MFNetOptimizerProtocol,
+    check_mfnet_optimizer,
 )
 from pyapprox.surrogates.mfnets.fitters.results import (
     MFNetALSFitResult,
@@ -81,13 +80,19 @@ class MFNetCompositeFitter(Generic[Array]):
         Maximum ALS sweeps. Default: 10.
     als_tol : float
         ALS convergence tolerance. Default: 1e-8.
-    gradient_optimizer : BindableOptimizerProtocol, optional
-        Optimizer for the gradient phase. If None, uses default
-        ScipyTrustConstrOptimizer.
+    gradient_optimizer : MFNetOptimizerProtocol, optional
+        The run of the gradient phase. If None, the gradient fitter's
+        default (SciPy's trust-constr) is used.
     skip_gradient : bool
         If True, skip the gradient refinement phase. Default: False.
     verbosity : int
-        0=silent, 1=summary, 2=detailed. Default: 0.
+        ALS progress: 0=silent, 1=summary, 2=detailed. Default: 0.
+
+    Raises
+    ------
+    TypeError
+        If ``gradient_optimizer`` does not satisfy
+        :class:`~pyapprox.surrogates.mfnets.fitters.gradient_fitter.MFNetOptimizerProtocol`.
     """
 
     def __init__(
@@ -95,10 +100,12 @@ class MFNetCompositeFitter(Generic[Array]):
         bkd: Backend[Array],
         als_max_sweeps: int = 10,
         als_tol: float = 1e-8,
-        gradient_optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        gradient_optimizer: Optional[MFNetOptimizerProtocol[Array]] = None,
         skip_gradient: bool = False,
         verbosity: int = 0,
     ) -> None:
+        if gradient_optimizer is not None:
+            check_mfnet_optimizer(gradient_optimizer)
         self._bkd = bkd
         self._als_max_sweeps = als_max_sweeps
         self._als_tol = als_tol

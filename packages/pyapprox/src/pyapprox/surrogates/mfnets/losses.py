@@ -22,7 +22,8 @@ class MFNetNegLogLikelihoodLoss(Generic[Array]):
 
     Total loss = sum_N NLL_N.
 
-    Conforms to ObjectiveProtocol for use with BindableOptimizerProtocol.
+    Conforms to ObjectiveProtocol, the objective an optimizer minimizes
+    through ``BackendObjective``.
 
     Parameters
     ----------

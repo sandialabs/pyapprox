@@ -1,17 +1,16 @@
 """Gradient-based fitter for MFNet.
 
-Uses BindableOptimizerProtocol to minimize the negative log-likelihood
-loss over all active hyperparameters.
+Minimizes the negative log-likelihood loss over all active
+hyperparameters with an optimizer the caller injects (or the default).
+The optimizer holds only its options, so one instance serves every fit.
 """
 
-from typing import Generic, List, Optional
+from typing import Generic, List, Optional, Protocol, runtime_checkable
 
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
-)
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
-)
+from pyapprox.optimization.backend_objective import BackendObjective
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.result_protocol import OptimizerResultProtocol
 from pyapprox.surrogates.mfnets.fitters.results import (
     MFNetGradientFitResult,
 )
@@ -22,33 +21,95 @@ from pyapprox.surrogates.mfnets.network import MFNet
 from pyapprox.util.backends.protocols import Array, Backend
 
 
+@runtime_checkable
+class MFNetOptimizerProtocol(Protocol[Array]):
+    """The run the MFNet gradient fitter makes: minimize the loss over the
+    active hyperparameters, within their bounds, from their current
+    values."""
+
+    def minimize(
+        self,
+        formulation: Formulation[Array, Array],
+        start: Iterate[Array],
+    ) -> OptimizerResultProtocol[Array]: ...
+
+
+def check_mfnet_optimizer(optimizer: MFNetOptimizerProtocol[Array]) -> None:
+    """Raise TypeError unless ``optimizer`` satisfies MFNetOptimizerProtocol
+    (for untyped callers; mypy checks typed ones)."""
+    if not isinstance(optimizer, MFNetOptimizerProtocol):
+        raise TypeError(
+            "optimizer must satisfy MFNetOptimizerProtocol, got "
+            f"{type(optimizer).__name__}"
+        )
+
+
+def default_mfnet_optimizer(bkd: Backend[Array]) -> MFNetOptimizerProtocol[Array]:
+    """SciPy's trust-constr with maxiter 1000, on ``bkd``'s arrays: the run
+    the MFNet gradient fitter makes when none is injected."""
+    from pyapprox.optimization.minimize.scipy.coordinates import (
+        BackendCoordinates,
+    )
+    from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+        ScipyTrustConstr,
+    )
+
+    return ScipyTrustConstr(BackendCoordinates(bkd), maxiter=1000)
+
+
 class MFNetGradientFitter(Generic[Array]):
     """Gradient-based fitter for MFNet surrogates.
 
-    Minimizes the negative log-likelihood loss using a configurable
-    optimizer (default: ScipyTrustConstrOptimizer with finite differences).
+    Minimizes the negative log-likelihood loss with the injected optimizer
+    (default: SciPy's trust-constr, at most 1000 iterations, with the
+    loss's own derivatives where it declares them).
 
     Parameters
     ----------
     bkd : Backend[Array]
         Computational backend.
-    optimizer : BindableOptimizerProtocol, optional
-        Optimizer to use. Cloned during fit() to avoid shared state.
+    optimizer : MFNetOptimizerProtocol, optional
+        The run each fit makes; options (iterations, tolerances) belong to
+        it. None uses :meth:`default_optimizer`.
+
+    Raises
+    ------
+    TypeError
+        If ``optimizer`` does not satisfy :class:`MFNetOptimizerProtocol`.
     """
 
     def __init__(
         self,
         bkd: Backend[Array],
-        optimizer: Optional[BindableOptimizerProtocol[Array]] = None,
+        optimizer: Optional[MFNetOptimizerProtocol[Array]] = None,
     ) -> None:
+        if optimizer is not None:
+            check_mfnet_optimizer(optimizer)
         self._bkd = bkd
         self._optimizer = optimizer
 
     def bkd(self) -> Backend[Array]:
         return self._bkd
 
-    def set_optimizer(self, optimizer: BindableOptimizerProtocol[Array]) -> None:
+    def set_optimizer(self, optimizer: MFNetOptimizerProtocol[Array]) -> None:
+        """Set the run each fit makes, in place of the default.
+
+        Raises
+        ------
+        TypeError
+            If ``optimizer`` does not satisfy :class:`MFNetOptimizerProtocol`.
+        """
+        check_mfnet_optimizer(optimizer)
         self._optimizer = optimizer
+
+    def optimizer(self) -> Optional[MFNetOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
+        return self._optimizer
+
+    def default_optimizer(self) -> MFNetOptimizerProtocol[Array]:
+        """The run made when none is injected: SciPy's trust-constr with
+        maxiter 1000."""
+        return default_mfnet_optimizer(self._bkd)
 
     def fit(
         self,
@@ -87,18 +148,15 @@ class MFNetGradientFitter(Generic[Array]):
         # Get bounds from hyp_list
         bounds = network.hyp_list().get_active_bounds()
 
-        # Clone optimizer (or use default)
-        if self._optimizer is not None:
-            optimizer = self._optimizer.copy()
-        else:
-            optimizer = ScipyTrustConstrOptimizer(verbosity=0, maxiter=1000)
-
-        # Bind and minimize
-        optimizer.bind(loss, bounds)
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
+        )
         init_guess = network.hyp_list().get_active_values()
         init_guess = bkd.reshape(init_guess, (-1, 1))
 
-        result = optimizer.minimize(init_guess)
+        result = optimizer.minimize(
+            Formulation(BackendObjective(loss), bounds), Iterate(init_guess)
+        )
 
         # Update network with optimal params
         optimal = result.optima()
