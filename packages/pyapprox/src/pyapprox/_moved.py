@@ -59,6 +59,10 @@ MOVED: dict[str, str] = {
     "pyapprox.randomfields.basis_lift": "pyapprox.linalg.lowrank.basis_lift",
     "pyapprox.randomfields.truncation": "pyapprox.linalg.lowrank.truncation",
     "pyapprox.randomfields.encoder": "pyapprox.surrogates.reduction.encoder",
+    "pyapprox.optimization.minimize": "pyapprox.optimization",
+    "pyapprox.optimization.minimize.multistart_runs": (
+        "pyapprox.optimization.multistart"
+    ),
 }
 """Old prefix -> new prefix, one entry per moved directory."""
 

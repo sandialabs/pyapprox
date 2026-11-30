@@ -10,7 +10,7 @@ from pyapprox.functions.derivatives import JacobianBatchFn
 from pyapprox.functions.derivatives import JacobianFn
 from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.functions.protocols.objective import ObjectiveProtocol
-from pyapprox.optimization.minimize.utils import assemble_full_samples
+from pyapprox.riskopt.full_samples import assemble_full_samples
 from pyapprox.riskopt.inexact.protocols import InexactGradientStrategyProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
