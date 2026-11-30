@@ -6,16 +6,11 @@ This module provides variance-based sensitivity analysis methods including:
 - Gaussian process sensitivity analysis
 - Sample-based (Monte Carlo) sensitivity analysis
 - Morris screening
+
+The plotting functions are imported from ``pyapprox.sensitivity.plots``,
+so importing this package does not load matplotlib.
 """
 
-from pyapprox.sensitivity.plots import (
-    plot_interaction_values,
-    plot_main_effects,
-    plot_morris_screening,
-    plot_sensitivity_indices_with_confidence_intervals,
-    plot_sensitivity_summary,
-    plot_total_effects,
-)
 from pyapprox.sensitivity.protocols import (
     SensitivityAnalysisProtocol,
     SensitivityAnalysisWithMomentsProtocol,
@@ -52,11 +47,4 @@ __all__ = [
     "BinBasedSensitivityAnalysis",
     # Screening methods
     "MorrisSensitivityAnalysis",
-    # Plotting functions
-    "plot_main_effects",
-    "plot_total_effects",
-    "plot_interaction_values",
-    "plot_sensitivity_indices_with_confidence_intervals",
-    "plot_morris_screening",
-    "plot_sensitivity_summary",
 ]

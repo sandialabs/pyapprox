@@ -8,13 +8,12 @@ with optional transformation to arbitrary distributions via inverse CDF.
 from typing import Generic, Optional, Tuple
 
 import numpy as np
-from scipy.stats import qmc
 
-from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.quadrature.sampling.halton import (
     DistributionWithInvCDF,
     _validate_distribution,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class SobolSampler(Generic[Array]):
@@ -90,6 +89,10 @@ class SobolSampler(Generic[Array]):
 
     def _reset_engine(self) -> None:
         """Create or reset the Sobol engine."""
+        # Imported where used, so importing the sampling package does not
+        # load scipy.stats.
+        from scipy.stats import qmc
+
         self._engine = qmc.Sobol(
             d=self._nvars, scramble=self._scramble, seed=self._seed
         )
@@ -134,7 +137,8 @@ class SobolSampler(Generic[Array]):
             Uniform quadrature weights. Shape: (nsamples,)
             Each weight is 1/nsamples.
         """
-        # TODO: why use a lazy import here?
+        # Imported where used, so importing the sampling package does not
+        # load scipy.stats.
         from scipy import stats
 
         # Generate samples: scipy returns (nsamples, nvars)

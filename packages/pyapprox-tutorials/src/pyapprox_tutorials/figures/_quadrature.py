@@ -12,6 +12,7 @@ from ._style import COLORS
 # gauss_quadrature.qmd — all echo:true -> Convention B
 # ---------------------------------------------------------------------------
 
+
 def plot_gauss_nodes(ax, gauss_rule, bkd):
     """gauss_quadrature.qmd -> fig-gauss-nodes
 
@@ -39,9 +40,9 @@ def plot_gauss_nodes(ax, gauss_rule, bkd):
     ax.grid(True, axis="x", alpha=0.3)
 
 
-def plot_quad_convergence_comparison(axs, Ms, gauss_err_analytic,
-                                     trap_err_analytic, gauss_err_rough,
-                                     trap_err_rough):
+def plot_quad_convergence_comparison(
+    axs, Ms, gauss_err_analytic, trap_err_analytic, gauss_err_rough, trap_err_rough
+):
     """gauss_quadrature.qmd -> fig-convergence-comparison
 
     Gauss-Legendre vs. piecewise linear convergence on analytic and rough functions.
@@ -56,10 +57,10 @@ def plot_quad_convergence_comparison(axs, Ms, gauss_err_analytic,
         [trap_err_analytic, trap_err_rough],
         labels,
     ):
-        ax.semilogy(Ms, ge, "o-", color=COLORS["primary"],
-                    label="Gauss-Legendre")
-        ax.semilogy(Ms, te, "s-", color=COLORS["secondary"],
-                    label="PiecewiseLinear (trapezoid)")
+        ax.semilogy(Ms, ge, "o-", color=COLORS["primary"], label="Gauss-Legendre")
+        ax.semilogy(
+            Ms, te, "s-", color=COLORS["secondary"], label="PiecewiseLinear (trapezoid)"
+        )
         ax.set_xlabel("Number of points $M$", fontsize=12)
         ax.set_ylabel("Absolute error", fontsize=12)
         ax.set_title(title, fontsize=12)
@@ -72,8 +73,7 @@ def plot_gauss_hermite(ax, Ms, gh_errors):
 
     Gauss-Hermite convergence for a smooth QoI with standard normal input.
     """
-    ax.loglog(Ms, gh_errors, "o-", color=COLORS["accent"],
-              label="Gauss-Hermite")
+    ax.loglog(Ms, gh_errors, "o-", color=COLORS["accent"], label="Gauss-Hermite")
     ax.axhline(1e-15, color="gray", ls="--", lw=1, label="Machine precision floor")
     ax.set_xlabel("Number of quadrature points $M$", fontsize=12)
     ax.set_ylabel(r"Error in $\mathbb{E}[f(\theta)]$", fontsize=12)
@@ -98,12 +98,18 @@ def plot_lobatto(ax, gauss_rule, lobatto_rule, bkd):
         offset_g = ii * 2
         offset_l = ii * 2 + 1
         ax.plot(
-            nd_gauss_np, np.full(M, offset_g), "o", ms=9,
+            nd_gauss_np,
+            np.full(M, offset_g),
+            "o",
+            ms=9,
             color=COLORS["primary"],
             label=f"Gauss $M={M}$" if ii == 0 else None,
         )
         ax.plot(
-            nd_lobatto_np, np.full(M, offset_l), "s", ms=9,
+            nd_lobatto_np,
+            np.full(M, offset_l),
+            "s",
+            ms=9,
             color=COLORS["secondary"],
             label=f"Gauss-Lobatto $M={M}$" if ii == 0 else None,
         )
@@ -126,6 +132,7 @@ def plot_lobatto(ax, gauss_rule, lobatto_rule, bkd):
 # piecewise_quadrature.qmd — all echo:true -> Convention B
 # ---------------------------------------------------------------------------
 
+
 def plot_newton_cotes(axs, f_demo, a, b):
     """piecewise_quadrature.qmd -> fig-newton-cotes
 
@@ -147,19 +154,16 @@ def plot_newton_cotes(axs, f_demo, a, b):
         ys = [f_demo(xi) for xi in xs]
         ax.plot(xs, ys, "o", ms=8, color=color)
 
-        if len(xs) == 1:          # midpoint: rectangle
-            ax.fill_between([a, b], 0, ys[0], alpha=0.25, color=color,
-                            label=label)
+        if len(xs) == 1:  # midpoint: rectangle
+            ax.fill_between([a, b], 0, ys[0], alpha=0.25, color=color, label=label)
             ax.hlines(ys[0], a, b, color=color, lw=2)
-        elif len(xs) == 2:        # trapezoid
-            ax.fill_between([a, b], 0, ys, alpha=0.25, color=color,
-                            label=label)
+        elif len(xs) == 2:  # trapezoid
+            ax.fill_between([a, b], 0, ys, alpha=0.25, color=color, label=label)
             ax.plot([a, b], ys, color=color, lw=2)
-        else:                     # Simpson's: parabola through 3 points
+        else:  # Simpson's: parabola through 3 points
             coeffs = np.polyfit(xs, ys, 2)
             p_vals = np.polyval(coeffs, x_plot)
-            ax.fill_between(x_plot, 0, p_vals, alpha=0.25, color=color,
-                            label=label)
+            ax.fill_between(x_plot, 0, p_vals, alpha=0.25, color=color, label=label)
             ax.plot(x_plot, p_vals, color=color, lw=2)
 
         ax.set_title(label, fontsize=12)
@@ -175,16 +179,12 @@ def plot_pw_quad_convergence(ax, Ms, trap_errors, simp_errors):
 
     Convergence of composite trapezoid and Simpson's rules.
     """
-    ax.loglog(Ms, trap_errors, "o-",
-              label="PiecewiseLinear (trapezoid) $O(M^{-2})$")
-    ax.loglog(Ms, simp_errors, "s-",
-              label="PiecewiseQuadratic (Simpson) $O(M^{-4})$")
+    ax.loglog(Ms, trap_errors, "o-", label="PiecewiseLinear (trapezoid) $O(M^{-2})$")
+    ax.loglog(Ms, simp_errors, "s-", label="PiecewiseQuadratic (Simpson) $O(M^{-4})$")
 
     # Reference slopes
-    ax.loglog(Ms, 0.5 * Ms.astype(float)**-2, "k--", lw=1,
-              label="$M^{-2}$ slope")
-    ax.loglog(Ms, 0.5 * Ms.astype(float)**-4, "k:", lw=1,
-              label="$M^{-4}$ slope")
+    ax.loglog(Ms, 0.5 * Ms.astype(float) ** -2, "k--", lw=1, label="$M^{-2}$ slope")
+    ax.loglog(Ms, 0.5 * Ms.astype(float) ** -4, "k:", lw=1, label="$M^{-4}$ slope")
 
     ax.set_xlabel("Number of nodes $M$", fontsize=12)
     ax.set_ylabel("Absolute error $|I_M[f] - I[f]|$", fontsize=12)
@@ -197,8 +197,18 @@ def plot_pw_quad_convergence(ax, Ms, trap_errors, simp_errors):
 # isotropic_sparse_grids.qmd — all echo:true -> Convention B
 # ---------------------------------------------------------------------------
 
-def plot_smolyak_combo(fig, axs, max_level, iso_indices, iso_coefs,
-                       eval_grid, X_plot, Y_plot, tp_interpolants):
+
+def plot_smolyak_combo(
+    fig,
+    axs,
+    max_level,
+    iso_indices,
+    iso_coefs,
+    eval_grid,
+    X_plot,
+    Y_plot,
+    tp_interpolants,
+):
     """isotropic_sparse_grids.qmd -> fig-smolyak-combo
 
     Tensor product sub-grids contributing to the 2D isotropic sparse grid.
@@ -218,20 +228,24 @@ def plot_smolyak_combo(fig, axs, max_level, iso_indices, iso_coefs,
 
             # Find Smolyak coefficient
             for idx in range(iso_indices.shape[1]):
-                if (int(iso_indices[0, idx]) == ii
-                        and int(iso_indices[1, idx]) == jj):
+                if int(iso_indices[0, idx]) == ii and int(iso_indices[1, idx]) == jj:
                     coef = int(iso_coefs[idx])
                     break
             ax.text(
-                0.05, 0.95, f"${coef:+d}$",
-                transform=ax.transAxes, fontsize=16,
-                verticalalignment="top", bbox=text_props,
+                0.05,
+                0.95,
+                f"${coef:+d}$",
+                transform=ax.transAxes,
+                fontsize=16,
+                verticalalignment="top",
+                bbox=text_props,
             )
             ax.set_title(f"$\\beta = [{ii},{jj}]$", fontsize=10)
 
     fig.suptitle(
         f"Isotropic sparse grid components: $D=2$, $l={max_level}$",
-        fontsize=13, y=1.01,
+        fontsize=13,
+        y=1.01,
     )
 
 
@@ -255,22 +269,35 @@ def plot_sg_points(axes, levels, sample_arrays, nsamples_list):
         ax.grid(True, alpha=0.3)
 
 
-def plot_point_counts(axs, dims_compare, levels_data, sg_counts_data,
-                      tp_counts_data):
+def plot_point_counts(axs, dims_compare, levels_data, sg_counts_data, tp_counts_data):
     """isotropic_sparse_grids.qmd -> fig-point-counts
 
     Sparse grid vs. tensor product point counts across dimensions.
     """
     for ax, d, levels_range, sg_counts, tp_counts in zip(
-        axs, dims_compare, levels_data, sg_counts_data, tp_counts_data,
+        axs,
+        dims_compare,
+        levels_data,
+        sg_counts_data,
+        tp_counts_data,
     ):
         ax.semilogy(
-            levels_range, tp_counts, "-o", color=COLORS["secondary"],
-            lw=2, ms=6, label="Tensor product",
+            levels_range,
+            tp_counts,
+            "-o",
+            color=COLORS["secondary"],
+            lw=2,
+            ms=6,
+            label="Tensor product",
         )
         ax.semilogy(
-            levels_range, sg_counts, "--s", color=COLORS["primary"],
-            lw=2, ms=6, label="Isotropic SG",
+            levels_range,
+            sg_counts,
+            "--s",
+            color=COLORS["primary"],
+            lw=2,
+            ms=6,
+            label="Isotropic SG",
         )
         ax.set_title(f"$D = {d}$", fontsize=12)
         ax.set_xlabel("Level $l$", fontsize=12)
@@ -285,11 +312,21 @@ def plot_4d_convergence(ax, sg_npts, sg_errors, tp_npts, tp_errors):
     4D convergence of sparse grid vs. tensor product.
     """
     ax.loglog(
-        sg_npts, sg_errors, "--s", color=COLORS["primary"], lw=2, ms=6,
+        sg_npts,
+        sg_errors,
+        "--s",
+        color=COLORS["primary"],
+        lw=2,
+        ms=6,
         label="Isotropic sparse grid",
     )
     ax.loglog(
-        tp_npts, tp_errors, "-o", color=COLORS["secondary"], lw=2, ms=6,
+        tp_npts,
+        tp_errors,
+        "-o",
+        color=COLORS["secondary"],
+        lw=2,
+        ms=6,
         label="Tensor product",
     )
     ax.set_xlabel("Number of points $N$", fontsize=12)
@@ -306,8 +343,7 @@ def plot_growth_rules(ax, levels_gr, rules_data):
     """
     styles = [("o-", COLORS["primary"]), ("s-", COLORS["secondary"])]
     for (label, counts), (sty, col) in zip(rules_data, styles):
-        ax.semilogy(levels_gr, counts, sty, color=col, lw=2, ms=6,
-                    label=label)
+        ax.semilogy(levels_gr, counts, sty, color=col, lw=2, ms=6, label=label)
 
     ax.set_xlabel("Level $\\ell$", fontsize=12)
     ax.set_ylabel("Nodes $M_\\ell$", fontsize=12)
@@ -319,6 +355,7 @@ def plot_growth_rules(ax, levels_gr, rules_data):
 # ---------------------------------------------------------------------------
 # adaptive_sparse_grids.qmd — all echo:true -> Convention B
 # ---------------------------------------------------------------------------
+
 
 def plot_additive_function(ax, plotter):
     """adaptive_sparse_grids.qmd -> fig-additive-function
@@ -339,30 +376,42 @@ def plot_index_set(ax, sel_np):
     from pyapprox.multiindex.plot import plot_index_sets
 
     plot_index_sets(
-        ax, sel_np,
-        selected_colors="steelblue", selected_labels=True,
+        ax,
+        sel_np,
+        selected_colors="steelblue",
+        selected_labels=True,
         axis_labels=["$k_1$ (level in $z_1$)", "$k_2$ (level in $z_2$)"],
     )
     ax.set_title("Selected Index Set (Adaptive)", fontsize=12)
 
 
-def plot_points_compare(axes, ada_selected, ada_candidate, ada_nsamples,
-                        iso_samples, iso_nsamples, iso_level):
+def plot_points_compare(
+    axes,
+    ada_selected,
+    ada_candidate,
+    ada_nsamples,
+    iso_samples,
+    iso_nsamples,
+    iso_level,
+):
     """adaptive_sparse_grids.qmd -> fig-points-compare
 
     Point distribution for adaptive vs. isotropic sparse grids.
     """
-    from pyapprox.surrogates.sparsegrids import plot_sparse_grid_points
+    from pyapprox.surrogates.sparsegrids.plot import plot_sparse_grid_points
 
     plot_sparse_grid_points(
-        axes[0], ada_selected, ada_candidate,
+        axes[0],
+        ada_selected,
+        ada_candidate,
         axis_labels=["$z_1$", "$z_2$"],
         title=f"Adaptive: {ada_nsamples} samples",
     )
     axes[0].legend(fontsize=9)
 
     plot_sparse_grid_points(
-        axes[1], iso_samples,
+        axes[1],
+        iso_samples,
         selected_color="coral",
         axis_labels=["$z_1$", "$z_2$"],
         title=f"Isotropic (L={iso_level}): {iso_nsamples} samples",
@@ -370,47 +419,69 @@ def plot_points_compare(axes, ada_selected, ada_candidate, ada_nsamples,
     )
 
 
-def plot_adaptive_vs_iso(ax, adapt_nsamples, adapt_errors,
-                         iso_nsamples_list, iso_errors):
+def plot_adaptive_vs_iso(
+    ax, adapt_nsamples, adapt_errors, iso_nsamples_list, iso_errors
+):
     """adaptive_sparse_grids.qmd -> fig-adaptive-vs-iso
 
     Adaptive vs. isotropic convergence on the additive benchmark.
     """
     ax.semilogy(
-        adapt_nsamples, adapt_errors, "o-", color=COLORS["primary"],
-        lw=2, ms=5, label="Adaptive SG",
+        adapt_nsamples,
+        adapt_errors,
+        "o-",
+        color=COLORS["primary"],
+        lw=2,
+        ms=5,
+        label="Adaptive SG",
     )
     ax.semilogy(
-        iso_nsamples_list, iso_errors, "--s", color=COLORS["secondary"],
-        lw=2, ms=5, label="Isotropic SG",
+        iso_nsamples_list,
+        iso_errors,
+        "--s",
+        color=COLORS["secondary"],
+        lw=2,
+        ms=5,
+        label="Isotropic SG",
     )
     ax.set_xlabel("Number of function evaluations", fontsize=12)
     ax.set_ylabel("RMS error", fontsize=12)
     ax.set_title(
-        "Adaptive vs. isotropic --- additive function ($D=2$)", fontsize=12,
+        "Adaptive vs. isotropic --- additive function ($D=2$)",
+        fontsize=12,
     )
     ax.legend(fontsize=11)
     ax.grid(True, which="both", alpha=0.3)
 
 
-def plot_4d_adaptive(ax, adapt_nsamples, adapt_errors,
-                     iso_nsamples_4d, iso_errors_4d):
+def plot_4d_adaptive(ax, adapt_nsamples, adapt_errors, iso_nsamples_4d, iso_errors_4d):
     """adaptive_sparse_grids.qmd -> fig-4d-adaptive
 
     4D adaptive vs. isotropic convergence for an additive function.
     """
     ax.semilogy(
-        adapt_nsamples, adapt_errors, "o-", color=COLORS["primary"],
-        lw=2, ms=5, label="Adaptive SG",
+        adapt_nsamples,
+        adapt_errors,
+        "o-",
+        color=COLORS["primary"],
+        lw=2,
+        ms=5,
+        label="Adaptive SG",
     )
     ax.semilogy(
-        iso_nsamples_4d, iso_errors_4d, "--s", color=COLORS["secondary"],
-        lw=2, ms=5, label="Isotropic SG",
+        iso_nsamples_4d,
+        iso_errors_4d,
+        "--s",
+        color=COLORS["secondary"],
+        lw=2,
+        ms=5,
+        label="Isotropic SG",
     )
     ax.set_xlabel("Number of function evaluations", fontsize=12)
     ax.set_ylabel("RMS error", fontsize=12)
     ax.set_title(
-        "4D: adaptive vs. isotropic on additive function", fontsize=12,
+        "4D: adaptive vs. isotropic on additive function",
+        fontsize=12,
     )
     ax.legend(fontsize=11)
     ax.grid(True, which="both", alpha=0.3)

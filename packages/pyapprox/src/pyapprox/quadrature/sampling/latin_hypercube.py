@@ -17,14 +17,12 @@ sampling is required.
 from typing import Generic, Literal, Optional, Tuple
 
 import numpy as np
-from scipy import stats
-from scipy.stats import qmc
 
-from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.quadrature.sampling.halton import (
     DistributionWithInvCDF,
     _validate_distribution,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class LatinHypercubeSampler(Generic[Array]):
@@ -127,6 +125,10 @@ class LatinHypercubeSampler(Generic[Array]):
 
     def _reset_engine(self) -> None:
         """Create or reset the Latin hypercube engine."""
+        # scipy.stats is imported where used, so importing the sampling
+        # package does not load it (and scipy.optimize with it).
+        from scipy.stats import qmc
+
         # TODO: seed is deprecated in favor of rng in scipy>=1.15 (SPEC 7).
         # Migrate all qmc samplers (Sobol, Halton, LatinHypercube) together
         # once the scipy floor is raised.
@@ -212,6 +214,8 @@ class LatinHypercubeSampler(Generic[Array]):
         elif self._transform_to_normal:
             # Transform uniform to standard normal via inverse CDF
             # Clip to avoid infinities at 0 and 1
+            from scipy import stats
+
             samples_np = np.clip(samples_np, 1e-10, 1 - 1e-10)
             samples_np = stats.norm.ppf(samples_np)
             samples = self._bkd.asarray(samples_np)

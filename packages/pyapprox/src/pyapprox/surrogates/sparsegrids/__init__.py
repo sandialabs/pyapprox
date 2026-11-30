@@ -77,7 +77,6 @@ from .model_factory import (
     TimedModelFactory,
 )
 from .pce_variance_indicator import PCEVarianceIndicator
-from .plot import plot_sparse_grid_points
 from .priority import CostWeightedPriority, PriorityProtocol
 from .quadrature_rule import ParameterizedIsotropicSparseGridQuadratureRule
 from .quadrature_variance_indicator import QuadratureVarianceIndicator
@@ -173,8 +172,6 @@ __all__ = [
     "SampleTracker",
     # Quadrature rule
     "ParameterizedIsotropicSparseGridQuadratureRule",
-    # Plotting
-    "plot_sparse_grid_points",
     # Converters
     "SparseGridToPCEConverter",
     "TensorProductSubspaceToPCEConverter",
