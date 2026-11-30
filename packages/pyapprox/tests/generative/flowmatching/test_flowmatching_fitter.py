@@ -1,6 +1,9 @@
 """Tests for LeastSquaresFitter and OptimizerFitter."""
 
 import copy
+from typing import List, Union
+
+import pytest
 
 from pyapprox.generative.flowmatching.fitters.least_squares import (
     LeastSquaresFitter,
@@ -18,15 +21,25 @@ from pyapprox.generative.flowmatching.quad_data import (
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.util.backends.protocols import Array, Backend
 
 
-def _make_vf(bkd, d, degree, m=0):
+def _make_vf(
+    bkd: Backend[Array], d: int, degree: int, m: int = 0
+) -> BasisExpansion[Array]:
     """Create a BasisExpansion VF with input_dim = 1+d+m, nqoi = d."""
-    marginals = [UniformMarginal(0.0, 1.0, bkd)]
+    marginals: List[Union[UniformMarginal[Array], GaussianMarginal[Array]]] = [
+        UniformMarginal(0.0, 1.0, bkd)
+    ]
     marginals += [GaussianMarginal(0.0, 1.0, bkd)] * d
     marginals += [GaussianMarginal(0.0, 1.0, bkd)] * m
     bases_1d = create_bases_1d(marginals, bkd)
@@ -36,7 +49,9 @@ def _make_vf(bkd, d, degree, m=0):
     return BasisExpansion(basis, bkd, nqoi=d)
 
 
-def _make_linear_quad_data(bkd, d, ns, m=0):
+def _make_linear_quad_data(
+    bkd: Backend[Array], d: int, ns: int, m: int = 0
+) -> FlowMatchingQuadData[Array]:
     """Create quad data for a simple linear transport x0 -> x1 = x0 + 1."""
     import numpy as np
 
@@ -52,7 +67,7 @@ def _make_linear_quad_data(bkd, d, ns, m=0):
 
 
 class TestLeastSquaresFitter:
-    def test_linear_vf_recovery(self, bkd) -> None:
+    def test_linear_vf_recovery(self, bkd: Backend[Array]) -> None:
         """For linear transport x1=x0+1, degree-1 VF should recover exactly."""
         d, ns = 1, 20
         vf = _make_vf(bkd, d, degree=1)
@@ -65,7 +80,7 @@ class TestLeastSquaresFitter:
         assert isinstance(result, FlowMatchingFitResult)
         assert result.training_loss() < 1e-10
 
-    def test_deep_clone_isolation(self, bkd) -> None:
+    def test_deep_clone_isolation(self, bkd: Backend[Array]) -> None:
         """Original VF should not be modified by fitting."""
         d, ns = 1, 20
         vf = _make_vf(bkd, d, degree=1)
@@ -80,11 +95,12 @@ class TestLeastSquaresFitter:
         bkd.assert_allclose(vf.get_coefficients(), orig_coef, rtol=1e-12)
 
         fitted_vf = result.surrogate()
-        fitted_coef = fitted_vf.get_coefficients()  # type: ignore[union-attr]
-        norm = float(bkd.to_numpy(bkd.sum(fitted_coef * fitted_coef)))
+        assert isinstance(fitted_vf, BasisExpansion)
+        fitted_coef = fitted_vf.get_coefficients()
+        norm = bkd.to_float(bkd.sum(fitted_coef * fitted_coef))
         assert norm > 1e-6
 
-    def test_surrogate_callable(self, bkd) -> None:
+    def test_surrogate_callable(self, bkd: Backend[Array]) -> None:
         """Result surrogate should be callable."""
         d, ns = 1, 20
         vf = _make_vf(bkd, d, degree=1)
@@ -99,7 +115,7 @@ class TestLeastSquaresFitter:
         assert output.shape[0] == d
         assert output.shape[1] == 1
 
-    def test_multidim(self, bkd) -> None:
+    def test_multidim(self, bkd: Backend[Array]) -> None:
         """Test with d=2."""
         d, ns = 2, 30
         vf = _make_vf(bkd, d, degree=1)
@@ -110,7 +126,7 @@ class TestLeastSquaresFitter:
         result = fitter.fit(vf, path, qd)
         assert result.training_loss() < 1e-10
 
-    def test_with_conditioning(self, bkd) -> None:
+    def test_with_conditioning(self, bkd: Backend[Array]) -> None:
         """Test fitting with conditioning variables."""
         d, ns, m = 1, 20, 1
         vf = _make_vf(bkd, d, degree=1, m=m)
@@ -124,7 +140,7 @@ class TestLeastSquaresFitter:
 
 
 class TestOptimizerFitter:
-    def test_linear_vf_recovery(self, bkd) -> None:
+    def test_linear_vf_recovery(self, bkd: Backend[Array]) -> None:
         """Optimizer should converge to near-zero loss for linear transport."""
         d, ns = 1, 20
         vf = _make_vf(bkd, d, degree=1)
@@ -137,7 +153,7 @@ class TestOptimizerFitter:
         assert isinstance(result, FlowMatchingFitResult)
         assert result.training_loss() < 1e-6
 
-    def test_deep_clone_isolation(self, bkd) -> None:
+    def test_deep_clone_isolation(self, bkd: Backend[Array]) -> None:
         """Original VF should not be modified."""
         d, ns = 1, 20
         vf = _make_vf(bkd, d, degree=1)
@@ -151,7 +167,7 @@ class TestOptimizerFitter:
 
         bkd.assert_allclose(vf.get_coefficients(), orig_coef, rtol=1e-12)
 
-    def test_lstsq_optimizer_agreement(self, bkd) -> None:
+    def test_lstsq_optimizer_agreement(self, bkd: Backend[Array]) -> None:
         """Both fitters should produce similar loss for linear transport."""
         d, ns = 1, 20
         vf = _make_vf(bkd, d, degree=1)
@@ -163,3 +179,29 @@ class TestOptimizerFitter:
 
         assert lstsq_result.training_loss() < 1e-10
         assert opt_result.training_loss() < 1e-6
+
+
+class TestOptimizerInjection:
+    """An injected optimizer makes the fit; a non-optimizer is refused."""
+
+    def test_an_injected_optimizer_recovers_the_linear_field(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """L-BFGS-B injected in place of the default trust-constr reaches
+        the exact degree-1 field of x1 = x0 + 1 (loss below 1e-10)."""
+        vf = _make_vf(bkd, 1, degree=1)
+        path = LinearPath(bkd)
+        qd = _make_linear_quad_data(bkd, 1, 20)
+        lbfgsb: ScipyLBFGSB[Array, Array] = ScipyLBFGSB(
+            BackendCoordinates(bkd), gtol=1e-12, ftol=1e-15
+        )
+        fitter: OptimizerFitter[Array] = OptimizerFitter(bkd, lbfgsb)
+        assert fitter.optimizer() is lbfgsb
+        assert fitter.fit(vf, path, qd).training_loss() < 1e-10
+
+    def test_the_default_and_a_refusal(self, bkd: Backend[Array]) -> None:
+        fitter: OptimizerFitter[Array] = OptimizerFitter(bkd)
+        assert fitter.optimizer() is None
+        assert isinstance(fitter.default_optimizer(), ScipyTrustConstr)
+        with pytest.raises(TypeError, match="FlowMatchingOptimizerProtocol"):
+            OptimizerFitter(bkd, 3.0)  # type: ignore[arg-type]

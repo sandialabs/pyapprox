@@ -1,8 +1,9 @@
-"""Flow matching objective for optimizer binding.
+"""Flow matching objective for an optimizer.
 
-FlowMatchingObjective wraps the CFM loss as an ObjectiveProtocol so it
-can be bound to ScipyTrustConstrOptimizer or similar. Uses a generic
-chain-rule gradient via ``vf.jacobian_wrt_params()``.
+FlowMatchingObjective wraps the CFM loss as an ObjectiveProtocol, which
+an optimizer minimizes through a ``Formulation`` of
+``BackendObjective(objective)``. Uses a generic chain-rule gradient via
+``vf.jacobian_wrt_params()``.
 """
 
 from typing import Generic, Optional
@@ -23,10 +24,10 @@ from pyapprox.util.hyperparameter import HyperParameterList
 
 
 class FlowMatchingObjective(Generic[Array]):
-    """Wraps CFM loss as ObjectiveProtocol for optimizer binding.
+    """Wraps CFM loss as ObjectiveProtocol for an optimizer.
 
-    Satisfies the FunctionProtocol interface so it can be bound to
-    ScipyTrustConstrOptimizer or similar.
+    Satisfies the FunctionProtocol interface, so ``BackendObjective`` opens
+    its points for any optimizer that takes a ``Formulation``.
 
     Parameters
     ----------
@@ -61,9 +62,7 @@ class FlowMatchingObjective(Generic[Array]):
         )
 
         x_t = path.interpolate(quad_data.t(), quad_data.x0(), quad_data.x1())
-        self._u_t = path.target_field(
-            quad_data.t(), quad_data.x0(), quad_data.x1()
-        )
+        self._u_t = path.target_field(quad_data.t(), quad_data.x0(), quad_data.x1())
 
         c = quad_data.c()
         if c is not None:
@@ -77,9 +76,7 @@ class FlowMatchingObjective(Generic[Array]):
         # Construction-time capability branching: jacobian is available
         # only when the vector field can differentiate w.r.t. its params.
         if isinstance(vf, DifferentiableVFProtocol):
-            self._differentiable_vf: Optional[
-                DifferentiableVFProtocol[Array]
-            ] = vf
+            self._differentiable_vf: Optional[DifferentiableVFProtocol[Array]] = vf
             self._derivs: Derivatives[Array] = Derivatives.first_order(
                 jacobian=self._jacobian_generic
             )
@@ -153,8 +150,7 @@ class FlowMatchingObjective(Generic[Array]):
         """
         if self._differentiable_vf is None:
             raise RuntimeError(
-                "jacobian called but VF does not satisfy "
-                "DifferentiableVFProtocol"
+                "jacobian called but VF does not satisfy DifferentiableVFProtocol"
             )
 
         if len(params.shape) == 2 and params.shape[1] == 1:
