@@ -2,10 +2,7 @@
 
 from typing import Generic, List, Self, Tuple
 
-from pyapprox.surrogates.affine.protocols import (
-    BasisExpansionHasParamJacobianProtocol,
-    BasisExpansionProtocol,
-)
+from pyapprox.surrogates.affine.protocols import BasisExpansionProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -245,134 +242,6 @@ class FunctionTrainCore(Generic[Array]):
         if len(params_list) == 0:
             return self._bkd.zeros((0,))
         return self._bkd.hstack(params_list)
-
-    def jacobian_wrt_params(self, sample_1d: Array) -> Array:
-        """Jacobian of core output w.r.t. trainable parameters.
-
-        This is used for gradient-based optimization (MSEFitter).
-
-        Parameters
-        ----------
-        sample_1d : Array
-            Univariate samples. Shape: (1, nsamples)
-
-        Returns
-        -------
-        Array
-            Jacobian. Shape: (r_left, r_right, nsamples, nqoi, nparams_this_core)
-
-        Notes
-        -----
-        The Jacobian is sparse: d(core[i,j])/d(theta_k) is zero unless theta_k
-        belongs to the expansion at position (i,j).
-        """
-        nsamples = sample_1d.shape[1]
-        nparams = self.nparams()
-        nqoi = self.nqoi()
-
-        if nparams == 0:
-            return self._bkd.zeros((self._r_left, self._r_right, nsamples, nqoi, 0))
-
-        # Build Jacobian using list accumulation then stack
-        # We need shape (r_left, r_right, nsamples, nqoi, nparams)
-        jac_rows = []
-        for ii in range(self._r_left):
-            jac_cols = []
-            for jj in range(self._r_right):
-                # Each position (ii, jj) contributes to specific param indices
-                # Initialize a (nsamples, nqoi, nparams) array of zeros
-                # and fill in the part for this expansion
-                pos_jac = self._bkd.zeros((nsamples, nqoi, nparams))
-
-                bexp = self._basisexps[ii][jj]
-                bexp_nparams = bexp.nparams()
-
-                if bexp_nparams > 0:
-                    # Get jacobian for this expansion
-                    if isinstance(bexp, BasisExpansionHasParamJacobianProtocol):
-                        bexp_jac = bexp.jacobian_wrt_params(sample_1d)
-                    else:
-                        bexp_jac = self._linear_jacobian_wrt_params(bexp, sample_1d)
-                    # bexp_jac has shape (nsamples, nqoi, bexp_nparams)
-
-                    # Find starting index for this expansion's params
-                    param_idx = self._get_param_start_index(ii, jj)
-
-                    # Build the full jacobian for this position by concatenation
-                    # Left padding: zeros of shape (nsamples, nqoi, param_idx)
-                    # Middle: bexp_jac of shape (nsamples, nqoi, bexp_nparams)
-                    # Right padding: zeros of shape (nsamples, nqoi, remaining)
-                    remaining = nparams - param_idx - bexp_nparams
-
-                    parts = []
-                    if param_idx > 0:
-                        parts.append(self._bkd.zeros((nsamples, nqoi, param_idx)))
-                    parts.append(bexp_jac)
-                    if remaining > 0:
-                        parts.append(self._bkd.zeros((nsamples, nqoi, remaining)))
-
-                    pos_jac = self._bkd.concatenate(parts, axis=2)
-
-                jac_cols.append(pos_jac)
-
-            # Stack along axis 0 to get (r_right, nsamples, nqoi, nparams)
-            jac_rows.append(self._bkd.stack(jac_cols, axis=0))
-
-        # Stack along axis 0 to get (r_left, r_right, nsamples, nqoi, nparams)
-        return self._bkd.stack(jac_rows, axis=0)
-
-    def _get_param_start_index(self, target_ii: int, target_jj: int) -> int:
-        """Get the starting parameter index for expansion at (target_ii, target_jj).
-
-        Parameters
-        ----------
-        target_ii : int
-            Left rank index.
-        target_jj : int
-            Right rank index.
-
-        Returns
-        -------
-        int
-            Starting index in the flattened parameter vector.
-        """
-        param_idx = 0
-        for ii in range(self._r_left):
-            for jj in range(self._r_right):
-                if ii == target_ii and jj == target_jj:
-                    return param_idx
-                bexp = self._basisexps[ii][jj]
-                param_idx += bexp.nparams()
-        return param_idx
-
-    def _linear_jacobian_wrt_params(
-        self, bexp: BasisExpansionProtocol[Array], sample_1d: Array
-    ) -> Array:
-        """Compute Jacobian for linear parameterization from basis matrix.
-
-        For f(x) = sum_l theta_{l,q} * phi_l(x), we have:
-            df_q/d(theta_{l,q'}) = phi_l(x) if q == q' else 0
-
-        Parameters
-        ----------
-        bexp : BasisExpansionProtocol
-            The basis expansion.
-        sample_1d : Array
-            Univariate samples. Shape: (1, nsamples)
-
-        Returns
-        -------
-        Array
-            Jacobian. Shape: (nsamples, nqoi, nparams)
-        """
-        phi = bexp.basis_matrix(sample_1d)  # (nsamples, nterms)
-        nsamples = phi.shape[0]
-        nqoi = bexp.nqoi()
-        # Parameters are the (nterms, nqoi) coefficients flattened row-major,
-        # as with_params reads them: c_{l, q} is entry l * nqoi + q, and
-        # df_q / dc_{l, q'} = phi_l if q == q' else 0.
-        jac = self._bkd.einsum("nl,qr->nqlr", phi, self._bkd.eye(nqoi))
-        return self._bkd.reshape(jac, (nsamples, nqoi, -1))
 
     def supports_input_jacobian(self) -> bool:
         """Check if all basis expansions support input Jacobian.
