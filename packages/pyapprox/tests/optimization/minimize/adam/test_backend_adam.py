@@ -1,7 +1,8 @@
 """Tests of BackendAdam over formulations."""
 
+import math
 from functools import partial
-from typing import Callable, Generic
+from typing import Callable, Generic, List
 
 import pytest
 
@@ -62,6 +63,58 @@ class TestBackendAdam:
             old.bind(QuadraticWithJacobian(bkd, CENTER), bkd.asarray(BOX))
             bkd.assert_allclose(
                 iterate, old.minimize(bkd.zeros((2, 1))).optima(), rtol=1e-15
+            )
+
+    def test_first_step_is_the_bias_corrected_sign_step(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """Bias correction makes the first moment estimates g and g**2
+        whatever the decay rates, so the first step is
+        x1 = x0 - lr * g / (|g| + eps). At x0 = 0 the gradient of
+        |x - (1, -0.5)|^2 is g = (-2, 1); eps = 0.5 makes its placement
+        (outside the root) visible."""
+        lr, eps = 0.01, 0.5
+        recorder: CallbackRecorder[Array] = CallbackRecorder()
+        BackendAdam(bkd, lr=lr, beta1=0.5, beta2=0.7, eps=eps, maxiter=1).minimize(
+            Formulation(_quadratic(bkd)), _start(bkd), callback=recorder
+        )
+        expected = [[-lr * g / (abs(g) + eps)] for g in (-2.0, 1.0)]
+        bkd.assert_allclose(recorder.iterates()[-1], bkd.asarray(expected), rtol=1e-12)
+
+    def test_iterates_follow_the_adam_recursion(self, bkd: Backend[Array]) -> None:
+        """Five steps on |x - (1, -0.5)|^2 from 0 against Adam's recursion
+        written out per coordinate: m and v updated by beta1 and beta2,
+        bias corrected by 1 - beta**t, x stepped by lr * mhat /
+        (sqrt(vhat) + eps) and clipped to the bounds. The upper bound 0.025
+        on x0 is reached at the third step, so clipping is exercised."""
+        lr, beta1, beta2, eps, nsteps = 0.01, 0.8, 0.95, 1e-3, 5
+        lower, upper = [-5.0, -5.0], [0.025, 5.0]
+        recorder: CallbackRecorder[Array] = CallbackRecorder()
+        BackendAdam(
+            bkd, lr=lr, beta1=beta1, beta2=beta2, eps=eps, maxiter=nsteps
+        ).minimize(
+            Formulation(_quadratic(bkd), bkd.asarray([lower, upper]).T),
+            _start(bkd),
+            callback=recorder,
+        )
+        x, m, v = [0.0, 0.0], [0.0, 0.0], [0.0, 0.0]
+        expected: List[List[float]] = []
+        for t in range(1, nsteps + 1):
+            for i in range(2):
+                g = 2.0 * (x[i] - CENTER[i])
+                m[i] = beta1 * m[i] + (1.0 - beta1) * g
+                v[i] = beta2 * v[i] + (1.0 - beta2) * g * g
+                m_hat = m[i] / (1.0 - beta1**t)
+                v_hat = v[i] / (1.0 - beta2**t)
+                step = x[i] - lr * m_hat / (math.sqrt(v_hat) + eps)
+                x[i] = min(max(step, lower[i]), upper[i])
+            expected.append(list(x))
+        assert expected[1][0] < upper[0] and expected[2][0] == upper[0]
+        iterates = recorder.iterates()
+        assert len(iterates) == nsteps
+        for iterate, column in zip(iterates, expected):
+            bkd.assert_allclose(
+                iterate, bkd.asarray([[entry] for entry in column]), rtol=1e-12
             )
 
     def test_converges_on_a_quadratic(self, bkd: Backend[Array]) -> None:

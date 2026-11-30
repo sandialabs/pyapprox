@@ -1,6 +1,6 @@
 """Tests of MultiStart and UniformStarts over formulations."""
 
-from typing import Generic, List, Never, Optional
+from typing import Generic, List, Never, Optional, Tuple
 
 import numpy as np
 import pytest
@@ -80,6 +80,21 @@ def _formulation(bkd: Backend[Array]) -> Formulation[Array, Array]:
     return Formulation(BackendObjective(_Wavy(bkd)), bkd.asarray(BOX))
 
 
+def _wavy_term_minimum(
+    bkd: Backend[Array], lower: float, upper: float
+) -> Tuple[Array, Array]:
+    """The global minimizer and minimum of cos(3 t) + 0.1 t^2 on
+    [lower, upper]: the best of a grid with spacing at most 1e-3, refined
+    by Newton's method on the derivative. Each interval in BOX has its
+    minimizer inside, where the second derivative is about 9."""
+    grid = bkd.linspace(lower, upper, 6001)
+    t = grid[bkd.argmin(bkd.cos(3.0 * grid) + 0.1 * grid * grid)]
+    for _ in range(10):
+        derivative = -3.0 * bkd.sin(3.0 * t) + 0.2 * t
+        t = t - derivative / (-9.0 * bkd.cos(3.0 * t) + 0.2)
+    return t, bkd.cos(3.0 * t) + 0.1 * t * t
+
+
 class TestMultiStart:
     def test_starts_are_todays_draws(self, bkd: Backend[Array]) -> None:
         """The first run starts from the caller's start, the others from
@@ -118,6 +133,34 @@ class TestMultiStart:
         bkd.assert_allclose(new.optima(), old.optima(), atol=1e-8)
         bkd.assert_allclose(
             bkd.asarray([new.fun()]), bkd.asarray([old.fun()]), rtol=1e-12
+        )
+
+    def test_finds_the_global_minimum(self, bkd: Backend[Array]) -> None:
+        """_Wavy is a sum of one term per coordinate, so its global minimum
+        over BOX is the sum of each term's minimum over its interval:
+        -0.89272 twice, at x_0 = +-1.02442 (the term is even, and both
+        lie in [-3, 3]) and x_1 = 1.02442 (beating the bound x_1 = -1,
+        where the term is -0.88999). From (-2.9, 0.5), where a single run
+        stops at the bound x_0 = -3, five L-BFGS-B runs reach it.
+
+        L-BFGS-B stops once the projected gradient is below 1e-5, which at
+        curvature about 9 leaves the location within about 1e-6 and the
+        value within about 9e-12 / 2: hence atol 1e-5 and rtol 1e-10 (a
+        probe run reached 1e-7 and 3e-14)."""
+        minima = [_wavy_term_minimum(bkd, lower, upper) for lower, upper in BOX]
+        result = MultiStart(
+            ScipyLBFGSB(BackendCoordinates(bkd)), 5, sampler=UniformStarts(bkd), seed=3
+        ).minimize(_formulation(bkd), Iterate(bkd.asarray([[-2.9], [0.5]])))
+        assert result.success()
+        bkd.assert_allclose(
+            bkd.asarray([result.fun()]),
+            bkd.reshape(minima[0][1] + minima[1][1], (1,)),
+            rtol=1e-10,
+        )
+        bkd.assert_allclose(
+            bkd.abs(result.optima()),
+            bkd.abs(bkd.stack([bkd.reshape(t, (1,)) for t, _ in minima])),
+            atol=1e-5,
         )
 
     def test_keeps_the_smallest_value(self, numpy_bkd: Backend[Array]) -> None:
