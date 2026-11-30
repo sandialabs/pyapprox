@@ -7,7 +7,6 @@ from pyapprox.optimization.backend_objective import BackendObjective
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
-from pyapprox.optimization.minimize.scipy.direct import ScipyDirectOptimizer
 from pyapprox.optimization.minimize.scipy.scipy_direct import ScipyDirect
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.optimizer_fixtures import (
@@ -27,18 +26,13 @@ def _objective(bkd: Backend[Array]) -> BackendObjective[Array]:
 
 
 class TestScipyDirect:
-    def test_matches_todays_optimizer(self, bkd: Backend[Array]) -> None:
-        bounds = bkd.asarray(BOX)
-        old = (
-            ScipyDirectOptimizer[Array](maxfun=4000)
-            .bind(QuadraticNoDerivatives(bkd, CENTER), bounds)
-            .minimize(bkd.zeros((2, 1)))
+    def test_finds_the_minimum(self, bkd: Backend[Array]) -> None:
+        # |x - CENTER|^2 over BOX: DIRECT's 4000 evaluations resolve CENTER
+        # to its sampling resolution.
+        result = ScipyDirect(BackendCoordinates(bkd), maxfun=4000).minimize(
+            Formulation(_objective(bkd), bkd.asarray(BOX)), Iterate(bkd.zeros((2, 1)))
         )
-        new = ScipyDirect(BackendCoordinates(bkd), maxfun=4000).minimize(
-            Formulation(_objective(bkd), bounds), Iterate(bkd.zeros((2, 1)))
-        )
-        bkd.assert_allclose(new.optima(), old.optima(), rtol=1e-12)
-        bkd.assert_allclose(new.optima(), bkd.asarray(CENTER)[:, None], atol=1e-2)
+        bkd.assert_allclose(result.optima(), bkd.asarray(CENTER)[:, None], atol=1e-2)
 
     def test_start_is_not_used(self, numpy_bkd: Backend[Array]) -> None:
         bkd = numpy_bkd

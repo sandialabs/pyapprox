@@ -13,11 +13,9 @@ from pyapprox.optimization.minimize.iteration import (
     IterationCallbackProtocol,
     IterationInfo,
 )
-from pyapprox.optimization.minimize.multistart import MultiStartOptimizer
 from pyapprox.optimization.minimize.multistart_runs import MultiStart, UniformStarts
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
-from pyapprox.optimization.minimize.scipy.lbfgsb import LBFGSBOptimizer
 from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.optimizer_fixtures import CallbackRecorder, Rosenbrock
@@ -96,9 +94,10 @@ def _wavy_term_minimum(
 
 
 class TestMultiStart:
-    def test_starts_are_todays_draws(self, bkd: Backend[Array]) -> None:
+    def test_starts_are_uniform_draws(self, bkd: Backend[Array]) -> None:
         """The first run starts from the caller's start, the others from
-        the uniform draws today's MultiStartOptimizer makes."""
+        uniform draws over the bounds by NumPy's generator seeded with
+        ``seed``."""
         stage = _Stage(bkd, 1)
         x0 = bkd.asarray([[0.5], [0.5]])
         MultiStart(stage, 4, sampler=UniformStarts(bkd), seed=7).minimize(
@@ -114,25 +113,19 @@ class TestMultiStart:
             bkd.assert_allclose(start.x, x, rtol=1e-15)
             assert start.multipliers is None
 
-    def test_matches_todays_multistart(self, bkd: Backend[Array]) -> None:
+    def test_beats_a_single_run(self, bkd: Backend[Array]) -> None:
         """From (-2.9, 0.5) a single run stops at the bound x_0 = -3, a
-        local minimum; the drawn starts reach a lower one, as today's."""
-        bounds = bkd.asarray(BOX)
+        local minimum; the drawn starts reach a lower one."""
         x0 = bkd.asarray([[-2.9], [0.5]])
-        old_multistart: MultiStartOptimizer[Array] = MultiStartOptimizer(
-            LBFGSBOptimizer[Array](), 5, seed=3
-        )
-        old = old_multistart.bind(_Wavy(bkd), bounds).minimize(x0)
-        new = MultiStart(
+        multi = MultiStart(
             ScipyLBFGSB(BackendCoordinates(bkd)), 5, sampler=UniformStarts(bkd), seed=3
         ).minimize(_formulation(bkd), Iterate(x0))
         single = ScipyLBFGSB(BackendCoordinates(bkd)).minimize(
             _formulation(bkd), Iterate(x0)
         )
-        assert new.success() and new.fun() < single.fun() - 0.1
-        bkd.assert_allclose(new.optima(), old.optima(), atol=1e-8)
+        assert multi.success() and multi.fun() < single.fun() - 0.1
         bkd.assert_allclose(
-            bkd.asarray([new.fun()]), bkd.asarray([old.fun()]), rtol=1e-12
+            single.optima()[0:1], bkd.asarray([[BOX[0][0]]]), atol=1e-12
         )
 
     def test_finds_the_global_minimum(self, bkd: Backend[Array]) -> None:

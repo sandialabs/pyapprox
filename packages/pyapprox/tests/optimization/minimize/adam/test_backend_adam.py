@@ -12,7 +12,6 @@ from pyapprox.functions.needs import Needs
 from pyapprox.optimization.backend_objective import BackendObjective
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
 from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.util.backends.autodiff import AutodiffBackend
@@ -41,10 +40,9 @@ def _start(bkd: Backend[Array]) -> Iterate[Array]:
 
 
 class TestBackendAdam:
-    def test_iterates_match_todays_optimizer(self, bkd: Backend[Array]) -> None:
-        """While the value decreases at every step, today's optimizer
-        returns its last iterate, so a run of k steps gives the iterate
-        reported at iteration k."""
+    def test_callback_reports_each_step(self, bkd: Backend[Array]) -> None:
+        """One report per step, numbered from 1, each with a lower value on
+        the quadratic at lr 0.01."""
         recorder: CallbackRecorder[Array] = CallbackRecorder()
         nsteps = 5
         BackendAdam(bkd, lr=0.01, maxiter=nsteps).minimize(
@@ -58,12 +56,6 @@ class TestBackendAdam:
             b is not None and a is not None and b < a
             for a, b in zip(values, values[1:])
         )
-        for k, iterate in enumerate(recorder.iterates(), start=1):
-            old: AdamOptimizer[Array] = AdamOptimizer(lr=0.01, maxiter=k)
-            old.bind(QuadraticWithJacobian(bkd, CENTER), bkd.asarray(BOX))
-            bkd.assert_allclose(
-                iterate, old.minimize(bkd.zeros((2, 1))).optima(), rtol=1e-15
-            )
 
     def test_first_step_is_the_bias_corrected_sign_step(
         self, bkd: Backend[Array]

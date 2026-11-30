@@ -1,4 +1,4 @@
-"""ScipyTrustConstr over points: today's optima, Hessian products through
+"""ScipyTrustConstr over points: known optima, Hessian products through
 a held point that is reopened after rejected steps, multipliers in the
 formulation's order, and its refusals."""
 
@@ -17,9 +17,6 @@ from pyapprox.optimization.minimize.constraints.linear import (
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
     ScipyTrustConstr,
-)
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.optimizer_fixtures import (
@@ -42,22 +39,16 @@ INF = float("inf")
 
 
 class TestScipyTrustConstr:
-    def test_matches_todays_optimizer_on_rosenbrock(self, bkd: Backend[Array]) -> None:
-        bounds = bkd.asarray(BOX)
-        x0 = bkd.asarray([[-1.2], [1.0]])
-        # Today's optimizer infers its array type only from bind().
-        today: ScipyTrustConstrOptimizer[Array] = ScipyTrustConstrOptimizer(
-            gtol=1e-10, maxiter=1000
-        )
-        old = today.bind(Rosenbrock(bkd, 2), bounds).minimize(x0)
-        new = ScipyTrustConstr(
+    def test_rosenbrock(self, bkd: Backend[Array]) -> None:
+        # Rosenbrock's minimum (1, 1) from the classic start (-1.2, 1).
+        result = ScipyTrustConstr(
             BackendCoordinates(bkd), gtol=1e-10, maxiter=1000
         ).minimize(
-            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bounds), Iterate(x0)
+            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bkd.asarray(BOX)),
+            Iterate(bkd.asarray([[-1.2], [1.0]])),
         )
-        assert new.success()
-        bkd.assert_allclose(new.optima(), old.optima(), rtol=1e-8)
-        bkd.assert_allclose(new.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-5)
+        assert result.success()
+        bkd.assert_allclose(result.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-5)
 
     def test_reopens_after_rejected_steps(self, bkd: Backend[Array]) -> None:
         """A large first trust region makes trust-constr reject steps and

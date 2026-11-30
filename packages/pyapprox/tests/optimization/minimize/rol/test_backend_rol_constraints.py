@@ -95,8 +95,8 @@ class TestConstrainedSolve:
     def test_nonlinear_equality_shifted_by_its_bounds(
         self, bkd: Backend[Array]
     ) -> None:
-        """lb = ub = 1 means x0 + x1 = 1; the existing ROLOptimizer enforces
-        x0 + x1 = 0 here and returns (0, 0)."""
+        """lb = ub = 1 means x0 + x1 = 1, not x0 + x1 = 0: the equality is
+        shifted by its bound before ROL sees it."""
         result = BackendRolSolver(bkd).minimize(
             _formulation(bkd, SumConstraintWithJacobian(bkd, 2, 1.0, 1.0)),
             _start(bkd),

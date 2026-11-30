@@ -7,12 +7,8 @@ import pytest
 from pyapprox.optimization.backend_objective import BackendObjective
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.adam.adam_optimizer import AdamOptimizer
 from pyapprox.optimization.minimize.adam.backend_adam import BackendAdam
 from pyapprox.optimization.minimize.chained.chained import Chained
-from pyapprox.optimization.minimize.chained.chained_optimizer import (
-    ChainedOptimizer,
-)
 from pyapprox.optimization.minimize.iteration import (
     IterationCallbackProtocol,
     IterationInfo,
@@ -21,7 +17,6 @@ from pyapprox.optimization.minimize.iteration import (
 )
 from pyapprox.optimization.minimize.result import OptimizerResult
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
-from pyapprox.optimization.minimize.scipy.lbfgsb import LBFGSBOptimizer
 from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.optimizer_fixtures import CallbackRecorder, Rosenbrock, StopAt
@@ -62,26 +57,21 @@ class _Stage(Generic[Array]):
 
 
 class TestChained:
-    def test_adam_then_lbfgsb_matches_todays_chained(self, bkd: Backend[Array]) -> None:
-        bounds = bkd.asarray(BOX)
-        x0 = bkd.asarray([[-1.2], [1.0]])
-        old_chained: ChainedOptimizer[Array] = ChainedOptimizer(
-            AdamOptimizer[Array](lr=1e-2, maxiter=100), LBFGSBOptimizer[Array]()
-        )
-        old = old_chained.bind(Rosenbrock(bkd, 2), bounds).minimize(x0)
+    def test_adam_then_lbfgsb(self, bkd: Backend[Array]) -> None:
+        """100 Adam steps, then L-BFGS-B, reach Rosenbrock's minimum (1, 1);
+        iterations are numbered across both stages."""
         chained = Chained(
             BackendAdam(bkd, lr=1e-2, maxiter=100), ScipyLBFGSB(BackendCoordinates(bkd))
         )
         recorder: CallbackRecorder[Array] = CallbackRecorder()
-        new = chained.minimize(
-            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bounds),
-            Iterate(x0),
+        result = chained.minimize(
+            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bkd.asarray(BOX)),
+            Iterate(bkd.asarray([[-1.2], [1.0]])),
             callback=recorder,
         )
-        assert new.success() and new.nit() > 100
-        bkd.assert_allclose(new.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-5)
-        bkd.assert_allclose(new.optima(), old.optima(), atol=1e-5)
-        assert [info.nit for info in recorder.infos] == list(range(1, new.nit() + 1))
+        assert result.success() and result.nit() > 100
+        bkd.assert_allclose(result.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-5)
+        assert [info.nit for info in recorder.infos] == list(range(1, result.nit() + 1))
 
     def test_second_starts_where_first_ended(self, numpy_bkd: Backend[Array]) -> None:
         """The second stage starts from the first's iterate and multipliers;

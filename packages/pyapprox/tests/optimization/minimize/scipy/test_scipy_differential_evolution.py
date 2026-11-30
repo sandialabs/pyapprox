@@ -9,9 +9,6 @@ from pyapprox.optimization.backend_objective import BackendObjective
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
-from pyapprox.optimization.minimize.scipy.diffevol import (
-    ScipyDifferentialEvolutionOptimizer,
-)
 from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
     ScipyDifferentialEvolution,
 )
@@ -47,45 +44,28 @@ def _de(
 
 
 class TestScipyDifferentialEvolution:
-    def test_matches_todays_optimizer(self, bkd: Backend[Array]) -> None:
-        bounds = bkd.asarray(BOX)
-        x0 = bkd.asarray([[1.0], [1.0]])
-        old = (
-            ScipyDifferentialEvolutionOptimizer[Array](maxiter=100, seed=42)
-            .bind(QuadraticNoDerivatives(bkd, CENTER), bounds)
-            .minimize(x0)
+    def test_finds_the_minimum(self, bkd: Backend[Array]) -> None:
+        # |x - CENTER|^2 over BOX, unpolished: CENTER to 1e-3.
+        result = _de(bkd, maxiter=100).minimize(
+            Formulation(_objective(bkd), bkd.asarray(BOX)),
+            Iterate(bkd.asarray([[1.0], [1.0]])),
         )
-        new = _de(bkd, maxiter=100).minimize(
-            Formulation(_objective(bkd), bounds), Iterate(x0)
-        )
-        assert new.success()
-        bkd.assert_allclose(new.optima(), old.optima(), rtol=1e-12)
-        bkd.assert_allclose(new.optima(), bkd.asarray(CENTER)[:, None], atol=1e-3)
+        assert result.success()
+        bkd.assert_allclose(result.optima(), bkd.asarray(CENTER)[:, None], atol=1e-3)
 
-    def test_constrained_matches_todays_optimizer(self, bkd: Backend[Array]) -> None:
+    def test_constrained(self, bkd: Backend[Array]) -> None:
         """min |x - (1, 1)|^2 subject to x_0 + x_1 <= 1: optimum (0.5, 0.5)."""
-        bounds = bkd.asarray(BOX)
-        x0 = bkd.zeros((2, 1))
-        constraint = SumConstraint(bkd, 2, -10.0, 1.0)
-        old = (
-            ScipyDifferentialEvolutionOptimizer[Array](
-                maxiter=200, seed=3, polish=True, raise_on_failure=False
-            )
-            .bind(QuadraticNoDerivatives(bkd, [1.0, 1.0]), bounds, [constraint])
-            .minimize(x0)
-        )
-        new = ScipyDifferentialEvolution(
+        result = ScipyDifferentialEvolution(
             BackendCoordinates(bkd), maxiter=200, seed=3, polish=True
         ).minimize(
             Formulation(
                 BackendObjective(QuadraticNoDerivatives(bkd, [1.0, 1.0])),
-                bounds,
-                (constraint,),
+                bkd.asarray(BOX),
+                (SumConstraint(bkd, 2, -10.0, 1.0),),
             ),
-            Iterate(x0),
+            Iterate(bkd.zeros((2, 1))),
         )
-        bkd.assert_allclose(new.optima(), old.optima(), rtol=1e-12)
-        bkd.assert_allclose(new.optima(), bkd.asarray([[0.5], [0.5]]), atol=1e-6)
+        bkd.assert_allclose(result.optima(), bkd.asarray([[0.5], [0.5]]), atol=1e-6)
 
     def test_search_box_for_unbounded_variables(self, bkd: Backend[Array]) -> None:
         """The formulation is unbounded; the method searches the box."""

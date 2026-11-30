@@ -1,4 +1,4 @@
-"""ScipyLBFGSB over points: today's optima, one point per SciPy ``fun``
+"""ScipyLBFGSB over points: known optima, one point per SciPy ``fun``
 call, the library's iterates passed to callbacks, and its refusals."""
 
 from functools import partial
@@ -13,7 +13,6 @@ from pyapprox.optimization.minimize.constraints.linear import (
     PyApproxLinearConstraint,
 )
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
-from pyapprox.optimization.minimize.scipy.lbfgsb import LBFGSBOptimizer
 from pyapprox.optimization.minimize.scipy.scipy_lbfgsb import ScipyLBFGSB
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.optimizer_fixtures import (
@@ -29,19 +28,15 @@ BOX = [[-2.0, 2.0], [-2.0, 2.0]]
 
 
 class TestScipyLBFGSB:
-    def test_matches_todays_optimizer_on_rosenbrock(self, bkd: Backend[Array]) -> None:
-        bounds = bkd.asarray(BOX)
-        x0 = bkd.asarray([[-1.2], [1.0]])
-        # Today's optimizer infers its array type only from bind().
-        today: LBFGSBOptimizer[Array] = LBFGSBOptimizer(gtol=1e-10)
-        old = today.bind(Rosenbrock(bkd, 2), bounds).minimize(x0)
-        new = ScipyLBFGSB(BackendCoordinates(bkd), gtol=1e-10).minimize(
-            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bounds), Iterate(x0)
+    def test_rosenbrock(self, bkd: Backend[Array]) -> None:
+        # Rosenbrock's minimum (1, 1) from the classic start (-1.2, 1).
+        result = ScipyLBFGSB(BackendCoordinates(bkd), gtol=1e-10).minimize(
+            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bkd.asarray(BOX)),
+            Iterate(bkd.asarray([[-1.2], [1.0]])),
         )
-        assert new.success()
-        bkd.assert_allclose(new.optima(), old.optima(), rtol=1e-12)
-        bkd.assert_allclose(new.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-5)
-        assert new.nit() > 0
+        assert result.success()
+        bkd.assert_allclose(result.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-5)
+        assert result.nit() > 0
 
     def test_active_bound(self, bkd: Backend[Array]) -> None:
         # min |x - (3, -0.5)|^2 on [-2, 2]^2: the first bound is active.

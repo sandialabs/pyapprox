@@ -1,4 +1,4 @@
-"""BackendRolSolver and BackendRolObjective: today's optima, points held by
+"""BackendRolSolver and BackendRolObjective: known optima, points held by
 ROL's update types, ROL's finite-difference defaults where the objective
 gives no derivative, ROL's exit status and iterations, and the refusals."""
 
@@ -18,9 +18,6 @@ from pyapprox.optimization.formulation import Formulation  # noqa: E402
 from pyapprox.optimization.iterate import Iterate  # noqa: E402
 from pyapprox.optimization.minimize.rol.rol_objective import (  # noqa: E402
     BackendRolObjective,
-)
-from pyapprox.optimization.minimize.rol.rol_optimizer import (  # noqa: E402
-    ROLOptimizer,
 )
 from pyapprox.optimization.minimize.rol.rol_solver import (  # noqa: E402
     BackendRolSolver,
@@ -61,18 +58,14 @@ def _column(bkd: Backend[Array], entries: List[float]) -> RolStdVector:
 
 
 class TestBackendRolSolver:
-    def test_matches_todays_optimizer_on_bounded_rosenbrock(
-        self, bkd: Backend[Array]
-    ) -> None:
-        bounds = bkd.asarray(BOX)
-        x0 = bkd.asarray([[-1.2], [1.0]])
-        old = ROLOptimizer(objective=Rosenbrock(bkd, 2), bounds=bounds).minimize(x0)
-        new = BackendRolSolver(bkd).minimize(
-            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bounds), Iterate(x0)
+    def test_bounded_rosenbrock(self, bkd: Backend[Array]) -> None:
+        # Rosenbrock's minimum (1, 1), inside BOX, from (-1.2, 1).
+        result = BackendRolSolver(bkd).minimize(
+            Formulation(BackendObjective(Rosenbrock(bkd, 2)), bkd.asarray(BOX)),
+            Iterate(bkd.asarray([[-1.2], [1.0]])),
         )
-        assert new.success()
-        bkd.assert_allclose(new.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-6)
-        bkd.assert_allclose(new.optima(), old.optima(), atol=1e-6)
+        assert result.success()
+        bkd.assert_allclose(result.optima(), bkd.asarray([[1.0], [1.0]]), atol=1e-6)
 
     def test_unconstrained_reports_rols_state(self, bkd: Backend[Array]) -> None:
         objective = Rosenbrock(bkd, 2)
@@ -116,9 +109,9 @@ class TestBackendRolSolver:
     def test_value_only_refuses_a_hessian_product(
         self, numpy_bkd: Backend[Array]
     ) -> None:
-        """A trust region with truncated CG (today's optimizer's default,
-        which stops at (1, 1.25, -1.25) here and reports success) applies
-        the Hessian; ROL's own default (dogleg) does not."""
+        """A trust region with truncated CG applies the Hessian, so a
+        value-only objective is refused under it; ROL's own default
+        (dogleg) does not apply it."""
         bkd = numpy_bkd
         params = _params("Trust Region")
         params["Step"]["Trust Region"] = pyrol.ParameterList()

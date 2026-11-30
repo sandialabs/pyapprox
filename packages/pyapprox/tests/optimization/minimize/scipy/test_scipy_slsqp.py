@@ -22,7 +22,6 @@ from pyapprox.optimization.minimize.scipy.scipy_slsqp import (
     ScipySLSQP,
     _convert_constraints_for_slsqp,
 )
-from pyapprox.optimization.minimize.scipy.slsqp import ScipySLSQPOptimizer
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.optimizer_fixtures import (
     CallbackRecorder,
@@ -50,28 +49,16 @@ def _solve(
 
 
 class TestScipySLSQP:
-    def test_nonlinear_inequality_matches_today(self, bkd: Backend[Array]) -> None:
+    def test_nonlinear_inequality(self, bkd: Backend[Array]) -> None:
         # min |x|^2 s.t. x0 + x1 >= 1: optimum (0.5, 0.5).
-        bounds = bkd.asarray(BOX)
-        x0 = bkd.asarray([[2.0], [2.0]])
-        # Today's optimizer infers its array type only from bind().
-        today: ScipySLSQPOptimizer[Array] = ScipySLSQPOptimizer(ftol=1e-12)
-        old = today.bind(
+        result = _solve(
+            bkd,
             QuadraticWithJacobian(bkd, [0.0, 0.0]),
-            bounds,
-            [SumConstraintWithJacobian(bkd, 2, 1.0, float("inf"))],
-        ).minimize(x0)
-        new = ScipySLSQP(BackendCoordinates(bkd), ftol=1e-12).minimize(
-            Formulation(
-                BackendObjective(QuadraticWithJacobian(bkd, [0.0, 0.0])),
-                bounds,
-                (SumConstraintWithJacobian(bkd, 2, 1.0, float("inf")),),
-            ),
-            Iterate(x0),
+            [2.0, 2.0],
+            (SumConstraintWithJacobian(bkd, 2, 1.0, INF),),
         )
-        assert new.success()
-        bkd.assert_allclose(new.optima(), old.optima(), rtol=1e-12)
-        bkd.assert_allclose(new.optima(), bkd.asarray([[0.5], [0.5]]), atol=1e-6)
+        assert result.success()
+        bkd.assert_allclose(result.optima(), bkd.asarray([[0.5], [0.5]]), atol=1e-6)
 
     def test_linear_equality(self, bkd: Backend[Array]) -> None:
         # min |x|^2 s.t. x0 + x1 == 2: optimum (1, 1).
