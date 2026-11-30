@@ -8,8 +8,9 @@ import numpy as np
 import pytest
 
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
@@ -152,9 +153,11 @@ class TestMSEFitter:
         assert isinstance(result.surrogate(), FunctionTrain)
         assert isinstance(result.final_loss(), float)
         assert isinstance(result.converged(), bool)
-        # n_iterations is optimizer-specific, access via raw result
-        raw_result = result.optimizer_result().get_raw_result()
-        assert hasattr(raw_result, "nit")
+        assert result.optimizer_result().nit() > 0
+        bkd.assert_allclose(
+            bkd.asarray([result.final_loss()]),
+            bkd.asarray([result.optimizer_result().fun()]),
+        )
 
     def test_mse_validates_dimension_mismatch(self, bkd) -> None:
         """Test that MSE validates input dimensions."""
@@ -192,17 +195,17 @@ class TestMSEFitter:
         samples = bkd.asarray(np.random.uniform(-1, 1, (nvars, nsamples)))
         values = bkd.asarray(np.random.randn(1, nsamples))
 
-        # Configure custom optimizer
-        optimizer = ScipyTrustConstrOptimizer(verbosity=0, maxiter=100, gtol=1e-6)
-
-        fitter = MSEFitter(bkd)
-        fitter.set_optimizer(optimizer)
-
-        # Verify optimizer is set
-        assert fitter.optimizer() is not None
+        # Inject a configured optimizer; it holds only options, so a
+        # second fit with it gives the same parameters.
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=100, gtol=1e-6)
+        fitter = MSEFitter(bkd, optimizer=optimizer)
+        assert fitter.optimizer() is optimizer
 
         result = fitter.fit(ft, samples, values)
+        again = fitter.fit(ft, samples, values)
         assert isinstance(result.surrogate(), FunctionTrain)
+        assert result.optimizer_result().nit() <= 100
+        bkd.assert_allclose(again.params(), result.params(), rtol=1e-12)
 
     def test_mse_loss_decreases(self, bkd) -> None:
         """Test that final loss is less than initial loss."""

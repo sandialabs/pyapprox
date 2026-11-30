@@ -1,22 +1,27 @@
 """MSE-based gradient fitter for FunctionTrain.
 
-Uses gradient-based optimization to minimize MSE loss.
-Follows the GP optimizer pattern from gaussianprocess/exact.py.
+Uses gradient-based optimization to minimize MSE loss, with an injected
+stateless optimizer opening points of :class:`FunctionTrainMSEObjective`.
 """
 
 from typing import Generic, Optional
 
-from pyapprox.optimization.minimize.protocols import (
-    BindableOptimizerProtocol,
-)
-from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ScipyTrustConstrOptimizer,
+from pyapprox.optimization.formulation import Formulation
+from pyapprox.optimization.iterate import Iterate
+from pyapprox.optimization.minimize.result import OptimizerResult
+from pyapprox.surrogates.functiontrain.fitters.optimizer_protocol import (
+    FTFitterOptimizerProtocol,
+    check_ft_fitter_optimizer,
+    default_ft_fitter_optimizer,
 )
 from pyapprox.surrogates.functiontrain.fitters.results import (
     MSEFitterResult,
 )
 from pyapprox.surrogates.functiontrain.functiontrain import FunctionTrain
-from pyapprox.surrogates.functiontrain.losses import FunctionTrainMSELoss
+from pyapprox.surrogates.functiontrain.losses import (
+    FunctionTrainMSELoss,
+    FunctionTrainMSEObjective,
+)
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -27,48 +32,59 @@ class MSEFitter(Generic[Array]):
 
         Loss = (1/2n) sum_i ||y_i - f(x_i)||^2
 
-    Follows the GP optimizer pattern: accepts a configured optimizer
-    (BindableOptimizerProtocol) that is cloned during fit() to avoid
-    shared state.
+    Each optimizer point evaluates the train once for the loss and its
+    gradient (:class:`FunctionTrainMSEObjective`).
 
     Parameters
     ----------
     bkd : Backend[Array]
         Computational backend.
+    optimizer : FTFitterOptimizerProtocol[Array], optional
+        The run that minimizes the loss; it holds only options, so one
+        instance serves every fit. If None, :meth:`default_optimizer`
+        (trust-constr, at most 1000 iterations) is used.
+
+    Raises
+    ------
+    TypeError
+        If ``optimizer`` does not satisfy FTFitterOptimizerProtocol.
 
     Examples
     --------
-    >>> from pyapprox.optimization.minimize.scipy.trust_constr import (
-    ...     ScipyTrustConstrOptimizer
+    >>> from pyapprox.optimization.minimize.scipy.coordinates import (
+    ...     BackendCoordinates,
     ... )
-    >>> fitter = MSEFitter(bkd)
-    >>> fitter.set_optimizer(ScipyTrustConstrOptimizer(maxiter=500, gtol=1e-8))
+    >>> from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ...     ScipyTrustConstr,
+    ... )
+    >>> optimizer = ScipyTrustConstr(BackendCoordinates(bkd), maxiter=500, gtol=1e-8)
+    >>> fitter = MSEFitter(bkd, optimizer=optimizer)
     >>> result = fitter.fit(ft, samples, values)
     >>> fitted_ft = result.surrogate()
     """
 
-    def __init__(self, bkd: Backend[Array]):
+    def __init__(
+        self,
+        bkd: Backend[Array],
+        optimizer: Optional[FTFitterOptimizerProtocol[Array]] = None,
+    ):
+        if optimizer is not None:
+            check_ft_fitter_optimizer(optimizer)
         self._bkd = bkd
-        self._optimizer: Optional[BindableOptimizerProtocol[Array]] = None
+        self._optimizer = optimizer
 
     def bkd(self) -> Backend[Array]:
         """Return computational backend."""
         return self._bkd
 
-    def set_optimizer(self, optimizer: BindableOptimizerProtocol[Array]) -> None:
-        """Set custom optimizer.
-
-        Parameters
-        ----------
-        optimizer : BindableOptimizerProtocol[Array]
-            Configured optimizer (e.g., ScipyTrustConstrOptimizer).
-            The optimizer is cloned during fit() to avoid shared state.
-        """
-        self._optimizer = optimizer
-
-    def optimizer(self) -> Optional[BindableOptimizerProtocol[Array]]:
-        """Return current optimizer (or None if using default)."""
+    def optimizer(self) -> Optional[FTFitterOptimizerProtocol[Array]]:
+        """The injected optimizer, or None when the default is used."""
         return self._optimizer
+
+    def default_optimizer(self) -> FTFitterOptimizerProtocol[Array]:
+        """The run used when none is injected: trust-constr, at most 1000
+        iterations."""
+        return default_ft_fitter_optimizer(self._bkd)
 
     def fit(
         self,
@@ -89,7 +105,7 @@ class MSEFitter(Generic[Array]):
             Training values. Shape: (nqoi, nsamples) or (nsamples,)
         bounds : Optional[Array]
             Parameter bounds. Shape: (nparams, 2).
-            If None, uses default bounds [-inf, inf].
+            If None, the parameters are unbounded.
 
         Returns
         -------
@@ -132,96 +148,43 @@ class MSEFitter(Generic[Array]):
 
         nparams = surrogate.nparams()
 
-        # Handle case with no trainable parameters
+        # Handle case with no trainable parameters: nothing to optimize
         if nparams == 0:
-            # Compute loss for the fixed surrogate
             loss_fn = FunctionTrainMSELoss(surrogate, samples, values, self._bkd)
             init_params = self._bkd.zeros((0, 1))
             final_loss = self._bkd.to_float(loss_fn(init_params)[0, 0])
-            # Create a dummy result
-            from scipy.optimize import OptimizeResult
-
-            from pyapprox.optimization.minimize.scipy.scipy_result import (
-                ScipyOptimizerResultWrapper,
-            )
-
-            dummy_scipy = OptimizeResult(
-                x=init_params,
-                fun=final_loss,
-                success=True,
-                nit=0,
-                message="No parameters to optimize",
-            )
-            dummy_result = ScipyOptimizerResultWrapper(
-                dummy_scipy, self._bkd
-            )
             return MSEFitterResult(
                 surrogate=surrogate,
-                optimizer_result=dummy_result,
+                optimizer_result=OptimizerResult(
+                    init_params,
+                    final_loss,
+                    True,
+                    message="No parameters to optimize",
+                    nit=0,
+                ),
                 final_loss=final_loss,
             )
 
-        # Create loss function
-        loss = FunctionTrainMSELoss(surrogate, samples, values, self._bkd)
+        objective = FunctionTrainMSEObjective(surrogate, samples, values, self._bkd)
+        optimizer = (
+            self.default_optimizer() if self._optimizer is None else self._optimizer
+        )
 
-        # Get or create optimizer (clone if user-provided)
-        if self._optimizer is not None:
-            optimizer = self._optimizer.copy()
-        else:
-            optimizer = ScipyTrustConstrOptimizer(verbosity=0, maxiter=1000)
+        # Start from the surrogate's current parameters
+        init_guess = self._bkd.reshape(surrogate._flatten_params(), (-1, 1))
+        result = optimizer.minimize(Formulation(objective, bounds), Iterate(init_guess))
 
-        # Get bounds (default to unbounded)
-        if bounds is None:
-            bounds = self._default_bounds(nparams)
-
-        # Bind optimizer to loss and bounds
-        optimizer.bind(loss, bounds)
-
-        # Get initial guess from current parameters
-        init_guess = surrogate._flatten_params()
-        if init_guess.ndim == 1:
-            init_guess = self._bkd.reshape(init_guess, (-1, 1))
-
-        # Run optimization
-        result = optimizer.minimize(init_guess)
-
-        # Extract optimal parameters and create fitted surrogate
-        optimal_params = result.optima()
-        if optimal_params.ndim == 2:
-            optimal_params = optimal_params[:, 0]
-        fitted_surrogate = surrogate.with_params(optimal_params)
-
-        # Compute final loss
-        final_loss = self._bkd.to_float(loss(optimal_params)[0, 0])
-
+        fitted_surrogate = surrogate.with_params(self._bkd.flatten(result.optima()))
         return MSEFitterResult(
             surrogate=fitted_surrogate,
             optimizer_result=result,
-            final_loss=final_loss,
+            final_loss=result.fun(),
         )
-
-    def _default_bounds(self, nparams: int) -> Array:
-        """Create default unbounded bounds.
-
-        Parameters
-        ----------
-        nparams : int
-            Number of parameters.
-
-        Returns
-        -------
-        Array
-            Bounds array. Shape: (nparams, 2)
-        """
-        import numpy as np
-
-        bounds = np.full((nparams, 2), [-np.inf, np.inf])
-        return self._bkd.asarray(bounds)
 
     def __repr__(self) -> str:
         opt_str = (
             type(self._optimizer).__name__
             if self._optimizer is not None
-            else "ScipyTrustConstrOptimizer (default)"
+            else "trust-constr (default)"
         )
         return f"MSEFitter(optimizer={opt_str})"

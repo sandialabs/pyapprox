@@ -2,8 +2,8 @@
 
 from typing import Generic
 
-from pyapprox.optimization.minimize.scipy.scipy_result import (
-    ScipyOptimizerResultWrapper,
+from pyapprox.surrogates.functiontrain.fitters.optimizer_protocol import (
+    FTFitterOptimizationResultProtocol,
 )
 from pyapprox.surrogates.functiontrain.functiontrain import FunctionTrain
 from pyapprox.util.backends.protocols import Array, Backend
@@ -12,16 +12,13 @@ from pyapprox.util.backends.protocols import Array, Backend
 class MSEFitterResult(Generic[Array]):
     """Result from MSE-based gradient optimization.
 
-    Only exposes attributes guaranteed by the optimizer result protocol.
-    Use optimizer_result().get_raw_result() for optimizer-specific attributes
-    like number of iterations.
-
     Parameters
     ----------
     surrogate : FunctionTrain[Array]
         The fitted FunctionTrain surrogate.
-    optimizer_result : ScipyOptimizerResultWrapper[Array]
-        The underlying optimizer result with detailed diagnostics.
+    optimizer_result : FTFitterOptimizationResultProtocol[Array]
+        The optimizer's result: loss, success, message, iterations and
+        the fitted parameters.
     final_loss : float
         Final MSE loss value.
     """
@@ -29,7 +26,7 @@ class MSEFitterResult(Generic[Array]):
     def __init__(
         self,
         surrogate: FunctionTrain[Array],
-        optimizer_result: ScipyOptimizerResultWrapper[Array],
+        optimizer_result: FTFitterOptimizationResultProtocol[Array],
         final_loss: float,
     ):
         self._surrogate = surrogate
@@ -44,11 +41,8 @@ class MSEFitterResult(Generic[Array]):
         """Return fitted parameters."""
         return self._surrogate._flatten_params()
 
-    def optimizer_result(self) -> ScipyOptimizerResultWrapper[Array]:
-        """Return the underlying optimizer result.
-
-        Use get_raw_result() for optimizer-specific attributes like nit.
-        """
+    def optimizer_result(self) -> FTFitterOptimizationResultProtocol[Array]:
+        """Return the optimizer's result."""
         return self._optimizer_result
 
     def final_loss(self) -> float:
