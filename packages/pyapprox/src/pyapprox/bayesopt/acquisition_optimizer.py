@@ -1,7 +1,7 @@
 """Multi-start acquisition function optimization.
 
-Each restart is one run of a local optimizer the caller injects (or the
-default): it minimizes a bounded objective from one starting point. The
+Each restart is one run of a local optimizer the caller injects: it
+minimizes a bounded objective from one starting point. The
 optimizer holds only its options, so one instance serves every restart.
 """
 
@@ -41,19 +41,6 @@ class AcquisitionLocalOptimizerProtocol(Protocol, Generic[Array]):
         formulation: Formulation[Array, Array],
         start: Iterate[Array],
     ) -> AcquisitionRunResultProtocol[Array]: ...
-
-
-def default_acquisition_local_optimizer(
-    bkd: Backend[Array],
-) -> AcquisitionLocalOptimizerProtocol[Array]:
-    """SciPy's SLSQP with maxiter 100, on ``bkd``'s arrays: the local run
-    each restart makes when none is injected."""
-    from pyapprox.optimization.minimize.scipy.coordinates import (
-        BackendCoordinates,
-    )
-    from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
-
-    return ScipySLSQP(BackendCoordinates(bkd), maxiter=100)
 
 
 @runtime_checkable
@@ -340,9 +327,9 @@ class AcquisitionOptimizer(Generic[Array]):
 
     Parameters
     ----------
-    optimizer : AcquisitionLocalOptimizerProtocol[Array] or None
+    optimizer : AcquisitionLocalOptimizerProtocol[Array]
         The local run each restart makes; options (iterations,
-        tolerances) belong to it. None uses :meth:`default_optimizer`.
+        tolerances) belong to it.
     bkd : Backend[Array]
         Computational backend.
     n_restarts : int
@@ -363,15 +350,13 @@ class AcquisitionOptimizer(Generic[Array]):
 
     def __init__(
         self,
-        optimizer: Optional[AcquisitionLocalOptimizerProtocol[Array]],
+        optimizer: AcquisitionLocalOptimizerProtocol[Array],
         bkd: Backend[Array],
         n_restarts: int = 20,
         n_raw_candidates: int = 512,
         candidate_generator: Optional[CandidateGeneratorProtocol[Array]] = None,
     ) -> None:
-        if optimizer is not None and not isinstance(
-            optimizer, AcquisitionLocalOptimizerProtocol
-        ):
+        if not isinstance(optimizer, AcquisitionLocalOptimizerProtocol):
             raise TypeError(
                 "optimizer must satisfy AcquisitionLocalOptimizerProtocol, got "
                 f"{type(optimizer).__name__}"
@@ -386,17 +371,9 @@ class AcquisitionOptimizer(Generic[Array]):
             else SobolCandidateGenerator()
         )
 
-    def optimizer(self) -> Optional[AcquisitionLocalOptimizerProtocol[Array]]:
-        """The injected local optimizer, or None when the default is used."""
+    def optimizer(self) -> AcquisitionLocalOptimizerProtocol[Array]:
+        """The injected local optimizer."""
         return self._optimizer
-
-    def default_optimizer(self) -> AcquisitionLocalOptimizerProtocol[Array]:
-        """The local run made when none is injected: SciPy's SLSQP with
-        maxiter 100."""
-        return default_acquisition_local_optimizer(self._bkd)
-
-    def _local_optimizer(self) -> AcquisitionLocalOptimizerProtocol[Array]:
-        return self.default_optimizer() if self._optimizer is None else self._optimizer
 
     def _run(
         self,
@@ -498,7 +475,7 @@ class AcquisitionOptimizer(Generic[Array]):
 
         best_x: Optional[Array] = None
         best_val = float("-inf")
-        optimizer = self._local_optimizer()
+        optimizer = self._optimizer
         # The acquisition negated, since the optimizer minimizes.
         obj = BackendObjective(_AcquisitionObjective(acquisition, ctx, domain))
 
@@ -573,7 +550,7 @@ class AcquisitionOptimizer(Generic[Array]):
         obj = BackendObjective(
             _SurrogateMeanObjective(surrogate, domain, bkd, minimize)
         )
-        optimizer = self._local_optimizer()
+        optimizer = self._optimizer
 
         best_x: Optional[Array] = None
         best_val = float("inf") if minimize else float("-inf")

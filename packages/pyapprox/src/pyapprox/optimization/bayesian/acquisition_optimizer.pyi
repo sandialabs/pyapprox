@@ -20,11 +20,10 @@ from pyapprox.util.backends.protocols import Array_co
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.bayesopt.acquisition_optimizer import AcquisitionRunResultProtocol as AcquisitionRunResultProtocol
 from pyapprox.bayesopt.acquisition_optimizer import AcquisitionLocalOptimizerProtocol as AcquisitionLocalOptimizerProtocol
-from pyapprox.bayesopt.acquisition_optimizer import default_acquisition_local_optimizer as default_acquisition_local_optimizer
 from pyapprox.bayesopt.acquisition_optimizer import CandidateGeneratorProtocol as CandidateGeneratorProtocol
 from pyapprox.bayesopt.acquisition_optimizer import UniformRandomCandidateGenerator as UniformRandomCandidateGenerator
 from pyapprox.bayesopt.acquisition_optimizer import SobolCandidateGenerator as SobolCandidateGenerator
 from pyapprox.bayesopt.acquisition_optimizer import _AcquisitionObjective as _AcquisitionObjective
 from pyapprox.bayesopt.acquisition_optimizer import _SurrogateMeanObjective as _SurrogateMeanObjective
 from pyapprox.bayesopt.acquisition_optimizer import AcquisitionOptimizer as AcquisitionOptimizer
-__all__ = ['AcquisitionRunResultProtocol', 'AcquisitionLocalOptimizerProtocol', 'default_acquisition_local_optimizer', 'CandidateGeneratorProtocol', 'UniformRandomCandidateGenerator', 'SobolCandidateGenerator', '_AcquisitionObjective', '_SurrogateMeanObjective', 'AcquisitionOptimizer']
+__all__ = ['AcquisitionRunResultProtocol', 'AcquisitionLocalOptimizerProtocol', 'CandidateGeneratorProtocol', 'UniformRandomCandidateGenerator', 'SobolCandidateGenerator', '_AcquisitionObjective', '_SurrogateMeanObjective', 'AcquisitionOptimizer']
