@@ -274,9 +274,7 @@ class TestQuadratureOrthonormalityBase:
             # G[0,0] = pi, G[i,i] = pi/2 for i > 0
             expected_diag = bkd.asarray([math.pi] + [math.pi / 2] * (nterms - 1))
             actual_diag = bkd.asarray([gramian[i, i] for i in range(nterms)])
-            bkd.assert_allclose(
-                actual_diag, expected_diag, rtol=1e-10, atol=1e-12
-            )
+            bkd.assert_allclose(actual_diag, expected_diag, rtol=1e-10, atol=1e-12)
 
             # Off-diagonals should be ~0
             for i in range(nterms):
@@ -306,9 +304,7 @@ class TestQuadratureOrthonormalityBase:
             # All diagonals should be pi/2
             expected_diag = bkd.asarray([math.pi / 2] * nterms)
             actual_diag = bkd.asarray([gramian[i, i] for i in range(nterms)])
-            bkd.assert_allclose(
-                actual_diag, expected_diag, rtol=1e-10, atol=1e-12
-            )
+            bkd.assert_allclose(actual_diag, expected_diag, rtol=1e-10, atol=1e-12)
 
             # Off-diagonals should be ~0
             for i in range(nterms):
@@ -370,9 +366,7 @@ class TestQuadratureOrthonormalityBase:
             # Need enough terms to capture the distribution
             K = max(30, int(mu + 6 * np.sqrt(mu)))
             k_vals = bkd.asarray([float(k) for k in range(K + 1)])
-            weights = bkd.asarray(
-                [self._poisson_pmf(k, mu) for k in range(K + 1)]
-            )
+            weights = bkd.asarray([self._poisson_pmf(k, mu) for k in range(K + 1)])
 
             # Evaluate polynomials at discrete points
             samples = bkd.reshape(k_vals, (1, -1))
@@ -408,14 +402,12 @@ class TestQuadratureOrthonormalityBase:
             bkd.assert_allclose(gramian, expected, rtol=1e-10, atol=1e-12)
 
     def test_hahn_gramian_is_identity(self, bkd) -> None:
-        """Hahn polynomials orthonormal w.r.t. hypergeometric distribution.
+        """Hahn polynomials are orthonormal under their own Gauss rule.
 
-        Hahn polynomials use the weight function:
-            w(x) = C(n, x) * C(M-n, N-x) / C(M, N)
-        where alpha = -n+1 and beta = -M-1+n.
-
-        For this test, we use the Gauss quadrature from the polynomial class
-        which should give correct weights for the orthogonality measure.
+        The rule comes from the same recurrence, so this checks the
+        evaluation and quadrature machinery only. That the recurrence
+        belongs to the beta-binomial and hypergeometric weights is tested
+        against Lanczos in test_globalpoly_extended_orthopoly.py.
         """
         N = 10
         alpha = 1.0
@@ -488,9 +480,7 @@ class TestQuadratureOrthonormalityBase:
         nterms = 5
 
         # Lanczos polynomial
-        lanczos_poly = DiscreteNumericOrthonormalPolynomial1D(
-            bkd, samples, weights
-        )
+        lanczos_poly = DiscreteNumericOrthonormalPolynomial1D(bkd, samples, weights)
         lanczos_poly.set_nterms(nterms)
 
         # DiscreteChebyshev polynomial

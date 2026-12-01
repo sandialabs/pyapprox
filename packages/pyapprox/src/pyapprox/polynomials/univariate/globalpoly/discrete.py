@@ -8,12 +8,18 @@ probability distributions:
 - DiscreteChebyshev: Uniform discrete distribution
 """
 
-from typing import Generic
+import math
+from typing import Generic, List
 
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
 )
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+def _recurrence_array(a: List[float], b: List[float], bkd: Backend[Array]) -> Array:
+    """Stack the a and b coefficients into shape (nterms, 2)."""
+    return bkd.stack([bkd.asarray(a), bkd.asarray(b)], axis=1)
 
 
 def krawtchouk_recurrence(
@@ -52,19 +58,14 @@ def krawtchouk_recurrence(
             f"nterms ({nterms}) cannot exceed n_trials + 1 ({n_trials + 1})"
         )
 
-    ab = bkd.zeros((nterms, 2))
-
     # a_k = p*(n-k) + k*(1-p)
-    for kk in range(nterms):
-        ab[kk, 0] = p * (n_trials - kk) + kk * (1 - p)
-
+    a = [p * (n_trials - kk) + kk * (1 - p) for kk in range(nterms)]
     # b_0 = 1 (probability measure)
     # b_k = sqrt(p*(1-p)*k*(n-k+1)) for k >= 1
-    ab[0, 1] = 1.0
-    for kk in range(1, nterms):
-        ab[kk, 1] = bkd.sqrt(bkd.asarray([p * (1 - p) * kk * (n_trials - kk + 1)]))[0]
-
-    return ab
+    b = [1.0] + [
+        math.sqrt(p * (1 - p) * kk * (n_trials - kk + 1)) for kk in range(1, nterms)
+    ]
+    return _recurrence_array(a, b, bkd)
 
 
 class KrawtchoukPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -123,17 +124,43 @@ def hahn_recurrence(
     beta: float,
     bkd: Backend[Array],
 ) -> Array:
-    """Compute recursion coefficients for Hahn polynomials.
+    r"""Compute recursion coefficients for Hahn polynomials.
 
-    Hahn polynomials are orthogonal with respect to the
-    Hypergeometric distribution.
+    Hahn polynomials are orthogonal on :math:`\{0, 1, \ldots, N\}` with
+    respect to the weight
+
+    .. math:: w(x) \propto \binom{\alpha + x}{x} \binom{\beta + N - x}{N - x}.
+
+    For :math:`\alpha, \beta > -1` this is the beta-binomial
+    distribution with parameters :math:`(N, \alpha + 1, \beta + 1)`. For
+    :math:`\alpha = -K - 1`, :math:`\beta = -(M - K) - 1` with
+    :math:`K, M - K \ge N` it is the hypergeometric distribution of
+    :math:`N` draws from a population of :math:`M` holding :math:`K`
+    successes.
+
+    The monic recurrence is
+    :math:`x p_n = p_{n+1} + (A_n + C_n) p_n + A_{n-1} C_n p_{n-1}` with
+
+    .. math::
+
+        A_n = \frac{(n + \alpha + \beta + 1)(n + \alpha + 1)(N - n)}
+                   {(2n + \alpha + \beta + 1)(2n + \alpha + \beta + 2)},
+        \qquad
+        C_n = \frac{n (n + \alpha + \beta + N + 1)(n + \beta)}
+                   {(2n + \alpha + \beta)(2n + \alpha + \beta + 1)},
+
+    so :math:`a_n = A_n + C_n` and :math:`b_n = \sqrt{A_{n-1} C_n}`
+    (Koekoek and Swarttouw, "The Askey-scheme of hypergeometric
+    orthogonal polynomials", section 1.5). :math:`A_0` is evaluated in
+    its cancelled form :math:`(\alpha + 1) N / (\alpha + \beta + 2)`,
+    which also covers :math:`\alpha + \beta = -1`.
 
     Parameters
     ----------
     nterms : int
         Number of terms (recursion coefficients).
     N : int
-        Population size parameter.
+        Largest support point; the support is {0, 1, ..., N}.
     alpha : float
         First shape parameter (alpha > -1 or alpha < -N).
     beta : float
@@ -149,56 +176,41 @@ def hahn_recurrence(
     if nterms > N + 1:
         raise ValueError(f"nterms ({nterms}) cannot exceed N + 1 ({N + 1})")
 
-    ab = bkd.zeros((nterms, 2))
-    ab[0, 1] = 1.0  # probability measure
+    def coef_a(n: int) -> float:
+        if n == 0:
+            return (alpha + 1) * N / (alpha + beta + 2)
+        s = 2 * n + alpha + beta
+        return (n + alpha + beta + 1) * (n + alpha + 1) * (N - n) / ((s + 1) * (s + 2))
 
-    for nn in range(nterms):
-        if nn == 0:
-            # a_0
-            num = (alpha + 1) * (alpha + beta + 2) + (beta + 1) * N
-            denom = alpha + beta + 2
-            ab[0, 0] = num / denom
-        else:
-            # a_n for n >= 1
-            n = nn
-            t1 = (alpha + beta + 2 * n) * (alpha + beta + 2 * n + 2)
-            if abs(t1) < 1e-14:
-                ab[n, 0] = 0.0
-            else:
-                num1 = (alpha + n + 1) * (alpha + beta + n + 1) * (N - n)
-                num2 = (beta + n + 1) * n * (alpha + beta + N + n + 1)
-                ab[n, 0] = (num1 + num2) / t1
+    def coef_c(n: int) -> float:
+        s = 2 * n + alpha + beta
+        return n * (n + alpha + beta + N + 1) * (n + beta) / (s * (s + 1))
 
-        if nn > 0:
-            # b_n for n >= 1
-            n = nn
-            t1 = (alpha + beta + 2 * n - 1) * (alpha + beta + 2 * n) ** 2
-            t1 *= alpha + beta + 2 * n + 1
-            if abs(t1) < 1e-14:
-                ab[n, 1] = 0.0
-            else:
-                num = n * (alpha + n) * (beta + n) * (alpha + beta + n)
-                num *= (N - n + 1) * (alpha + beta + N + n)
-                ab[n, 1] = bkd.sqrt(bkd.asarray([num / t1]))[0]
-
-    return ab
+    a = [coef_a(0)] + [coef_a(n) + coef_c(n) for n in range(1, nterms)]
+    # b_0 = 1 (probability measure)
+    b = [1.0] + [math.sqrt(coef_a(n - 1) * coef_c(n)) for n in range(1, nterms)]
+    return _recurrence_array(a, b, bkd)
 
 
 class HahnPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
     """Hahn orthonormal polynomial basis.
 
-    Orthogonal with respect to Hypergeometric distribution.
+    Orthogonal on {0, 1, ..., N} with respect to the beta-binomial
+    distribution (N, alpha + 1, beta + 1) for alpha, beta > -1, and the
+    hypergeometric distribution of N draws from M items holding K
+    successes for alpha = -K - 1, beta = -(M - K) - 1 (see
+    :func:`hahn_recurrence`).
 
     Parameters
     ----------
     bkd : Backend[Array]
         Computational backend.
     N : int
-        Population size parameter.
+        Largest support point; for the hypergeometric, the number of draws.
     alpha : float
-        First shape parameter.
+        First shape parameter (alpha > -1 or alpha < -N).
     beta : float
-        Second shape parameter.
+        Second shape parameter (beta > -1 or beta < -N).
     """
 
     def __init__(
@@ -265,19 +277,12 @@ def charlier_recurrence(
     if mu <= 0:
         raise ValueError(f"mu must be > 0, got {mu}")
 
-    ab = bkd.zeros((nterms, 2))
-
     # a_k = mu + k
-    for kk in range(nterms):
-        ab[kk, 0] = mu + kk
-
+    a = [mu + kk for kk in range(nterms)]
     # b_0 = 1 (probability measure)
     # b_k = sqrt(mu * k) for k >= 1
-    ab[0, 1] = 1.0
-    for kk in range(1, nterms):
-        ab[kk, 1] = bkd.sqrt(bkd.asarray([mu * kk]))[0]
-
-    return ab
+    b = [1.0] + [math.sqrt(mu * kk) for kk in range(1, nterms)]
+    return _recurrence_array(a, b, bkd)
 
 
 class CharlierPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -350,21 +355,15 @@ def discrete_chebyshev_recurrence(
     if nterms > N:
         raise ValueError(f"nterms ({nterms}) cannot exceed N ({N})")
 
-    ab = bkd.zeros((nterms, 2))
-
     # a_k = (N-1)/2 (constant for symmetric measure)
-    for kk in range(nterms):
-        ab[kk, 0] = 0.5 * N * (1.0 - 1.0 / N)
-
-    # b_k^2 = 0.25 * N^2 * (1 - (k/N)^2) / (4 - 1/k^2) for k >= 1
-    for kk in range(1, nterms):
-        ab[kk, 1] = 0.25 * N * N * (1 - (kk * 1.0 / N) ** 2) / (4 - 1.0 / kk**2)
-    ab[:, 1] = bkd.sqrt(ab[:, 1])
-
+    a = [0.5 * N * (1.0 - 1.0 / N)] * nterms
     # b_0 = 1 (probability measure)
-    ab[0, 1] = 1.0
-
-    return ab
+    # b_k^2 = 0.25 * N^2 * (1 - (k/N)^2) / (4 - 1/k^2) for k >= 1
+    b = [1.0] + [
+        math.sqrt(0.25 * N * N * (1 - (kk * 1.0 / N) ** 2) / (4 - 1.0 / kk**2))
+        for kk in range(1, nterms)
+    ]
+    return _recurrence_array(a, b, bkd)
 
 
 class DiscreteChebyshevPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):

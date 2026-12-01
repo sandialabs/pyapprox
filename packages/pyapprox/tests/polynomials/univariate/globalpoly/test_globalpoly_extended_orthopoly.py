@@ -1,5 +1,8 @@
 """Tests for extended orthonormal polynomials (Laguerre, discrete, numeric)."""
 
+from math import comb
+from typing import Callable, Tuple
+
 import numpy as np
 import pytest
 
@@ -16,6 +19,7 @@ from pyapprox.polynomials.univariate.globalpoly import (
     laguerre_recurrence,
     lanczos_recursion,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 @pytest.fixture(autouse=True)
@@ -133,6 +137,75 @@ class TestHahnPolynomial:
         ab = hahn_recurrence(5, N=10, alpha=1.0, beta=2.0, bkd=bkd)
         assert ab.shape == (5, 2)
 
+    @staticmethod
+    def _hahn_case(
+        case: str,
+    ) -> Tuple[int, float, float, Callable[[int], int], float, float]:
+        """(N, alpha, beta, unnormalized weight, mean, variance) of a case.
+
+        The weight is written from the distribution's definition, not from
+        the Hahn parameters, so it checks the parameter mapping too.
+        """
+        if case == "beta-binomial":
+            # beta-binomial(N=10, p=2, q=3) is Hahn(10, p - 1, q - 1).
+            N, p, q = 10, 2, 3
+            mean = N * p / (p + q)
+            var = N * p * q * (p + q + N) / ((p + q) ** 2 * (p + q + 1))
+            return (
+                N,
+                p - 1.0,
+                q - 1.0,
+                lambda k: comb(p - 1 + k, k) * comb(q - 1 + N - k, N - k),
+                mean,
+                var,
+            )
+        # 6 draws from 20 items holding 9 successes is Hahn(6, -10, -12).
+        M, K, n = 20, 9, 6
+        mean = n * K / M
+        var = n * K / M * (M - K) / M * (M - n) / (M - 1)
+        return (
+            n,
+            -K - 1.0,
+            -(M - K) - 1.0,
+            lambda k: comb(K, k) * comb(M - K, n - k),
+            mean,
+            var,
+        )
+
+    @pytest.mark.parametrize("case", ["beta-binomial", "hypergeometric"])
+    def test_recurrence_matches_lanczos_on_weight(
+        self, bkd: Backend[Array], case: str
+    ) -> None:
+        """The closed form equals Lanczos on the distribution's own masses."""
+        N, alpha, beta, weight, _, _ = self._hahn_case(case)
+        masses = [float(weight(k)) for k in range(N + 1)]
+        total = sum(masses)
+        lanczos = DiscreteNumericOrthonormalPolynomial1D(
+            bkd,
+            bkd.asarray([float(k) for k in range(N + 1)]),
+            bkd.asarray([m / total for m in masses]),
+        )
+        bkd.assert_allclose(
+            hahn_recurrence(N + 1, N, alpha, beta, bkd),
+            lanczos._get_recursion_coefficients(N + 1),
+            rtol=1e-12,
+            atol=1e-13,
+        )
+
+    @pytest.mark.parametrize("case", ["beta-binomial", "hypergeometric"])
+    def test_gauss_rule_reproduces_moments(
+        self, bkd: Backend[Array], case: str
+    ) -> None:
+        """The Gauss rule from the recurrence has the distribution's moments."""
+        N, alpha, beta, _, mean, var = self._hahn_case(case)
+        poly = HahnPolynomial1D(bkd, N, alpha, beta)
+        poly.set_nterms(4)
+        points, weights = poly.gauss_quadrature_rule(4)
+        first = bkd.dot(points, weights)[0]
+        second = bkd.dot(points**2, weights)[0]
+        bkd.assert_allclose(first, bkd.asarray([mean]), rtol=1e-13)
+        bkd.assert_allclose(second - first**2, bkd.asarray([var]), rtol=1e-13)
+
 
 class TestCharlierPolynomial:
     """Tests for Charlier polynomials (Poisson)."""
@@ -239,9 +312,7 @@ class TestDiscreteNumericPolynomial:
         samples = bkd.asarray(np.arange(N), dtype=float)
         weights = bkd.ones((N,)) / N
 
-        numeric_poly = DiscreteNumericOrthonormalPolynomial1D(
-            bkd, samples, weights
-        )
+        numeric_poly = DiscreteNumericOrthonormalPolynomial1D(bkd, samples, weights)
         numeric_poly.set_nterms(5)
         chebyshev_poly = DiscreteChebyshevPolynomial1D(bkd, N=N)
         chebyshev_poly.set_nterms(5)

@@ -254,6 +254,12 @@ section is renamed to the version number when a release is tagged (see
 
 ### Fixed
 
+- `hahn_recurrence` (and so `HahnPolynomial1D`) returned wrong
+  recursion coefficients: the polynomials were not orthonormal under
+  the beta-binomial or hypergeometric weight they document, and their
+  Gauss rules had the wrong mean (5.6 instead of 2.4 for the
+  beta-binomial (6, 2, 3)). It now uses the Hahn recurrence of Koekoek
+  and Swarttouw and matches Lanczos on either weight to rounding.
 - Leja sequences were placed outside the marginal's support whenever
   its domain differed from the polynomial's canonical one: a
   `UniformMarginal(0, 1)` produced points spanning only `[0.5, 1]` and
