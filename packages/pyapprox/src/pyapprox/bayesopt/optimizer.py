@@ -7,7 +7,6 @@ from pyapprox.bayesopt.batch.greedy import KrigingBeliever
 from pyapprox.bayesopt.convergence import (
     ConvergenceCriterionProtocol,
 )
-from pyapprox.bayesopt.fitter_adapter import GPIncrementalFitterAdapter
 from pyapprox.bayesopt.hp_schedule import (
     AlwaysOptimizeSchedule,
     HPRefitScheduleProtocol,
@@ -18,6 +17,8 @@ from pyapprox.bayesopt.protocols import (
     AcquisitionOptimizerProtocol,
     BatchStrategyProtocol,
     BODomainProtocol,
+    HyperparameterizedProtocol,
+    RefitFitterProtocol,
     SurrogateFitterProtocol,
     SurrogateProtocol,
 )
@@ -43,7 +44,13 @@ class BayesianOptimizer(Generic[Array]):
     domain : BODomainProtocol[Array]
         Search domain.
     fitter : SurrogateFitterProtocol[Array]
-        Surrogate fitter (e.g., GPFitterAdapter).
+        Surrogate fitter that re-optimizes the hyperparameters (e.g.,
+        GPFitterAdapter).
+    refit_fitter : RefitFitterProtocol[Array]
+        Fitter for the steps ``hp_schedule`` does not re-optimize: it
+        keeps the hyperparameters fixed (e.g., GPIncrementalFitterAdapter,
+        which updates the previous Cholesky factor by one row, or
+        GPFixedFitterAdapter).
     acquisition : AcquisitionFunctionProtocol[Array]
         Acquisition function (e.g., ExpectedImprovement).
     acquisition_optimizer : AcquisitionOptimizerProtocol[Array]
@@ -62,12 +69,19 @@ class BayesianOptimizer(Generic[Array]):
     convergence : Optional[ConvergenceCriterionProtocol[Array]]
         Optional convergence criterion for early stopping in run()
         and has_converged() in ask/tell workflows.
+
+    Raises
+    ------
+    TypeError
+        If ``fitter`` does not satisfy SurrogateFitterProtocol or
+        ``refit_fitter`` does not satisfy RefitFitterProtocol.
     """
 
     def __init__(
         self,
         domain: BODomainProtocol[Array],
         fitter: SurrogateFitterProtocol[Array],
+        refit_fitter: RefitFitterProtocol[Array],
         acquisition: AcquisitionFunctionProtocol[Array],
         acquisition_optimizer: AcquisitionOptimizerProtocol[Array],
         bkd: Backend[Array],
@@ -77,8 +91,19 @@ class BayesianOptimizer(Generic[Array]):
         hp_schedule: Optional[HPRefitScheduleProtocol] = None,
         convergence: Optional[ConvergenceCriterionProtocol[Array]] = None,
     ) -> None:
+        if not isinstance(fitter, SurrogateFitterProtocol):
+            raise TypeError(
+                "fitter must satisfy SurrogateFitterProtocol, got "
+                f"{type(fitter).__name__}"
+            )
+        if not isinstance(refit_fitter, RefitFitterProtocol):
+            raise TypeError(
+                "refit_fitter must satisfy RefitFitterProtocol, got "
+                f"{type(refit_fitter).__name__}"
+            )
         self._domain = domain
         self._fitter = fitter
+        self._refit_fitter = refit_fitter
         self._acquisition = acquisition
         self._acq_optimizer = acquisition_optimizer
         self._bkd = bkd
@@ -91,9 +116,6 @@ class BayesianOptimizer(Generic[Array]):
             hp_schedule if hp_schedule is not None else AlwaysOptimizeSchedule()
         )
         self._convergence = convergence
-        self._fixed_fitter: SurrogateFitterProtocol[Array] = GPIncrementalFitterAdapter(
-            bkd
-        )
 
         # Mutable state
         self._X_all: Optional[Array] = None
@@ -134,11 +156,10 @@ class BayesianOptimizer(Generic[Array]):
             self._surrogate = self._fitter.fit(
                 self._surrogate_template, self._X_all, self._y_all
             )
-            # Seed incremental cache with post-optimization GP
-            if hasattr(self._fixed_fitter, "set_prev_surrogate"):
-                self._fixed_fitter.set_prev_surrogate(self._surrogate)
+            # Seed the refit fitter with the post-optimization surrogate
+            self._refit_fitter.set_prev_surrogate(self._surrogate)
         else:
-            self._surrogate = self._fixed_fitter.fit(
+            self._surrogate = self._refit_fitter.fit(
                 self._surrogate_template, self._X_all, self._y_all
             )
         self._tell_count += 1
@@ -371,7 +392,7 @@ class BayesianOptimizer(Generic[Array]):
             raise RuntimeError("No data observed yet.")
 
         metadata: dict[str, Any] = {"tell_count": self._tell_count}
-        if self._surrogate is not None and hasattr(self._surrogate, "hyp_list"):
+        if isinstance(self._surrogate, HyperparameterizedProtocol):
             hyp_list = self._surrogate.hyp_list()
             metadata["hyperparameters"] = self._bkd.to_numpy(
                 hyp_list.get_values()
@@ -389,6 +410,7 @@ class BayesianOptimizer(Generic[Array]):
         state: BOState[Array],
         domain: BODomainProtocol[Array],
         fitter: SurrogateFitterProtocol[Array],
+        refit_fitter: RefitFitterProtocol[Array],
         acquisition: AcquisitionFunctionProtocol[Array],
         acquisition_optimizer: AcquisitionOptimizerProtocol[Array],
         bkd: Backend[Array],
@@ -414,12 +436,13 @@ class BayesianOptimizer(Generic[Array]):
         # Warm-start hyperparameters if available
         if "hyperparameters" in state.metadata:
             hyp_values = state.metadata["hyperparameters"]
-            if hasattr(surrogate_template, "hyp_list"):
+            if isinstance(surrogate_template, HyperparameterizedProtocol):
                 surrogate_template.hyp_list().set_values(bkd.array(hyp_values))
 
         opt = cls(
             domain=domain,
             fitter=fitter,
+            refit_fitter=refit_fitter,
             acquisition=acquisition,
             acquisition_optimizer=acquisition_optimizer,
             bkd=bkd,
@@ -530,15 +553,13 @@ class BayesianOptimizer(Generic[Array]):
         hyperparameters to the template so the next fit starts from a
         better initial point.
         """
-        if self._surrogate is None:
+        surrogate, template = self._surrogate, self._surrogate_template
+        if not isinstance(surrogate, HyperparameterizedProtocol):
             return
-        if not hasattr(self._surrogate, "hyp_list"):
-            return
-        if not hasattr(self._surrogate_template, "hyp_list"):
+        if not isinstance(template, HyperparameterizedProtocol):
             return
 
-        prev_values = self._surrogate.hyp_list().get_values()
-        self._surrogate_template.hyp_list().set_values(prev_values)
+        template.hyp_list().set_values(surrogate.hyp_list().get_values())
 
     def _random_sample(self, n: int) -> Array:
         """Generate initial samples within domain bounds.

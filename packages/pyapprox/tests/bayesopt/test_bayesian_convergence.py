@@ -14,7 +14,10 @@ from pyapprox.bayesopt.convergence import (
     ValueToleranceCriterion,
 )
 from pyapprox.bayesopt.domain.box import BoxDomain
-from pyapprox.bayesopt.fitter_adapter import GPFitterAdapter
+from pyapprox.bayesopt.fitter_adapter import (
+    GPFitterAdapter,
+    GPIncrementalFitterAdapter,
+)
 from pyapprox.bayesopt.optimizer import BayesianOptimizer
 from pyapprox.kernels.matern import Matern52Kernel
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
@@ -37,6 +40,7 @@ def _make_bo(bkd, convergence=None, budget_hint=20):
     return BayesianOptimizer(
         domain=domain,
         fitter=fitter,
+        refit_fitter=GPIncrementalFitterAdapter(bkd),
         acquisition=ei,
         acquisition_optimizer=acq_opt,
         bkd=bkd,

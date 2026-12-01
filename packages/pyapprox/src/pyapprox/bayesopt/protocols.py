@@ -5,10 +5,11 @@ fitters, and batch selection strategies.
 """
 
 from dataclasses import dataclass
-from typing import Callable, Generic, Optional, Protocol, runtime_checkable
+from typing import Callable, Generic, Optional, Protocol, Tuple, runtime_checkable
 
 from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.hyperparameter.hyperparameter_list import HyperParameterList
 
 
 @runtime_checkable
@@ -101,6 +102,51 @@ class SurrogateFitterProtocol(Protocol, Generic[Array]):
         ...
 
 
+@runtime_checkable
+class RefitFitterProtocol(Protocol, Generic[Array]):
+    """A cheap refit with the surrogate's hyperparameters held fixed.
+
+    Bayesian optimization calls it on the steps its schedule does not
+    re-optimize the hyperparameters, and tells it each surrogate a full
+    fit produces, so a refit can update that surrogate instead of
+    starting over.
+    """
+
+    def fit(
+        self,
+        surrogate: SurrogateProtocol[Array],
+        X: Array,
+        y: Array,
+    ) -> SurrogateProtocol[Array]:
+        """Refit ``surrogate`` to (X, y) with its current hyperparameters.
+
+        Parameters
+        ----------
+        surrogate : SurrogateProtocol[Array]
+            Surrogate template carrying the hyperparameters to keep.
+        X : Array
+            Training inputs, shape (nvars, n_train).
+        y : Array
+            Training outputs, shape (nqoi, n_train).
+
+        Returns
+        -------
+        SurrogateProtocol[Array]
+            Fitted surrogate.
+        """
+        ...
+
+    def set_prev_surrogate(self, surrogate: SurrogateProtocol[Array]) -> None:
+        """Take the surrogate a full fit produced as the next refit's start.
+
+        Parameters
+        ----------
+        surrogate : SurrogateProtocol[Array]
+            Surrogate fitted with re-optimized hyperparameters.
+        """
+        ...
+
+
 @dataclass
 class AcquisitionContext(Generic[Array]):
     """Context passed to acquisition functions.
@@ -152,9 +198,7 @@ class AcquisitionFunctionProtocol(Protocol, Generic[Array]):
         """
         ...
 
-    def input_derivatives(
-        self, ctx: AcquisitionContext[Array]
-    ) -> Derivatives[Array]:
+    def input_derivatives(self, ctx: AcquisitionContext[Array]) -> Derivatives[Array]:
         """Derivatives of ``x -> acquisition(x, ctx)``; fields close over
         ``ctx``. An acquisition without analytic derivatives returns
         ``Derivatives.none()``."""
@@ -257,4 +301,42 @@ class AcquisitionOptimizerProtocol(Protocol, Generic[Array]):
         Array
             Best point found, shape (nvars, 1).
         """
+        ...
+
+    def maximize_with_value(
+        self,
+        acquisition: AcquisitionFunctionProtocol[Array],
+        ctx: AcquisitionContext[Array],
+        domain: BODomainProtocol[Array],
+    ) -> Tuple[Array, float]:
+        """The maximizing point, shape (nvars, 1), and the acquisition's
+        value there."""
+        ...
+
+    def optimize_surrogate(
+        self,
+        surrogate: SurrogateProtocol[Array],
+        domain: BODomainProtocol[Array],
+        bkd: Backend[Array],
+        minimize: bool,
+    ) -> Array:
+        """The point, shape (nvars, 1), that minimizes (or, with
+        ``minimize`` False, maximizes) the surrogate mean over ``domain``."""
+        ...
+
+    def generate_candidates(
+        self, n_candidates: int, bounds: Array, bkd: Backend[Array]
+    ) -> Array:
+        """``n_candidates`` points inside ``bounds``, shape
+        (nvars, n_candidates)."""
+        ...
+
+
+@runtime_checkable
+class HyperparameterizedProtocol(Protocol, Generic[Array]):
+    """A surrogate with hyperparameters, which Bayesian optimization
+    carries from one fit to the next and saves with its state."""
+
+    def hyp_list(self) -> HyperParameterList[Array]:
+        """The surrogate's hyperparameters."""
         ...

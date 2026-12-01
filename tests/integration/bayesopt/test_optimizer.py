@@ -13,6 +13,7 @@ from pyapprox.bayesopt.domain.box import BoxDomain
 from pyapprox.bayesopt.fitter_adapter import (
     GPFitterAdapter,
     GPFixedFitterAdapter,
+    GPIncrementalFitterAdapter,
 )
 from pyapprox.bayesopt.hp_schedule import (
     EveryKSchedule,
@@ -60,6 +61,7 @@ def _make_bo(
     return BayesianOptimizer(
         domain=domain,
         fitter=fitter,
+        refit_fitter=GPIncrementalFitterAdapter(bkd),
         acquisition=ei,
         acquisition_optimizer=acq_opt,
         bkd=bkd,
@@ -147,6 +149,7 @@ class TestBayesianOptimizerBasic:
             state=state,
             domain=domain,
             fitter=fitter,
+            refit_fitter=GPIncrementalFitterAdapter(bkd),
             acquisition=ei,
             acquisition_optimizer=acq_opt,
             bkd=bkd,
@@ -320,6 +323,7 @@ class TestBayesianOptimizerSchedule:
             state=state,
             domain=domain,
             fitter=fitter,
+            refit_fitter=GPIncrementalFitterAdapter(bkd),
             acquisition=ei,
             acquisition_optimizer=acq_opt,
             bkd=bkd,

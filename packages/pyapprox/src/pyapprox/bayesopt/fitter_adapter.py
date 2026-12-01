@@ -3,10 +3,27 @@
 from typing import Generic, Optional
 
 from pyapprox.bayesopt.protocols import SurrogateProtocol
+from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import (
     GPMaximumLikelihoodFitter,
 )
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+def _exact_gp(surrogate: SurrogateProtocol[Array]) -> ExactGaussianProcess[Array]:
+    """``surrogate`` as the ExactGaussianProcess the GP fitters require.
+
+    Raises
+    ------
+    TypeError
+        If ``surrogate`` is not an ExactGaussianProcess.
+    """
+    if not isinstance(surrogate, ExactGaussianProcess):
+        raise TypeError(
+            "the GP fitter adapters fit an ExactGaussianProcess, got "
+            f"{type(surrogate).__name__}"
+        )
+    return surrogate
 
 
 class GPFitterAdapter(Generic[Array]):
@@ -46,7 +63,7 @@ class GPFitterAdapter(Generic[Array]):
         SurrogateProtocol[Array]
             Fitted GP.
         """
-        result = self._fitter.fit(surrogate, X, y)
+        result = self._fitter.fit(_exact_gp(surrogate), X, y)
         return result.surrogate()
 
     def bkd(self) -> Backend[Array]:
@@ -58,7 +75,7 @@ class GPFixedFitterAdapter(Generic[Array]):
     """Adapts GPFixedHyperparameterFitter to SurrogateFitterProtocol.
 
     Refits Cholesky + alpha with current hyperparameters, no optimization.
-    Used as the fast path in scheduled HP refit workflows.
+    Satisfies RefitFitterProtocol, refitting from scratch each time.
 
     Parameters
     ----------
@@ -96,8 +113,17 @@ class GPFixedFitterAdapter(Generic[Array]):
         )
 
         fitter = GPFixedHyperparameterFitter(self._bkd)
-        result = fitter.fit(surrogate, X, y)
+        result = fitter.fit(_exact_gp(surrogate), X, y)
         return result.surrogate()
+
+    def set_prev_surrogate(self, surrogate: SurrogateProtocol[Array]) -> None:
+        """Ignore the full fit's surrogate: every refit starts over.
+
+        Parameters
+        ----------
+        surrogate : SurrogateProtocol[Array]
+            Surrogate fitted with re-optimized hyperparameters.
+        """
 
     def bkd(self) -> Backend[Array]:
         """Return computational backend."""
@@ -109,7 +135,8 @@ class GPIncrementalFitterAdapter(Generic[Array]):
 
     Caches the previous fitted surrogate to enable rank-1 Cholesky
     updates when exactly one new point is added. Falls back to full
-    Cholesky when the incremental path is not applicable.
+    Cholesky when the incremental path is not applicable. Satisfies
+    RefitFitterProtocol.
 
     Parameters
     ----------
@@ -119,7 +146,7 @@ class GPIncrementalFitterAdapter(Generic[Array]):
 
     def __init__(self, bkd: Backend[Array]) -> None:
         self._bkd = bkd
-        self._prev_surrogate: Optional[SurrogateProtocol[Array]] = None
+        self._prev_surrogate: Optional[ExactGaussianProcess[Array]] = None
 
     def fit(
         self,
@@ -148,7 +175,7 @@ class GPIncrementalFitterAdapter(Generic[Array]):
         )
 
         fitter = GPIncrementalFitter(self._bkd)
-        result = fitter.fit(surrogate, X, y, self._prev_surrogate)
+        result = fitter.fit(_exact_gp(surrogate), X, y, self._prev_surrogate)
         fitted = result.surrogate()
         self._prev_surrogate = fitted
         return fitted
@@ -160,8 +187,13 @@ class GPIncrementalFitterAdapter(Generic[Array]):
         ----------
         surrogate : SurrogateProtocol[Array]
             Fitted GP from a full HP optimization step.
+
+        Raises
+        ------
+        TypeError
+            If ``surrogate`` is not an ExactGaussianProcess.
         """
-        self._prev_surrogate = surrogate
+        self._prev_surrogate = _exact_gp(surrogate)
 
     def bkd(self) -> Backend[Array]:
         """Return computational backend."""

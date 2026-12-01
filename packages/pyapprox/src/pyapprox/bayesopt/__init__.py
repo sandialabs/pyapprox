@@ -42,6 +42,7 @@ from pyapprox.bayesopt.protocols import (
     AcquisitionOptimizerProtocol,
     BatchStrategyProtocol,
     BODomainProtocol,
+    RefitFitterProtocol,
     SurrogateFitterProtocol,
     SurrogateProtocol,
 )
@@ -81,6 +82,7 @@ __all__ = [
     "HPRefitScheduleProtocol",
     "KrigingBeliever",
     "ProbabilityOfImprovement",
+    "RefitFitterProtocol",
     "RunResult",
     "StepResult",
     "SobolCandidateGenerator",

@@ -140,6 +140,11 @@ section is renamed to the version number when a release is tagged (see
   `ScipyLBFGSB`, `ScipyDirect`, `ScipyDifferentialEvolution` (each taking
   `BackendCoordinates(bkd)`), `BackendAdam`, `Chained`, `MultiStart` and
   `BackendRolSolver`. `AcquisitionOptimizer` requires its optimizer.
+- **Breaking: `BayesianOptimizer` and `BayesianOptimizer.from_state`
+  require `refit_fitter=`**, the fitter used on the steps the
+  hyperparameter schedule does not re-optimize (a `RefitFitterProtocol`:
+  `fit` and `set_prev_surrogate`); pass `GPIncrementalFitterAdapter(bkd)`
+  for the previous built-in behavior, or `GPFixedFitterAdapter(bkd)`.
 - **Breaking: `FunctionTrain` input derivatives come from `derivatives()`.**
   `jacobian` and `jacobian_batch` are no longer public methods: read
   `ft.derivatives().jacobian`, `.jacobian_batch` or `.jvp`, which are None
