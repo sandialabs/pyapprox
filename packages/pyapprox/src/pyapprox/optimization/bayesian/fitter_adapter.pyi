@@ -3,10 +3,12 @@
 from typing import Generic
 from typing import Optional
 from pyapprox.bayesopt.protocols import SurrogateProtocol
+from pyapprox.surrogates.gaussianprocess.exact import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters.maximum_likelihood_fitter import GPMaximumLikelihoodFitter
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.bayesopt.fitter_adapter import _exact_gp as _exact_gp
 from pyapprox.bayesopt.fitter_adapter import GPFitterAdapter as GPFitterAdapter
 from pyapprox.bayesopt.fitter_adapter import GPFixedFitterAdapter as GPFixedFitterAdapter
 from pyapprox.bayesopt.fitter_adapter import GPIncrementalFitterAdapter as GPIncrementalFitterAdapter
-__all__ = ['GPFitterAdapter', 'GPFixedFitterAdapter', 'GPIncrementalFitterAdapter']
+__all__ = ['_exact_gp', 'GPFitterAdapter', 'GPFixedFitterAdapter', 'GPIncrementalFitterAdapter']

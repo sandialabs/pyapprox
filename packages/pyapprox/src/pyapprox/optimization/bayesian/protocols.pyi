@@ -5,15 +5,19 @@ from typing import Callable
 from typing import Generic
 from typing import Optional
 from typing import Protocol
+from typing import Tuple
 from typing import runtime_checkable
 from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.util.hyperparameter.hyperparameter_list import HyperParameterList
 from pyapprox.bayesopt.protocols import SurrogateProtocol as SurrogateProtocol
 from pyapprox.bayesopt.protocols import SurrogateFitterProtocol as SurrogateFitterProtocol
+from pyapprox.bayesopt.protocols import RefitFitterProtocol as RefitFitterProtocol
 from pyapprox.bayesopt.protocols import AcquisitionContext as AcquisitionContext
 from pyapprox.bayesopt.protocols import AcquisitionFunctionProtocol as AcquisitionFunctionProtocol
 from pyapprox.bayesopt.protocols import BODomainProtocol as BODomainProtocol
 from pyapprox.bayesopt.protocols import BatchStrategyProtocol as BatchStrategyProtocol
 from pyapprox.bayesopt.protocols import AcquisitionOptimizerProtocol as AcquisitionOptimizerProtocol
-__all__ = ['SurrogateProtocol', 'SurrogateFitterProtocol', 'AcquisitionContext', 'AcquisitionFunctionProtocol', 'BODomainProtocol', 'BatchStrategyProtocol', 'AcquisitionOptimizerProtocol']
+from pyapprox.bayesopt.protocols import HyperparameterizedProtocol as HyperparameterizedProtocol
+__all__ = ['SurrogateProtocol', 'SurrogateFitterProtocol', 'RefitFitterProtocol', 'AcquisitionContext', 'AcquisitionFunctionProtocol', 'BODomainProtocol', 'BatchStrategyProtocol', 'AcquisitionOptimizerProtocol', 'HyperparameterizedProtocol']

@@ -28,6 +28,7 @@ from pyapprox.bayesopt.protocols import AcquisitionFunctionProtocol
 from pyapprox.bayesopt.protocols import AcquisitionOptimizerProtocol
 from pyapprox.bayesopt.protocols import BatchStrategyProtocol
 from pyapprox.bayesopt.protocols import BODomainProtocol
+from pyapprox.bayesopt.protocols import RefitFitterProtocol
 from pyapprox.bayesopt.protocols import SurrogateFitterProtocol
 from pyapprox.bayesopt.protocols import SurrogateProtocol
 from pyapprox.bayesopt.state import AskResult
@@ -36,4 +37,4 @@ from pyapprox.bayesopt.state import BOState
 from pyapprox.bayesopt.state import ConvergenceContext
 from pyapprox.bayesopt.state import RunResult
 from pyapprox.bayesopt.state import StepResult
-__all__ = ['AcquisitionContext', 'AcquisitionFunctionProtocol', 'AcquisitionOptimizer', 'AcquisitionOptimizerProtocol', 'AcquisitionToleranceCriterion', 'CandidateGeneratorProtocol', 'AlwaysOptimizeSchedule', 'AskResult', 'BatchStrategyProtocol', 'BayesianOptimizer', 'BestResult', 'BODomainProtocol', 'BOState', 'BoxDomain', 'ConvergenceContext', 'ConvergenceCriterionProtocol', 'DistanceToleranceCriterion', 'EveryKSchedule', 'ExpectedImprovement', 'GeometricSchedule', 'GPFitterAdapter', 'GPFixedFitterAdapter', 'GPIncrementalFitterAdapter', 'HPRefitScheduleProtocol', 'KrigingBeliever', 'ProbabilityOfImprovement', 'RunResult', 'StepResult', 'SobolCandidateGenerator', 'SurrogateFitterProtocol', 'SurrogateProtocol', 'UniformRandomCandidateGenerator', 'UpperConfidenceBound', 'ValueToleranceCriterion', 'normal_cdf', 'normal_pdf']
+__all__ = ['AcquisitionContext', 'AcquisitionFunctionProtocol', 'AcquisitionOptimizer', 'AcquisitionOptimizerProtocol', 'AcquisitionToleranceCriterion', 'CandidateGeneratorProtocol', 'AlwaysOptimizeSchedule', 'AskResult', 'BatchStrategyProtocol', 'BayesianOptimizer', 'BestResult', 'BODomainProtocol', 'BOState', 'BoxDomain', 'ConvergenceContext', 'ConvergenceCriterionProtocol', 'DistanceToleranceCriterion', 'EveryKSchedule', 'ExpectedImprovement', 'GeometricSchedule', 'GPFitterAdapter', 'GPFixedFitterAdapter', 'GPIncrementalFitterAdapter', 'HPRefitScheduleProtocol', 'KrigingBeliever', 'ProbabilityOfImprovement', 'RefitFitterProtocol', 'RunResult', 'StepResult', 'SobolCandidateGenerator', 'SurrogateFitterProtocol', 'SurrogateProtocol', 'UniformRandomCandidateGenerator', 'UpperConfidenceBound', 'ValueToleranceCriterion', 'normal_cdf', 'normal_pdf']

@@ -9,7 +9,6 @@ from typing import Optional
 from typing import Tuple
 from pyapprox.bayesopt.batch.greedy import KrigingBeliever
 from pyapprox.bayesopt.convergence import ConvergenceCriterionProtocol
-from pyapprox.bayesopt.fitter_adapter import GPIncrementalFitterAdapter
 from pyapprox.bayesopt.hp_schedule import AlwaysOptimizeSchedule
 from pyapprox.bayesopt.hp_schedule import HPRefitScheduleProtocol
 from pyapprox.bayesopt.protocols import AcquisitionContext
@@ -17,6 +16,8 @@ from pyapprox.bayesopt.protocols import AcquisitionFunctionProtocol
 from pyapprox.bayesopt.protocols import AcquisitionOptimizerProtocol
 from pyapprox.bayesopt.protocols import BatchStrategyProtocol
 from pyapprox.bayesopt.protocols import BODomainProtocol
+from pyapprox.bayesopt.protocols import HyperparameterizedProtocol
+from pyapprox.bayesopt.protocols import RefitFitterProtocol
 from pyapprox.bayesopt.protocols import SurrogateFitterProtocol
 from pyapprox.bayesopt.protocols import SurrogateProtocol
 from pyapprox.bayesopt.state import AskResult
