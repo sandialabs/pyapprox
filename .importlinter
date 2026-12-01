@@ -190,9 +190,6 @@ forbidden_modules =
     pyapprox.expdesign
     pyapprox.sensitivity
 ignore_imports =
-    pyapprox.polynomials.induced -> pyapprox.probability.joint.independent
-    pyapprox.polynomials.univariate.globalpoly.continuous_numeric -> pyapprox.probability.protocols.distribution
-    pyapprox.polynomials.univariate.piecewisepoly.measure_rule -> pyapprox.probability.protocols.distribution
     pyapprox.polynomials.univariate.registry -> pyapprox.probability
     pyapprox.polynomials.univariate.registry -> pyapprox.probability.protocols.distribution
 

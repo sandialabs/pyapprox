@@ -10,7 +10,8 @@ Supports both bounded and unbounded distributions:
 - Unbounded: Uses interval expansion with adaptive quadrature
 """
 
-from typing import Callable, List, NamedTuple, Optional
+import math
+from typing import Callable, Generic, List, NamedTuple, Optional
 
 import numpy as np
 import pytest
@@ -30,6 +31,7 @@ from pyapprox.probability.univariate import (
     UniformMarginal,
 )
 from pyapprox.probability.univariate.scipy_continuous import ScipyContinuousMarginal
+from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.markers import slow_test, slower_test
 
 
@@ -626,3 +628,83 @@ class TestContinuousNumericOrthonormalPolynomial1D:
         samples = bkd.array([[-2.0, 0.0, 2.0]])
         phys_samples = poly._canonical_to_physical(samples)
         bkd.assert_allclose(phys_samples, samples, rtol=1e-14)
+
+
+class _PlainBeta23(Generic[Array]):
+    """The Beta(2, 3) density 12 x (1 - x)^2 on [0, 1], not a marginal."""
+
+    def __init__(self, bkd: Backend[Array]) -> None:
+        self._bkd = bkd
+
+    def pdf(self, samples: Array) -> Array:
+        return 12.0 * samples * (1.0 - samples) ** 2
+
+    def is_bounded(self) -> bool:
+        return True
+
+    def interval(self, alpha: float) -> Array:
+        return self._bkd.asarray([[0.0, 1.0]])
+
+
+class _PlainStandardNormal(Generic[Array]):
+    """The standard normal density on the whole line, not a marginal."""
+
+    def __init__(self, bkd: Backend[Array]) -> None:
+        self._bkd = bkd
+
+    def pdf(self, samples: Array) -> Array:
+        return self._bkd.exp(-0.5 * samples**2) / math.sqrt(2.0 * math.pi)
+
+    def is_bounded(self) -> bool:
+        return False
+
+    def interval(self, alpha: float) -> Array:
+        return self._bkd.asarray([[-math.inf, math.inf]])
+
+
+class TestPlainMeasure:
+    """Any object with pdf, is_bounded and interval is a measure here."""
+
+    def test_plain_beta_gives_jacobi(self, bkd: Backend[Array]) -> None:
+        """Beta(2, 3) on [0, 1] is Jacobi(beta-1, alpha-1) = Jacobi(2, 1)."""
+        poly = ContinuousNumericOrthonormalPolynomial1D(_PlainBeta23(bkd), bkd)
+        jacobi = JacobiPolynomial1D(2.0, 1.0, bkd)
+        bkd.assert_allclose(
+            poly._get_recursion_coefficients(6),
+            jacobi._get_recursion_coefficients(6),
+            rtol=1e-6,
+            atol=1e-8,
+        )
+
+    def test_plain_normal_gives_hermite(self, bkd: Backend[Array]) -> None:
+        """Probabilists' Hermite: a_n = 0, b_n = sqrt(n)."""
+        poly = ContinuousNumericOrthonormalPolynomial1D(
+            _PlainStandardNormal(bkd),
+            bkd,
+            nquad_points=200,
+            integrator_options={
+                "interval_size": 0.5,
+                "atol": 1e-15,
+                "rtol": 1e-15,
+                "maxinner_iters": 30,
+            },
+        )
+        ab = poly._get_recursion_coefficients(4)
+        bkd.assert_allclose(ab[:, 0], bkd.zeros((4,)), atol=1e-5)
+        bkd.assert_allclose(
+            ab[:, 1], bkd.asarray([1.0, 1.0, math.sqrt(2.0), math.sqrt(3.0)]), rtol=1e-6
+        )
+
+    def test_rejects_object_without_interval(self, bkd: Backend[Array]) -> None:
+        class _NoInterval:
+            def pdf(self, samples: Array) -> Array:
+                return samples
+
+            def is_bounded(self) -> bool:
+                return True
+
+        with pytest.raises(TypeError, match="ContinuousMeasureProtocol"):
+            ContinuousNumericOrthonormalPolynomial1D(
+                _NoInterval(),  # type: ignore[arg-type]
+                bkd,
+            )

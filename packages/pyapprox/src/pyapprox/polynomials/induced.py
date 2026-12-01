@@ -25,8 +25,19 @@ from typing import Generic, List, Optional, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 
-from pyapprox.probability.joint.independent import IndependentJoint
-from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.backends.protocols import Array, Array_co, Backend
+
+
+@runtime_checkable
+class ReferenceSamplerProtocol(Protocol, Generic[Array_co]):
+    """A reference measure, as Monte Carlo sampling uses it: drawn from.
+
+    Any joint distribution satisfies it structurally.
+    """
+
+    def rvs(self, nsamples: int) -> Array_co:
+        """Draw ``nsamples`` samples. Returns shape (nvars, nsamples)."""
+        ...
 
 
 @runtime_checkable
@@ -169,16 +180,18 @@ class MonteCarloSampler(Generic[Array]):
 
     Parameters
     ----------
-    rho : IndependentJoint[Array]
-        The reference measure the samples are drawn against.
+    rho : ReferenceSamplerProtocol[Array]
+        The reference measure the samples are drawn against, for example
+        a joint distribution.
     bkd : Backend[Array]
         Computational backend.
     """
 
-    def __init__(self, rho: IndependentJoint[Array], bkd: Backend[Array]):
-        if not isinstance(rho, IndependentJoint):
+    def __init__(self, rho: ReferenceSamplerProtocol[Array], bkd: Backend[Array]):
+        if not isinstance(rho, ReferenceSamplerProtocol):
             raise TypeError(
-                f"rho must be an IndependentJoint, got {type(rho).__name__}"
+                "rho must satisfy ReferenceSamplerProtocol (rvs), "
+                f"got {type(rho).__name__}"
             )
         self._rho = rho
         self._bkd = bkd
@@ -187,7 +200,7 @@ class MonteCarloSampler(Generic[Array]):
         """Return the computational backend."""
         return self._bkd
 
-    def rho(self) -> IndependentJoint[Array]:
+    def rho(self) -> ReferenceSamplerProtocol[Array]:
         """Return the reference measure."""
         return self._rho
 
@@ -230,18 +243,17 @@ class InducedSampler(Generic[Array]):
     weighted Gram matrix close to the identity as the basis grows,
     where Monte Carlo sampling does not.
 
-    The draw refers only to the basis and the reference measure. For
-    operator learning that is what makes the sample count independent
-    of the output dimension: the output space never enters.
+    The draw refers only to the basis and the reference measure, and the
+    basis carries that measure: its univariate Gauss rules are rules for
+    :math:`\rho_j`, so no separate measure is passed. For operator
+    learning that is what makes the sample count independent of the
+    output dimension: the output space never enters.
 
     Parameters
     ----------
     basis : InducedSamplingBasisProtocol[Array]
         An orthonormal basis, supplying :math:`\Lambda` and the
         univariate quadrature rules the conditionals are built on.
-    rho : IndependentJoint[Array]
-        The reference measure, whose marginals the basis is orthonormal
-        against.
     bkd : Backend[Array]
         Computational backend.
     nquad : int
@@ -253,7 +265,6 @@ class InducedSampler(Generic[Array]):
     def __init__(
         self,
         basis: InducedSamplingBasisProtocol[Array],
-        rho: IndependentJoint[Array],
         bkd: Backend[Array],
         nquad: int = 200,
     ):
@@ -262,14 +273,9 @@ class InducedSampler(Generic[Array]):
                 f"basis must satisfy InducedSamplingBasisProtocol, "
                 f"got {type(basis).__name__}"
             )
-        if not isinstance(rho, IndependentJoint):
-            raise TypeError(
-                f"rho must be an IndependentJoint, got {type(rho).__name__}"
-            )
         if nquad < 2:
             raise ValueError(f"nquad must be at least two, got {nquad}")
         self._basis = basis
-        self._rho = rho
         self._bkd = bkd
         self._nquad = nquad
         self._cdfs, self._nodes = self._build_conditionals()
@@ -281,10 +287,6 @@ class InducedSampler(Generic[Array]):
     def basis(self) -> InducedSamplingBasisProtocol[Array]:
         """Return the basis whose induced measure is sampled."""
         return self._basis
-
-    def rho(self) -> IndependentJoint[Array]:
-        """Return the reference measure."""
-        return self._rho
 
     def nquad(self) -> int:
         """Return the number of quadrature points per conditional."""

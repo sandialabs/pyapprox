@@ -3,12 +3,14 @@
 from typing import Callable
 from typing import Dict
 from typing import Generic
+from typing import Protocol
 from typing import Tuple
+from typing import runtime_checkable
 import numpy as np
 from pyapprox.polynomials.univariate.piecewisepoly.dynamic import NodeGenerator
 from pyapprox.polynomials.univariate.piecewisepoly.protocols import PiecewisePolynomialProtocol
-from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.polynomials.univariate.piecewisepoly.measure_rule import PiecewiseMeasureProtocol as PiecewiseMeasureProtocol
 from pyapprox.polynomials.univariate.piecewisepoly.measure_rule import PiecewiseMeasureQuadratureRule as PiecewiseMeasureQuadratureRule
-__all__ = ['PiecewiseMeasureQuadratureRule']
+__all__ = ['PiecewiseMeasureProtocol', 'PiecewiseMeasureQuadratureRule']

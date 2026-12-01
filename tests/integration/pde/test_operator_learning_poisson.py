@@ -45,7 +45,6 @@ from pyapprox.polynomials.univariate.globalpoly.quadrature import (
     ClenshawCurtisQuadratureRule,
 )
 from pyapprox.probability import UniformMarginal
-from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
 )
@@ -175,10 +174,7 @@ class TestPoissonOperatorLearning:
         encoder = _sine_encoder(bkd, nodes, NMODES)
 
         expansion = _linear_expansion(bkd, NMODES, NMODES)
-        rho = IndependentJoint(
-            [UniformMarginal(-1.0, 1.0, bkd) for _ in range(NMODES)], bkd
-        )
-        sampler = InducedSampler(expansion._ortho_basis(), rho, bkd, nquad=200)
+        sampler = InducedSampler(expansion._ortho_basis(), bkd, nquad=200)
         drawn = sampler(nsamples)
 
         # Each realization is a forcing field; solving gives the
@@ -291,8 +287,7 @@ class TestPoissonOperatorLearning:
 
         # A single sine mode as forcing, whose coefficients are known.
         mode = 2
-        coefs = numpy_bkd.zeros((NMODES, 1))
-        coefs[mode - 1, 0] = 1.0
+        coefs = numpy_bkd.index_update(numpy_bkd.zeros((NMODES, 1)), (mode - 1, 0), 1.0)
         forcing = encoder.decode(coefs)
         predicted = numpy_bkd.to_numpy(result.surrogate()(forcing))[:, 0]
 

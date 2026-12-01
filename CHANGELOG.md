@@ -80,6 +80,13 @@ section is renamed to the version number when a release is tagged (see
 
 ### Changed
 
+- **Breaking: `InducedSampler(basis, bkd, nquad)` no longer takes `rho`.**
+  The basis already carries the reference measure through its univariate
+  Gauss rules, and the argument was never read; drop it from calls. The
+  `rho()` accessor is gone with it. `MonteCarloSampler` and the
+  numeric orthonormal polynomials now accept any object with the methods
+  they use (`rvs`; `pdf`, `is_bounded`, `interval`), not only
+  `pyapprox.probability` distributions.
 - **Breaking: fewer package re-exports.** Package `__init__` files now
   re-export only their own light names, so importing them no longer
   loads SciPy, local OED or the analytical benchmarks. Import the

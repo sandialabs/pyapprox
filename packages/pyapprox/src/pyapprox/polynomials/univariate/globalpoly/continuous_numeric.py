@@ -10,20 +10,24 @@ GaussLegendreIntegrator : Bounded domain integrator using Gauss-Legendre
 UnboundedIntegrator : Unbounded domain integrator using interval expansion
 PredictorCorrector : Computes recursion coefficients via modified moments
 ContinuousNumericOrthonormalPolynomial1D : Orthonormal polynomials for
-    arbitrary continuous marginals
+    arbitrary continuous measures
 
 Notes
 -----
-This implementation supports continuous marginals only. For discrete
-marginals, use DiscreteNumericOrthonormalPolynomial1D with the Lanczos
+This implementation supports continuous measures only. For discrete
+measures, use DiscreteNumericOrthonormalPolynomial1D with the Lanczos
 algorithm instead.
+
+The measure is any object satisfying :class:`ContinuousMeasureProtocol`
+(a density, whether it is bounded, and its central intervals). A
+probability marginal satisfies it structurally; this module does not
+depend on the probability package.
 """
 
 from __future__ import annotations
 
 import math
 from typing import (
-    TYPE_CHECKING,
     Any,
     Callable,
     Generic,
@@ -34,9 +38,6 @@ from typing import (
 )
 
 import numpy as np
-
-if TYPE_CHECKING:
-    from pyapprox.probability.protocols.distribution import MarginalProtocol
 
 from pyapprox.polynomials.univariate.globalpoly.jacobi import (
     LegendrePolynomial1D,
@@ -49,6 +50,32 @@ from pyapprox.polynomials.univariate.globalpoly.quadrature import (
     GaussQuadratureRule,
 )
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+@runtime_checkable
+class ContinuousMeasureProtocol(Protocol, Generic[Array]):
+    """The density information a numeric orthonormal polynomial reads.
+
+    Any continuous probability marginal satisfies it structurally.
+    """
+
+    def pdf(self, samples: Array) -> Array:
+        """Evaluate the density at ``samples`` (1, nsamples).
+
+        Returns an array of shape (1, nsamples).
+        """
+        ...
+
+    def is_bounded(self) -> bool:
+        """Return True if the support is a finite interval."""
+        ...
+
+    def interval(self, alpha: float) -> Array:
+        """Return the central interval holding probability ``alpha``.
+
+        Returns an array of shape (1, 2): [lower, upper].
+        """
+        ...
 
 
 @runtime_checkable
@@ -222,6 +249,12 @@ class UnboundedIntegrator(Generic[Array]):
         """Set the integrand function."""
         self._integrand = integrand
 
+    def _require_integrand(self) -> Callable[[Array], Array]:
+        """Return the integrand, raising if it has not been set."""
+        if self._integrand is None:
+            raise ValueError("Must set integrand before calling")
+        return self._integrand
+
     def _integrate_interval(self, lb: float, ub: float, npoints: int) -> float:
         """Integrate over a single interval [lb, ub]."""
         points, weights = self._quad_rule(npoints)
@@ -229,7 +262,7 @@ class UnboundedIntegrator(Generic[Array]):
         mapped_points = (ub - lb) / 2.0 * points + (lb + ub) / 2.0
         jacobian = ub - lb
 
-        vals = self._integrand(mapped_points)
+        vals = self._require_integrand()(mapped_points)
         return self._bkd.to_float(self._bkd.sum(vals[:, 0] * weights[:, 0]) * jacobian)
 
     def _adaptive_integrate_interval(self, lb: float, ub: float) -> float:
@@ -361,22 +394,34 @@ class PredictorCorrector(Generic[Array]):
         """Set the numerical integrator."""
         self._integrator = integrator
 
+    def _require_measure(self) -> Callable[[Array], Array]:
+        """Return the measure, raising if it has not been set."""
+        if self._measure is None:
+            raise ValueError("Must set measure before calling")
+        return self._measure
+
+    def _require_ab(self) -> Array:
+        """Return the current recursion coefficients, raising if unset."""
+        if self._ab is None:
+            raise ValueError("Recursion coefficients are set by __call__")
+        return self._ab
+
     def _integrand_0(self, x: Array) -> Array:
         """Integrand for computing b_0: integral of measure."""
-        return self._measure(x)
+        return self._require_measure()(x)
 
     def _integrand_1(self, x: Array) -> Array:
         """Integrand for computing a_{n-1}: <x * p_n, p_{n-1}>."""
-        pvals = evaluate_orthonormal_polynomial_1d(self._ab, self._bkd, x)
+        pvals = evaluate_orthonormal_polynomial_1d(self._require_ab(), self._bkd, x)
         # measure(x): (nsamples, 1)
         # pvals: (nsamples, nterms)
-        measure_vals = self._measure(x)[:, 0]  # (nsamples,)
+        measure_vals = self._require_measure()(x)[:, 0]  # (nsamples,)
         return (measure_vals * pvals[:, self._idx] * pvals[:, self._idx - 1])[:, None]
 
     def _integrand_2(self, x: Array) -> Array:
         """Integrand for computing b_n: <p_n, p_n>."""
-        pvals = evaluate_orthonormal_polynomial_1d(self._ab, self._bkd, x)
-        measure_vals = self._measure(x)[:, 0]  # (nsamples,)
+        pvals = evaluate_orthonormal_polynomial_1d(self._require_ab(), self._bkd, x)
+        measure_vals = self._require_measure()(x)[:, 0]  # (nsamples,)
         return (measure_vals * pvals[:, self._idx] ** 2)[:, None]
 
     def __call__(self, nterms: int) -> Array:
@@ -435,10 +480,17 @@ class PredictorCorrector(Generic[Array]):
         return ab[:nterms, :]
 
     def _set_value(self, ab: Array, i: int, j: int, val: float) -> Array:
-        """Set value in array (backend-agnostic)."""
-        ab_np = self._bkd.to_numpy(ab).copy()
-        ab_np[i, j] = val
-        return self._bkd.asarray(ab_np)
+        """Return a copy of ``ab`` with entry (i, j) set to ``val``."""
+        return self._bkd.index_update(ab, (i, j), val)
+
+
+def _check_measure(marginal: object) -> None:
+    """Raise TypeError unless ``marginal`` satisfies the measure protocol."""
+    if not isinstance(marginal, ContinuousMeasureProtocol):
+        raise TypeError(
+            "marginal must satisfy ContinuousMeasureProtocol (pdf, "
+            f"is_bounded, interval), got {type(marginal).__name__}"
+        )
 
 
 class _ContinuousNumericOrthonormalPolynomial1DBase(
@@ -447,14 +499,14 @@ class _ContinuousNumericOrthonormalPolynomial1DBase(
     """Base class for continuous numeric orthonormal polynomials.
 
     Uses the predictor-corrector method to compute recursion coefficients
-    via numerical integration of the marginal's PDF.
+    via numerical integration of the measure's density.
 
     Domain Conventions
     ------------------
-    - For bounded marginals: polynomials are defined on [-1, 1]
+    - For bounded measures: polynomials are defined on [-1, 1]
       (canonical). Samples must be in canonical domain [-1, 1].
       Use BoundedContinuousNumericOrthonormalPolynomial1D.
-    - For unbounded marginals: polynomials are defined on the
+    - For unbounded measures: polynomials are defined on the
       physical domain of the random variable (no transformation).
       Use UnboundedContinuousNumericOrthonormalPolynomial1D.
 
@@ -463,11 +515,8 @@ class _ContinuousNumericOrthonormalPolynomial1DBase(
 
     Parameters
     ----------
-    marginal : Any
-        The continuous marginal distribution. Must have:
-        - __call__(samples) method returning PDF values
-        - is_bounded() method returning bool
-        - interval(alpha) method returning bounds
+    marginal : ContinuousMeasureProtocol[Array]
+        The continuous measure, for example a probability marginal.
     bkd : Backend[Array]
         Computational backend.
     nquad_points : int
@@ -484,7 +533,7 @@ class _ContinuousNumericOrthonormalPolynomial1DBase(
 
     def __init__(
         self,
-        marginal: MarginalProtocol[Array],
+        marginal: ContinuousMeasureProtocol[Array],
         bkd: Backend[Array],
         nquad_points: int = 100,
         integrator_options: Optional[dict[str, Any]] = None,
@@ -562,7 +611,7 @@ class _ContinuousNumericOrthonormalPolynomial1DBase(
         """
         # can_samples: (1, nsamples)
         phys_samples = self._canonical_to_physical(can_samples)
-        pdf_vals = self._marginal(phys_samples)  # (1, nsamples)
+        pdf_vals = self._marginal.pdf(phys_samples)  # (1, nsamples)
         return pdf_vals * self._scale
 
     def _setup_integration(self, bkd: Backend[Array]) -> None:
@@ -632,13 +681,9 @@ class BoundedContinuousNumericOrthonormalPolynomial1D(
 
     Parameters
     ----------
-    marginal : Any
-        The continuous marginal distribution. Must be bounded
-        (is_bounded() returns True).
-        Must have:
-        - __call__(samples) method returning PDF values
-        - is_bounded() method returning True
-        - interval(alpha) method returning bounds
+    marginal : ContinuousMeasureProtocol[Array]
+        The continuous measure, for example a probability marginal. Must
+        be bounded (``is_bounded()`` returns True).
     bkd : Backend[Array]
         Computational backend.
     nquad_points : int
@@ -662,10 +707,11 @@ class BoundedContinuousNumericOrthonormalPolynomial1D(
 
     def __init__(
         self,
-        marginal: MarginalProtocol[Array],
+        marginal: ContinuousMeasureProtocol[Array],
         bkd: Backend[Array],
         nquad_points: int = 100,
     ) -> None:
+        _check_measure(marginal)
         if not marginal.is_bounded():
             raise ValueError(
                 "BoundedContinuousNumericOrthonormal"
@@ -692,13 +738,9 @@ class UnboundedContinuousNumericOrthonormalPolynomial1D(
 
     Parameters
     ----------
-    marginal : Any
-        The continuous marginal distribution. Must be unbounded
-        (is_bounded() returns False).
-        Must have:
-        - __call__(samples) method returning PDF values
-        - is_bounded() method returning False
-        - interval(alpha) method returning bounds
+    marginal : ContinuousMeasureProtocol[Array]
+        The continuous measure, for example a probability marginal. Must
+        be unbounded (``is_bounded()`` returns False).
     bkd : Backend[Array]
         Computational backend.
     nquad_points : int
@@ -730,11 +772,12 @@ class UnboundedContinuousNumericOrthonormalPolynomial1D(
 
     def __init__(
         self,
-        marginal: MarginalProtocol[Array],
+        marginal: ContinuousMeasureProtocol[Array],
         bkd: Backend[Array],
         nquad_points: int = 100,
         integrator_options: Optional[dict[str, Any]] = None,
     ) -> None:
+        _check_measure(marginal)
         if marginal.is_bounded():
             raise ValueError(
                 "UnboundedContinuousNumericOrthonormal"
@@ -748,7 +791,7 @@ class UnboundedContinuousNumericOrthonormalPolynomial1D(
 
 
 def ContinuousNumericOrthonormalPolynomial1D(
-    marginal: MarginalProtocol[Array],
+    marginal: ContinuousMeasureProtocol[Array],
     bkd: Backend[Array],
     nquad_points: int = 100,
     integrator_options: Optional[dict[str, Any]] = None,
@@ -756,15 +799,12 @@ def ContinuousNumericOrthonormalPolynomial1D(
     """Factory function for continuous numeric orthonormal polynomials.
 
     Automatically selects the appropriate polynomial class based on whether
-    the marginal distribution is bounded or unbounded.
+    the measure is bounded or unbounded.
 
     Parameters
     ----------
-    marginal : Any
-        The continuous marginal distribution. Must have:
-        - __call__(samples) method returning PDF values
-        - is_bounded() method returning bool
-        - interval(alpha) method returning bounds
+    marginal : ContinuousMeasureProtocol[Array]
+        The continuous measure, for example a probability marginal.
     bkd : Backend[Array]
         Computational backend.
     nquad_points : int
@@ -798,6 +838,7 @@ def ContinuousNumericOrthonormalPolynomial1D(
     ...     GammaMarginal(3.0, 2.0, bkd=bkd), bkd
     ... )
     """
+    _check_measure(marginal)
     if marginal.is_bounded():
         return BoundedContinuousNumericOrthonormalPolynomial1D(
             marginal, bkd, nquad_points

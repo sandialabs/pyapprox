@@ -20,7 +20,7 @@ of a higher-degree basis. Only the density is left to resolve, and points
 are added until an embedded estimate meets the tolerance.
 """
 
-from typing import Callable, Dict, Generic, Tuple
+from typing import Callable, Dict, Generic, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 
@@ -30,8 +30,29 @@ from pyapprox.polynomials.univariate.piecewisepoly.dynamic import (
 from pyapprox.polynomials.univariate.piecewisepoly.protocols import (
     PiecewisePolynomialProtocol,
 )
-from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+@runtime_checkable
+class PiecewiseMeasureProtocol(Protocol, Generic[Array]):
+    """The density and distribution function the rule's weights read.
+
+    Any continuous probability marginal satisfies it structurally.
+    """
+
+    def pdf(self, samples: Array) -> Array:
+        """Evaluate the density at ``samples`` (1, nsamples).
+
+        Returns an array of shape (1, nsamples).
+        """
+        ...
+
+    def cdf(self, samples: Array) -> Array:
+        """Evaluate the distribution function at ``samples`` (1, nsamples).
+
+        Returns an array of shape (1, nsamples).
+        """
+        ...
 
 
 class PiecewiseMeasureQuadratureRule(Generic[Array]):
@@ -62,8 +83,9 @@ class PiecewiseMeasureQuadratureRule(Generic[Array]):
 
     Parameters
     ----------
-    marginal : MarginalProtocol[Array]
-        The distribution whose density weights the rule.
+    marginal : PiecewiseMeasureProtocol[Array]
+        The distribution whose density weights the rule, for example a
+        probability marginal.
     basis_class : Callable[[Array, Backend[Array]], PiecewisePolynomialProtocol[Array]]
         Builds the piecewise basis from nodes, for example
         ``PiecewiseQuadratic``. Any such constructor works; its node-count
@@ -88,7 +110,7 @@ class PiecewiseMeasureQuadratureRule(Generic[Array]):
 
     def __init__(
         self,
-        marginal: MarginalProtocol[Array],
+        marginal: PiecewiseMeasureProtocol[Array],
         basis_class: Callable[
             [Array, Backend[Array]], PiecewisePolynomialProtocol[Array]
         ],
@@ -98,6 +120,11 @@ class PiecewiseMeasureQuadratureRule(Generic[Array]):
         max_points_per_interval: int = 64,
         store: bool = True,
     ) -> None:
+        if not isinstance(marginal, PiecewiseMeasureProtocol):
+            raise TypeError(
+                "marginal must satisfy PiecewiseMeasureProtocol (pdf, cdf), "
+                f"got {type(marginal).__name__}"
+            )
         if rtol <= 0.0:
             raise ValueError(f"rtol must be positive, got {rtol}")
         if not 1 <= points_per_interval <= max_points_per_interval:

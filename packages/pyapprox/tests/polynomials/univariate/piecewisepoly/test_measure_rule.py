@@ -5,7 +5,7 @@ The oracle for each weight is ``int phi_i p`` computed by adaptive
 the rule's Gauss-Legendre computation.
 """
 
-from typing import Callable, List, Tuple
+from typing import Callable, Generic, List, Tuple
 
 import numpy as np
 import pytest
@@ -249,3 +249,45 @@ class TestInterface:
             )
         with pytest.raises(ValueError, match="npoints"):
             PiecewiseMeasureQuadratureRule(marginal, PiecewiseLinear, generator)(0)
+
+
+class _PlainUniform(Generic[Array]):
+    """A uniform measure on [2, 5] that is not a probability marginal."""
+
+    def __init__(self, bkd: Backend[Array]) -> None:
+        self._bkd = bkd
+
+    def pdf(self, samples: Array) -> Array:
+        return self._bkd.ones(samples.shape) / 3.0
+
+    def cdf(self, samples: Array) -> Array:
+        return self._bkd.clip((samples - 2.0) / 3.0, 0.0, 1.0)
+
+
+class TestPlainMeasure:
+    """Any object with ``pdf`` and ``cdf`` weights the rule."""
+
+    def test_plain_uniform_integrates_quadratic(self, bkd: Backend[Array]) -> None:
+        rule = PiecewiseMeasureQuadratureRule(
+            _PlainUniform(bkd),
+            PiecewiseQuadratic,
+            EquidistantNodeGenerator(bkd, (2.0, 5.0)),
+        )
+        points, weights = rule(5)
+        bkd.assert_allclose(bkd.sum(weights, axis=0), bkd.ones((1,)), rtol=1e-14)
+        # E[x^2] under U[2, 5] is (5^3 - 2^3) / 9 = 13; quadratics are exact.
+        bkd.assert_allclose(
+            bkd.dot(points**2, weights)[0], bkd.asarray([13.0]), rtol=1e-13
+        )
+
+    def test_rejects_object_without_cdf(self, bkd: Backend[Array]) -> None:
+        class _PdfOnly:
+            def pdf(self, samples: Array) -> Array:
+                return samples
+
+        with pytest.raises(TypeError, match="PiecewiseMeasureProtocol"):
+            PiecewiseMeasureQuadratureRule(
+                _PdfOnly(),  # type: ignore[arg-type]
+                PiecewiseQuadratic,
+                EquidistantNodeGenerator(bkd, (2.0, 5.0)),
+            )
