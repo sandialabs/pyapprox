@@ -22,7 +22,6 @@ from pyapprox.surrogates.sparsegrids import (
     SparseGridToPCEConverter,
     TensorProductSubspace,
     TensorProductSubspaceToPCEConverter,
-    create_basis_factories,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
@@ -180,9 +179,7 @@ class TestSparseGridToPCEConverter:
         samples = fitter.get_samples()
 
         # f(x, y, z) = x + y + z
-        values = bkd.reshape(
-            samples[0, :] + samples[1, :] + samples[2, :], (1, -1)
-        )
+        values = bkd.reshape(samples[0, :] + samples[1, :] + samples[2, :], (1, -1))
         result = fitter.fit(values)
 
         # Convert to PCE
@@ -272,9 +269,7 @@ class TestSparseGridToPCEConverter:
             pce_set = set()
             for j in range(pce_indices.shape[1]):
                 pce_set.add(
-                    tuple(
-                        int(bkd.to_numpy(pce_indices[i, j])) for i in range(nvars)
-                    )
+                    tuple(int(bkd.to_numpy(pce_indices[i, j])) for i in range(nvars))
                 )
 
             # Get index set from IsotropicSparseGridBasisIndexGenerator
@@ -288,9 +283,7 @@ class TestSparseGridToPCEConverter:
             gen_set = set()
             for j in range(gen_indices.shape[1]):
                 gen_set.add(
-                    tuple(
-                        int(bkd.to_numpy(gen_indices[i, j])) for i in range(nvars)
-                    )
+                    tuple(int(bkd.to_numpy(gen_indices[i, j])) for i in range(nvars))
                 )
 
             # The PCE index set should match the generator's set
@@ -367,7 +360,7 @@ class TestAdaptiveSGToPCEConverter:
         joint = create_test_joint("2d_uniform", bkd)
         pce_target = create_test_pce(joint, level=3, nqoi=1, bkd=bkd)
 
-        factories = create_basis_factories(joint.marginals(), bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in joint.marginals()]
         growth = LinearGrowthRule(scale=1, shift=1)
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=3, pnorm=1.0, bkd=bkd)
@@ -387,16 +380,14 @@ class TestAdaptiveSGToPCEConverter:
         # Verify evaluation matches
         np.random.seed(123)
         test_pts = joint.rvs(20)
-        bkd.assert_allclose(
-            pce(test_pts), ada_result.surrogate(test_pts), rtol=1e-10
-        )
+        bkd.assert_allclose(pce(test_pts), ada_result.surrogate(test_pts), rtol=1e-10)
 
     def test_adaptive_sg_to_pce_mean(self, bkd) -> None:
         """Test adaptive SG -> PCE conversion preserves mean."""
         joint = create_test_joint("2d_uniform", bkd)
         pce_target = create_test_pce(joint, level=3, nqoi=1, bkd=bkd)
 
-        factories = create_basis_factories(joint.marginals(), bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in joint.marginals()]
         growth = LinearGrowthRule(scale=1, shift=1)
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=3, pnorm=1.0, bkd=bkd)
@@ -423,7 +414,7 @@ class TestAdaptiveSGToPCEConverter:
         joint = create_test_joint("2d_uniform", bkd)
         pce_target = create_test_pce(joint, level=3, nqoi=1, bkd=bkd)
 
-        factories = create_basis_factories(joint.marginals(), bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in joint.marginals()]
         growth = LinearGrowthRule(scale=1, shift=1)
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=3, pnorm=1.0, bkd=bkd)

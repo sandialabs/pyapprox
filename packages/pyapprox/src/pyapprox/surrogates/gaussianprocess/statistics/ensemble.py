@@ -69,9 +69,7 @@ class SobolThresholdSelector(Generic[Array]):
         self._oversampling_factor = oversampling_factor
         self._std_threshold_fraction = std_threshold_fraction
 
-    def select(
-        self, n_points: int, seed: Optional[int] = None
-    ) -> Array:
+    def select(self, n_points: int, seed: Optional[int] = None) -> Array:
         """Return sample points Z of shape (nvars, n_points)."""
         from pyapprox.probability.joint.independent import (
             IndependentJoint,
@@ -85,7 +83,11 @@ class SobolThresholdSelector(Generic[Array]):
         n_candidates = self._oversampling_factor * n_points
         dist = IndependentJoint(self._marginals, bkd)
         sampler = SobolSampler(
-            nvars, bkd, distribution=dist, scramble=True, seed=seed,
+            nvars,
+            bkd,
+            distribution=dist,
+            scramble=True,
+            seed=seed,
         )
         candidates, _ = sampler.sample(n_candidates)
 
@@ -144,8 +146,7 @@ class GaussianProcessEnsemble(Generic[Array]):
     ) -> None:
         if not gp.is_fitted():
             raise RuntimeError(
-                "GP must be fitted before creating "
-                "GaussianProcessEnsemble"
+                "GP must be fitted before creating GaussianProcessEnsemble"
             )
 
         self._gp = gp
@@ -202,8 +203,7 @@ class GaussianProcessEnsemble(Generic[Array]):
         mean = self._gp.predict(sample_points)
         if mean.shape[0] != 1:
             raise NotImplementedError(
-                "sample_realizations currently only "
-                "supports single-output GPs (nqoi=1)"
+                "sample_realizations currently only supports single-output GPs (nqoi=1)"
             )
         mean = bkd.reshape(mean, (-1,))
 
@@ -261,9 +261,7 @@ class GaussianProcessEnsemble(Generic[Array]):
             index_list[i] = 1.0
             index_i = bkd.asarray(index_list)
 
-            zeta_p, _ = sens._compute_zeta_p(
-                index_i, alpha_1d=alpha_1d
-            )
+            zeta_p, _ = sens._compute_zeta_p(index_i, alpha_1d=alpha_1d)
             V_i = zeta_p - eta * eta
             V_i = V_i * (V_i >= 0.0)
 
@@ -322,46 +320,41 @@ class GaussianProcessEnsemble(Generic[Array]):
 
         # Select sample points
         if selector is None:
-            selector = SobolThresholdSelector(
-                self._gp, calc.marginals(), bkd
-            )
+            selector = SobolThresholdSelector(self._gp, calc.marginals(), bkd)
         Z = selector.select(n_sample_points, seed=seed)
 
         # Sample realizations at Z
-        realizations = self.sample_realizations(
-            Z, n_realizations, seed=seed
-        )
+        realizations = self.sample_realizations(Z, n_realizations, seed=seed)
 
         # Create a new GP at Z with same kernel, fixed hyperparameters
         # Clone kernel structure
         kernel = self._gp.kernel()
         gp_z = ExactGaussianProcess(
-            kernel, nvars=self._nvars, bkd=bkd, nugget=1e-10,
+            kernel,
+            nvars=self._nvars,
+            bkd=bkd,
+            nugget=1e-10,
         )
         gp_z.hyp_list().set_all_inactive()
 
         # Fit once to get Cholesky of k(Z,Z) + nugget*I
         # Use first realization as dummy y — Cholesky depends only on Z
         y_dummy = bkd.reshape(realizations[0, :], (1, -1))
-        gp_z = GPFixedHyperparameterFitter(bkd).fit(
-            gp_z, Z, y_dummy
-        ).surrogate()
+        gp_z = GPFixedHyperparameterFitter(bkd).fit(gp_z, Z, y_dummy).surrogate()
 
         # Create kernel integral calculator at Z
         # Need quadrature bases for the marginals
         from pyapprox.surrogates.sparsegrids.basis_factory import (
-            create_basis_factories,
+            GaussLagrangeFactory,
         )
 
         marginals = calc.marginals()
-        factories = create_basis_factories(marginals, bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
         bases: List[Any] = [f.create_basis() for f in factories]
         for b in bases:
             b.set_nterms(50)
 
-        calc_z = SeparableKernelIntegralCalculator(
-            gp_z, bases, marginals, bkd=bkd
-        )
+        calc_z = SeparableKernelIntegralCalculator(gp_z, bases, marginals, bkd=bkd)
         stats_z = GaussianProcessStatistics(gp_z, calc_z)
         sens_z = GaussianProcessSensitivity(stats_z)
 
@@ -370,9 +363,7 @@ class GaussianProcessEnsemble(Generic[Array]):
         tau_K = calc_z.tau_K()
 
         # Compute Sobol indices for each realization
-        result: Dict[int, list[Array]] = {
-            i: [] for i in range(self._nvars)
-        }
+        result: Dict[int, list[Array]] = {i: [] for i in range(self._nvars)}
 
         for r in range(n_realizations):
             f_r = realizations[r, :]  # shape (n_sample_points,)
@@ -381,11 +372,8 @@ class GaussianProcessEnsemble(Generic[Array]):
             # α^(r) = (k(Z,Z)+nugget·I)⁻¹ f^(r)(Z)
             alpha_r = bkd.reshape(chol.solve(f_r_col), (-1,))
 
-            effects, _ = self._compute_sobol_from_alpha(
-                alpha_r, tau_K, sens_z
-            )
+            effects, _ = self._compute_sobol_from_alpha(alpha_r, tau_K, sens_z)
             for i in range(self._nvars):
                 result[i].append(effects[i])
 
         return {i: bkd.stack(v) for i, v in result.items()}
-

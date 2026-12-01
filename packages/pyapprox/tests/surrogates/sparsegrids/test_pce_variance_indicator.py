@@ -20,10 +20,10 @@ from pyapprox.multiindex import (
 )
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,
 )
+from pyapprox.surrogates.sparsegrids.basis_factory import LejaLagrangeFactory
 from pyapprox.surrogates.sparsegrids.candidate_info import (
     Candidate,
     SmolyakSelection,
@@ -46,6 +46,7 @@ from pyapprox.surrogates.sparsegrids.statistics.moments import PCEMoments
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
 )
+from tests._helpers.sparsegrids_helpers import piecewise_linear_factory
 
 
 def _level_set(nvars: int, level: int) -> List[Tuple[int, ...]]:
@@ -81,12 +82,12 @@ def _build(
     selected_level,
     candidate_key,
     target_fn,
-    basis_type="leja",
+    constructor=LejaLagrangeFactory,
     cost=1.0,
 ):
     """Build a candidate, a grid view, the two surrogates, and marginals."""
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
-    factories = create_basis_factories(marginals, bkd, basis_type)
+    factories = [constructor(m, bkd) for m in marginals]
     tp_factory = TensorProductSubspaceFactory(
         bkd, factories, LinearGrowthRule(scale=1, shift=1)
     )
@@ -108,18 +109,12 @@ def _build(
     tracker.distribute_values_to_subspaces()
 
     selection = SmolyakSelection(
-        terms=tuple(
-            (coef, subspaces[key])
-            for key, coef in smolyak.nonzero_items()
-        )
+        terms=tuple((coef, subspaces[key]) for key, coef in smolyak.nonzero_items())
     )
     candidate = Candidate(
         index=bkd.asarray(list(candidate_key), dtype=bkd.index_dtype()),
         subspace=subspaces[candidate_key],
-        box=[
-            (sign, subspaces[key])
-            for key, sign in smolyak.delta(candidate_key)
-        ],
+        box=[(sign, subspaces[key]) for key, sign in smolyak.delta(candidate_key)],
         new_sample_local_indices=tracker.get_unique_local_indices(
             positions[candidate_key]
         ),
@@ -159,9 +154,7 @@ def _cubic_expression(x, y):
 
 def _cubic(bkd):
     def fun(samples):
-        return bkd.reshape(
-            _cubic_expression(samples[0], samples[1]), (1, -1)
-        )
+        return bkd.reshape(_cubic_expression(samples[0], samples[1]), (1, -1))
 
     return fun
 
@@ -193,8 +186,7 @@ def _expected_error(bkd, selected, sel_plus, marginals):
     sigma_after = bkd.sqrt(after.variance())
     qstar = bkd.to_int(bkd.argmax(bkd.abs(delta_variance)))
     return bkd.to_float(
-        bkd.abs(delta_mean[qstar])
-        + bkd.abs(sigma_after[qstar] - sigma_before[qstar])
+        bkd.abs(delta_mean[qstar]) + bkd.abs(sigma_after[qstar] - sigma_before[qstar])
     )
 
 
@@ -216,9 +208,7 @@ class TestMatchesPCEMoments:
         candidate, grid, selected, sel_plus, marginals = _build(
             bkd, 2, selected_level, candidate_key, _cubic(bkd)
         )
-        indicator = PCEVarianceIndicator(
-            bkd, create_bases_1d(marginals, bkd)
-        )
+        indicator = PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd))
         expected = _expected_error(bkd, selected, sel_plus, marginals)
         bkd.assert_allclose(
             bkd.asarray([indicator(candidate, grid)]),
@@ -228,20 +218,12 @@ class TestMatchesPCEMoments:
 
     def test_snapshot_variance_matches_pce_moments(self, bkd) -> None:
         """The selected set's variance, before any candidate."""
-        _, grid, selected, _, marginals = _build(
-            bkd, 2, 2, (2, 1), _cubic(bkd)
-        )
-        indicator = PCEVarianceIndicator(
-            bkd, create_bases_1d(marginals, bkd)
-        )
+        _, grid, selected, _, marginals = _build(bkd, 2, 2, (2, 1), _cubic(bkd))
+        indicator = PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd))
         coefs = indicator._selected_coefficients(grid.selection())
         expected = PCEMoments(selected, create_bases_1d(marginals, bkd))
-        bkd.assert_allclose(
-            indicator._variance(coefs), expected.variance(), rtol=1e-10
-        )
-        bkd.assert_allclose(
-            indicator._mean(coefs), expected.mean(), rtol=1e-10
-        )
+        bkd.assert_allclose(indicator._variance(coefs), expected.variance(), rtol=1e-10)
+        bkd.assert_allclose(indicator._mean(coefs), expected.mean(), rtol=1e-10)
 
     def test_variance_delta_matches_recombination(self, bkd) -> None:
         """Delta V equals forming the combined set and subtracting.
@@ -252,9 +234,7 @@ class TestMatchesPCEMoments:
         candidate, grid, selected, sel_plus, marginals = _build(
             bkd, 2, 2, (2, 1), _cubic(bkd)
         )
-        indicator = PCEVarianceIndicator(
-            bkd, create_bases_1d(marginals, bkd)
-        )
+        indicator = PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd))
         coefs = indicator._selected_coefficients(grid.selection())
         delta = indicator._box_sum(candidate.box)
 
@@ -284,12 +264,8 @@ class TestAnalyticValues:
         """
         expected_mean, expected_variance = _cubic_moments()
 
-        _, grid, _, _, marginals = _build(
-            bkd, 2, 3, (3, 1), _cubic(bkd)
-        )
-        indicator = PCEVarianceIndicator(
-            bkd, create_bases_1d(marginals, bkd)
-        )
+        _, grid, _, _, marginals = _build(bkd, 2, 3, (3, 1), _cubic(bkd))
+        indicator = PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd))
         coefs = indicator._selected_coefficients(grid.selection())
         bkd.assert_allclose(
             indicator._mean(coefs),
@@ -304,12 +280,8 @@ class TestAnalyticValues:
 
     def test_variance_is_never_negative(self, bkd) -> None:
         """A sum of squares, unlike the signed quadrature rule."""
-        _, grid, _, _, marginals = _build(
-            bkd, 2, 2, (2, 1), _cubic(bkd)
-        )
-        indicator = PCEVarianceIndicator(
-            bkd, create_bases_1d(marginals, bkd)
-        )
+        _, grid, _, _, marginals = _build(bkd, 2, 2, (2, 1), _cubic(bkd))
+        indicator = PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd))
         coefs = indicator._selected_coefficients(grid.selection())
         assert bkd.to_float(indicator._variance(coefs)[0]) >= 0.0
 
@@ -319,12 +291,8 @@ class TestAnalyticValues:
         def constant(samples):
             return bkd.full((1, samples.shape[1]), 3.0)
 
-        candidate, grid, _, _, marginals = _build(
-            bkd, 2, 1, (2, 0), constant
-        )
-        indicator = PCEVarianceIndicator(
-            bkd, create_bases_1d(marginals, bkd)
-        )
+        candidate, grid, _, _, marginals = _build(bkd, 2, 1, (2, 0), constant)
+        indicator = PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd))
         assert indicator(candidate, grid) < 1e-10
 
 
@@ -332,12 +300,8 @@ class TestCaching:
     """Conversion is the expensive part and must happen once per subspace."""
 
     def test_each_subspace_converted_once(self, bkd) -> None:
-        candidate, grid, _, _, marginals = _build(
-            bkd, 2, 2, (2, 1), _cubic(bkd)
-        )
-        indicator = PCEVarianceIndicator(
-            bkd, create_bases_1d(marginals, bkd)
-        )
+        candidate, grid, _, _, marginals = _build(bkd, 2, 2, (2, 1), _cubic(bkd))
+        indicator = PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd))
         calls = {"n": 0}
         inner = indicator._coefficients
 
@@ -356,12 +320,8 @@ class TestCaching:
 
     def test_snapshot_combined_once_per_round(self, bkd) -> None:
         """Re-scoring against one selection reuses the combination."""
-        candidate, grid, _, _, marginals = _build(
-            bkd, 2, 2, (2, 1), _cubic(bkd)
-        )
-        indicator = PCEVarianceIndicator(
-            bkd, create_bases_1d(marginals, bkd)
-        )
+        candidate, grid, _, _, marginals = _build(bkd, 2, 2, (2, 1), _cubic(bkd))
+        indicator = PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd))
         first = indicator._selected_coefficients(grid.selection())
         second = indicator._selected_coefficients(grid.selection())
         assert first is second
@@ -378,17 +338,13 @@ class TestBasisRestriction:
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
         tp_factory = TensorProductSubspaceFactory(
             bkd,
-            create_basis_factories(marginals, bkd, "piecewise_linear"),
+            [piecewise_linear_factory(m, bkd) for m in marginals],
             ClenshawCurtisGrowthRule(),
         )
         subspace = tp_factory(bkd.asarray([2, 2], dtype=bkd.index_dtype()))
         samples = subspace.get_samples()
-        subspace.set_values(
-            bkd.reshape(bkd.sum(samples**2, axis=0), (1, -1))
-        )
-        indicator = PCEVarianceIndicator(
-            bkd, create_bases_1d(marginals, bkd)
-        )
+        subspace.set_values(bkd.reshape(bkd.sum(samples**2, axis=0), (1, -1)))
+        indicator = PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd))
         with pytest.raises((TypeError, ValueError)):
             indicator._coefficients(subspace)
 
@@ -406,7 +362,7 @@ class TestProtocolAndIntegration:
     def test_end_to_end_convergence(self, bkd) -> None:
         """Refinement driven by this indicator converges."""
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
-        factories = create_basis_factories(marginals, bkd, "leja")
+        factories = [LejaLagrangeFactory(m, bkd) for m in marginals]
         tp_factory = TensorProductSubspaceFactory(
             bkd, factories, LinearGrowthRule(scale=1, shift=1)
         )
@@ -415,20 +371,14 @@ class TestProtocolAndIntegration:
             bkd,
             tp_factory,
             admis,
-            error_indicator=PCEVarianceIndicator(
-                bkd, create_bases_1d(marginals, bkd)
-            ),
+            error_indicator=PCEVarianceIndicator(bkd, create_bases_1d(marginals, bkd)),
         )
 
         def fun(samples):
-            return bkd.reshape(
-                samples[0] ** 2 + samples[0] * samples[1], (1, -1)
-            )
+            return bkd.reshape(samples[0] ** 2 + samples[0] * samples[1], (1, -1))
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 2, fun, bkd), tol=1e-12, max_steps=40
         )
         samples = bkd.asarray([[0.1, 0.35, 0.7], [0.2, 0.55, 0.9]])
-        bkd.assert_allclose(
-            result.surrogate(samples), fun(samples), rtol=1e-8
-        )
+        bkd.assert_allclose(result.surrogate(samples), fun(samples), rtol=1e-8)

@@ -11,7 +11,7 @@ from typing import Callable, Generic, List, Sequence, Tuple
 
 from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -70,7 +70,7 @@ class MultifidelityStatisticsMixin(Generic[Array]):
         marginal = UniformMarginal(0.0, 1.0, self._bkd)
 
         # Create Gauss basis factory from marginal
-        factories = create_basis_factories([marginal], self._bkd, "gauss")
+        factories = [GaussLagrangeFactory(marginal, self._bkd)]
         basis = factories[0].create_basis()
         basis.set_nterms(self._quad_npts)
 
@@ -218,17 +218,24 @@ class MultifidelityStatisticsMixin(Generic[Array]):
                 means.append(self._bkd.dot(vals[k, :], quadw))
 
         # Compute covariance
-        cov = self._bkd.zeros((nflat, nflat))
         flat_funs = self._get_flat_funs()
+        rows = []
         for i in range(nflat):
             fi_vals = flat_funs[i](quadx)
+            row = []
             for j in range(nflat):
                 fj_vals = flat_funs[j](quadx)
-                cov[i, j] = self._bkd.dot(
-                    (fi_vals - means[i]) * (fj_vals - means[j]), quadw
+                row.append(
+                    self._bkd.reshape(
+                        self._bkd.dot(
+                            (fi_vals - means[i]) * (fj_vals - means[j]), quadw
+                        ),
+                        (1,),
+                    )
                 )
+            rows.append(self._bkd.concatenate(row))
 
-        return cov
+        return self._bkd.stack(rows)
 
     def covariance_of_centered_values_kronecker_product(self) -> Array:
         """Compute covariance for Kronecker product of centered values.
@@ -246,14 +253,11 @@ class MultifidelityStatisticsMixin(Generic[Array]):
         means = self._bkd.array([self._bkd.sum(f(quadx) * quadw) for f in flat_funs])
         flat_covs = self._flat_covs()
 
-        n = self._nmodels * self._nqoi**2
-        est_cov = self._bkd.zeros((n, n))
-
-        cnt1 = 0
+        rows = []
         for jj1 in range(self._nmodels):
             for kk1 in range(self._nqoi):
                 for ll1 in range(self._nqoi):
-                    cnt2 = 0
+                    row = []
                     for jj2 in range(self._nmodels):
                         for kk2 in range(self._nqoi):
                             for ll2 in range(self._nqoi):
@@ -269,11 +273,14 @@ class MultifidelityStatisticsMixin(Generic[Array]):
                                     flat_funs,
                                     quadx,
                                 )
-                                est_cov[cnt1, cnt2] = self._bkd.sum(quad_val * quadw)
-                                cnt2 += 1
-                    cnt1 += 1
+                                row.append(
+                                    self._bkd.reshape(
+                                        self._bkd.sum(quad_val * quadw), (1,)
+                                    )
+                                )
+                    rows.append(self._bkd.concatenate(row))
 
-        return est_cov
+        return self._bkd.stack(rows)
 
     def covariance_of_mean_and_variance_estimators(self) -> Array:
         """Compute covariance between mean and variance estimators.
@@ -291,21 +298,21 @@ class MultifidelityStatisticsMixin(Generic[Array]):
         flat_covs = self._flat_covs()
 
         n_mean = self._nmodels * self._nqoi
-        n_var = self._nmodels * self._nqoi**2
-        est_cov = self._bkd.zeros((n_mean, n_var))
-
+        rows = []
         for ii in range(n_mean):
-            cnt = 0
+            row = []
             for jj in range(self._nmodels):
                 for kk in range(self._nqoi):
                     for ll in range(self._nqoi):
                         quad_val = self._B_fun(
                             ii, jj, kk, ll, means, flat_covs, flat_funs, quadx
                         )
-                        est_cov[ii, cnt] = self._bkd.sum(quad_val * quadw)
-                        cnt += 1
+                        row.append(
+                            self._bkd.reshape(self._bkd.sum(quad_val * quadw), (1,))
+                        )
+            rows.append(self._bkd.concatenate(row))
 
-        return est_cov
+        return self._bkd.stack(rows)
 
     def covariance_subproblem(self, model_idx: List[int], qoi_idx: List[int]) -> Array:
         """Extract covariance submatrix for subset of models and QoI.
@@ -323,24 +330,14 @@ class MultifidelityStatisticsMixin(Generic[Array]):
             Submatrix of covariance.
         """
         cov = self.covariance_matrix()
-        nsub_models = len(model_idx)
-        nsub_qoi = len(qoi_idx)
-        n = nsub_models * nsub_qoi
+        idx = [jj * self._nqoi + kk for jj in model_idx for kk in qoi_idx]
+        return self._submatrix(cov, idx, idx)
 
-        cov_new = self._bkd.zeros((n, n))
-        cnt1 = 0
-        for jj1 in model_idx:
-            for kk1 in qoi_idx:
-                cnt2 = 0
-                idx1 = jj1 * self._nqoi + kk1
-                for jj2 in model_idx:
-                    for kk2 in qoi_idx:
-                        idx2 = jj2 * self._nqoi + kk2
-                        cov_new[cnt1, cnt2] = cov[idx1, idx2]
-                        cnt2 += 1
-                cnt1 += 1
-
-        return cov_new
+    def _submatrix(self, mat: Array, rows: List[int], cols: List[int]) -> Array:
+        """Return ``mat[rows][:, cols]`` as a new array."""
+        return self._bkd.stack(
+            [self._bkd.stack([mat[ii, jj] for jj in cols]) for ii in rows]
+        )
 
     def covariance_of_centered_values_kronecker_product_subproblem(
         self, model_idx: List[int], qoi_idx: List[int]
@@ -361,26 +358,17 @@ class MultifidelityStatisticsMixin(Generic[Array]):
                                 len(model_idx)*len(qoi_idx)^2).
         """
         W = self.covariance_of_centered_values_kronecker_product()
-        nsub_models = len(model_idx)
-        nsub_qoi = len(qoi_idx)
-        n = nsub_models * nsub_qoi**2
+        idx = self._kronecker_indices(model_idx, qoi_idx)
+        return self._submatrix(W, idx, idx)
 
-        W_new = self._bkd.zeros((n, n))
-        cnt1 = 0
-        for jj1 in model_idx:
-            for kk1 in qoi_idx:
-                for ll1 in qoi_idx:
-                    cnt2 = 0
-                    idx1 = jj1 * self._nqoi**2 + kk1 * self._nqoi + ll1
-                    for jj2 in model_idx:
-                        for kk2 in qoi_idx:
-                            for ll2 in qoi_idx:
-                                idx2 = jj2 * self._nqoi**2 + kk2 * self._nqoi + ll2
-                                W_new[cnt1, cnt2] = W[idx1, idx2]
-                                cnt2 += 1
-                    cnt1 += 1
-
-        return W_new
+    def _kronecker_indices(self, model_idx: List[int], qoi_idx: List[int]) -> List[int]:
+        """Flat indices of the selected QoI pairs of the selected models."""
+        return [
+            jj * self._nqoi**2 + kk * self._nqoi + ll
+            for jj in model_idx
+            for kk in qoi_idx
+            for ll in qoi_idx
+        ]
 
     def covariance_of_mean_and_variance_estimators_subproblem(
         self, model_idx: List[int], qoi_idx: List[int]
@@ -401,23 +389,5 @@ class MultifidelityStatisticsMixin(Generic[Array]):
                                 len(model_idx)*len(qoi_idx)^2).
         """
         B = self.covariance_of_mean_and_variance_estimators()
-        nsub_models = len(model_idx)
-        nsub_qoi = len(qoi_idx)
-        n_mean = nsub_models * nsub_qoi
-        n_var = nsub_models * nsub_qoi**2
-
-        B_new = self._bkd.zeros((n_mean, n_var))
-        cnt1 = 0
-        for jj1 in model_idx:
-            for kk1 in qoi_idx:
-                cnt2 = 0
-                idx1 = jj1 * self._nqoi + kk1
-                for jj2 in model_idx:
-                    for kk2 in qoi_idx:
-                        for ll2 in qoi_idx:
-                            idx2 = jj2 * self._nqoi**2 + kk2 * self._nqoi + ll2
-                            B_new[cnt1, cnt2] = B[idx1, idx2]
-                            cnt2 += 1
-                cnt1 += 1
-
-        return B_new
+        rows = [jj * self._nqoi + kk for jj in model_idx for kk in qoi_idx]
+        return self._submatrix(B, rows, self._kronecker_indices(model_idx, qoi_idx))

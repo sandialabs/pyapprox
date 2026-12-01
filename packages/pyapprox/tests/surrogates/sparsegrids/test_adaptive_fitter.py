@@ -23,12 +23,13 @@ from pyapprox.multiindex import (
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.polynomials.univariate.piecewisepoly import PiecewiseQuadratic
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
+    ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
+    LejaLagrangeFactory,
     PiecewiseFactory,
 )
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
@@ -51,6 +52,7 @@ from pyapprox.surrogates.sparsegrids.subspace_factory import (
 from tests._helpers.markers import slow_test, slower_test
 from tests._helpers.sparsegrids_helpers import (
     GROWTH_RULES,
+    BasisFactoryConstructor,
     compute_required_sg_subspaces,
     create_additive_pce,
     create_anisotropic_pce,
@@ -104,9 +106,7 @@ class TestAdaptiveFitter:
         fitter = self._make_fitter(bkd, nvars=3, max_level=2)
 
         def linear_func(samples):
-            return bkd.reshape(
-                samples[0, :] + samples[1, :] + samples[2, :], (1, -1)
-            )
+            return bkd.reshape(samples[0, :] + samples[1, :] + samples[2, :], (1, -1))
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 3, linear_func, bkd), tol=1e-12
@@ -182,7 +182,7 @@ class TestAdaptiveConvergence:
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, max_level, nqoi=1, bkd=bkd)
 
-        factories = create_basis_factories(joint.marginals(), bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in joint.marginals()]
         growth = LinearGrowthRule(scale=1, shift=1)
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=max_level, pnorm=1.0, bkd=bkd)
@@ -212,7 +212,7 @@ class TestAdaptiveMoments:
         joint = create_test_joint("2d_uniform", bkd)
         pce = create_test_pce(joint, level=3, nqoi=nqoi, bkd=bkd)
 
-        factories = create_basis_factories(joint.marginals(), bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in joint.marginals()]
         growth = LinearGrowthRule(scale=1, shift=1)
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=4, pnorm=1.0, bkd=bkd)
@@ -256,15 +256,29 @@ class TestAdaptiveMoments:
 # =============================================================================
 
 ANISOTROPIC_CONFIGS = [
-    ("2d_aniso_31_leja", "2d_uniform", [3, 1], None, "linear_1_1", "leja"),
-    ("3d_aniso_312_leja", "3d_uniform", [3, 1, 2], None, "linear_1_1", "leja"),
+    (
+        "2d_aniso_31_leja",
+        "2d_uniform",
+        [3, 1],
+        None,
+        "linear_1_1",
+        LejaLagrangeFactory,
+    ),
+    (
+        "3d_aniso_312_leja",
+        "3d_uniform",
+        [3, 1, 2],
+        None,
+        "linear_1_1",
+        LejaLagrangeFactory,
+    ),
     (
         "2d_aniso_31_cc",
         "2d_uniform",
         [3, 1],
         None,
         "clenshaw_curtis",
-        "clenshaw_curtis",
+        ClenshawCurtisLagrangeFactory,
     ),
     (
         "3d_aniso_312_cc",
@@ -272,7 +286,7 @@ ANISOTROPIC_CONFIGS = [
         [3, 1, 2],
         None,
         "clenshaw_curtis",
-        "clenshaw_curtis",
+        ClenshawCurtisLagrangeFactory,
     ),
 ]
 
@@ -285,7 +299,7 @@ class TestAdaptiveAnisotropicRecovery:
     """
 
     @pytest.mark.parametrize(
-        "name,joint_config,max_levels_1d,total_degree,growth_type,basis_type",
+        "name,joint_config,max_levels_1d,total_degree,growth_type,constructor",
         ANISOTROPIC_CONFIGS,
     )
     @slow_test
@@ -296,7 +310,7 @@ class TestAdaptiveAnisotropicRecovery:
         max_levels_1d: List[int],
         total_degree,
         growth_type: str,
-        basis_type: str,
+        constructor: BasisFactoryConstructor,
         bkd,
     ) -> None:
         """Adaptive SG recovers required subspaces without over-refinement."""
@@ -313,7 +327,7 @@ class TestAdaptiveAnisotropicRecovery:
         max_level = max_total_degree + 2
 
         growth = GROWTH_RULES[growth_type]
-        factories = create_basis_factories(joint.marginals(), bkd, basis_type)
+        factories = [constructor(m, bkd) for m in joint.marginals()]
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=max_level, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityAdaptiveSparseGridFitter(bkd, tp_factory, admis)
@@ -342,10 +356,7 @@ class TestAdaptiveAnisotropicRecovery:
         nvars = selected_sg.shape[0]
 
         max_required = bkd.asarray(
-            [
-                int(bkd.to_numpy(bkd.max(required_sg[d, :])))
-                for d in range(nvars)
-            ]
+            [int(bkd.to_numpy(bkd.max(required_sg[d, :]))) for d in range(nvars)]
         )
 
         for j in range(selected_sg.shape[1]):
@@ -363,17 +374,11 @@ class TestAdaptiveAnisotropicRecovery:
         # direction exhausted -- at most one per dimension, since a
         # single probe in each is enough to read a zero surplus there.
         selected_set = {
-            tuple(
-                int(v)
-                for v in bkd.to_numpy(selected_sg[:, j])
-            )
+            tuple(int(v) for v in bkd.to_numpy(selected_sg[:, j]))
             for j in range(selected_sg.shape[1])
         }
         required_set = {
-            tuple(
-                int(v)
-                for v in bkd.to_numpy(required_sg[:, j])
-            )
+            tuple(int(v) for v in bkd.to_numpy(required_sg[:, j]))
             for j in range(required_sg.shape[1])
         }
         missing = required_set - selected_set
@@ -391,9 +396,15 @@ class TestAdaptiveAnisotropicRecovery:
 # =============================================================================
 
 ADDITIVE_CONFIGS = [
-    ("2d_add_32_leja", "2d_uniform", [3, 2], "linear_1_1", "leja"),
-    ("3d_add_324_leja", "3d_uniform", [3, 2, 4], "linear_1_1", "leja"),
-    ("2d_add_32_cc", "2d_uniform", [3, 2], "clenshaw_curtis", "clenshaw_curtis"),
+    ("2d_add_32_leja", "2d_uniform", [3, 2], "linear_1_1", LejaLagrangeFactory),
+    ("3d_add_324_leja", "3d_uniform", [3, 2, 4], "linear_1_1", LejaLagrangeFactory),
+    (
+        "2d_add_32_cc",
+        "2d_uniform",
+        [3, 2],
+        "clenshaw_curtis",
+        ClenshawCurtisLagrangeFactory,
+    ),
 ]
 
 
@@ -405,7 +416,7 @@ class TestAdaptiveAdditiveRecovery:
     """
 
     @pytest.mark.parametrize(
-        "name,joint_config,max_levels_1d,growth_type,basis_type",
+        "name,joint_config,max_levels_1d,growth_type,constructor",
         ADDITIVE_CONFIGS,
     )
     def test_additive_function_no_cross_terms(
@@ -414,7 +425,7 @@ class TestAdaptiveAdditiveRecovery:
         joint_config: str,
         max_levels_1d: List[int],
         growth_type: str,
-        basis_type: str,
+        constructor: BasisFactoryConstructor,
         bkd,
     ) -> None:
         """Additive function recovers 1D subspaces only."""
@@ -425,7 +436,7 @@ class TestAdaptiveAdditiveRecovery:
         required_levels = get_required_sg_levels(max_levels_1d, growth)
         max_level = max(required_levels) + 2
 
-        factories = create_basis_factories(joint.marginals(), bkd, basis_type)
+        factories = [constructor(m, bkd) for m in joint.marginals()]
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=max_level, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityAdaptiveSparseGridFitter(bkd, tp_factory, admis)
@@ -467,7 +478,7 @@ class TestAdaptiveVarianceRefinement:
         joint = create_test_joint("2d_uniform", bkd)
         pce = create_test_pce(joint, level=3, nqoi=1, bkd=bkd)
 
-        factories = create_basis_factories(joint.marginals(), bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in joint.marginals()]
         growth = LinearGrowthRule(scale=1, shift=1)
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=4, pnorm=1.0, bkd=bkd)
@@ -503,7 +514,7 @@ class TestAdaptiveVarianceRefinement:
         joint = create_test_joint("2d_uniform", bkd)
         pce = create_test_pce(joint, level=3, nqoi=2, bkd=bkd)
 
-        factories = create_basis_factories(joint.marginals(), bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in joint.marginals()]
         growth = LinearGrowthRule(scale=1, shift=1)
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=4, pnorm=1.0, bkd=bkd)
@@ -537,7 +548,7 @@ class TestAdaptiveRecoversIsotropic:
         joint = create_test_joint("2d_uniform", bkd)
         pce = create_test_pce(joint, level, nqoi=1, bkd=bkd)
 
-        factories = create_basis_factories(joint.marginals(), bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in joint.marginals()]
         growth = LinearGrowthRule(scale=1, shift=1)
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
 
@@ -549,9 +560,7 @@ class TestAdaptiveRecoversIsotropic:
         # Build adaptive with MaxLevel at same level
         admis = MaxLevelCriteria(max_level=level, pnorm=1.0, bkd=bkd)
         tp_factory2 = TensorProductSubspaceFactory(bkd, factories, growth)
-        ada_fitter = SingleFidelityAdaptiveSparseGridFitter(
-            bkd, tp_factory2, admis
-        )
+        ada_fitter = SingleFidelityAdaptiveSparseGridFitter(bkd, tp_factory2, admis)
         ada_result = ada_fitter.refine_to_tolerance(
             FunctionFromCallable(1, joint.nvars(), lambda s: pce(s), bkd),
             tol=1e-14,
@@ -602,8 +611,7 @@ class TestSeparableFunctionRefinement:
     def _run_adaptive(self, bkd, indicator, max_cost=300, max_level=8):
         marginal = UniformMarginal(-1.0, 1.0, bkd)
         factories = [
-            PiecewiseFactory(marginal, bkd, PiecewiseQuadratic)
-            for _ in range(2)
+            PiecewiseFactory(marginal, bkd, PiecewiseQuadratic) for _ in range(2)
         ]
         growth = ClenshawCurtisGrowthRule()
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
@@ -614,9 +622,7 @@ class TestSeparableFunctionRefinement:
 
         def target(samples):
             z1, z2 = samples[0], samples[1]
-            return bkd.reshape(
-                bkd.sign(z1 - 0.2) + 0.3 * z2, (1, -1)
-            )
+            return bkd.reshape(bkd.sign(z1 - 0.2) + 0.3 * z2, (1, -1))
 
         while True:
             new = fitter.step_samples()
@@ -661,4 +667,3 @@ class TestSeparableFunctionRefinement:
             f"RMSE {rmse:.4f} did not beat half the z2-plateau floor "
             f"({0.5 * plateau:.4f})"
         )
-

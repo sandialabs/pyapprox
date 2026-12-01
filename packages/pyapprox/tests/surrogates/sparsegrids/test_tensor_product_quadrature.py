@@ -16,6 +16,10 @@ These tests verify:
 import numpy as np
 import pytest
 
+from pyapprox.surrogates.sparsegrids.basis_factory import (
+    GaussLagrangeFactory,
+    LejaLagrangeFactory,
+)
 from pyapprox.surrogates.sparsegrids.statistics.subspace_moments import (
     subspace_mean,
 )
@@ -25,6 +29,7 @@ from tests._helpers.sparsegrids_helpers import (
     create_test_joint,
     create_test_tensor_product_subspace,
     create_test_tensor_product_subspace_mixed,
+    piecewise_linear_factory,
 )
 
 # =============================================================================
@@ -62,8 +67,18 @@ TENSOR_PRODUCT_PIECEWISE_LINEAR_CONFIGS = [
 
 # Mixed basis configs: (name, joint_config, basis_types, npts_1d)
 MIXED_TENSOR_PRODUCT_CONFIGS = [
-    ("gauss_leja_uniform", "2d_uniform", ["gauss", "leja"], [3, 3]),
-    ("gauss_gauss_beta", "2d_beta", ["gauss", "gauss"], [4, 4]),
+    (
+        "gauss_leja_uniform",
+        "2d_uniform",
+        [GaussLagrangeFactory, LejaLagrangeFactory],
+        [3, 3],
+    ),
+    (
+        "gauss_gauss_beta",
+        "2d_beta",
+        [GaussLagrangeFactory, GaussLagrangeFactory],
+        [4, 4],
+    ),
 ]
 
 
@@ -85,7 +100,7 @@ class TestTensorProductGauss:
         joint = create_test_joint(joint_config, bkd)
         pce = create_tensor_product_pce(joint, npts_1d, nqoi=1, bkd=bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, "gauss"
+            joint, npts_1d, bkd, GaussLagrangeFactory
         )
 
         # Interpolate PCE values
@@ -107,7 +122,7 @@ class TestTensorProductGauss:
         joint = create_test_joint(joint_config, bkd)
         pce = create_tensor_product_pce(joint, npts_1d, nqoi=1, bkd=bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, "gauss"
+            joint, npts_1d, bkd, GaussLagrangeFactory
         )
 
         # Interpolate PCE values
@@ -128,7 +143,7 @@ class TestTensorProductGauss:
         """Tensor product quadrature weights sum to 1 for probability measure."""
         joint = create_test_joint(joint_config, bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, "gauss"
+            joint, npts_1d, bkd, GaussLagrangeFactory
         )
 
         # Integrate constant function f(x) = 1
@@ -161,7 +176,7 @@ class TestTensorProductLeja:
         joint = create_test_joint(joint_config, bkd)
         pce = create_tensor_product_pce(joint, npts_1d, nqoi=1, bkd=bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, "leja"
+            joint, npts_1d, bkd, LejaLagrangeFactory
         )
 
         # Interpolate PCE values
@@ -184,7 +199,7 @@ class TestTensorProductLeja:
         joint = create_test_joint(joint_config, bkd)
         pce = create_tensor_product_pce(joint, npts_1d, nqoi=1, bkd=bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, "leja"
+            joint, npts_1d, bkd, LejaLagrangeFactory
         )
 
         # Interpolate PCE values
@@ -205,7 +220,7 @@ class TestTensorProductLeja:
         """Tensor product Leja weights sum to 1 for probability measure."""
         joint = create_test_joint(joint_config, bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, "leja"
+            joint, npts_1d, bkd, LejaLagrangeFactory
         )
 
         # Integrate constant function f(x) = 1
@@ -236,7 +251,7 @@ class TestTensorProductPiecewise:
         """Tensor product piecewise linear exactly interpolates linear functions."""
         joint = create_test_joint(joint_config, bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, "piecewise_linear"
+            joint, npts_1d, bkd, piecewise_linear_factory
         )
 
         # Create linear function: f(x) = 1 + sum_i (i+1)*x_i
@@ -268,7 +283,7 @@ class TestTensorProductPiecewise:
         """Tensor product piecewise linear weights are non-negative."""
         joint = create_test_joint(joint_config, bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, "piecewise_linear"
+            joint, npts_1d, bkd, piecewise_linear_factory
         )
 
         weights = subspace.get_quadrature_weights()

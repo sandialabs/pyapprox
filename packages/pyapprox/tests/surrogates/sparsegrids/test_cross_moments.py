@@ -22,7 +22,11 @@ from pyapprox.multiindex import (
 )
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids import create_basis_factories
+from pyapprox.surrogates.sparsegrids.basis_factory import (
+    ClenshawCurtisLagrangeFactory,
+    GaussLagrangeFactory,
+    LejaLagrangeFactory,
+)
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     IsotropicSparseGridFitter,
 )
@@ -32,6 +36,11 @@ from pyapprox.surrogates.sparsegrids.statistics.cross_moments import (
 from pyapprox.surrogates.sparsegrids.statistics.moments import PCEMoments
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
+)
+from tests._helpers.sparsegrids_helpers import (
+    BasisFactoryConstructor,
+    piecewise_linear_factory,
+    piecewise_quadratic_factory,
 )
 
 # E[2x + 3y + 1] and Var[2x + 3y + 1] over [0,1]^2, the latter being
@@ -46,12 +55,17 @@ _QUADRATIC_MEAN = 2.0 / 3.0
 _QUADRATIC_VARIANCE = 8.0 / 45.0
 
 
-def _fit(bkd, basis_type, level, target_fn):
+def _fit(bkd, constructor, level, target_fn):
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
-    factories = create_basis_factories(marginals, bkd, basis_type)
+    factories = [constructor(m, bkd) for m in marginals]
     growth = (
         ClenshawCurtisGrowthRule()
-        if basis_type.startswith(("clenshaw", "piecewise"))
+        if constructor
+        in (
+            ClenshawCurtisLagrangeFactory,
+            piecewise_linear_factory,
+            piecewise_quadratic_factory,
+        )
         else LinearGrowthRule(scale=1, shift=1)
     )
     tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
@@ -82,37 +96,31 @@ def _assert_reproduces(bkd, surrogate, target_fn, atol=1e-12):
     """The premise every analytic assertion below rests on."""
     np.random.seed(0)
     samples = bkd.asarray(np.random.uniform(0.0, 1.0, (2, 200)))
-    bkd.assert_allclose(
-        surrogate(samples), target_fn(samples), atol=atol
-    )
+    bkd.assert_allclose(surrogate(samples), target_fn(samples), atol=atol)
 
 
 class TestAgainstAnalyticMoments:
     """On a target the grid reproduces, the moments are known."""
 
     @pytest.mark.parametrize(
-        "basis_type,level",
+        "constructor,level",
         [
-            ("gauss", 2),
-            ("leja", 2),
-            ("clenshaw_curtis", 2),
-            ("piecewise_linear", 4),
-            ("piecewise_quadratic", 3),
+            (GaussLagrangeFactory, 2),
+            (LejaLagrangeFactory, 2),
+            (ClenshawCurtisLagrangeFactory, 2),
+            (piecewise_linear_factory, 4),
+            (piecewise_quadratic_factory, 3),
         ],
     )
     def test_linear_target(
-        self, bkd, basis_type: str, level: int
+        self, bkd, constructor: BasisFactoryConstructor, level: int
     ) -> None:
         """Every basis here reproduces a linear function exactly."""
-        surrogate, marginals = _fit(bkd, basis_type, level, _linear(bkd))
+        surrogate, marginals = _fit(bkd, constructor, level, _linear(bkd))
         _assert_reproduces(bkd, surrogate, _linear(bkd))
 
-        moments = CrossMomentMoments(
-            surrogate, create_bases_1d(marginals, bkd)
-        )
-        bkd.assert_allclose(
-            moments.mean(), bkd.asarray([_LINEAR_MEAN]), rtol=1e-10
-        )
+        moments = CrossMomentMoments(surrogate, create_bases_1d(marginals, bkd))
+        bkd.assert_allclose(moments.mean(), bkd.asarray([_LINEAR_MEAN]), rtol=1e-10)
         bkd.assert_allclose(
             moments.variance(),
             bkd.asarray([_LINEAR_VARIANCE]),
@@ -120,21 +128,16 @@ class TestAgainstAnalyticMoments:
         )
 
     @pytest.mark.parametrize(
-        "basis_type", ["gauss", "leja", "clenshaw_curtis"]
+        "constructor",
+        [GaussLagrangeFactory, LejaLagrangeFactory, ClenshawCurtisLagrangeFactory],
     )
-    def test_quadratic_target(self, bkd, basis_type: str) -> None:
+    def test_quadratic_target(self, bkd, constructor: BasisFactoryConstructor) -> None:
         """Polynomial bases reproduce x^2 + y^2 at this level."""
-        surrogate, marginals = _fit(
-            bkd, basis_type, 3, _sum_of_squares(bkd)
-        )
+        surrogate, marginals = _fit(bkd, constructor, 3, _sum_of_squares(bkd))
         _assert_reproduces(bkd, surrogate, _sum_of_squares(bkd))
 
-        moments = CrossMomentMoments(
-            surrogate, create_bases_1d(marginals, bkd)
-        )
-        bkd.assert_allclose(
-            moments.mean(), bkd.asarray([_QUADRATIC_MEAN]), rtol=1e-10
-        )
+        moments = CrossMomentMoments(surrogate, create_bases_1d(marginals, bkd))
+        bkd.assert_allclose(moments.mean(), bkd.asarray([_QUADRATIC_MEAN]), rtol=1e-10)
         bkd.assert_allclose(
             moments.variance(),
             bkd.asarray([_QUADRATIC_VARIANCE]),
@@ -144,46 +147,34 @@ class TestAgainstAnalyticMoments:
     def test_constant_target_has_zero_variance(self, bkd) -> None:
         surrogate, marginals = _fit(
             bkd,
-            "gauss",
+            GaussLagrangeFactory,
             2,
             lambda s: bkd.full((1, s.shape[1]), 4.25),
         )
-        moments = CrossMomentMoments(
-            surrogate, create_bases_1d(marginals, bkd)
-        )
-        bkd.assert_allclose(
-            moments.mean(), bkd.asarray([4.25]), rtol=1e-12
-        )
-        bkd.assert_allclose(
-            moments.variance(), bkd.asarray([0.0]), atol=1e-12
-        )
+        moments = CrossMomentMoments(surrogate, create_bases_1d(marginals, bkd))
+        bkd.assert_allclose(moments.mean(), bkd.asarray([4.25]), rtol=1e-12)
+        bkd.assert_allclose(moments.variance(), bkd.asarray([0.0]), atol=1e-12)
 
 
 class TestAgreesWithTheOtherExactRoute:
     """PCEMoments derives the same quantity a different way."""
 
-    @pytest.mark.parametrize("basis_type", ["gauss", "leja"])
+    @pytest.mark.parametrize("constructor", [GaussLagrangeFactory, LejaLagrangeFactory])
     @pytest.mark.parametrize("level", [2, 3])
     def test_same_moments(
-        self, bkd, basis_type: str, level: int
+        self, bkd, constructor: BasisFactoryConstructor, level: int
     ) -> None:
         """Held on an under-resolved grid too, where I_K f is not f."""
         surrogate, marginals = _fit(
             bkd,
-            basis_type,
+            constructor,
             level,
-            lambda s: bkd.reshape(
-                bkd.cos(3 * s[0]) * bkd.exp(s[1]), (1, -1)
-            ),
+            lambda s: bkd.reshape(bkd.cos(3 * s[0]) * bkd.exp(s[1]), (1, -1)),
         )
-        cross = CrossMomentMoments(
-            surrogate, create_bases_1d(marginals, bkd)
-        )
+        cross = CrossMomentMoments(surrogate, create_bases_1d(marginals, bkd))
         exact = PCEMoments(surrogate, create_bases_1d(marginals, bkd))
         bkd.assert_allclose(cross.mean(), exact.mean(), rtol=1e-9)
-        bkd.assert_allclose(
-            cross.variance(), exact.variance(), rtol=1e-9
-        )
+        bkd.assert_allclose(cross.variance(), exact.variance(), rtol=1e-9)
 
 
 class TestQuadratureConvergence:
@@ -191,9 +182,7 @@ class TestQuadratureConvergence:
 
     def test_stable_under_extra_points_for_polynomial(self, bkd) -> None:
         """The rule is already exact, so more points change nothing."""
-        surrogate, marginals = _fit(
-            bkd, "gauss", 3, _sum_of_squares(bkd)
-        )
+        surrogate, marginals = _fit(bkd, GaussLagrangeFactory, 3, _sum_of_squares(bkd))
         base = CrossMomentMoments(
             surrogate, create_bases_1d(marginals, bkd), extra_points=0
         ).variance()
@@ -209,7 +198,7 @@ class TestQuadratureConvergence:
         error must fall as the rule is refined.
         """
         surrogate, marginals = _fit(
-            bkd, "piecewise_linear", 4, _sum_of_squares(bkd)
+            bkd, piecewise_linear_factory, 4, _sum_of_squares(bkd)
         )
         errors = []
         for extra in (0, 10, 60):
@@ -218,9 +207,7 @@ class TestQuadratureConvergence:
                 create_bases_1d(marginals, bkd),
                 extra_points=extra,
             ).variance()
-            errors.append(
-                abs(bkd.to_float(got[0]) - _QUADRATIC_VARIANCE)
-            )
+            errors.append(abs(bkd.to_float(got[0]) - _QUADRATIC_VARIANCE))
         assert errors[-1] < errors[0], errors
 
 
@@ -228,10 +215,8 @@ class TestConstruction:
     """Validation and memoization."""
 
     def test_memoizes(self, bkd) -> None:
-        surrogate, marginals = _fit(bkd, "gauss", 2, _linear(bkd))
-        moments = CrossMomentMoments(
-            surrogate, create_bases_1d(marginals, bkd)
-        )
+        surrogate, marginals = _fit(bkd, GaussLagrangeFactory, 2, _linear(bkd))
+        moments = CrossMomentMoments(surrogate, create_bases_1d(marginals, bkd))
         assert moments.mean() is moments.mean()
         assert moments.second_moment() is moments.second_moment()
 
@@ -240,24 +225,20 @@ class TestConstruction:
             CrossMomentMoments("not a surrogate", [])
 
     def test_rejects_wrong_number_of_bases(self, bkd) -> None:
-        surrogate, marginals = _fit(bkd, "gauss", 2, _linear(bkd))
+        surrogate, marginals = _fit(bkd, GaussLagrangeFactory, 2, _linear(bkd))
         with pytest.raises(ValueError, match="2 variables"):
-            CrossMomentMoments(
-                surrogate, create_bases_1d(marginals[:1], bkd)
-            )
+            CrossMomentMoments(surrogate, create_bases_1d(marginals[:1], bkd))
 
     def test_rejects_negative_extra_points(self, bkd) -> None:
-        surrogate, marginals = _fit(bkd, "gauss", 2, _linear(bkd))
+        surrogate, marginals = _fit(bkd, GaussLagrangeFactory, 2, _linear(bkd))
         with pytest.raises(ValueError, match="non-negative"):
             CrossMomentMoments(
                 surrogate, create_bases_1d(marginals, bkd), extra_points=-1
             )
 
     def test_surrogate_accessor(self, bkd) -> None:
-        surrogate, marginals = _fit(bkd, "gauss", 2, _linear(bkd))
-        moments = CrossMomentMoments(
-            surrogate, create_bases_1d(marginals, bkd)
-        )
+        surrogate, marginals = _fit(bkd, GaussLagrangeFactory, 2, _linear(bkd))
+        moments = CrossMomentMoments(surrogate, create_bases_1d(marginals, bkd))
         assert moments.surrogate() is surrogate
 
 
@@ -265,21 +246,13 @@ class TestCoversWhatPCECannot:
     """The reason this class exists."""
 
     def test_pce_route_rejects_piecewise(self, bkd) -> None:
-        surrogate, marginals = _fit(
-            bkd, "piecewise_linear", 4, _linear(bkd)
-        )
+        surrogate, marginals = _fit(bkd, piecewise_linear_factory, 4, _linear(bkd))
         with pytest.raises(ValueError, match="globally polynomial"):
-            PCEMoments(
-                surrogate, create_bases_1d(marginals, bkd)
-            ).variance()
+            PCEMoments(surrogate, create_bases_1d(marginals, bkd)).variance()
 
     def test_cross_moments_handles_it(self, bkd) -> None:
-        surrogate, marginals = _fit(
-            bkd, "piecewise_linear", 4, _linear(bkd)
-        )
-        moments = CrossMomentMoments(
-            surrogate, create_bases_1d(marginals, bkd)
-        )
+        surrogate, marginals = _fit(bkd, piecewise_linear_factory, 4, _linear(bkd))
+        moments = CrossMomentMoments(surrogate, create_bases_1d(marginals, bkd))
         bkd.assert_allclose(
             moments.variance(),
             bkd.asarray([_LINEAR_VARIANCE]),

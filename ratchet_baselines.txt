@@ -11,7 +11,7 @@ mypy_benchmarks=210
 # mypy totals above by scripts/mypy_diff.sh. Shrink-only: convert them
 # to index_update / index_add or collect-and-stack when touching a file.
 inplace_writes:pyapprox=398
-inplace_writes:pyapprox_benchmarks=23
+inplace_writes:pyapprox_benchmarks=17
 moved:pyapprox.surrogates.affine.univariate=0
 moved:pyapprox.surrogates.affine.leja=0
 moved:pyapprox.surrogates.affine.induced=0
@@ -40,7 +40,7 @@ moved:pyapprox.randomfields.basis_operator=0
 moved:pyapprox.randomfields.basis_lift=0
 moved:pyapprox.randomfields.truncation=0
 moved:pyapprox.randomfields.encoder=0
-moved:pyapprox.optimization.minimize=273
+moved:pyapprox.optimization.minimize=268
 moved:pyapprox.optimization.minimize.multistart_runs=1
 superseded:pyapprox.pde.manufactured=29
 superseded:pyapprox.pde.galerkin.manufactured=11

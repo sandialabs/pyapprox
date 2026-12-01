@@ -26,7 +26,11 @@ from pyapprox.multiindex import (
 from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.expansions import pce_statistics
-from pyapprox.surrogates.sparsegrids import create_basis_factories
+from pyapprox.surrogates.sparsegrids.basis_factory import (
+    ClenshawCurtisLagrangeFactory,
+    GaussLagrangeFactory,
+    LejaLagrangeFactory,
+)
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
     CombinationSurrogate,
 )
@@ -50,6 +54,7 @@ from pyapprox.surrogates.sparsegrids.statistics.subspace_moments import (
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
 )
+from tests._helpers.sparsegrids_helpers import BasisFactoryConstructor
 
 # f = x^2 + y^2 on [0,1]^2 with Gauss rules over this index set is the
 # case the plan records: the rule's variance is 7.375/45 while the true
@@ -63,12 +68,12 @@ _REFERENCE_KEYS: List[Tuple[int, int]] = [
 ]
 
 
-def _make_factory(bkd, nvars, basis_type, lower=0.0, upper=1.0):
+def _make_factory(bkd, nvars, constructor, lower=0.0, upper=1.0):
     marginals = [UniformMarginal(lower, upper, bkd) for _ in range(nvars)]
-    factories = create_basis_factories(marginals, bkd, basis_type)
+    factories = [constructor(m, bkd) for m in marginals]
     growth = (
         ClenshawCurtisGrowthRule()
-        if basis_type == "clenshaw_curtis"
+        if constructor == ClenshawCurtisLagrangeFactory
         else LinearGrowthRule(scale=1, shift=1)
     )
     return TensorProductSubspaceFactory(bkd, factories, growth), marginals
@@ -76,7 +81,7 @@ def _make_factory(bkd, nvars, basis_type, lower=0.0, upper=1.0):
 
 def _surrogate_from_keys(bkd, keys, target_fn, nvars=2):
     """Build a combination surrogate over an explicit index set."""
-    tp_factory, marginals = _make_factory(bkd, nvars, "gauss")
+    tp_factory, marginals = _make_factory(bkd, nvars, GaussLagrangeFactory)
     subspaces = []
     for key in keys:
         idx = bkd.asarray(list(key), dtype=bkd.index_dtype())
@@ -88,16 +93,12 @@ def _surrogate_from_keys(bkd, keys, target_fn, nvars=2):
         dtype=bkd.index_dtype(),
     )
     coefs = compute_smolyak_coefficients(indices, bkd)
-    surrogate = CombinationSurrogate(
-        bkd, nvars, subspaces, coefs, 1, indices=indices
-    )
+    surrogate = CombinationSurrogate(bkd, nvars, subspaces, coefs, 1, indices=indices)
     return surrogate, marginals
 
 
-def _isotropic(bkd, nvars, level, basis_type, target_fn, lower=0.0, upper=1.0):
-    tp_factory, marginals = _make_factory(
-        bkd, nvars, basis_type, lower, upper
-    )
+def _isotropic(bkd, nvars, level, constructor, target_fn, lower=0.0, upper=1.0):
+    tp_factory, marginals = _make_factory(bkd, nvars, constructor, lower, upper)
     fitter = IsotropicSparseGridFitter(bkd, tp_factory, level)
     result = fitter.fit(target_fn(fitter.get_samples()))
     return result.surrogate, marginals
@@ -124,24 +125,18 @@ def _combine(bkd, surrogate, statistic):
 class TestQuadratureMoments:
     """mean = sum c_k Q_k f; variance = Q_K[f^2] - (Q_K f)^2."""
 
-    @pytest.mark.parametrize("basis_type", ["gauss", "leja"])
+    @pytest.mark.parametrize("constructor", [GaussLagrangeFactory, LejaLagrangeFactory])
     @pytest.mark.parametrize("level", [1, 2, 3])
     def test_matches_its_definition(
-        self, bkd, basis_type: str, level: int
+        self, bkd, constructor: BasisFactoryConstructor, level: int
     ) -> None:
         """Against the signed combination of raw moments."""
-        surrogate, _ = _isotropic(
-            bkd, 2, level, basis_type, _sum_of_squares(bkd)
-        )
+        surrogate, _ = _isotropic(bkd, 2, level, constructor, _sum_of_squares(bkd))
         moments = QuadratureMoments(surrogate)
         expected_mean = _combine(bkd, surrogate, subspace_mean)
-        expected_second = _combine(
-            bkd, surrogate, lambda s: subspace_raw_moment(s, 2)
-        )
+        expected_second = _combine(bkd, surrogate, lambda s: subspace_raw_moment(s, 2))
         bkd.assert_allclose(moments.mean(), expected_mean, rtol=1e-12)
-        bkd.assert_allclose(
-            moments.second_moment(), expected_second, rtol=1e-12
-        )
+        bkd.assert_allclose(moments.second_moment(), expected_second, rtol=1e-12)
         bkd.assert_allclose(
             moments.variance(),
             expected_second - expected_mean**2,
@@ -150,16 +145,10 @@ class TestQuadratureMoments:
 
     def test_reference_case(self, bkd) -> None:
         """The signed rule gives 7.375/45 where the truth is 8/45."""
-        surrogate, _ = _surrogate_from_keys(
-            bkd, _REFERENCE_KEYS, _sum_of_squares(bkd)
-        )
+        surrogate, _ = _surrogate_from_keys(bkd, _REFERENCE_KEYS, _sum_of_squares(bkd))
         moments = QuadratureMoments(surrogate)
-        bkd.assert_allclose(
-            moments.variance(), bkd.asarray([7.375 / 45.0]), rtol=1e-10
-        )
-        bkd.assert_allclose(
-            moments.mean(), bkd.asarray([2.0 / 3.0]), rtol=1e-10
-        )
+        bkd.assert_allclose(moments.variance(), bkd.asarray([7.375 / 45.0]), rtol=1e-10)
+        bkd.assert_allclose(moments.mean(), bkd.asarray([2.0 / 3.0]), rtol=1e-10)
 
     def test_variance_of_sum_on_resolved_grid(self, bkd) -> None:
         """Var[x + y] = 2/3 on [-1,1]^2."""
@@ -167,7 +156,7 @@ class TestQuadratureMoments:
         def fun(samples):
             return bkd.reshape(samples[0] + samples[1], (1, -1))
 
-        surrogate, _ = _isotropic(bkd, 2, 2, "gauss", fun, -1.0, 1.0)
+        surrogate, _ = _isotropic(bkd, 2, 2, GaussLagrangeFactory, fun, -1.0, 1.0)
         bkd.assert_allclose(
             QuadratureMoments(surrogate).variance(),
             bkd.asarray([2.0 / 3.0]),
@@ -180,7 +169,7 @@ class TestQuadratureMoments:
         def fun(samples):
             return bkd.reshape(samples[0] * samples[1], (1, -1))
 
-        surrogate, _ = _isotropic(bkd, 2, 2, "gauss", fun, -1.0, 1.0)
+        surrogate, _ = _isotropic(bkd, 2, 2, GaussLagrangeFactory, fun, -1.0, 1.0)
         bkd.assert_allclose(
             QuadratureMoments(surrogate).variance(),
             bkd.asarray([1.0 / 9.0]),
@@ -188,9 +177,7 @@ class TestQuadratureMoments:
         )
 
     def test_memoizes(self, bkd) -> None:
-        surrogate, _ = _surrogate_from_keys(
-            bkd, _REFERENCE_KEYS, _sum_of_squares(bkd)
-        )
+        surrogate, _ = _surrogate_from_keys(bkd, _REFERENCE_KEYS, _sum_of_squares(bkd))
         moments = QuadratureMoments(surrogate)
         assert moments.mean() is moments.mean()
         assert moments.second_moment() is moments.second_moment()
@@ -203,22 +190,20 @@ class TestQuadratureMoments:
 class TestPCEMoments:
     """Exact moments of I_K f."""
 
-    @pytest.mark.parametrize("basis_type", ["gauss", "leja"])
+    @pytest.mark.parametrize("constructor", [GaussLagrangeFactory, LejaLagrangeFactory])
     @pytest.mark.parametrize("level", [2, 3])
     def test_matches_its_definition(
-        self, bkd, basis_type: str, level: int
+        self, bkd, constructor: BasisFactoryConstructor, level: int
     ) -> None:
         """Against the orthonormal PCE coefficients of the same grid."""
         surrogate, marginals = _isotropic(
-            bkd, 2, level, basis_type, _sum_of_squares(bkd)
+            bkd, 2, level, constructor, _sum_of_squares(bkd)
         )
-        pce = SparseGridToPCEConverter(
-            bkd, create_bases_1d(marginals, bkd)
-        ).convert(surrogate)
+        pce = SparseGridToPCEConverter(bkd, create_bases_1d(marginals, bkd)).convert(
+            surrogate
+        )
         moments = PCEMoments(surrogate, create_bases_1d(marginals, bkd))
-        bkd.assert_allclose(
-            moments.mean(), pce_statistics.mean(pce), rtol=1e-10
-        )
+        bkd.assert_allclose(moments.mean(), pce_statistics.mean(pce), rtol=1e-10)
         bkd.assert_allclose(
             moments.variance(), pce_statistics.variance(pce), rtol=1e-10
         )
@@ -229,12 +214,8 @@ class TestPCEMoments:
             bkd, _REFERENCE_KEYS, _sum_of_squares(bkd)
         )
         moments = PCEMoments(surrogate, create_bases_1d(marginals, bkd))
-        bkd.assert_allclose(
-            moments.variance(), bkd.asarray([8.0 / 45.0]), rtol=1e-10
-        )
-        bkd.assert_allclose(
-            moments.mean(), bkd.asarray([2.0 / 3.0]), rtol=1e-10
-        )
+        bkd.assert_allclose(moments.variance(), bkd.asarray([8.0 / 45.0]), rtol=1e-10)
+        bkd.assert_allclose(moments.mean(), bkd.asarray([2.0 / 3.0]), rtol=1e-10)
 
     def test_variance_of_product_on_resolved_grid(self, bkd) -> None:
         """Var[xy] = 1/9 on [-1,1]^2."""
@@ -243,12 +224,10 @@ class TestPCEMoments:
             return bkd.reshape(samples[0] * samples[1], (1, -1))
 
         surrogate, marginals = _isotropic(
-            bkd, 2, 2, "gauss", fun, -1.0, 1.0
+            bkd, 2, 2, GaussLagrangeFactory, fun, -1.0, 1.0
         )
         moments = PCEMoments(surrogate, create_bases_1d(marginals, bkd))
-        bkd.assert_allclose(
-            moments.variance(), bkd.asarray([1.0 / 9.0]), rtol=1e-10
-        )
+        bkd.assert_allclose(moments.variance(), bkd.asarray([1.0 / 9.0]), rtol=1e-10)
 
     def test_converts_once(self, bkd) -> None:
         surrogate, marginals = _surrogate_from_keys(
@@ -266,16 +245,13 @@ class TestMeansAgree:
     """The mean is definition-independent, unlike the variance."""
 
     @pytest.mark.parametrize(
-        "basis_type", ["gauss", "leja", "clenshaw_curtis"]
+        "constructor",
+        [GaussLagrangeFactory, LejaLagrangeFactory, ClenshawCurtisLagrangeFactory],
     )
-    def test_both_means_agree(self, bkd, basis_type: str) -> None:
-        surrogate, marginals = _isotropic(
-            bkd, 2, 2, basis_type, _sum_of_squares(bkd)
-        )
+    def test_both_means_agree(self, bkd, constructor: BasisFactoryConstructor) -> None:
+        surrogate, marginals = _isotropic(bkd, 2, 2, constructor, _sum_of_squares(bkd))
         quadrature = QuadratureMoments(surrogate).mean()
-        exact = PCEMoments(
-            surrogate, create_bases_1d(marginals, bkd)
-        ).mean()
+        exact = PCEMoments(surrogate, create_bases_1d(marginals, bkd)).mean()
         bkd.assert_allclose(quadrature, exact, rtol=1e-12)
 
 
@@ -286,16 +262,14 @@ class TestAutograd:
         """The mean is linear in the values, so d(mean)/dv = w."""
         import torch
 
-        tp_factory, _ = _make_factory(torch_bkd, 2, "gauss")
+        tp_factory, _ = _make_factory(torch_bkd, 2, GaussLagrangeFactory)
         idx = torch_bkd.asarray([1, 1], dtype=torch_bkd.index_dtype())
         subspace = tp_factory(idx)
         values = torch.ones(
             (1, subspace.nsamples()), dtype=torch.double, requires_grad=True
         )
         subspace.set_values(values)
-        indices = torch_bkd.asarray(
-            [[1], [1]], dtype=torch_bkd.index_dtype()
-        )
+        indices = torch_bkd.asarray([[1], [1]], dtype=torch_bkd.index_dtype())
         surrogate = CombinationSurrogate(
             torch_bkd,
             2,

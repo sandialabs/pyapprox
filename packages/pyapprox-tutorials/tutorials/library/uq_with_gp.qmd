@@ -192,7 +192,7 @@ is the **P matrix** — a double kernel integral computable via separable quadra
 
 ```{python}
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 from pyapprox.surrogates.gaussianprocess.statistics import (
     SeparableKernelIntegralCalculator,
@@ -201,7 +201,7 @@ from pyapprox.surrogates.gaussianprocess.statistics import (
 
 # Gauss-Hermite quadrature for N(0,1) inputs, 20 points per dimension
 nquad = 20
-factories = create_basis_factories(marginals, bkd, "gauss")
+factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
 bases     = [f.create_basis() for f in factories]
 for b in bases:
     b.set_nterms(nquad)
@@ -458,7 +458,8 @@ component on top of this input-driven variability.
    change? Is the change consistent with the expected $1/N$ scaling?
 
 2. Replace the Gaussian inputs with Uniform$[-3, 3]$ marginals and
-   `create_basis_factories(..., "gauss_legendre")`. How do the Sobol indices change?
+   `[GaussLagrangeFactory(m, bkd) for m in marginals]` built from those
+   marginals. How do the Sobol indices change?
 
 3. Fit the GP to *both* QoIs (tip deflection and stress). Compute the marginal
    densities for each using the MC approach and compare the shapes.

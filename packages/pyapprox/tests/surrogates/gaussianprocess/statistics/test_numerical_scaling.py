@@ -46,7 +46,7 @@ from pyapprox.surrogates.gaussianprocess.statistics.sensitivity import (
     GaussianProcessSensitivity,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 from tests._helpers.markers import slow_test, slower_test
 
@@ -63,7 +63,7 @@ def _create_quadrature_bases(
     nquad_points,
     bkd,
 ):
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     bases = [f.create_basis() for f in factories]
     for b in bases:
         b.set_nterms(nquad_points)

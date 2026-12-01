@@ -18,10 +18,13 @@ from pyapprox.multiindex import (
     MaxLevelCriteria,
 )
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     MultiFidelityAdaptiveSparseGridFitter,
     SingleFidelityAdaptiveSparseGridFitter,
+)
+from pyapprox.surrogates.sparsegrids.basis_factory import (
+    GaussLagrangeFactory,
+    LejaLagrangeFactory,
 )
 from pyapprox.surrogates.sparsegrids.smolyak import (
     compute_smolyak_coefficients,
@@ -41,7 +44,7 @@ def _expected(keys: List[Tuple[int, ...]], bkd) -> List[int]:
 
 def _make_sf(bkd, nvars: int, max_level: int = 20):
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
-    factories = create_basis_factories(marginals, bkd, "leja")
+    factories = [LejaLagrangeFactory(m, bkd) for m in marginals]
     tp_factory = TensorProductSubspaceFactory(
         bkd, factories, LinearGrowthRule(scale=1, shift=1)
     )
@@ -54,7 +57,7 @@ def _make_sf(bkd, nvars: int, max_level: int = 20):
 def _make_mf(bkd):
     nvars = 2
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     tp_factory = TensorProductSubspaceFactory(
         bkd, factories, LinearGrowthRule(scale=1, shift=1)
     )
@@ -91,9 +94,7 @@ class TestCoefficientsMatchFromScratch:
                 break
             fitter.step_values(target(samples))
             keys = inner._smolyak.keys()
-            assert inner._smolyak.coefficient_list(keys) == _expected(
-                keys, numpy_bkd
-            )
+            assert inner._smolyak.coefficient_list(keys) == _expected(keys, numpy_bkd)
             assert inner._smolyak.nterms() == fitter.nselected()
 
     def test_multi_fidelity(self, numpy_bkd) -> None:
@@ -105,9 +106,7 @@ class TestCoefficientsMatchFromScratch:
                 break
             fitter.step_values(target(samples))
             keys = fitter._smolyak.keys()
-            assert fitter._smolyak.coefficient_list(keys) == _expected(
-                keys, numpy_bkd
-            )
+            assert fitter._smolyak.coefficient_list(keys) == _expected(keys, numpy_bkd)
             assert fitter._smolyak.nterms() == fitter.nselected()
 
     @pytest.mark.parametrize("nvars", [2, 3])
@@ -145,9 +144,7 @@ class TestCoefficientsMatchFromScratch:
             promotions.append(fitter.nselected() - before)
             fitter.step_values(target(samples))
             keys = inner._smolyak.keys()
-            assert inner._smolyak.coefficient_list(keys) == _expected(
-                keys, numpy_bkd
-            )
+            assert inner._smolyak.coefficient_list(keys) == _expected(keys, numpy_bkd)
         # The cap must actually have forced a multi-promotion step,
         # otherwise this test is not exercising the continue path.
         assert max(promotions) > 1

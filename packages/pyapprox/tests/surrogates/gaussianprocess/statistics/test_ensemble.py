@@ -31,14 +31,14 @@ from pyapprox.surrogates.gaussianprocess.statistics.sensitivity import (
     GaussianProcessSensitivity,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 from tests._helpers.markers import slow_test
 
 
 def _create_quadrature_bases(marginals, nquad_points, bkd):
     """Helper to create quadrature bases from marginals."""
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     bases = [f.create_basis() for f in factories]
     for b in bases:
         b.set_nterms(nquad_points)
@@ -53,16 +53,13 @@ def _make_ensemble(bkd, nugget=1e-6, n_train=15):
     k2 = SquaredExponentialKernel([1.0], (0.1, 10.0), 1, bkd)
     kernel = SeparableProductKernel([k1, k2], bkd)
 
-    gp = ExactGaussianProcess(
-        kernel, nvars=2, bkd=bkd, nugget=nugget
-    )
+    gp = ExactGaussianProcess(kernel, nvars=2, bkd=bkd, nugget=nugget)
     gp.hyp_list().set_all_inactive()
 
     X_train_np = np.random.rand(2, n_train) * 2 - 1
     X_train = bkd.array(X_train_np)
     y_train = bkd.reshape(
-        bkd.sin(math.pi * X_train[0, :])
-        * bkd.cos(math.pi * X_train[1, :]),
+        bkd.sin(math.pi * X_train[0, :]) * bkd.cos(math.pi * X_train[1, :]),
         (1, -1),
     )
     result = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train)
@@ -75,9 +72,7 @@ def _make_ensemble(bkd, nugget=1e-6, n_train=15):
 
     nquad_points = 30
     bases = _create_quadrature_bases(marginals, nquad_points, bkd)
-    calc = SeparableKernelIntegralCalculator(
-        gp, bases, marginals, bkd=bkd
-    )
+    calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
     stats = GaussianProcessStatistics(gp, calc)
     sens = GaussianProcessSensitivity(stats)
     ensemble = GaussianProcessEnsemble(gp, sens)
@@ -105,9 +100,7 @@ class TestGaussianProcessEnsemble:
         realizations = ensemble.sample_realizations(Z, 10, seed=42)
 
         mean_r = bkd.mean(realizations, axis=0)
-        var_r = bkd.mean(
-            (realizations - mean_r) ** 2, axis=0
-        )
+        var_r = bkd.mean((realizations - mean_r) ** 2, axis=0)
         var_np = bkd.to_numpy(var_r)
         n_nonzero = np.sum(var_np > 1e-12)
         assert n_nonzero > len(var_np) * 0.5
@@ -207,4 +200,3 @@ class TestSobolDistributionRefit:
             assert abs(S_mean - S_pm) < 0.2, (
                 f"S_{i} mean={S_mean:.3f}, analytical={S_pm:.3f}"
             )
-

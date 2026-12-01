@@ -3,21 +3,25 @@
 Tests run on both NumPy and PyTorch backends using the base class pattern.
 """
 
-from typing import Any
+from typing import Any, Tuple
 
 import pytest
 from numpy.typing import NDArray
 
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
-from pyapprox.optimization.minimize.result import OptimizerResult
-from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
-from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
+from pyapprox.optimization.result import OptimizerResult
+from pyapprox.optimization.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.scipy.scipy_trust_constr import ScipyTrustConstr
 from pyapprox.polynomials.leja.univariate import (
+    LejaObjective,
     LejaSequence1D,
     TwoPointLejaObjective,
 )
-from pyapprox.polynomials.leja.weighting import ChristoffelWeighting
+from pyapprox.polynomials.leja.weighting import (
+    ChristoffelWeighting,
+    CompositeWeighting,
+)
 from pyapprox.polynomials.univariate import LegendrePolynomial1D
 from pyapprox.polynomials.univariate.lagrange import LagrangeBasis1D
 from pyapprox.polynomials.univariate.registry import (
@@ -33,14 +37,13 @@ from pyapprox.surrogates.sparsegrids.basis_factory import (
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
     LejaLagrangeFactory,
+    LejaSequenceCache,
     PrebuiltBasisFactory,
-    create_bases_from_marginals,
-    create_basis_factories,
     get_bounds_from_marginal,
-    get_registered_basis_types,
     get_transform_from_marginal,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
+from pyapprox.util.backends.protocols import Array, Backend
 
 _NpArray = NDArray[Any]
 
@@ -343,75 +346,188 @@ class TestHelperFunctions:
         expected = bkd.asarray([[3.0, 5.0, 7.0]])
         bkd.assert_allclose(user, expected, rtol=1e-12)
 
-    def test_create_basis_factories_gauss(self, bkd) -> None:
-        """Test create_basis_factories with gauss type."""
-        marginals = [
-            UniformMarginal(0.0, 1.0, bkd),
-            GaussianMarginal(0.0, 1.0, bkd),
+
+# =============================================================================
+# LejaSequenceCache tests
+# =============================================================================
+
+
+class _CountingObjective(LejaObjective[Any]):
+    """One-point Leja objective that counts the steps it serves.
+
+    Each step of a Leja sequence asks its objective for initial
+    iterates once, so the count is the number of points placed by
+    optimization, summed over every sequence using this class.
+    """
+
+    nsteps = 0
+
+    def initial_iterates_and_bounds(self) -> Tuple[Any, list[Any]]:
+        type(self).nsteps += 1
+        return super().initial_iterates_and_bounds()
+
+
+def _leja_rule(
+    factory: LejaLagrangeFactory[Array], npoints: int
+) -> Tuple[Array, Array]:
+    basis = factory.create_basis()
+    basis.set_nterms(npoints)
+    return basis.quadrature_rule()
+
+
+class TestLejaSequenceCache:
+    """Leja factories share one canonical sequence across affine maps."""
+
+    @pytest.mark.parametrize(
+        "make_marginals",
+        [
+            pytest.param(
+                lambda bkd: (
+                    UniformMarginal(0.0, 1.0, bkd),
+                    UniformMarginal(-5.0, 3.0, bkd),
+                ),
+                id="uniform",
+            ),
+            pytest.param(
+                lambda bkd: (
+                    GaussianMarginal(0.0, 1.0, bkd),
+                    GaussianMarginal(2.0, 3.0, bkd),
+                ),
+                id="gaussian",
+            ),
+        ],
+    )
+    def test_affinely_related_marginals_share_one_sequence(
+        self, bkd: Backend[Array], make_marginals: Any
+    ) -> None:
+        """The search runs once; each factory maps the shared points."""
+        first, second = make_marginals(bkd)
+        cache = LejaSequenceCache()
+        _CountingObjective.nsteps = 0
+        factories = [
+            LejaLagrangeFactory(m, bkd, objective_class=_CountingObjective, cache=cache)
+            for m in (first, second)
         ]
-        factories = create_basis_factories(marginals, bkd, "gauss")
+        npoints = 6
+        rules = [_leja_rule(f, npoints) for f in factories]
 
-        assert len(factories) == 2
-        for factory in factories:
-            assert isinstance(factory, BasisFactoryProtocol)
-            assert isinstance(factory, GaussLagrangeFactory)
+        assert cache.nsequences() == 1
+        # One step per point after the seed, for both factories together.
+        assert _CountingObjective.nsteps == npoints - 1
 
-    def test_create_bases_from_marginals(self, bkd) -> None:
-        """Test create_bases_from_marginals convenience function."""
-        marginals = [
-            UniformMarginal(0.0, 1.0, bkd),
-            UniformMarginal(0.0, 1.0, bkd),
+        # Each factory's points are the shared canonical points mapped
+        # through its own transform, and the weights are shared.
+        canonical = get_transform_from_marginal(first, bkd).map_to_canonical(
+            rules[0][0]
+        )
+        for marginal, (points, weights) in zip((first, second), rules):
+            transform = get_transform_from_marginal(marginal, bkd)
+            bkd.assert_allclose(
+                points, transform.map_from_canonical(canonical), rtol=1e-12
+            )
+            bkd.assert_allclose(weights, rules[0][1], rtol=1e-12)
+
+    def test_different_shapes_do_not_share(self, numpy_bkd: NumpyBkd) -> None:
+        """Beta(2, 5) and Beta(3, 3) have different canonical measures."""
+        cache = LejaSequenceCache()
+        rules = [
+            _leja_rule(LejaLagrangeFactory(m, numpy_bkd, cache=cache), 4)
+            for m in (
+                BetaMarginal(2.0, 5.0, numpy_bkd),
+                BetaMarginal(3.0, 3.0, numpy_bkd),
+            )
         ]
-        bases = create_bases_from_marginals(marginals, bkd)
+        assert cache.nsequences() == 2
+        differences = numpy_bkd.abs(rules[0][0] - rules[1][0])
+        assert float(numpy_bkd.max(differences)) > 1e-3
 
-        assert len(bases) == 2
-        for basis in bases:
-            basis.set_nterms(5)
-            samples, weights = basis.quadrature_rule()
-            assert samples.shape[1] == 5
+    def test_different_objectives_do_not_share(self, numpy_bkd: NumpyBkd) -> None:
+        """The objective class is part of the key."""
+        cache = LejaSequenceCache()
+        marginal = UniformMarginal(0.0, 1.0, numpy_bkd)
+        for objective_class in (None, TwoPointLejaObjective):
+            _leja_rule(
+                LejaLagrangeFactory(
+                    marginal,
+                    numpy_bkd,
+                    objective_class=objective_class,
+                    cache=cache,
+                ),
+                3,
+            )
+        assert cache.nsequences() == 2
 
-    def test_factory_sharing_identical_marginals(self, bkd) -> None:
-        """Identical marginals share the same factory instance."""
-        marginals = [
-            UniformMarginal(-1.0, 1.0, bkd),
-            UniformMarginal(-1.0, 1.0, bkd),  # Same
-            UniformMarginal(0.0, 2.0, bkd),  # Different
+    def test_fresh_cache_isolates(self, numpy_bkd: NumpyBkd) -> None:
+        """Factories given different caches compute their own sequences."""
+        marginal = UniformMarginal(0.0, 1.0, numpy_bkd)
+        caches = [LejaSequenceCache(), LejaSequenceCache()]
+        _CountingObjective.nsteps = 0
+        rules = [
+            _leja_rule(
+                LejaLagrangeFactory(
+                    marginal,
+                    numpy_bkd,
+                    objective_class=_CountingObjective,
+                    cache=cache,
+                ),
+                5,
+            )
+            for cache in caches
         ]
+        assert [c.nsequences() for c in caches] == [1, 1]
+        assert _CountingObjective.nsteps == 2 * 4
+        numpy_bkd.assert_allclose(rules[0][0], rules[1][0], rtol=1e-12)
 
-        for basis_type in ["gauss", "leja"]:
-            factories = create_basis_factories(marginals, bkd, basis_type)
-            assert factories[0] is factories[1]
-            assert factories[0] is not factories[2]
+    def test_shared_sequence_matches_a_private_one(self, numpy_bkd: NumpyBkd) -> None:
+        """Sharing changes how often the sequence is computed, not its points."""
+        cache = LejaSequenceCache()
+        reference = UniformMarginal(0.0, 1.0, numpy_bkd)
+        target = UniformMarginal(-5.0, 3.0, numpy_bkd)
+        # Seed the shared cache from the reference domain, then read the
+        # target domain from it.
+        _leja_rule(LejaLagrangeFactory(reference, numpy_bkd, cache=cache), 6)
+        shared = _leja_rule(LejaLagrangeFactory(target, numpy_bkd, cache=cache), 6)
+        private = _leja_rule(
+            LejaLagrangeFactory(target, numpy_bkd, cache=LejaSequenceCache()), 6
+        )
+        assert cache.nsequences() == 1
+        numpy_bkd.assert_allclose(shared[0], private[0], rtol=1e-12)
+        numpy_bkd.assert_allclose(shared[1], private[1], rtol=1e-12)
 
-    def test_factory_sharing_different_types(self, bkd) -> None:
-        """Different marginal types get different factories."""
-        marginals = [
-            UniformMarginal(-1.0, 1.0, bkd),
-            GaussianMarginal(0.0, 1.0, bkd),
-        ]
+    def test_unkeyable_configurations_are_not_shared(self, numpy_bkd: NumpyBkd) -> None:
+        """An injected optimizer or another weighting gets a private sequence."""
+        cache = LejaSequenceCache()
+        marginal = UniformMarginal(0.0, 1.0, numpy_bkd)
+        optimizer = ScipyTrustConstr(BackendCoordinates(numpy_bkd))
+        _leja_rule(
+            LejaLagrangeFactory(marginal, numpy_bkd, optimizer=optimizer, cache=cache),
+            3,
+        )
+        _leja_rule(
+            LejaLagrangeFactory(
+                marginal,
+                numpy_bkd,
+                weighting=CompositeWeighting(
+                    numpy_bkd, ChristoffelWeighting(numpy_bkd)
+                ),
+                cache=cache,
+            ),
+            3,
+        )
+        assert cache.nsequences() == 0
 
-        factories = create_basis_factories(marginals, bkd, "gauss")
-        assert factories[0] is not factories[1]
+    def test_default_cache_shares_between_dimensions(self, numpy_bkd: NumpyBkd) -> None:
+        """Without a cache argument, identical dimensions share a sequence."""
+        marginals = [UniformMarginal(-1.0, 1.0, numpy_bkd) for _ in range(3)]
+        factories = [LejaLagrangeFactory(m, numpy_bkd) for m in marginals]
+        sequences = [f._get_or_create_leja_sequence() for f in factories]
+        assert all(s is sequences[0] for s in sequences[1:])
 
-    def test_leja_sequence_shared_across_dimensions(self, bkd) -> None:
-        """Verify Leja sequence is computed once for identical dimensions."""
-        marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(5)]
-
-        factories = create_basis_factories(marginals, bkd, "leja")
-
-        # All should be the exact same instance
-        for i in range(1, 5):
-            assert factories[0] is factories[i]
-
-        # Create bases and verify they share the Leja sequence
-        bases = [f.create_basis() for f in factories]
-        for b in bases:
-            b.set_nterms(5)
-
-        # Get samples - should be identical since sharing same Leja sequence
-        samples_list = [b.quadrature_rule()[0] for b in bases]
-        for s in samples_list[1:]:
-            bkd.assert_allclose(samples_list[0], s)
+    def test_rejects_a_cache_that_is_not_one(self, numpy_bkd: NumpyBkd) -> None:
+        """Checked at construction."""
+        marginal = UniformMarginal(0.0, 1.0, numpy_bkd)
+        with pytest.raises(TypeError, match="LejaSequenceCache"):
+            LejaLagrangeFactory(marginal, numpy_bkd, cache={})  # type: ignore[arg-type]
 
 
 # =============================================================================
@@ -566,21 +682,6 @@ class TestLejaWeightingAndObjectiveInjection:
         for lo, hi in ((3, 4), (5, 6)):
             reflected = 1.0 - float(two_point[lo])
             assert abs(float(two_point[hi]) - reflected) < 1e-3
-
-    def test_name_to_object_mapping_lives_at_the_string_edge(self, numpy_bkd) -> None:
-        """``basis_type`` arrives as a name, so a name is mapped there.
-
-        ``create_basis_factories`` is where a string from outside
-        Python becomes an object, and it keeps accepting the weighting
-        by name. The factory itself takes only objects.
-        """
-        marginals = [UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)]
-        factory = create_basis_factories(
-            marginals, numpy_bkd, "leja", weighting="christoffel"
-        )[0]
-        assert isinstance(factory, LejaLagrangeFactory)
-        with pytest.raises(ValueError, match="Unknown weighting name"):
-            create_basis_factories(marginals, numpy_bkd, "leja", weighting="nonesuch")
 
 
 class TestLejaDomainHandling:
@@ -918,62 +1019,3 @@ class TestClenshawCurtisLagrangeFactory:
         # Same samples and weights due to caching
         bkd.assert_allclose(samples1, samples2, rtol=1e-12)
         bkd.assert_allclose(weights1, weights2, rtol=1e-12)
-
-
-# =============================================================================
-# Registry pattern tests
-# =============================================================================
-
-
-class TestBasisFactoryRegistry:
-    """Tests for basis factory registry pattern."""
-
-    def test_get_registered_basis_types(self, bkd) -> None:
-        """Test that get_registered_basis_types returns expected types."""
-        types = get_registered_basis_types()
-
-        # Check that all built-in types are registered
-        assert "gauss" in types
-        assert "leja" in types
-        assert "clenshaw_curtis" in types
-        assert "piecewise_linear" in types
-        assert "piecewise_quadratic" in types
-        assert "piecewise_cubic" in types
-
-        # Check that result is sorted
-        assert types == sorted(types)
-
-    def test_create_basis_factories_gauss(self, bkd) -> None:
-        """Test create_basis_factories with gauss type via registry."""
-        marginals = [UniformMarginal(0.0, 1.0, bkd)]
-        factories = create_basis_factories(marginals, bkd, "gauss")
-
-        assert len(factories) == 1
-        assert isinstance(factories[0], GaussLagrangeFactory)
-
-    def test_create_basis_factories_leja(self, bkd) -> None:
-        """Test create_basis_factories with leja type via registry."""
-        marginals = [UniformMarginal(0.0, 1.0, bkd)]
-        factories = create_basis_factories(marginals, bkd, "leja")
-
-        assert len(factories) == 1
-        assert isinstance(factories[0], LejaLagrangeFactory)
-
-    def test_create_basis_factories_clenshaw_curtis(self, bkd) -> None:
-        """Test create_basis_factories with clenshaw_curtis type via registry."""
-        marginals = [UniformMarginal(0.0, 1.0, bkd)]
-        factories = create_basis_factories(marginals, bkd, "clenshaw_curtis")
-
-        assert len(factories) == 1
-        assert isinstance(factories[0], ClenshawCurtisLagrangeFactory)
-
-    def test_create_basis_factories_unknown_type(self, bkd) -> None:
-        """Test that unknown basis_type raises ValueError with helpful message."""
-        marginals = [UniformMarginal(0.0, 1.0, bkd)]
-
-        with pytest.raises(ValueError) as context:
-            create_basis_factories(marginals, bkd, "unknown_type")
-
-        error_msg = str(context.value)
-        assert "unknown_type" in error_msg
-        assert "Available" in error_msg

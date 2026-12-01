@@ -24,7 +24,7 @@ from pyapprox.surrogates.gaussianprocess.statistics.marginalization import (
     MarginalizedGP,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 from tests._helpers.markers import slow_test
 
@@ -35,7 +35,7 @@ def _create_quadrature_bases(
     bkd,
 ):
     """Helper to create quadrature bases from marginals."""
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     bases = [f.create_basis() for f in factories]
     for b in bases:
         b.set_nterms(nquad_points)

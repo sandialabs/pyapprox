@@ -433,7 +433,7 @@ The Beta-matched sequence places more nodes in the region where the Beta(3,5) di
 - The next Leja point maximizes a weighted distance product $v(z) \prod_n |z - z^{(n)}|$; the Christoffel function weighting makes this near-optimal for polynomial interpolation.
 - **Two-point optimized Leja** (`TwoPointLejaObjective`) adds points in pairs by maximizing a 2D determinant, producing more accurate quadrature weights than sequential one-point optimization.
 - For analytic functions and a uniform distribution, Leja sequences match Clenshaw-Curtis in convergence rate while being more flexible (one point at a time, any growth pattern).
-- `LejaLagrangeFactory` packages the Leja construction for direct use in sparse grid algorithms via `create_basis_factories(..., basis_type="leja")`.
+- `LejaLagrangeFactory` packages the Leja construction for direct use in sparse grid algorithms by constructing one factory per dimension, `[LejaLagrangeFactory(m, bkd) for m in marginals]`. Factories whose marginals differ only by an affine map share one cached canonical sequence, so each sequence is computed once.
 - Non-uniform distributions are handled by choosing `JacobiPolynomial1D` with parameters matched to the distribution, concentrating nodes in high-probability regions.
 
 

@@ -13,7 +13,7 @@ import pytest
 
 from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids import create_basis_factories
+from pyapprox.surrogates.sparsegrids.basis_factory import LejaLagrangeFactory
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
     CombinationSurrogate,
 )
@@ -36,11 +36,14 @@ from pyapprox.surrogates.sparsegrids.statistics.subspace_moments import (
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
 )
+from tests._helpers.sparsegrids_helpers import BasisFactoryConstructor
 
 
-def _make_factory(bkd, nvars: int = 2, basis_type: str = "leja"):
+def _make_factory(
+    bkd, nvars: int = 2, constructor: BasisFactoryConstructor = LejaLagrangeFactory
+):
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
-    factories = create_basis_factories(marginals, bkd, basis_type)
+    factories = [constructor(m, bkd) for m in marginals]
     return TensorProductSubspaceFactory(
         bkd, factories, LinearGrowthRule(scale=1, shift=1)
     )
@@ -82,9 +85,7 @@ class TestSubspaceMoments:
         subspace = _valued_subspace(bkd, factory, (2, 2), _quadratic(bkd))
         values = subspace.get_values()
         weights = subspace.get_quadrature_weights()
-        bkd.assert_allclose(
-            subspace_mean(subspace), values @ weights, rtol=1e-12
-        )
+        bkd.assert_allclose(subspace_mean(subspace), values @ weights, rtol=1e-12)
 
     def test_variance_matches_one_pass_form(self, bkd) -> None:
         """Two-pass and one-pass agree when cancellation is not an issue."""
@@ -93,9 +94,7 @@ class TestSubspaceMoments:
         values = subspace.get_values()
         weights = subspace.get_quadrature_weights()
         one_pass = (values**2) @ weights - (values @ weights) ** 2
-        bkd.assert_allclose(
-            subspace_variance(subspace), one_pass, rtol=1e-8
-        )
+        bkd.assert_allclose(subspace_variance(subspace), one_pass, rtol=1e-8)
 
     def test_variance_is_stable_under_large_offset(self, bkd) -> None:
         """Adding 1e6 to f shifts the mean but must not move the variance.
@@ -113,9 +112,7 @@ class TestSubspaceMoments:
             return offset_fun(samples) + 1e6
 
         offset = _valued_subspace(bkd, factory, (2, 2), shifted)
-        bkd.assert_allclose(
-            subspace_variance(offset), base_variance, rtol=1e-8
-        )
+        bkd.assert_allclose(subspace_variance(offset), base_variance, rtol=1e-8)
 
     def test_raw_moment_order_one_is_the_mean(self, bkd) -> None:
         factory = _make_factory(bkd)
@@ -170,9 +167,7 @@ class TestVarianceFormulas:
             rtol=1e-12,
         )
 
-    def test_variance_delta_equals_the_difference_it_avoids(
-        self, bkd
-    ) -> None:
+    def test_variance_delta_equals_the_difference_it_avoids(self, bkd) -> None:
         """Algebraically V_new - V_old, without forming either."""
         mean = bkd.asarray([2.0, -1.0])
         second = bkd.asarray([5.0, 4.0])
@@ -180,9 +175,7 @@ class TestVarianceFormulas:
         delta_second = bkd.asarray([1.5, 0.75])
 
         old = variance_from_raw_moments(mean, second)
-        new = variance_from_raw_moments(
-            mean + delta_mean, second + delta_second
-        )
+        new = variance_from_raw_moments(mean + delta_mean, second + delta_second)
         bkd.assert_allclose(
             variance_delta(mean, delta_mean, delta_second),
             new - old,
@@ -201,24 +194,18 @@ class TestVarianceFormulas:
         delta_mean = bkd.asarray([1.0e-9])
         delta_second = bkd.asarray([3.0e-3])
 
-        got = bkd.to_float(
-            variance_delta(mean, delta_mean, delta_second)[0]
-        )
+        got = bkd.to_float(variance_delta(mean, delta_mean, delta_second)[0])
         # dM2 - dm(2m + dm) = 3e-3 - 1e-9*(2e6 + 1e-9) = 1e-3
         assert abs(got - 1.0e-3) < 1e-12
 
         # The form this avoids: V_new and V_old are both near 4, and
         # differencing them loses the 1e-3 answer to rounding.
         old = variance_from_raw_moments(mean, second)
-        new = variance_from_raw_moments(
-            mean + delta_mean, second + delta_second
-        )
+        new = variance_from_raw_moments(mean + delta_mean, second + delta_second)
         differenced = bkd.to_float((new - old)[0])
         assert abs(differenced - 1.0e-3) > abs(got - 1.0e-3)
 
-    @pytest.mark.parametrize(
-        "bad", [(2, 1), (1, 2), (2, 2)]
-    )
+    @pytest.mark.parametrize("bad", [(2, 1), (1, 2), (2, 2)])
     def test_rejects_non_1d(self, bkd, bad) -> None:
         """A (nqoi, 1) would broadcast to (nqoi, nqoi) rather than fail."""
         with pytest.raises(ValueError, match="must be 1D"):
@@ -226,15 +213,11 @@ class TestVarianceFormulas:
 
     def test_rejects_mismatched_nqoi(self, bkd) -> None:
         with pytest.raises(ValueError, match="nqoi"):
-            variance_from_raw_moments(
-                bkd.zeros((2,)), bkd.zeros((3,))
-            )
+            variance_from_raw_moments(bkd.zeros((2,)), bkd.zeros((3,)))
 
     def test_delta_rejects_mismatched_nqoi(self, bkd) -> None:
         with pytest.raises(ValueError, match="nqoi"):
-            variance_delta(
-                bkd.zeros((2,)), bkd.zeros((2,)), bkd.zeros((3,))
-            )
+            variance_delta(bkd.zeros((2,)), bkd.zeros((2,)), bkd.zeros((3,)))
 
 
 class TestSubspaceCache:
@@ -310,9 +293,7 @@ class TestBoxSum:
             key: _valued_subspace(bkd, factory, key, fun)
             for key in [(0, 0), (1, 0), (0, 1), (1, 1)]
         }
-        terms = [
-            (sign, subspaces[key]) for sign, key in backward_box((1, 1))
-        ]
+        terms = [(sign, subspaces[key]) for sign, key in backward_box((1, 1))]
         cache = SubspaceCache(subspace_mean)
 
         expected = bkd.zeros((1,))
@@ -329,12 +310,8 @@ class TestBoxSum:
 class TestEvaluateBox:
     """Box evaluation reproduces a surrogate difference."""
 
-    @pytest.mark.parametrize(
-        "candidate", [(1, 1), (2, 0), (2, 1), (0, 2)]
-    )
-    def test_equals_surrogate_difference(
-        self, bkd, candidate: Tuple[int, int]
-    ) -> None:
+    @pytest.mark.parametrize("candidate", [(1, 1), (2, 0), (2, 1), (0, 2)])
+    def test_equals_surrogate_difference(self, bkd, candidate: Tuple[int, int]) -> None:
         """sum_e (-1)^|e| I_{k-e}(x) equals I_{K+k}(x) - I_K(x).
 
         The two surrogates are built from compute_smolyak_coefficients,
@@ -366,16 +343,11 @@ class TestEvaluateBox:
                 indices=indices,
             )
 
-        samples = bkd.asarray(
-            [[0.1, 0.35, 0.6, 0.9], [0.2, 0.45, 0.75, 0.05]]
-        )
+        samples = bkd.asarray([[0.1, 0.35, 0.6, 0.9], [0.2, 0.45, 0.75, 0.05]])
         before = surrogate(selected)(samples)
         after = surrogate(selected + [candidate])(samples)
 
-        terms = [
-            (sign, subspaces[key])
-            for sign, key in backward_box(candidate)
-        ]
+        terms = [(sign, subspaces[key]) for sign, key in backward_box(candidate)]
         bkd.assert_allclose(
             evaluate_box(terms, samples),
             after - before,
@@ -390,9 +362,7 @@ class TestEvaluateBox:
             key: _valued_subspace(bkd, factory, key, fun)
             for key in [(0, 0), (1, 0), (0, 1), (1, 1)]
         }
-        terms = [
-            (sign, subspaces[key]) for sign, key in backward_box((1, 1))
-        ]
+        terms = [(sign, subspaces[key]) for sign, key in backward_box((1, 1))]
         samples = bkd.asarray([[0.3, 0.7], [0.4, 0.8]])
         assert evaluate_box(terms, samples).shape == (2, 2)
 

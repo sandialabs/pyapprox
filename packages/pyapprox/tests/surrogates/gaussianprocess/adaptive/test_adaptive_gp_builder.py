@@ -201,8 +201,9 @@ class TestAdaptiveGPBuilder:
         kernel_params_1 = bkd.to_numpy(gp1.hyp_list().get_values()).copy()
 
         # Verify HP optimization changed kernel from initial
-        assert not np.allclose(initial_params, kernel_params_1), \
+        assert not np.allclose(initial_params, kernel_params_1), (
             "Kernel params should change after first step"
+        )
 
         # Step 2: HP optimization may change kernel again
         _, gp2 = builder.step(fun, 5)
@@ -416,7 +417,7 @@ class TestAdaptiveGPBuilder:
             SeparableKernelIntegralCalculator,
         )
         from pyapprox.surrogates.sparsegrids.basis_factory import (
-            create_basis_factories,
+            GaussLagrangeFactory,
         )
 
         # Build GP on sin function in [0, 1]
@@ -432,7 +433,7 @@ class TestAdaptiveGPBuilder:
 
         # Create statistics object with proper quadrature setup
         marginals = [UniformMarginal(0.0, 1.0, bkd)]
-        basis_factories = create_basis_factories(marginals, bkd, "gauss")
+        basis_factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
         bases = [f.create_basis() for f in basis_factories]
         for b in bases:
             b.set_nterms(30)

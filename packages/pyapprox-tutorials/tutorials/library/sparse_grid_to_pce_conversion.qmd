@@ -61,7 +61,7 @@ from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.surrogates.sparsegrids import (
     IsotropicSparseGridFitter,
     TensorProductSubspaceFactory,
-    create_basis_factories,
+    GaussLagrangeFactory,
     SparseGridToPCEConverter,
     TensorProductSubspaceToPCEConverter,
 )
@@ -188,7 +188,7 @@ marginals_2d = [
     UniformMarginal(-1.0, 1.0, bkd),
     UniformMarginal(-1.0, 1.0, bkd),
 ]
-factories = create_basis_factories(marginals_2d, bkd, basis_type="gauss")
+factories = [GaussLagrangeFactory(m, bkd) for m in marginals_2d]
 growth = LinearGrowthRule(scale=2, shift=1)
 tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
 
@@ -336,7 +336,7 @@ The agreement here is a property of this target, not of the conversion. $f = x_1
 
 The SG-to-PCE conversion is **exact** when:
 
-1. **Lagrange nodes are in the physical domain.** This is handled automatically by `create_basis_factories()` which transforms canonical quadrature nodes to the marginal's domain. The corresponding orthonormal bases from `create_bases_1d()` use the same domain conventions.
+1. **Lagrange nodes are in the physical domain.** This is handled automatically by the basis factories (e.g. `GaussLagrangeFactory`), which transform canonical quadrature nodes to the marginal's domain. The corresponding orthonormal bases from `create_bases_1d()` use the same domain conventions.
 
 2. **The Gauss quadrature rule has enough points.** A Gauss rule with $n+1$ points integrates polynomials of degree $2n+1$ exactly. Since $L_j \cdot P_k$ has degree at most $2(n-1)$, using $n+1$ quadrature points is always sufficient.
 
@@ -360,7 +360,7 @@ The SG-to-PCE conversion is **exact** when:
 
 2. For a level-3, 1D sparse grid (just 1 variable), manually list all subspaces and their PCE multi-indices. Verify that the Smolyak coefficients produce the correct merged PCE.
 
-3. Try converting a sparse grid built with piecewise linear bases (`basis_type="piecewise_linear"` in `create_basis_factories()`). How does the PCE approximation quality compare to Lagrange-based conversion?
+3. Try converting a sparse grid built with piecewise linear bases (`PiecewiseFactory(m, bkd, PiecewiseLinear)` for each marginal `m`). How does the PCE approximation quality compare to Lagrange-based conversion?
 
 
 ## Next Steps

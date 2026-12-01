@@ -151,6 +151,18 @@ section is renamed to the version number when a release is tagged (see
   (import the piecewise polynomials from
   `pyapprox.polynomials.univariate.piecewisepoly`), and the empty
   `pyapprox.probability.marginalization`.
+- **Breaking: removed** `create_basis_factories`,
+  `create_bases_from_marginals`, `register_basis_factory` and
+  `get_registered_basis_types` (`pyapprox.surrogates.sparsegrids`). Build
+  the factories directly, one per dimension:
+  `[GaussLagrangeFactory(m, bkd) for m in marginals]`,
+  `LejaLagrangeFactory`, `ClenshawCurtisLagrangeFactory`, or
+  `PiecewiseFactory(m, bkd, PiecewiseLinear)`. Leja weightings are passed
+  as objects (`ChristoffelWeighting(bkd)`), not by name. Leja factories
+  share one canonical sequence across marginals related by an affine map
+  (e.g. U[0,1] and U[-5,3], or any two Gaussians) through a process-wide
+  `LejaSequenceCache` by default; pass a new `LejaSequenceCache()` as
+  `cache=` to isolate.
 - **Breaking: `FunctionTrain` input derivatives come from `derivatives()`.**
   `jacobian` and `jacobian_batch` are no longer public methods: read
   `ft.derivatives().jacobian`, `.jacobian_batch` or `.jvp`, which are None

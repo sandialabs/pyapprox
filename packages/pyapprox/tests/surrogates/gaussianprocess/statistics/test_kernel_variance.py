@@ -37,15 +37,17 @@ from pyapprox.surrogates.gaussianprocess.statistics.sensitivity import (
     GaussianProcessSensitivity,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 
 
 def _create_quadrature_bases(
-    marginals, nquad_points, bkd,
+    marginals,
+    nquad_points,
+    bkd,
 ):
     """Helper to create quadrature bases from marginals."""
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     bases = [f.create_basis() for f in factories]
     for b in bases:
         b.set_nterms(nquad_points)
@@ -53,7 +55,8 @@ def _create_quadrature_bases(
 
 
 def _create_separable_kernel(
-    length_scales, bkd,
+    length_scales,
+    bkd,
 ):
     """Create a SeparableProductKernel from length scales."""
     kernels_1d = [
@@ -77,36 +80,40 @@ def _create_scaled_kernel(
 
 
 def _fit_gp(
-    kernel, nvars, X_train, y_train, bkd,
+    kernel,
+    nvars,
+    X_train,
+    y_train,
+    bkd,
 ):
     """Create and fit a GP with the given kernel."""
-    gp = ExactGaussianProcess(
-        kernel, nvars=nvars, bkd=bkd, nugget=1e-6
-    )
+    gp = ExactGaussianProcess(kernel, nvars=nvars, bkd=bkd, nugget=1e-6)
     gp.hyp_list().set_all_inactive()
     result = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train)
     return result.surrogate()
 
 
 def _create_stats(
-    gp, marginals, nquad, bkd,
+    gp,
+    marginals,
+    nquad,
+    bkd,
 ):
     """Create GaussianProcessStatistics from a fitted GP."""
     bases = _create_quadrature_bases(marginals, nquad, bkd)
-    calc = SeparableKernelIntegralCalculator(
-        gp, bases, marginals, bkd=bkd
-    )
+    calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
     return GaussianProcessStatistics(gp, calc)
 
 
 def _create_sensitivity(
-    gp, marginals, nquad, bkd,
+    gp,
+    marginals,
+    nquad,
+    bkd,
 ):
     """Create GaussianProcessSensitivity from a fitted GP."""
     bases = _create_quadrature_bases(marginals, nquad, bkd)
-    calc = SeparableKernelIntegralCalculator(
-        gp, bases, marginals, bkd=bkd
-    )
+    calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
     stats = GaussianProcessStatistics(gp, calc)
     return GaussianProcessSensitivity(stats)
 
@@ -212,8 +219,7 @@ class TestUnitScalingEquivalence:
         # Training data
         X_train = bkd.array(np.random.rand(nvars, 10) * 2 - 1)
         y_train = bkd.reshape(
-            bkd.sin(math.pi * X_train[0, :])
-            * bkd.cos(math.pi * X_train[1, :]),
+            bkd.sin(math.pi * X_train[0, :]) * bkd.cos(math.pi * X_train[1, :]),
             (1, -1),
         )
 
@@ -226,17 +232,13 @@ class TestUnitScalingEquivalence:
         kernel_bare = _create_separable_kernel(length_scales, bkd)
         gp_bare = _fit_gp(kernel_bare, nvars, X_train, y_train, bkd)
         stats_bare = _create_stats(gp_bare, marginals, nquad, bkd)
-        sens_bare = _create_sensitivity(
-            gp_bare, marginals, nquad, bkd
-        )
+        sens_bare = _create_sensitivity(gp_bare, marginals, nquad, bkd)
 
         # Scaled with s=1.0 (should be equivalent)
         kernel_unit = _create_scaled_kernel(1.0, length_scales, bkd)
         gp_unit = _fit_gp(kernel_unit, nvars, X_train, y_train, bkd)
         stats_unit = _create_stats(gp_unit, marginals, nquad, bkd)
-        sens_unit = _create_sensitivity(
-            gp_unit, marginals, nquad, bkd
-        )
+        sens_unit = _create_sensitivity(gp_unit, marginals, nquad, bkd)
 
         return stats_bare, stats_unit, sens_bare, sens_unit
 
@@ -309,9 +311,7 @@ class TestGPPredictions:
         s = 3.0
         nvars = 2
         kernel = _create_scaled_kernel(s, [0.1, 0.1], bkd)
-        gp = ExactGaussianProcess(
-            kernel, nvars=nvars, bkd=bkd, nugget=1e-6
-        )
+        gp = ExactGaussianProcess(kernel, nvars=nvars, bkd=bkd, nugget=1e-6)
         gp.hyp_list().set_all_inactive()
 
         # Train near origin with short length scales
@@ -332,9 +332,7 @@ class TestGPPredictions:
         np.random.seed(42)
         nvars = 2
         kernel = _create_separable_kernel([0.1, 0.1], bkd)
-        gp = ExactGaussianProcess(
-            kernel, nvars=nvars, bkd=bkd, nugget=1e-6
-        )
+        gp = ExactGaussianProcess(kernel, nvars=nvars, bkd=bkd, nugget=1e-6)
         gp.hyp_list().set_all_inactive()
 
         X_train = bkd.array([[0.0, 0.01], [0.0, 0.01]])

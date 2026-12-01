@@ -14,13 +14,19 @@ from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
+    ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
+    LejaLagrangeFactory,
 )
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     IsotropicSparseGridFitter,
 )
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
+)
+from tests._helpers.sparsegrids_helpers import (
+    BasisFactoryConstructor,
+    piecewise_linear_factory,
 )
 
 
@@ -174,10 +180,11 @@ class TestSparseGridDerivatives:
         assert hessian_error < 1e-6
 
     @pytest.mark.parametrize(
-        "basis_type", ["gauss", "leja", "clenshaw_curtis"]
+        "constructor",
+        [GaussLagrangeFactory, LejaLagrangeFactory, ClenshawCurtisLagrangeFactory],
     )
     def test_subspace_bundle_declares_what_it_can_do(
-        self, bkd, basis_type: str
+        self, bkd, constructor: BasisFactoryConstructor
     ) -> None:
         """A declared field must work; the combination relies on this.
 
@@ -188,24 +195,19 @@ class TestSparseGridDerivatives:
         from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
-        from pyapprox.surrogates.sparsegrids import create_basis_factories
 
         marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(2)]
         growth = (
             ClenshawCurtisGrowthRule()
-            if basis_type == "clenshaw_curtis"
+            if constructor == ClenshawCurtisLagrangeFactory
             else LinearGrowthRule(scale=1, shift=1)
         )
         tp_factory = TensorProductSubspaceFactory(
-            bkd, create_basis_factories(marginals, bkd, basis_type), growth
+            bkd, [constructor(m, bkd) for m in marginals], growth
         )
-        subspace = tp_factory(
-            bkd.asarray([2, 2], dtype=bkd.index_dtype())
-        )
+        subspace = tp_factory(bkd.asarray([2, 2], dtype=bkd.index_dtype()))
         samples = subspace.get_samples()
-        subspace.set_values(
-            bkd.reshape(bkd.sum(samples**2, axis=0), (1, -1))
-        )
+        subspace.set_values(bkd.reshape(bkd.sum(samples**2, axis=0), (1, -1)))
 
         derivs = subspace.derivatives()
         point = bkd.asarray([[0.3], [0.6]])
@@ -218,30 +220,23 @@ class TestSparseGridDerivatives:
         if derivs.hvp is not None:
             assert derivs.hvp(point, vec).shape == (2, 1)
         if derivs.whvp is not None:
-            assert derivs.whvp(
-                point, vec, bkd.asarray([[1.0]])
-            ).shape == (2, 1)
+            assert derivs.whvp(point, vec, bkd.asarray([[1.0]])).shape == (2, 1)
 
     def test_piecewise_subspace_declares_no_derivatives(self, bkd) -> None:
         """Absence is the honest answer when the basis has none."""
         from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
-        from pyapprox.surrogates.sparsegrids import create_basis_factories
 
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
         tp_factory = TensorProductSubspaceFactory(
             bkd,
-            create_basis_factories(marginals, bkd, "piecewise_linear"),
+            [piecewise_linear_factory(m, bkd) for m in marginals],
             ClenshawCurtisGrowthRule(),
         )
-        subspace = tp_factory(
-            bkd.asarray([2, 2], dtype=bkd.index_dtype())
-        )
+        subspace = tp_factory(bkd.asarray([2, 2], dtype=bkd.index_dtype()))
         samples = subspace.get_samples()
-        subspace.set_values(
-            bkd.reshape(bkd.sum(samples**2, axis=0), (1, -1))
-        )
+        subspace.set_values(bkd.reshape(bkd.sum(samples**2, axis=0), (1, -1)))
         derivs = subspace.derivatives()
         assert derivs.jacobian is None
         assert derivs.hessian is None
@@ -343,9 +338,7 @@ class TestSparseGridBatchDerivatives:
     def _points(self, bkd, nvars, npoints):
         """A deterministic spread of points inside the domain."""
         step = 2.0 / (npoints * nvars + 1)
-        flat = bkd.asarray(
-            [-1.0 + step * (k + 1) for k in range(npoints * nvars)]
-        )
+        flat = bkd.asarray([-1.0 + step * (k + 1) for k in range(npoints * nvars)])
         return bkd.reshape(flat, (nvars, npoints))
 
     def test_jacobian_batch_matches_single(self, bkd) -> None:
@@ -363,7 +356,7 @@ class TestSparseGridBatchDerivatives:
         assert batched.shape == (5, 2, 2)
         for j in range(5):
             bkd.assert_allclose(
-                batched[j], derivs.jacobian(samples[:, j: j + 1]), atol=1e-10
+                batched[j], derivs.jacobian(samples[:, j : j + 1]), atol=1e-10
             )
 
     def test_hessian_batch_matches_single(self, bkd) -> None:
@@ -381,7 +374,7 @@ class TestSparseGridBatchDerivatives:
         assert batched.shape == (4, 2, 2)
         for j in range(4):
             bkd.assert_allclose(
-                batched[j], derivs.hessian(samples[:, j: j + 1]), atol=1e-9
+                batched[j], derivs.hessian(samples[:, j : j + 1]), atol=1e-9
             )
 
     def test_hvp_batch_matches_single(self, bkd) -> None:
@@ -398,10 +391,8 @@ class TestSparseGridBatchDerivatives:
         batched = derivs.hvp_batch(samples, vecs)
         assert batched.shape == (4, 2)
         for j in range(4):
-            single = derivs.hvp(samples[:, j: j + 1], vecs[:, j: j + 1])
-            bkd.assert_allclose(
-                batched[j], bkd.flatten(single), atol=1e-9
-            )
+            single = derivs.hvp(samples[:, j : j + 1], vecs[:, j : j + 1])
+            bkd.assert_allclose(batched[j], bkd.flatten(single), atol=1e-9)
 
     def test_whvp_batch_matches_single(self, bkd) -> None:
         def func(s):
@@ -418,12 +409,8 @@ class TestSparseGridBatchDerivatives:
         batched = derivs.whvp_batch(samples, vecs, weights)
         assert batched.shape == (4, 2)
         for j in range(4):
-            single = derivs.whvp(
-                samples[:, j: j + 1], vecs[:, j: j + 1], weights
-            )
-            bkd.assert_allclose(
-                batched[j], bkd.flatten(single), atol=1e-9
-            )
+            single = derivs.whvp(samples[:, j : j + 1], vecs[:, j : j + 1], weights)
+            bkd.assert_allclose(batched[j], bkd.flatten(single), atol=1e-9)
 
     def test_batch_fields_track_their_single_counterparts(self, bkd) -> None:
         """A batch field is present exactly when the single one is.
@@ -443,35 +430,28 @@ class TestSparseGridBatchDerivatives:
         assert derivs.jacobian is not None
         assert derivs.jacobian_batch is not None
 
-    def test_piecewise_subspace_declares_no_batch_derivatives(
-        self, bkd
-    ) -> None:
+    def test_piecewise_subspace_declares_no_batch_derivatives(self, bkd) -> None:
         """Absence propagates to the batch fields unchanged."""
         from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
-        from pyapprox.surrogates.sparsegrids import create_basis_factories
 
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
         tp_factory = TensorProductSubspaceFactory(
             bkd,
-            create_basis_factories(marginals, bkd, "piecewise_linear"),
+            [piecewise_linear_factory(m, bkd) for m in marginals],
             ClenshawCurtisGrowthRule(),
         )
         subspace = tp_factory(bkd.asarray([2, 2], dtype=bkd.index_dtype()))
         samples = subspace.get_samples()
-        subspace.set_values(
-            bkd.reshape(bkd.sum(samples**2, axis=0), (1, -1))
-        )
+        subspace.set_values(bkd.reshape(bkd.sum(samples**2, axis=0), (1, -1)))
         derivs = subspace.derivatives()
         assert derivs.jacobian_batch is None
         assert derivs.hessian_batch is None
         assert derivs.hvp_batch is None
         assert derivs.whvp_batch is None
 
-    def test_batch_fields_pass_the_batch_derivative_checker(
-        self, bkd
-    ) -> None:
+    def test_batch_fields_pass_the_batch_derivative_checker(self, bkd) -> None:
         """Finite differences, independent of the single-sample route."""
         from pyapprox.functions.derivative_checks.derivative_checker import (  # noqa: E501
             BatchDerivativeChecker,

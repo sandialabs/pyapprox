@@ -83,9 +83,7 @@ class TensorProductSubspaceFactory(Generic[Array]):
             self._growth_rules = [growth_rules for _ in range(self._nvars_physical)]
 
         # Detect nested
-        self._is_nested = all(
-            getattr(f, "is_nested", lambda: False)() for f in basis_factories
-        )
+        self._is_nested = all(f.is_nested() for f in basis_factories)
 
     def __call__(self, approx_index: Array) -> TensorProductSubspace[Array]:
         """Create a subspace using only the physical dimensions of the index.

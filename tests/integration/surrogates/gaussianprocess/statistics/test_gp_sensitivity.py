@@ -4,6 +4,7 @@ Tests for GP sensitivity analysis (Sobol indices).
 Tests the GaussianProcessSensitivity class for computing main effect and
 total effect Sobol indices from fitted GPs.
 """
+
 import math
 
 import numpy as np
@@ -26,16 +27,18 @@ from pyapprox.surrogates.gaussianprocess.statistics.sensitivity import (
     GaussianProcessSensitivity,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 from tests._helpers.markers import slow_test
 
 
 def _create_quadrature_bases(
-    marginals, nquad_points, bkd,
+    marginals,
+    nquad_points,
+    bkd,
 ):
     """Helper to create quadrature bases from marginals."""
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     bases = [f.create_basis() for f in factories]
     for b in bases:
         b.set_nterms(nquad_points)
@@ -55,9 +58,7 @@ class TestGaussianProcessSensitivity:
         k2 = SquaredExponentialKernel([1.0], (0.1, 10.0), 1, bkd)
         kernel = SeparableProductKernel([k1, k2], bkd)
 
-        gp = ExactGaussianProcess(
-            kernel, nvars=2, bkd=bkd, nugget=1e-6
-        )
+        gp = ExactGaussianProcess(kernel, nvars=2, bkd=bkd, nugget=1e-6)
         # Skip hyperparameter optimization for these tests
         gp.hyp_list().set_all_inactive()
 
@@ -67,14 +68,10 @@ class TestGaussianProcessSensitivity:
         X_train = bkd.array(X_train_np)
         # Use backend math operations, shape: (nqoi, n_train)
         y_train = bkd.reshape(
-            bkd.sin(math.pi * X_train[0, :]) *
-            bkd.cos(math.pi * X_train[1, :]),
-            (1, -1)
+            bkd.sin(math.pi * X_train[0, :]) * bkd.cos(math.pi * X_train[1, :]), (1, -1)
         )
 
-        gp = GPFixedHyperparameterFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        gp = GPFixedHyperparameterFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         # Marginal distributions
         marginals = [
@@ -84,14 +81,10 @@ class TestGaussianProcessSensitivity:
 
         # Create quadrature bases using sparse grid infrastructure
         nquad_points = 30
-        bases = _create_quadrature_bases(
-            marginals, nquad_points, bkd
-        )
+        bases = _create_quadrature_bases(marginals, nquad_points, bkd)
 
         # Create calculator and statistics
-        calc = SeparableKernelIntegralCalculator(
-            gp, bases, marginals, bkd=bkd
-        )
+        calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
         stats = GaussianProcessStatistics(gp, calc)
         sens = GaussianProcessSensitivity(stats)
 
@@ -141,9 +134,7 @@ class TestGaussianProcessSensitivity:
         main_effects = sens.main_effect_indices()
         for i, S_i in main_effects.items():
             S_i_val = float(bkd.to_numpy(S_i))
-            assert S_i_val >= 0.0, (
-                f"Main effect S_{i} = {S_i_val} should be >= 0"
-            )
+            assert S_i_val >= 0.0, f"Main effect S_{i} = {S_i_val} should be >= 0"
 
     def test_main_effect_indices_bounded(self, bkd) -> None:
         """Test main effect indices S_i <= 1."""
@@ -159,12 +150,8 @@ class TestGaussianProcessSensitivity:
         """Test that sum of main effects <= 1."""
         sens, _ = self._setup(bkd)
         main_effects = sens.main_effect_indices()
-        total = sum(
-            float(bkd.to_numpy(S_i)) for S_i in main_effects.values()
-        )
-        assert total <= 1.0 + 1e-10, (
-            f"Sum of main effects {total} should be <= 1"
-        )
+        total = sum(float(bkd.to_numpy(S_i)) for S_i in main_effects.values())
+        assert total <= 1.0 + 1e-10, f"Sum of main effects {total} should be <= 1"
 
     def test_total_effect_indices_keys(self, bkd) -> None:
         """Test total_effect_indices returns correct keys."""
@@ -178,9 +165,7 @@ class TestGaussianProcessSensitivity:
         total_effects = sens.total_effect_indices()
         for i, T_i in total_effects.items():
             T_i_val = float(bkd.to_numpy(T_i))
-            assert T_i_val >= 0.0, (
-                f"Total effect T_{i} = {T_i_val} should be >= 0"
-            )
+            assert T_i_val >= 0.0, f"Total effect T_{i} = {T_i_val} should be >= 0"
 
     def test_total_effect_indices_bounded(self, bkd) -> None:
         """Test total effect indices T_i <= 1."""
@@ -256,9 +241,7 @@ class TestKnownFunctions:
 
         # Additive function: f = x_1 + x_2, shape: (nqoi, n_train)
         y_train = bkd.reshape(X_train[0, :] + X_train[1, :], (1, -1))
-        gp = GPFixedHyperparameterFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        gp = GPFixedHyperparameterFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         # Create quadrature bases
         marginals = [
@@ -326,12 +309,8 @@ class TestKnownFunctions:
         X_train = bkd.vstack([bkd.flatten(X1), bkd.flatten(X2)])
 
         # Single-variable function: f = sin(pi x_1), shape: (nqoi, n_train)
-        y_train = bkd.reshape(
-            bkd.sin(math.pi * X_train[0, :]), (1, -1)
-        )
-        gp = GPFixedHyperparameterFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        y_train = bkd.reshape(bkd.sin(math.pi * X_train[0, :]), (1, -1))
+        gp = GPFixedHyperparameterFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         # Create quadrature bases
         marginals = [
@@ -393,9 +372,7 @@ class TestKnownFunctions:
 
         # Multiplicative function: f = x_1 * x_2, shape: (nqoi, n_train)
         y_train = bkd.reshape(X_train[0, :] * X_train[1, :], (1, -1))
-        gp = GPFixedHyperparameterFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        gp = GPFixedHyperparameterFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         # Create quadrature bases
         marginals = [
@@ -536,22 +513,15 @@ class TestIshigamiBenchmark:
         indices = IshigamiSensitivityIndices(bkd, a=a, b=b)
 
         # Analytical Sobol indices
-        S_exact = [
-            float(bkd.to_numpy(indices.main_effects()[i, 0])) for i in range(3)
-        ]
-        T_exact = [
-            float(bkd.to_numpy(indices.total_effects()[i, 0]))
-            for i in range(3)
-        ]
+        S_exact = [float(bkd.to_numpy(indices.main_effects()[i, 0])) for i in range(3)]
+        T_exact = [float(bkd.to_numpy(indices.total_effects()[i, 0])) for i in range(3)]
 
         # Tolerance for GP interpolation (relaxed for Sobol sampling)
         interp_tol = 5e-4
 
         # Create GP with multivariate SE kernel (supports jacobian_wrt_params
         # for hyperparameter optimization, unlike SeparableProductKernel)
-        kernel = SquaredExponentialKernel(
-            [1.0, 1.0, 1.0], (0.1, 10.0), 3, bkd
-        )
+        kernel = SquaredExponentialKernel([1.0, 1.0, 1.0], (0.1, 10.0), 3, bkd)
 
         gp = ExactGaussianProcess(kernel, nvars=3, bkd=bkd, nugget=1e-10)
 
@@ -564,9 +534,7 @@ class TestIshigamiBenchmark:
 
         # Evaluate Ishigami function
         y_train = ishigami(X_train)  # Shape: (nqoi, n_train)
-        gp = GPMaximumLikelihoodFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        gp = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         # Generate test points
         n_test = 100
@@ -666,18 +634,14 @@ class TestConditionalPAndU:
         n_train = 10
         X_train = bkd.array(np.random.rand(2, n_train) * 2 - 1)
         y_train = bkd.array(np.random.rand(n_train).reshape(1, -1))
-        gp = GPFixedHyperparameterFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        gp = GPFixedHyperparameterFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         marginals = [
             UniformMarginal(-1.0, 1.0, bkd),
             UniformMarginal(-1.0, 1.0, bkd),
         ]
         bases = _create_quadrature_bases(marginals, 30, bkd)
-        calc = SeparableKernelIntegralCalculator(
-            gp, bases, marginals, bkd=bkd
-        )
+        calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
         stats = GaussianProcessStatistics(gp, calc)
         sens = GaussianProcessSensitivity(stats)
 
@@ -760,14 +724,11 @@ class TestSobolIndicesOfPosteriorMean:
         X_train_np = np.random.rand(2, n_train) * 2 - 1
         X_train = bkd.array(X_train_np)
         y_train = bkd.reshape(
-            bkd.sin(math.pi * X_train[0, :])
-            * bkd.cos(math.pi * X_train[1, :]),
+            bkd.sin(math.pi * X_train[0, :]) * bkd.cos(math.pi * X_train[1, :]),
             (1, -1),
         )
 
-        gp = GPFixedHyperparameterFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        gp = GPFixedHyperparameterFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         marginals = [
             UniformMarginal(-1.0, 1.0, bkd),
@@ -776,9 +737,7 @@ class TestSobolIndicesOfPosteriorMean:
         nquad_points = 30
         bases = _create_quadrature_bases(marginals, nquad_points, bkd)
 
-        calc = SeparableKernelIntegralCalculator(
-            gp, bases, marginals, bkd=bkd
-        )
+        calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
         stats = GaussianProcessStatistics(gp, calc)
         sens = GaussianProcessSensitivity(stats)
 
@@ -826,14 +785,10 @@ class TestSobolIndicesOfPosteriorMean:
         for i, S_i in main_effects.items():
             S_i_val = float(bkd.to_numpy(S_i))
             assert S_i_val >= 0.0, f"S_{i} = {S_i_val} should be >= 0"
-            assert S_i_val <= 1.0 + 1e-10, (
-                f"S_{i} = {S_i_val} should be <= 1"
-            )
+            assert S_i_val <= 1.0 + 1e-10, f"S_{i} = {S_i_val} should be <= 1"
             total += S_i_val
 
-        assert total <= 1.0 + 1e-10, (
-            f"Sum of main effects {total} should be <= 1"
-        )
+        assert total <= 1.0 + 1e-10, f"Sum of main effects {total} should be <= 1"
 
     def test_total_ge_main_of_posterior_mean(self, bkd) -> None:
         """T_i >= S_i for all variables."""
@@ -844,9 +799,7 @@ class TestSobolIndicesOfPosteriorMean:
         for i in range(sens.nvars()):
             S_i = float(bkd.to_numpy(main_effects[i]))
             T_i = float(bkd.to_numpy(total_effects[i]))
-            assert T_i >= S_i - 1e-10, (
-                f"T_{i} = {T_i} should be >= S_{i} = {S_i}"
-            )
+            assert T_i >= S_i - 1e-10, f"T_{i} = {T_i} should be >= S_{i} = {S_i}"
 
     @slow_test
     def test_convergence_to_epistemic(self, bkd) -> None:
@@ -867,22 +820,17 @@ class TestSobolIndicesOfPosteriorMean:
         X1, X2 = bkd.meshgrid(x1, x2)
         X_train = bkd.vstack([bkd.flatten(X1), bkd.flatten(X2)])
         y_train = bkd.reshape(
-            bkd.sin(math.pi * X_train[0, :])
-            * bkd.cos(math.pi * X_train[1, :]),
+            bkd.sin(math.pi * X_train[0, :]) * bkd.cos(math.pi * X_train[1, :]),
             (1, -1),
         )
-        gp = GPFixedHyperparameterFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        gp = GPFixedHyperparameterFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         marginals = [
             UniformMarginal(-1.0, 1.0, bkd),
             UniformMarginal(-1.0, 1.0, bkd),
         ]
         bases = _create_quadrature_bases(marginals, 40, bkd)
-        calc = SeparableKernelIntegralCalculator(
-            gp, bases, marginals, bkd=bkd
-        )
+        calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
         stats = GaussianProcessStatistics(gp, calc)
         sens = GaussianProcessSensitivity(stats)
 
@@ -915,18 +863,14 @@ class TestSobolIndicesOfPosteriorMean:
         X1, X2 = bkd.meshgrid(x1, x2)
         X_train = bkd.vstack([bkd.flatten(X1), bkd.flatten(X2)])
         y_train = bkd.reshape(X_train[0, :] + X_train[1, :], (1, -1))
-        gp = GPFixedHyperparameterFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        gp = GPFixedHyperparameterFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         marginals = [
             UniformMarginal(-1.0, 1.0, bkd),
             UniformMarginal(-1.0, 1.0, bkd),
         ]
         bases = _create_quadrature_bases(marginals, 40, bkd)
-        calc = SeparableKernelIntegralCalculator(
-            gp, bases, marginals, bkd=bkd
-        )
+        calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
         stats = GaussianProcessStatistics(gp, calc)
         sens = GaussianProcessSensitivity(stats)
 
@@ -956,14 +900,9 @@ class TestSobolIndicesOfPosteriorMean:
         ishigami = IshigamiFunction(bkd, a=a, b=b)
         indices = IshigamiSensitivityIndices(bkd, a=a, b=b)
 
-        S_exact = [
-            float(bkd.to_numpy(indices.main_effects()[i, 0]))
-            for i in range(3)
-        ]
+        S_exact = [float(bkd.to_numpy(indices.main_effects()[i, 0])) for i in range(3)]
 
-        kernel = SquaredExponentialKernel(
-            [1.0, 1.0, 1.0], (0.1, 10.0), 3, bkd
-        )
+        kernel = SquaredExponentialKernel([1.0, 1.0, 1.0], (0.1, 10.0), 3, bkd)
         gp = ExactGaussianProcess(kernel, nvars=3, bkd=bkd, nugget=1e-10)
 
         marginals = [UniformMarginal(-pi, pi, bkd) for _ in range(3)]
@@ -972,14 +911,10 @@ class TestSobolIndicesOfPosteriorMean:
         n_train = 700
         X_train, _ = sampler.sample(n_train)
         y_train = ishigami(X_train)
-        gp = GPMaximumLikelihoodFitter(bkd).fit(
-            gp, X_train, y_train
-        ).surrogate()
+        gp = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train).surrogate()
 
         bases = _create_quadrature_bases(marginals, 40, bkd)
-        calc = SeparableKernelIntegralCalculator(
-            gp, bases, marginals, bkd=bkd
-        )
+        calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
         stats = GaussianProcessStatistics(gp, calc)
         sens = GaussianProcessSensitivity(stats)
 
@@ -990,8 +925,5 @@ class TestSobolIndicesOfPosteriorMean:
                 bkd.asarray([S_pm]),
                 bkd.asarray([S_exact[i]]),
                 atol=1e-3,
-                err_msg=(
-                    f"S_{i}^(pm) = {S_pm:.4f}, "
-                    f"expected {S_exact[i]:.4f}"
-                ),
+                err_msg=(f"S_{i}^(pm) = {S_pm:.4f}, expected {S_exact[i]:.4f}"),
             )

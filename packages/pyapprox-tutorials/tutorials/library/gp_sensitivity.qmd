@@ -195,7 +195,7 @@ and computes Sobol indices from the conditional P matrices described above.
 
 ```{python}
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 from pyapprox.surrogates.gaussianprocess.statistics import (
     SeparableKernelIntegralCalculator,
@@ -205,7 +205,7 @@ from pyapprox.surrogates.gaussianprocess.statistics import (
 
 # Build integral calculator with Gauss-Legendre quadrature (uniform inputs)
 nquad = 30
-factories = create_basis_factories(marginals, bkd, "gauss")
+factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
 bases = [f.create_basis() for f in factories]
 for b in bases:
     b.set_nterms(nquad)

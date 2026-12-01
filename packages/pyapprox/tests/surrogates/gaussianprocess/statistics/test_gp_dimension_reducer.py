@@ -27,13 +27,13 @@ from pyapprox.surrogates.gaussianprocess.statistics.marginalization import (
     MarginalizedGP,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 
 
 def _create_quadrature_bases(marginals, nquad_points, bkd):
     """Helper to create quadrature bases from marginals."""
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     bases = [f.create_basis() for f in factories]
     for b in bases:
         b.set_nterms(nquad_points)
@@ -41,7 +41,6 @@ def _create_quadrature_bases(marginals, nquad_points, bkd):
 
 
 class TestGPMeanDimensionReducer:
-
     def _setup(self, bkd):
         np.random.seed(42)
 
@@ -64,9 +63,7 @@ class TestGPMeanDimensionReducer:
             + 0.3 * self._X_train[2, :],
             (1, -1),
         )
-        result = GPMaximumLikelihoodFitter(bkd).fit(
-            self._gp, self._X_train, y_train
-        )
+        result = GPMaximumLikelihoodFitter(bkd).fit(self._gp, self._X_train, y_train)
         self._gp = result.surrogate()
 
         # Marginals

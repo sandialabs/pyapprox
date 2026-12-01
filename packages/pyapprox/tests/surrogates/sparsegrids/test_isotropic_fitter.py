@@ -18,11 +18,6 @@ from pyapprox.multiindex import (
     LinearGrowthRule,
 )
 from pyapprox.polynomials.univariate import create_bases_1d
-from pyapprox.polynomials.univariate.piecewisepoly import (
-    PiecewiseCubic,
-    PiecewiseLinear,
-    PiecewiseQuadratic,
-)
 from pyapprox.probability import (
     IndependentJoint,
     UniformMarginal,
@@ -30,16 +25,12 @@ from pyapprox.probability import (
 from pyapprox.surrogates.affine.protocols import (
     IndexGrowthRuleProtocol,
 )
-from pyapprox.surrogates.sparsegrids import (
-    create_basis_factories,
-    is_downward_closed,
-)
+from pyapprox.surrogates.sparsegrids import is_downward_closed
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
     LejaLagrangeFactory,
-    PiecewiseFactory,
 )
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
     CombinationSurrogate,
@@ -58,10 +49,14 @@ from tests._helpers.markers import slow_test, slower_test, slowest_test
 from tests._helpers.sparsegrids_helpers import (
     BASIS_TYPE_CONFIGS,
     GROWTH_RULES,
+    BasisFactoryConstructor,
     _get_default_growth_rule,
     create_smooth_test_function,
     create_test_joint,
     create_test_pce,
+    piecewise_cubic_factory,
+    piecewise_linear_factory,
+    piecewise_quadratic_factory,
 )
 
 # =============================================================================
@@ -130,38 +125,63 @@ MULTI_QOI_CONFIGS = [
     ("3d_uniform_L2_nqoi2", "3d_uniform", 2, 2),
 ]
 
-# Piecewise interpolation: (name, joint_config, level, basis_type, tol)
+# Piecewise interpolation: (name, joint_config, level, constructor, tol)
 PIECEWISE_INTERPOLATION_CONFIGS = [
-    ("2d_uniform_L8_linear", "2d_uniform", 8, "piecewise_linear", 1e-3),
-    ("2d_beta_L8_linear", "2d_beta", 8, "piecewise_linear", 1e-3),
-    ("2d_uniform_L8_quadratic", "2d_uniform", 8, "piecewise_quadratic", 1e-5),
-    ("2d_uniform_L6_cubic", "2d_uniform", 6, "piecewise_cubic", 1e-5),
-    ("2d_mixed_ub_L8_linear", "2d_mixed_ub", 8, "piecewise_linear", 1e-3),
+    ("2d_uniform_L8_linear", "2d_uniform", 8, piecewise_linear_factory, 1e-3),
+    ("2d_beta_L8_linear", "2d_beta", 8, piecewise_linear_factory, 1e-3),
+    ("2d_uniform_L8_quadratic", "2d_uniform", 8, piecewise_quadratic_factory, 1e-5),
+    ("2d_uniform_L6_cubic", "2d_uniform", 6, piecewise_cubic_factory, 1e-5),
+    ("2d_mixed_ub_L8_linear", "2d_mixed_ub", 8, piecewise_linear_factory, 1e-3),
 ]
 
-# Mixed basis interpolation: (name, joint_config, level, basis_types_per_dim)
+# Mixed basis interpolation: (name, joint_config, level, constructors_per_dim)
 MIXED_BASIS_INTERPOLATION_CONFIGS = [
-    ("2d_gauss_pwlinear_L7", "2d_uniform", 7, ["gauss", "piecewise_linear"]),
-    ("2d_cc_pwlinear_L7", "2d_uniform", 7, ["clenshaw_curtis", "piecewise_linear"]),
-    ("2d_leja_pwcubic_L4", "2d_uniform", 4, ["leja", "piecewise_cubic"]),
+    (
+        "2d_gauss_pwlinear_L7",
+        "2d_uniform",
+        7,
+        [GaussLagrangeFactory, piecewise_linear_factory],
+    ),
+    (
+        "2d_cc_pwlinear_L7",
+        "2d_uniform",
+        7,
+        [ClenshawCurtisLagrangeFactory, piecewise_linear_factory],
+    ),
+    (
+        "2d_leja_pwcubic_L4",
+        "2d_uniform",
+        4,
+        [LejaLagrangeFactory, piecewise_cubic_factory],
+    ),
 ]
 
-# Piecewise integration: (name, joint_config, level, basis_type)
+# Piecewise integration: (name, joint_config, level, constructor)
 PIECEWISE_INTEGRATION_CONFIGS = [
-    ("2d_uniform_L3_linear", "2d_uniform", 3, "piecewise_linear"),
-    ("2d_uniform_L3_quadratic", "2d_uniform", 3, "piecewise_quadratic"),
-    ("2d_uniform_L3_cubic", "2d_uniform", 3, "piecewise_cubic"),
+    ("2d_uniform_L3_linear", "2d_uniform", 3, piecewise_linear_factory),
+    ("2d_uniform_L3_quadratic", "2d_uniform", 3, piecewise_quadratic_factory),
+    ("2d_uniform_L3_cubic", "2d_uniform", 3, piecewise_cubic_factory),
 ]
 
-# Mixed basis integration: (name, joint_config, level, basis_types)
+# Mixed basis integration: (name, joint_config, level, constructors_per_dim)
 MIXED_BASIS_INTEGRATION_CONFIGS = [
-    ("2d_gauss_pwlinear_L3", "2d_uniform", 3, ["gauss", "piecewise_linear"]),
-    ("2d_cc_pwlinear_L3", "2d_uniform", 3, ["clenshaw_curtis", "piecewise_linear"]),
+    (
+        "2d_gauss_pwlinear_L3",
+        "2d_uniform",
+        3,
+        [GaussLagrangeFactory, piecewise_linear_factory],
+    ),
+    (
+        "2d_cc_pwlinear_L3",
+        "2d_uniform",
+        3,
+        [ClenshawCurtisLagrangeFactory, piecewise_linear_factory],
+    ),
 ]
 
 
 # =============================================================================
-# Helper: create fitter from joint + basis_type
+# Helper: create fitter from joint + basis factory constructor
 # =============================================================================
 
 
@@ -169,15 +189,15 @@ def _create_fitter(
     joint,
     level,
     bkd,
-    basis_type="gauss",
+    constructor=GaussLagrangeFactory,
     growth=None,
 ):
-    """Create fitter with specified basis type and optional growth rule."""
-    factories = create_basis_factories(joint.marginals(), bkd, basis_type)
+    """Create fitter with specified basis factory and optional growth rule."""
+    factories = [constructor(m, bkd) for m in joint.marginals()]
     if growth is None:
         growth_name = None
         for config in BASIS_TYPE_CONFIGS:
-            if config[0] == basis_type:
+            if config[1] is constructor:
                 growth_name = config[2]
                 break
         if growth_name is None:
@@ -191,31 +211,16 @@ def _create_fitter_mixed(
     joint,
     level,
     bkd,
-    basis_types,
+    constructors,
 ):
-    """Create fitter with mixed basis types per dimension."""
-    marginals = joint.marginals()
-    factories_list: List[BasisFactoryProtocol] = []
-    for marginal, btype in zip(marginals, basis_types):
-        factory: BasisFactoryProtocol
-        if btype == "gauss":
-            factory = GaussLagrangeFactory(marginal, bkd)
-        elif btype == "leja":
-            factory = LejaLagrangeFactory(marginal, bkd)
-        elif btype == "clenshaw_curtis":
-            factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
-        elif btype == "piecewise_linear":
-            factory = PiecewiseFactory(marginal, bkd, PiecewiseLinear)
-        elif btype == "piecewise_quadratic":
-            factory = PiecewiseFactory(marginal, bkd, PiecewiseQuadratic)
-        elif btype == "piecewise_cubic":
-            factory = PiecewiseFactory(marginal, bkd, PiecewiseCubic)
-        else:
-            raise ValueError(f"Unknown basis_type: {btype}")
-        factories_list.append(factory)
+    """Create fitter with a different basis factory per dimension."""
+    factories_list: List[BasisFactoryProtocol] = [
+        constructor(marginal, bkd)
+        for marginal, constructor in zip(joint.marginals(), constructors)
+    ]
 
     growth_rules: List[IndexGrowthRuleProtocol] = [
-        _get_default_growth_rule(bt) for bt in basis_types
+        _get_default_growth_rule(constructor) for constructor in constructors
     ]
     tp_factory = TensorProductSubspaceFactory(bkd, factories_list, growth_rules)
     return IsotropicSparseGridFitter(bkd, tp_factory, level)
@@ -462,7 +467,7 @@ class TestFitterInterpolation:
         """Test Gauss quadrature fitter exactly interpolates PCE."""
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, level, nqoi=1, bkd=bkd)
-        fitter = _create_fitter(joint, level, bkd, "gauss")
+        fitter = _create_fitter(joint, level, bkd, GaussLagrangeFactory)
 
         samples = fitter.get_samples()
         values = pce(samples)
@@ -483,7 +488,7 @@ class TestFitterInterpolation:
         """Test Leja quadrature fitter exactly interpolates PCE."""
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, level, nqoi=1, bkd=bkd)
-        fitter = _create_fitter(joint, level, bkd, "leja")
+        fitter = _create_fitter(joint, level, bkd, LejaLagrangeFactory)
 
         samples = fitter.get_samples()
         values = pce(samples)
@@ -505,7 +510,7 @@ class TestFitterInterpolation:
         """Test Clenshaw-Curtis fitter exactly interpolates PCE."""
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, level, nqoi=1, bkd=bkd)
-        fitter = _create_fitter(joint, level, bkd, "clenshaw_curtis")
+        fitter = _create_fitter(joint, level, bkd, ClenshawCurtisLagrangeFactory)
 
         samples = fitter.get_samples()
         values = pce(samples)
@@ -540,7 +545,7 @@ class TestFitterIntegration:
         """Test Gauss quadrature mean equals PCE constant coefficient."""
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, level, nqoi=1, bkd=bkd)
-        fitter = _create_fitter(joint, level, bkd, "gauss")
+        fitter = _create_fitter(joint, level, bkd, GaussLagrangeFactory)
 
         samples = fitter.get_samples()
         values = pce(samples)
@@ -563,7 +568,7 @@ class TestFitterIntegration:
         """Test Leja quadrature mean equals PCE constant coefficient."""
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, level, nqoi=1, bkd=bkd)
-        fitter = _create_fitter(joint, level, bkd, "leja")
+        fitter = _create_fitter(joint, level, bkd, LejaLagrangeFactory)
 
         samples = fitter.get_samples()
         values = pce(samples)
@@ -586,7 +591,7 @@ class TestFitterIntegration:
         """Test Clenshaw-Curtis quadrature mean equals PCE constant coeff."""
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, level, nqoi=1, bkd=bkd)
-        fitter = _create_fitter(joint, level, bkd, "clenshaw_curtis")
+        fitter = _create_fitter(joint, level, bkd, ClenshawCurtisLagrangeFactory)
 
         samples = fitter.get_samples()
         values = pce(samples)
@@ -619,7 +624,7 @@ class TestFitterMultiQoI:
         """Test multi-QoI fitter exactly interpolates PCE."""
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, level, nqoi=nqoi, bkd=bkd)
-        fitter = _create_fitter(joint, level, bkd, "gauss")
+        fitter = _create_fitter(joint, level, bkd, GaussLagrangeFactory)
 
         samples = fitter.get_samples()
         values = pce(samples)
@@ -644,7 +649,7 @@ class TestFitterPiecewiseInterpolation:
     """Piecewise interpolation tests: convergence on smooth functions."""
 
     @pytest.mark.parametrize(
-        "name,joint_config,level,basis_type,tol",
+        "name,joint_config,level,constructor,tol",
         PIECEWISE_INTERPOLATION_CONFIGS,
     )
     def test_piecewise_interpolation_error(
@@ -652,13 +657,13 @@ class TestFitterPiecewiseInterpolation:
         name: str,
         joint_config: str,
         level: int,
-        basis_type: str,
+        constructor: BasisFactoryConstructor,
         tol: float,
         bkd,
     ) -> None:
         """Test piecewise fitter achieves expected interpolation error."""
         joint = create_test_joint(joint_config, bkd)
-        fitter = _create_fitter(joint, level, bkd, basis_type)
+        fitter = _create_fitter(joint, level, bkd, constructor)
         test_func = create_smooth_test_function(joint, bkd)
 
         samples = fitter.get_samples()
@@ -674,16 +679,20 @@ class TestFitterPiecewiseInterpolation:
         assert error < tol
 
     @pytest.mark.parametrize(
-        "name,basis_type,expected_min_ratio",
+        "name,constructor,expected_min_ratio",
         [
-            ("linear_convergence", "piecewise_linear", 2.5),
-            ("quadratic_convergence", "piecewise_quadratic", 5.0),
-            ("cubic_convergence", "piecewise_cubic", 10.0),
+            ("linear_convergence", piecewise_linear_factory, 2.5),
+            ("quadratic_convergence", piecewise_quadratic_factory, 5.0),
+            ("cubic_convergence", piecewise_cubic_factory, 10.0),
         ],
     )
     @slower_test
     def test_piecewise_convergence_rate(
-        self, name: str, basis_type: str, expected_min_ratio: float, bkd
+        self,
+        name: str,
+        constructor: BasisFactoryConstructor,
+        expected_min_ratio: float,
+        bkd,
     ) -> None:
         """Test piecewise convergence rates O(h^p)."""
         joint = create_test_joint("2d_uniform", bkd)
@@ -692,7 +701,7 @@ class TestFitterPiecewiseInterpolation:
         level1, level2 = 5, 6
         errors = []
         for level in [level1, level2]:
-            fitter = _create_fitter(joint, level, bkd, basis_type)
+            fitter = _create_fitter(joint, level, bkd, constructor)
             samples = fitter.get_samples()
             result = fitter.fit(test_func(samples))
             surrogate = result.surrogate
@@ -708,7 +717,7 @@ class TestFitterPiecewiseInterpolation:
 
         ratio = errors[0] / errors[1]
         assert ratio > expected_min_ratio, (
-            f"{basis_type}: error ratio {ratio:.2f} < {expected_min_ratio}"
+            f"{name}: error ratio {ratio:.2f} < {expected_min_ratio}"
         )
 
 
@@ -721,7 +730,7 @@ class TestFitterMixedInterpolation:
     """Mixed Lagrange + piecewise interpolation tests."""
 
     @pytest.mark.parametrize(
-        "name,joint_config,level,basis_types",
+        "name,joint_config,level,constructors",
         MIXED_BASIS_INTERPOLATION_CONFIGS,
     )
     @slow_test
@@ -730,12 +739,12 @@ class TestFitterMixedInterpolation:
         name: str,
         joint_config: str,
         level: int,
-        basis_types: List[str],
+        constructors: List[BasisFactoryConstructor],
         bkd,
     ) -> None:
         """Test mixed basis fitter achieves small interpolation error."""
         joint = create_test_joint(joint_config, bkd)
-        fitter = _create_fitter_mixed(joint, level, bkd, basis_types)
+        fitter = _create_fitter_mixed(joint, level, bkd, constructors)
         test_func = create_smooth_test_function(joint, bkd)
 
         samples = fitter.get_samples()
@@ -759,22 +768,27 @@ class TestFitterPiecewiseIntegration:
     """Piecewise integration tests (mean against Gauss reference)."""
 
     @pytest.mark.parametrize(
-        "name,joint_config,level,basis_type",
+        "name,joint_config,level,constructor",
         PIECEWISE_INTEGRATION_CONFIGS,
     )
     def test_piecewise_integration(
-        self, name: str, joint_config: str, level: int, basis_type: str, bkd
+        self,
+        name: str,
+        joint_config: str,
+        level: int,
+        constructor: BasisFactoryConstructor,
+        bkd,
     ) -> None:
         """Test piecewise quadrature mean against Gauss reference."""
         joint = create_test_joint(joint_config, bkd)
-        fitter = _create_fitter(joint, level, bkd, basis_type)
+        fitter = _create_fitter(joint, level, bkd, constructor)
         test_func = create_smooth_test_function(joint, bkd)
 
         samples = fitter.get_samples()
         result = fitter.fit(test_func(samples))
         grid_mean = QuadratureMoments(result.surrogate).mean()
 
-        ref_fitter = _create_fitter(joint, level + 2, bkd, "gauss")
+        ref_fitter = _create_fitter(joint, level + 2, bkd, GaussLagrangeFactory)
         ref_samples = ref_fitter.get_samples()
         ref_result = ref_fitter.fit(test_func(ref_samples))
         ref_mean = QuadratureMoments(ref_result.surrogate).mean()
@@ -782,7 +796,7 @@ class TestFitterPiecewiseIntegration:
         bkd.assert_allclose(grid_mean, ref_mean, atol=1e-10)
 
     @pytest.mark.parametrize(
-        "name,joint_config,level,basis_types",
+        "name,joint_config,level,constructors",
         MIXED_BASIS_INTEGRATION_CONFIGS,
     )
     def test_mixed_integration(
@@ -790,19 +804,19 @@ class TestFitterPiecewiseIntegration:
         name: str,
         joint_config: str,
         level: int,
-        basis_types: List[str],
+        constructors: List[BasisFactoryConstructor],
         bkd,
     ) -> None:
         """Test mixed basis quadrature mean against Gauss reference."""
         joint = create_test_joint(joint_config, bkd)
-        fitter = _create_fitter_mixed(joint, level, bkd, basis_types)
+        fitter = _create_fitter_mixed(joint, level, bkd, constructors)
         test_func = create_smooth_test_function(joint, bkd)
 
         samples = fitter.get_samples()
         result = fitter.fit(test_func(samples))
         grid_mean = QuadratureMoments(result.surrogate).mean()
 
-        ref_fitter = _create_fitter(joint, level + 2, bkd, "gauss")
+        ref_fitter = _create_fitter(joint, level + 2, bkd, GaussLagrangeFactory)
         ref_samples = ref_fitter.get_samples()
         ref_result = ref_fitter.fit(test_func(ref_samples))
         ref_mean = QuadratureMoments(ref_result.surrogate).mean()

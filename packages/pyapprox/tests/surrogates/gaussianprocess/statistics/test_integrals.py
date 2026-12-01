@@ -43,7 +43,7 @@ from pyapprox.surrogates.gaussianprocess.statistics.validation import (
     validate_zero_mean,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 
 
@@ -58,12 +58,7 @@ class TestIntegrals1D:
         np.random.seed(42)
 
         # Create 1D kernel (Squared Exponential / RBF)
-        self._kernel_1d = SquaredExponentialKernel(
-            [1.0],
-            (0.1, 10.0),
-            1,
-            bkd
-        )
+        self._kernel_1d = SquaredExponentialKernel([1.0], (0.1, 10.0), 1, bkd)
 
         # Training points in 1D
         self._n_train = 5
@@ -89,7 +84,7 @@ class TestIntegrals1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         assert tau.shape == (self._n_train,)
 
@@ -100,7 +95,7 @@ class TestIntegrals1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         assert bkd.to_bool(bkd.all(tau > 0))
 
@@ -111,7 +106,7 @@ class TestIntegrals1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         assert P.shape == (self._n_train, self._n_train)
 
@@ -122,7 +117,7 @@ class TestIntegrals1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         bkd.assert_allclose(P, P.T, rtol=1e-12)
 
@@ -133,7 +128,7 @@ class TestIntegrals1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         eigvals = bkd.eigvalsh(P)
         # Allow small negative eigenvalues due to numerical error
@@ -142,10 +137,7 @@ class TestIntegrals1D:
     def test_u_scalar(self, bkd) -> None:
         """Test u is a scalar and positive."""
         u = compute_u_1d(
-            self._quad_samples,
-            self._quad_weights,
-            self._kernel_callable,
-            bkd
+            self._quad_samples, self._quad_weights, self._kernel_callable, bkd
         )
         # u should be positive (integral of positive kernel)
         assert float(bkd.to_numpy(u)) > 0.0
@@ -153,10 +145,7 @@ class TestIntegrals1D:
     def test_nu_scalar(self, bkd) -> None:
         """Test nu is a scalar and positive."""
         nu = compute_nu_1d(
-            self._quad_samples,
-            self._quad_weights,
-            self._kernel_callable,
-            bkd
+            self._quad_samples, self._quad_weights, self._kernel_callable, bkd
         )
         # nu should be positive (integral of squared kernel)
         assert float(bkd.to_numpy(nu)) > 0.0
@@ -168,7 +157,7 @@ class TestIntegrals1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         assert lambda_vec.shape == (self._n_train,)
 
@@ -179,7 +168,7 @@ class TestIntegrals1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         assert bkd.to_bool(bkd.all(lambda_vec > 0))
 
@@ -190,7 +179,7 @@ class TestIntegrals1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         assert Pi.shape == (self._n_train, self._n_train)
 
@@ -201,17 +190,14 @@ class TestIntegrals1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         bkd.assert_allclose(Pi, Pi.T, rtol=1e-12)
 
     def test_xi1_scalar(self, bkd) -> None:
         """Test xi1 is a scalar and positive."""
         xi1 = compute_xi1_1d(
-            self._quad_samples,
-            self._quad_weights,
-            self._kernel_callable,
-            bkd
+            self._quad_samples, self._quad_weights, self._kernel_callable, bkd
         )
         # xi1 should be positive
         assert float(bkd.to_numpy(xi1)) > 0.0
@@ -227,22 +213,13 @@ class TestIntegrals1D:
         single_quad = bkd.array([[0.0]])
         single_weight = bkd.array([1.0])
 
-        u = compute_u_1d(
-            single_quad,
-            single_weight,
-            self._kernel_callable,
-            bkd
-        )
+        u = compute_u_1d(single_quad, single_weight, self._kernel_callable, bkd)
 
         # For single point at 0, K(0, 0) = 1 (for normalized kernel)
         # u = 1 * 1 * K(0, 0) = K(0, 0)
         K_00 = self._kernel_1d(single_quad, single_quad)
         expected_u = K_00[0, 0]
-        bkd.assert_allclose(
-            bkd.asarray([u]),
-            bkd.asarray([expected_u]),
-            rtol=1e-12
-        )
+        bkd.assert_allclose(bkd.asarray([u]), bkd.asarray([expected_u]), rtol=1e-12)
 
 
 class TestConditionalP1D:
@@ -258,12 +235,7 @@ class TestConditionalP1D:
         np.random.seed(42)
 
         # Create 1D kernel (Squared Exponential / RBF)
-        self._kernel_1d = SquaredExponentialKernel(
-            [1.0],
-            (0.1, 10.0),
-            1,
-            bkd
-        )
+        self._kernel_1d = SquaredExponentialKernel([1.0], (0.1, 10.0), 1, bkd)
 
         # Training points in 1D
         self._n_train = 5
@@ -289,7 +261,7 @@ class TestConditionalP1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         assert P_tilde.shape == (self._n_train, self._n_train)
 
@@ -300,7 +272,7 @@ class TestConditionalP1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
 
         # Compute SVD and check that only one singular value is significant
@@ -311,8 +283,9 @@ class TestConditionalP1D:
         # All others should be near zero (numerical tolerance)
         assert singular_values[0] > 1e-10
         for i in range(1, len(singular_values)):
-            assert singular_values[i] < 1e-10, \
+            assert singular_values[i] < 1e-10, (
                 f"Singular value {i} = {singular_values[i]} should be ~0"
+            )
 
     def test_conditional_P_equals_tau_outer_tau(self, bkd) -> None:
         """Test P_tilde = tau tau^T explicitly."""
@@ -321,7 +294,7 @@ class TestConditionalP1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
 
         P_tilde = compute_conditional_P_1d(
@@ -329,7 +302,7 @@ class TestConditionalP1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
 
         # Expected: tau tau^T
@@ -344,7 +317,7 @@ class TestConditionalP1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
         bkd.assert_allclose(P_tilde, P_tilde.T, rtol=1e-12)
 
@@ -355,7 +328,7 @@ class TestConditionalP1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
 
         P_tilde = compute_conditional_P_1d(
@@ -363,7 +336,7 @@ class TestConditionalP1D:
             self._quad_weights,
             self._train_samples_1d,
             self._kernel_callable,
-            bkd
+            bkd,
         )
 
         # P_{ii} = E[X^2] >= E[X]^2 = P_tilde_{ii}  (by Cauchy-Schwarz)
@@ -372,9 +345,10 @@ class TestConditionalP1D:
 
         # P_ii >= P_tilde_ii (with small tolerance for numerical error)
         diff = P_diag - P_tilde_diag
-        assert bkd.to_bool(bkd.all(diff >= -1e-12)), \
-            ("P_diag - P_tilde_diag should be >= 0, "
-             f"got min = {float(bkd.to_numpy(bkd.min(diff)))}")
+        assert bkd.to_bool(bkd.all(diff >= -1e-12)), (
+            "P_diag - P_tilde_diag should be >= 0, "
+            f"got min = {float(bkd.to_numpy(bkd.min(diff)))}"
+        )
 
 
 class TestConditionalMethods:
@@ -397,10 +371,7 @@ class TestConditionalMethods:
 
         # Create GP
         self._gp = ExactGaussianProcess(
-            kernel,
-            nvars=2,
-            bkd=bkd,
-            mean_function=ZeroMean(bkd)
+            kernel, nvars=2, bkd=bkd, mean_function=ZeroMean(bkd)
         )
 
         # Training data
@@ -408,17 +379,12 @@ class TestConditionalMethods:
         X_train = bkd.array(np.random.rand(2, self._n_train) * 2 - 1)
         y_train = bkd.array(np.random.rand(self._n_train).reshape(1, -1))
         self._gp.hyp_list().set_all_inactive()
-        result = GPMaximumLikelihoodFitter(bkd).fit(
-            self._gp, X_train, y_train
-        )
+        result = GPMaximumLikelihoodFitter(bkd).fit(self._gp, X_train, y_train)
         self._gp = result.surrogate()
 
         # Create quadrature bases using sparse grid infrastructure
-        marginals = [
-            UniformMarginal(-1.0, 1.0, bkd),
-            UniformMarginal(-1.0, 1.0, bkd)
-        ]
-        factories = create_basis_factories(marginals, bkd, "gauss")
+        marginals = [UniformMarginal(-1.0, 1.0, bkd), UniformMarginal(-1.0, 1.0, bkd)]
+        factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
         bases = [f.create_basis() for f in factories]
         for b in bases:
             b.set_nterms(20)
@@ -469,11 +435,7 @@ class TestConditionalMethods:
         index = bkd.array([1.0, 1.0])
         u_p = self._calc.conditional_u(index)
 
-        bkd.assert_allclose(
-            bkd.asarray([u_p]),
-            bkd.asarray([1.0]),
-            rtol=1e-12
-        )
+        bkd.assert_allclose(bkd.asarray([u_p]), bkd.asarray([1.0]), rtol=1e-12)
 
     def test_conditional_u_none_conditioned_equals_u(self, bkd) -> None:
         """When no dims conditioned, u_p = u."""
@@ -481,11 +443,7 @@ class TestConditionalMethods:
         u_p = self._calc.conditional_u(index)
         u = self._calc.u()
 
-        bkd.assert_allclose(
-            bkd.asarray([u_p]),
-            bkd.asarray([u]),
-            rtol=1e-12
-        )
+        bkd.assert_allclose(bkd.asarray([u_p]), bkd.asarray([u]), rtol=1e-12)
 
     def test_conditional_u_single_conditioned(self, bkd) -> None:
         """Test index=[1, 0] (condition on dim 0, integrate out dim 1)."""
@@ -568,12 +526,7 @@ class TestValidation:
     def test_validate_zero_mean_with_zero_mean(self, bkd) -> None:
         """Test that GP with ZeroMean passes validation."""
         kernel = SquaredExponentialKernel([1.0, 1.0], (0.1, 10.0), 2, bkd)
-        gp = ExactGaussianProcess(
-            kernel,
-            nvars=2,
-            bkd=bkd,
-            mean_function=ZeroMean(bkd)
-        )
+        gp = ExactGaussianProcess(kernel, nvars=2, bkd=bkd, mean_function=ZeroMean(bkd))
 
         # Should not raise
         validate_zero_mean(gp)
@@ -584,7 +537,7 @@ class TestValidation:
         gp = ExactGaussianProcess(
             kernel,
             nvars=2,
-            bkd=bkd
+            bkd=bkd,
             # Default mean is ZeroMean
         )
 
@@ -598,7 +551,7 @@ class TestValidation:
             kernel,
             nvars=2,
             bkd=bkd,
-            mean_function=ConstantMean(1.0, (-10.0, 10.0), bkd)
+            mean_function=ConstantMean(1.0, (-10.0, 10.0), bkd),
         )
 
         with pytest.raises(ValueError) as context:

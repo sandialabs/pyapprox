@@ -67,7 +67,7 @@ from pyapprox_benchmarks.pde.cantilever_beam import (
 from pyapprox.surrogates.sparsegrids import (
     IsotropicSparseGridFitter,
     TensorProductSubspaceFactory,
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 from pyapprox.multiindex import LinearGrowthRule
 
@@ -87,7 +87,7 @@ qoi_labels = [
 ]
 
 # Build isotropic sparse grid
-factories = create_basis_factories(marginals, bkd, basis_type="gauss")
+factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
 growth = LinearGrowthRule(scale=2, shift=1)
 tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
 level = 3
@@ -373,7 +373,7 @@ The sparse grid achieves lower error than Monte Carlo for the same number of mod
 
 2. Use `pce.total_sobol_indices()` directly on the converted PCE. Verify the results match `SparseGridSensitivityAnalysis.total_effects()`.
 
-3. Repeat the analysis with Clenshaw--Curtis nodes (`basis_type="clenshaw_curtis"` in `create_basis_factories()` + `ClenshawCurtisGrowthRule()`). Compare point counts and accuracy vs Gauss nodes.
+3. Repeat the analysis with Clenshaw--Curtis nodes (`ClenshawCurtisLagrangeFactory(m, bkd)` for each marginal `m` + `ClenshawCurtisGrowthRule()`). Compare point counts and accuracy vs Gauss nodes.
 
 
 ## Next Steps

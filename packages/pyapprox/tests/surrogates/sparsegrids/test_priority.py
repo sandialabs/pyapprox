@@ -15,7 +15,7 @@ from pyapprox.multiindex import (
     MaxLevelCriteria,
 )
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids import create_basis_factories
+from pyapprox.surrogates.sparsegrids import GaussLagrangeFactory
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,
 )
@@ -51,15 +51,11 @@ class TestCostWeightedPriority:
         "error,cost,expected",
         [(1.0, 2.0, 0.5), (6.0, 3.0, 2.0), (0.0, 4.0, 0.0)],
     )
-    def test_divides_by_cost(
-        self, error: float, cost: float, expected: float
-    ) -> None:
+    def test_divides_by_cost(self, error: float, cost: float, expected: float) -> None:
         assert CostWeightedPriority()(error, _candidate(cost)) == expected
 
     @pytest.mark.parametrize("cost", [0.0, -1.0])
-    def test_falls_back_to_error_without_positive_cost(
-        self, cost: float
-    ) -> None:
+    def test_falls_back_to_error_without_positive_cost(self, cost: float) -> None:
         """A grid with no cost model still orders by error alone."""
         assert CostWeightedPriority()(2.5, _candidate(cost)) == 2.5
 
@@ -96,7 +92,7 @@ class TestFitterHonorsInjectedPriority:
 
     def _fitter(self, bkd, priority):
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
-        factories = create_basis_factories(marginals, bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
         tp_factory = TensorProductSubspaceFactory(
             bkd, factories, LinearGrowthRule(scale=1, shift=1)
         )
@@ -129,9 +125,7 @@ class TestFitterHonorsInjectedPriority:
     def test_default_is_cost_weighted(self, bkd) -> None:
         """Omitting priority gives CostWeightedPriority."""
         fitter = self._fitter(bkd, None)
-        assert isinstance(
-            fitter._fitter._priority, CostWeightedPriority
-        )
+        assert isinstance(fitter._fitter._priority, CostWeightedPriority)
 
     def test_rejects_non_protocol(self, bkd) -> None:
         with pytest.raises(TypeError, match="PriorityProtocol"):

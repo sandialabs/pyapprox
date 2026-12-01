@@ -19,13 +19,13 @@ Usage
 Users should create quadrature rules using the sparse grid infrastructure:
 
     from pyapprox.surrogates.sparsegrids.basis_factory import (
-        create_basis_factories,
+        GaussLagrangeFactory,
     )
     from pyapprox.probability.univariate import UniformMarginal
 
     bkd = NumpyBkd()
     marginals = [UniformMarginal(-1.0, 1.0, bkd), UniformMarginal(-1.0, 1.0, bkd)]
-    basis_factories = create_basis_factories(marginals, bkd, "gauss")
+    basis_factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
 
     # Create bases and get quadrature rules
     bases = [f.create_basis() for f in basis_factories]
@@ -158,7 +158,7 @@ class SeparableKernelIntegralCalculator(Generic[Array]):
     >>> from pyapprox.kernels.matern import SquaredExponentialKernel
     >>> from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
     >>> from pyapprox.surrogates.sparsegrids.basis_factory import (
-    ...     create_basis_factories,
+    ...     GaussLagrangeFactory,
     ... )
     >>> from pyapprox.probability.univariate import UniformMarginal
     >>> from pyapprox.util.backends.numpy import NumpyBkd
@@ -180,7 +180,7 @@ class SeparableKernelIntegralCalculator(Generic[Array]):
     >>>
     >>> # Create quadrature bases using sparse grid infrastructure
     >>> marginals = [UniformMarginal(-1.0, 1.0, bkd), UniformMarginal(-1.0, 1.0, bkd)]
-    >>> factories = create_basis_factories(marginals, bkd, "gauss")
+    >>> factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     >>> bases = [f.create_basis() for f in factories]
     >>> for b in bases:
     ...     b.set_nterms(20)  # Number of quadrature points

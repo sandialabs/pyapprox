@@ -8,38 +8,35 @@ Key classes:
 - BasisFactoryProtocol: Protocol for basis factories
 - GaussLagrangeFactory: Creates Lagrange basis with Gauss quadrature
 - LejaLagrangeFactory: Creates Lagrange basis with Leja quadrature (cached)
+- LejaSequenceCache: Shares canonical Leja sequences between Leja factories
 - ClenshawCurtisLagrangeFactory: Creates Lagrange basis with CC quadrature (nested)
 - PiecewiseFactory: Creates piecewise polynomial basis of an injected class,
   with probability weights under the marginal
 - PrebuiltBasisFactory: Wraps existing basis for migration
 
 Key functions:
-- create_basis_factories: Create factories from marginals
-- create_bases_from_marginals: Create pre-built bases for tensor products
 - get_transform_from_marginal: Get appropriate domain transform
 - get_bounds_from_marginal: Get integration bounds from marginal
-- register_basis_factory: Register custom factory types
-- get_registered_basis_types: List available factory types
+
+Callers choose a basis by constructing its factory, one per dimension,
+e.g. ``[GaussLagrangeFactory(m, bkd) for m in marginals]``.
 
 Design notes:
 - Lagrange interpolation is numerically stable in user domain for affine
   transforms because ratios cancel in the Lagrange formula
-- Quadrature weights are NOT adjusted when transforming domains (matches
-  legacy behavior) - orthonormal polynomials are constructed for the
-  probability measure, so weights integrate correctly as-is
-- The factory system uses a registry pattern for extensibility
+- Quadrature weights are NOT adjusted when transforming domains -
+  orthonormal polynomials are constructed for the probability measure,
+  so weights integrate correctly as-is
 """
 
-from functools import partial
+from collections.abc import Hashable
 from typing import (
     Any,
     Callable,
     Dict,
     Generic,
-    List,
     Optional,
     Protocol,
-    Sequence,
     Tuple,
     Type,
     runtime_checkable,
@@ -54,12 +51,12 @@ from pyapprox.polynomials.leja.univariate import (
     LejaObjective,
     LejaSequence1D,
 )
-from pyapprox.polynomials.leja.weighting import (
-    ChristoffelWeighting,
-    PDFWeighting,
-)
+from pyapprox.polynomials.leja.weighting import ChristoffelWeighting
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
     ContinuousNumericOrthonormalPolynomial1D,
+)
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
+    OrthonormalPolynomial1D,
 )
 from pyapprox.polynomials.univariate.globalpoly.quadrature import (
     ClenshawCurtisQuadratureRule,
@@ -68,8 +65,6 @@ from pyapprox.polynomials.univariate.lagrange import LagrangeBasis1D
 from pyapprox.polynomials.univariate.piecewisepoly import (
     DynamicPiecewiseBasis,
     EquidistantNodeGenerator,
-    PiecewiseCubic,
-    PiecewiseLinear,
     PiecewiseMeasureQuadratureRule,
     PiecewisePolynomialProtocol,
     PiecewiseQuadratic,
@@ -89,58 +84,6 @@ from pyapprox.surrogates.affine.protocols import (
 )
 from pyapprox.surrogates.sparsegrids.basis_setup import get_quadrature_rule
 from pyapprox.util.backends.protocols import Array, Backend
-
-# Type alias for factory creators
-# Using Any for return type since factories are generic over Array type
-FactoryCreator = Callable[..., Any]
-
-# Module-level registry for basis factory creators
-# Maps basis_type name -> callable(marginal, bkd, **kwargs) -> BasisFactoryProtocol
-_BASIS_FACTORY_REGISTRY: Dict[str, FactoryCreator] = {}
-
-
-def register_basis_factory(name: str, factory_creator: FactoryCreator) -> None:
-    """Register a basis factory creator by name.
-
-    This allows extending the basis factory system without modifying
-    existing code. New factory types can be registered at module load
-    or dynamically at runtime.
-
-    Parameters
-    ----------
-    name : str
-        Name to use when calling create_basis_factories(basis_type=name).
-    factory_creator : Callable
-        Callable that takes (marginal, bkd, **kwargs) and returns a
-        BasisFactoryProtocol instance.
-
-    Examples
-    --------
-    >>> def my_factory_creator(marginal, bkd, **kwargs):
-    ...     return MyCustomFactory(marginal, bkd)
-    >>> register_basis_factory("my_custom", my_factory_creator)
-    >>> # Now can use: create_basis_factories(marginals, bkd, "my_custom")
-    """
-    _BASIS_FACTORY_REGISTRY[name] = factory_creator
-
-
-def get_registered_basis_types() -> List[str]:
-    """Return list of registered basis factory type names.
-
-    Returns
-    -------
-    List[str]
-        Sorted list of registered basis type names.
-
-    Examples
-    --------
-    >>> types = get_registered_basis_types()
-    >>> "gauss" in types
-    True
-    >>> "leja" in types
-    True
-    """
-    return sorted(_BASIS_FACTORY_REGISTRY.keys())
 
 
 @runtime_checkable
@@ -244,11 +187,92 @@ class GaussLagrangeFactory(Generic[Array]):
         return f"GaussLagrangeFactory(marginal={self._marginal!r})"
 
 
+class LejaSequenceCache:
+    """Memo of canonical-domain Leja sequences shared between factories.
+
+    Computing a Leja sequence runs one optimization per point, so
+    ``LejaLagrangeFactory`` builds it on the canonical domain of the
+    marginal and looks it up here first. Marginals related by an affine
+    map, such as ``Uniform[0, 1]`` and ``Uniform[-5, 3]`` or any two
+    Gaussians, have the same canonical measure, orthonormal polynomials
+    and Christoffel weighting, and so the same canonical sequence; each
+    factory maps the shared points into its own domain. A stored
+    sequence extends itself when a factory asks for more points.
+
+    Keys are built by ``LejaLagrangeFactory`` from everything that
+    changes the sequence, the backend included, so a key also fixes the
+    array type of the sequence stored under it. Entries are never
+    evicted; call ``clear`` to release them.
+    """
+
+    def __init__(self) -> None:
+        # Values hold sequences of every backend; the backend is part of
+        # each key, so a lookup returns the array type its caller uses.
+        self._sequences: Dict[Hashable, LejaSequence1DProtocol[Any]] = {}
+
+    def get_or_create(
+        self,
+        key: Hashable,
+        create: Callable[[], LejaSequence1DProtocol[Array]],
+    ) -> LejaSequence1DProtocol[Array]:
+        """Return the sequence stored under ``key``, creating it if absent.
+
+        Parameters
+        ----------
+        key : Hashable
+            Identifies the canonical sequence.
+        create : Callable[[], LejaSequence1DProtocol[Array]]
+            Builds the sequence when no entry exists for ``key``.
+
+        Returns
+        -------
+        LejaSequence1DProtocol[Array]
+            The shared canonical-domain sequence.
+        """
+        sequence = self._sequences.get(key)
+        if sequence is None:
+            sequence = create()
+            self._sequences[key] = sequence
+        return sequence
+
+    def nsequences(self) -> int:
+        """Return the number of stored sequences."""
+        return len(self._sequences)
+
+    def clear(self) -> None:
+        """Remove every stored sequence."""
+        self._sequences.clear()
+
+    def __repr__(self) -> str:
+        return f"LejaSequenceCache(nsequences={self.nsequences()})"
+
+
+# Shared by every LejaLagrangeFactory constructed without a cache, so
+# affinely related marginals reuse one sequence by default.
+_DEFAULT_LEJA_SEQUENCE_CACHE = LejaSequenceCache()
+
+# Number of recursion-coefficient rows that identify a canonical
+# polynomial family and its shape parameters in a cache key.
+_NKEY_RECURSION_COEFFICIENTS = 16
+
+
 class LejaLagrangeFactory(Generic[Array]):
     """Factory that creates Lagrange basis with Leja quadrature from marginal.
 
     Uses a cached Leja sequence so that points are nested and reused
-    across different basis instances and subspace levels.
+    across different basis instances and subspace levels. The sequence
+    is computed on the marginal's canonical domain and stored in a
+    ``LejaSequenceCache``, so factories whose marginals differ only by an
+    affine map share one sequence, each mapping its points through its
+    own transform.
+
+    A sequence is shared only when its key is exact: the marginal has an
+    analytical canonical polynomial, the weighting is
+    ``ChristoffelWeighting`` and the optimizer is the default one. A
+    custom marginal (numeric polynomial), any other weighting or an
+    injected optimizer gives the factory a private sequence, because the
+    cache cannot tell whether two such configurations produce the same
+    points.
 
     Parameters
     ----------
@@ -275,6 +299,11 @@ class LejaLagrangeFactory(Generic[Array]):
         The run that places each Leja point. Defaults to SciPy's
         trust-constr with its default options
         (``ScipyTrustConstr(BackendCoordinates(bkd))``).
+    cache : LejaSequenceCache, optional
+        Where shareable canonical sequences are stored. Defaults to one
+        process-wide cache, so sharing happens without configuration;
+        pass a new ``LejaSequenceCache()`` to isolate a group of
+        factories.
 
     Examples
     --------
@@ -296,6 +325,7 @@ class LejaLagrangeFactory(Generic[Array]):
         eps: float = 1e-6,
         objective_class: Optional[Type[LejaObjective[Array]]] = None,
         optimizer: Optional[LejaOptimizerProtocol[Array]] = None,
+        cache: Optional[LejaSequenceCache] = None,
     ) -> None:
         if weighting is None:
             weighting = ChristoffelWeighting(bkd)
@@ -304,11 +334,20 @@ class LejaLagrangeFactory(Generic[Array]):
                 "weighting must satisfy LejaWeightingProtocol, got "
                 f"{type(weighting).__name__}"
             )
+        if cache is None:
+            cache = _DEFAULT_LEJA_SEQUENCE_CACHE
+        elif not isinstance(cache, LejaSequenceCache):
+            raise TypeError(
+                f"cache must be a LejaSequenceCache, got {type(cache).__name__}"
+            )
+        # Only the default optimizer has a known configuration, so only
+        # its sequences can be keyed and shared.
+        self._default_optimizer = optimizer is None
         if optimizer is None:
-            from pyapprox.optimization.minimize.scipy.coordinates import (
+            from pyapprox.optimization.scipy.coordinates import (
                 BackendCoordinates,
             )
-            from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+            from pyapprox.optimization.scipy.scipy_trust_constr import (
                 ScipyTrustConstr,
             )
 
@@ -319,12 +358,56 @@ class LejaLagrangeFactory(Generic[Array]):
         self._objective_class = objective_class
         self._optimizer = optimizer
         self._eps = eps
+        self._cache = cache
         self._leja_seq: Optional[LejaSequence1DProtocol[Array]] = None
         self._transform: Optional[Univariate1DTransformProtocol[Array]] = None
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
         return self._bkd
+
+    def _sequence_key(
+        self,
+        poly: Optional[OrthonormalPolynomial1D[Array]],
+        bounds: Tuple[float, float],
+    ) -> Optional[Hashable]:
+        """Return the cache key of the canonical sequence, or None.
+
+        The key holds everything that changes the canonical sequence:
+        the polynomial family and the leading recursion coefficients
+        (which fix its shape parameters), the canonical bounds (which
+        also fix the initial point), the weighting kind, the objective
+        class, ``eps`` and the backend. None means the configuration
+        cannot be keyed exactly and the sequence is not shared.
+        """
+        if not self._default_optimizer:
+            return None
+        # Exactly ChristoffelWeighting: a subclass may weight differently.
+        weighting_class: type = type(self._weighting)
+        if weighting_class is not ChristoffelWeighting:
+            return None
+        if poly is None or poly.operates_in_physical_domain():
+            return None
+        poly.set_nterms(_NKEY_RECURSION_COEFFICIENTS)
+        rcoefs = tuple(
+            self._bkd.to_float(coef)
+            for coef in self._bkd.flatten(poly.recursion_coefficients())
+        )
+        # Rounding absorbs last-bit differences between canonical bounds
+        # mapped from different user domains (for example two Gaussians).
+        canonical_bounds = (round(bounds[0], 12), round(bounds[1], 12))
+        objective_class = (
+            LejaObjective if self._objective_class is None else self._objective_class
+        )
+        return (
+            type(poly),
+            rcoefs,
+            canonical_bounds,
+            ChristoffelWeighting,
+            objective_class,
+            self._eps,
+            self._bkd,
+        )
 
     def _get_or_create_leja_sequence(self) -> LejaSequence1DProtocol[Array]:
         """Get or create the cached Leja sequence."""
@@ -333,10 +416,17 @@ class LejaLagrangeFactory(Generic[Array]):
 
         # Get polynomial using registry
         entry = _lookup_analytical(self._marginal)
+        key_poly: Optional[OrthonormalPolynomial1D[Array]] = None
         if entry is not None:
             poly = entry.polynomial_factory(self._marginal, self._bkd)
+            # A separate instance, so computing the key leaves the
+            # sequence's polynomial untouched.
+            candidate = entry.polynomial_factory(self._marginal, self._bkd)
+            if isinstance(candidate, OrthonormalPolynomial1D):
+                key_poly = candidate
         else:
-            # Fallback for custom marginals
+            # Fallback for custom marginals: a numeric polynomial, whose
+            # sequence is not shared.
             poly = ContinuousNumericOrthonormalPolynomial1D(self._marginal, self._bkd)
 
         user_bounds = get_bounds_from_marginal(self._marginal, self._eps)
@@ -356,16 +446,22 @@ class LejaLagrangeFactory(Generic[Array]):
             float(bounds_array[0, 1]),
         )
 
-        # Create Leja sequence in canonical domain
-        self._leja_seq = LejaSequence1D(
-            self._bkd,
-            poly,
-            self._weighting,
-            bounds,
-            self._optimizer,
-            objective_class=self._objective_class,
-        )
+        def create() -> LejaSequence1DProtocol[Array]:
+            # Leja sequence in the canonical domain
+            return LejaSequence1D(
+                self._bkd,
+                poly,
+                self._weighting,
+                bounds,
+                self._optimizer,
+                objective_class=self._objective_class,
+            )
 
+        key = self._sequence_key(key_poly, bounds)
+        if key is None:
+            self._leja_seq = create()
+        else:
+            self._leja_seq = self._cache.get_or_create(key, create)
         return self._leja_seq
 
     def _user_domain_quad_rule(self, npoints: int) -> Tuple[Array, Array]:
@@ -675,242 +771,14 @@ def get_bounds_from_marginal(
     return float(bounds[0, 0]), float(bounds[0, 1])
 
 
-def create_basis_factories(
-    marginals: Sequence[MarginalProtocol[Array]],
-    bkd: Backend[Array],
-    basis_type: str = "gauss",
-    **kwargs: Any,
-) -> List[BasisFactoryProtocol[Array]]:
-    """Create list of basis factories from marginals.
-
-    Dimensions with identical marginal configurations share the same
-    factory instance. For Leja factories, this means they share the
-    cached Leja sequence, avoiding redundant computation.
-
-    Parameters
-    ----------
-    marginals : Sequence[MarginalProtocol]
-        Univariate marginal distributions for each dimension.
-    bkd : Backend[Array]
-        Computational backend.
-    basis_type : str, optional
-        Type of basis factory to create. One of:
-        - "gauss": GaussLagrangeFactory (default)
-        - "leja": LejaLagrangeFactory
-        - "clenshaw_curtis": ClenshawCurtisFactory
-        - "piecewise_linear": PiecewiseFactory with linear polynomials
-        - "piecewise_quadratic": PiecewiseFactory with quadratic polynomials
-        - "piecewise_cubic": PiecewiseFactory with cubic polynomials
-    **kwargs
-        Additional arguments passed to factory constructors.
-        For "leja": weighting (str), eps (float)
-        For "piecewise_*": eps (float)
-
-    Returns
-    -------
-    List[BasisFactoryProtocol[Array]]
-        List of basis factories, one per marginal.
-        Identical marginals share the same factory instance.
-
-    Notes
-    -----
-    **Growth Rule Compatibility**
-
-    When using these factories with sparse grids, certain basis types have
-    constraints on the growth rule:
-
-    - gauss, leja, piecewise_linear: Any growth rule works
-    - clenshaw_curtis: Any growth rule works (ClenshawCurtisGrowthRule for nested)
-    - piecewise_quadratic: Requires odd number of nodes.
-      Use ClenshawCurtisGrowthRule() which produces 1, 3, 5, 9, 17, ...
-    - piecewise_cubic: Requires (n - 4) % 3 == 0.
-      Use CubicNestedGrowthRule() which produces 1, 4, 7, 13, 25, ...
-
-    The sparse grid constructor validates growth rule compatibility and raises
-    a ValueError with guidance if an incompatible combination is detected.
-
-    Examples
-    --------
-    >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.probability.univariate import UniformMarginal
-    >>> bkd = NumpyBkd()
-    >>> marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
-    >>> factories = create_basis_factories(marginals, bkd, basis_type="gauss")
-    >>> len(factories)
-    2
-    >>> factories[0] is factories[1]  # Same marginal, same factory
-    True
-    """
-    if basis_type not in _BASIS_FACTORY_REGISTRY:
-        raise ValueError(
-            f"Unknown basis_type: {basis_type}. "
-            f"Available: {get_registered_basis_types()}"
-        )
-
-    factory_creator = _BASIS_FACTORY_REGISTRY[basis_type]
-
-    # Track seen marginals and their factories
-    # Use list since marginals aren't hashable
-    seen_marginals: List[MarginalProtocol[Array]] = []
-    seen_factories: List[BasisFactoryProtocol[Array]] = []
-    factories: List[BasisFactoryProtocol[Array]] = []
-
-    for marginal in marginals:
-        # Check if we've seen an equal marginal
-        found_idx = None
-        for idx, seen in enumerate(seen_marginals):
-            if marginal == seen:
-                found_idx = idx
-                break
-
-        if found_idx is not None:
-            # Reuse existing factory
-            factories.append(seen_factories[found_idx])
-        else:
-            # Create new factory
-            factory = factory_creator(marginal, bkd, **kwargs)
-            seen_marginals.append(marginal)
-            seen_factories.append(factory)
-            factories.append(factory)
-
-    return factories
-
-
-def create_bases_from_marginals(
-    marginals: Sequence[MarginalProtocol[Array]],
-    bkd: Backend[Array],
-    basis_type: str = "gauss",
-    **kwargs: Any,
-) -> List[Basis1DProtocol[Array]]:
-    """Create list of pre-built bases from marginals.
-
-    This is a convenience function for tensor product grids where
-    you want pre-built bases rather than factories.
-
-    Parameters
-    ----------
-    marginals : Sequence[MarginalProtocol]
-        Univariate marginal distributions for each dimension.
-    bkd : Backend[Array]
-        Computational backend.
-    basis_type : str, optional
-        Type of basis to create. See create_basis_factories for options.
-    **kwargs
-        Additional arguments passed to factory constructors.
-
-    Returns
-    -------
-    List[Basis1DProtocol[Array]]
-        List of pre-built bases, one per marginal.
-
-    Examples
-    --------
-    >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.probability.univariate import UniformMarginal
-    >>> bkd = NumpyBkd()
-    >>> marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
-    >>> bases = create_bases_from_marginals(marginals, bkd)
-    >>> for basis in bases:
-    ...     basis.set_nterms(5)
-    """
-    factories = create_basis_factories(marginals, bkd, basis_type, **kwargs)
-    return [factory.create_basis() for factory in factories]
-
-
-# ---------------------------------------------------------------------
-# Built-in factory creators and registration
-# ---------------------------------------------------------------------
-
-
-def _create_gauss_factory(
-    marginal: Any, bkd: Backend[Array], **kwargs: Any
-) -> GaussLagrangeFactory[Array]:
-    """Factory creator for Gauss-Lagrange basis."""
-    return GaussLagrangeFactory(marginal, bkd)
-
-
-def _create_leja_factory(
-    marginal: Any, bkd: Backend[Array], **kwargs: Any
-) -> LejaLagrangeFactory[Array]:
-    """Factory creator for Leja-Lagrange basis.
-
-    ``weighting`` arrives here as a name because ``basis_type`` does,
-    so this is where a name becomes an object. Construct the weighting
-    yourself and pass it to ``LejaLagrangeFactory`` to use one this
-    mapping does not cover.
-    """
-    weighting = kwargs.get("weighting", "christoffel")
-    if isinstance(weighting, str):
-        if weighting == "christoffel":
-            weighting = ChristoffelWeighting(bkd)
-        elif weighting == "pdf":
-            weighting = PDFWeighting(bkd, marginal.pdf)
-        else:
-            raise ValueError(
-                f"Unknown weighting name {weighting!r}; expected "
-                "'christoffel' or 'pdf'. Pass a LejaWeightingProtocol "
-                "object for any other weighting."
-            )
-    return LejaLagrangeFactory(
-        marginal,
-        bkd,
-        weighting=weighting,
-        eps=kwargs.get("eps", 1e-6),
-        objective_class=kwargs.get("objective_class"),
-    )
-
-
-def _create_clenshaw_curtis_factory(
-    marginal: Any, bkd: Backend[Array], **kwargs: Any
-) -> ClenshawCurtisLagrangeFactory[Array]:
-    """Factory creator for Clenshaw-Curtis Lagrange basis."""
-    return ClenshawCurtisLagrangeFactory(marginal, bkd)
-
-
-def _create_piecewise_factory(
-    marginal: Any,
-    bkd: Backend[Array],
-    basis_class: Callable[[Array, Backend[Array]], PiecewisePolynomialProtocol[Array]],
-    **kwargs: Any,
-) -> PiecewiseFactory[Array]:
-    """Factory creator for piecewise polynomial basis."""
-    return PiecewiseFactory(
-        marginal,
-        bkd,
-        basis_class=basis_class,
-        eps=kwargs.get("eps", 1e-6),
-    )
-
-
-# Register built-in factories at module load
-register_basis_factory("gauss", _create_gauss_factory)
-register_basis_factory("leja", _create_leja_factory)
-register_basis_factory("clenshaw_curtis", _create_clenshaw_curtis_factory)
-register_basis_factory(
-    "piecewise_linear",
-    partial(_create_piecewise_factory, basis_class=PiecewiseLinear),
-)
-register_basis_factory(
-    "piecewise_quadratic",
-    partial(_create_piecewise_factory, basis_class=PiecewiseQuadratic),
-)
-register_basis_factory(
-    "piecewise_cubic",
-    partial(_create_piecewise_factory, basis_class=PiecewiseCubic),
-)
-
-
 __all__ = [
     "BasisFactoryProtocol",
     "GaussLagrangeFactory",
     "LejaLagrangeFactory",
+    "LejaSequenceCache",
     "ClenshawCurtisLagrangeFactory",
     "PiecewiseFactory",
     "PrebuiltBasisFactory",
     "get_bounds_from_marginal",
     "get_transform_from_marginal",  # Re-exported from transforms module
-    "create_basis_factories",
-    "create_bases_from_marginals",
-    "register_basis_factory",
-    "get_registered_basis_types",
 ]

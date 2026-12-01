@@ -41,7 +41,7 @@ from pyapprox.surrogates.gaussianprocess.statistics.sensitivity import (
     GaussianProcessSensitivity,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 
 _NUGGET = 1e-10
@@ -65,7 +65,7 @@ def _make_training_data(bkd):
 
 
 def _create_quadrature_bases(marginals, bkd):
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     bases = [f.create_basis() for f in factories]
     for b in bases:
         b.set_nterms(_NQUAD)
@@ -74,17 +74,13 @@ def _create_quadrature_bases(marginals, bkd):
 
 def _create_stats(gp, marginals, bkd):
     bases = _create_quadrature_bases(marginals, bkd)
-    calc = SeparableKernelIntegralCalculator(
-        gp, bases, marginals, bkd=bkd
-    )
+    calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
     return GaussianProcessStatistics(gp, calc)
 
 
 def _create_sensitivity(gp, marginals, bkd):
     bases = _create_quadrature_bases(marginals, bkd)
-    calc = SeparableKernelIntegralCalculator(
-        gp, bases, marginals, bkd=bkd
-    )
+    calc = SeparableKernelIntegralCalculator(gp, bases, marginals, bkd=bkd)
     stats = GaussianProcessStatistics(gp, calc)
     return GaussianProcessSensitivity(stats)
 
@@ -104,24 +100,18 @@ class TestOutputScaling:
 
         # GP A: trains on pre-scaled data, no transform
         kernel_a = _create_kernel(bkd)
-        gp_a = ExactGaussianProcess(
-            kernel_a, nvars=2, bkd=bkd, nugget=_NUGGET
-        )
+        gp_a = ExactGaussianProcess(kernel_a, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_a.hyp_list().set_all_inactive()
-        result_a = GPMaximumLikelihoodFitter(bkd).fit(
-            gp_a, X_train, y_train_scaled
-        )
+        result_a = GPMaximumLikelihoodFitter(bkd).fit(gp_a, X_train, y_train_scaled)
         gp_a = result_a.surrogate()
 
         # GP B: trains on original data, with transform
         kernel_b = _create_kernel(bkd)
-        gp_b = ExactGaussianProcess(
-            kernel_b, nvars=2, bkd=bkd, nugget=_NUGGET
-        )
+        gp_b = ExactGaussianProcess(kernel_b, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_b.hyp_list().set_all_inactive()
-        result_b = GPMaximumLikelihoodFitter(
-            bkd, output_transform=scaler
-        ).fit(gp_b, X_train, y_train_orig)
+        result_b = GPMaximumLikelihoodFitter(bkd, output_transform=scaler).fit(
+            gp_b, X_train, y_train_orig
+        )
         gp_b = result_b.surrogate()
 
         stats_a = _create_stats(gp_a, marginals, bkd)

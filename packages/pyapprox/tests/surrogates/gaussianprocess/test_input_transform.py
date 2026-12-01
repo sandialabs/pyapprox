@@ -45,7 +45,7 @@ from pyapprox.surrogates.gaussianprocess.statistics import (
     SeparableKernelIntegralCalculator,
 )
 from pyapprox.surrogates.sparsegrids.basis_factory import (
-    create_basis_factories,
+    GaussLagrangeFactory,
 )
 from pyapprox.util.backends.protocols import Backend
 
@@ -207,18 +207,16 @@ class TestGPInputTransform:
         kernel_t = _create_kernel(bkd)
         gp_t = ExactGaussianProcess(kernel_t, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_t.hyp_list().set_all_inactive()
-        result_t = GPMaximumLikelihoodFitter(
-            bkd, input_transform=scaler
-        ).fit(gp_t, X_train, y_train)
+        result_t = GPMaximumLikelihoodFitter(bkd, input_transform=scaler).fit(
+            gp_t, X_train, y_train
+        )
         gp_t = result_t.surrogate()
 
         # Raw GP on manually scaled data
         kernel_r = _create_kernel(bkd)
         gp_r = ExactGaussianProcess(kernel_r, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_r.hyp_list().set_all_inactive()
-        result_r = GPMaximumLikelihoodFitter(bkd).fit(
-            gp_r, X_scaled, y_train
-        )
+        result_r = GPMaximumLikelihoodFitter(bkd).fit(gp_r, X_scaled, y_train)
         gp_r = result_r.surrogate()
 
         # Test points in original space
@@ -240,17 +238,15 @@ class TestGPInputTransform:
         kernel_t = _create_kernel(bkd)
         gp_t = ExactGaussianProcess(kernel_t, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_t.hyp_list().set_all_inactive()
-        result_t = GPMaximumLikelihoodFitter(
-            bkd, input_transform=scaler
-        ).fit(gp_t, X_train, y_train)
+        result_t = GPMaximumLikelihoodFitter(bkd, input_transform=scaler).fit(
+            gp_t, X_train, y_train
+        )
         gp_t = result_t.surrogate()
 
         kernel_r = _create_kernel(bkd)
         gp_r = ExactGaussianProcess(kernel_r, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_r.hyp_list().set_all_inactive()
-        result_r = GPMaximumLikelihoodFitter(bkd).fit(
-            gp_r, X_scaled, y_train
-        )
+        result_r = GPMaximumLikelihoodFitter(bkd).fit(gp_r, X_scaled, y_train)
         gp_r = result_r.surrogate()
 
         np.random.seed(99)
@@ -271,17 +267,15 @@ class TestGPInputTransform:
         kernel_t = _create_kernel(bkd)
         gp_t = ExactGaussianProcess(kernel_t, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_t.hyp_list().set_all_inactive()
-        result_t = GPMaximumLikelihoodFitter(
-            bkd, input_transform=scaler
-        ).fit(gp_t, X_train, y_train)
+        result_t = GPMaximumLikelihoodFitter(bkd, input_transform=scaler).fit(
+            gp_t, X_train, y_train
+        )
         gp_t = result_t.surrogate()
 
         kernel_r = _create_kernel(bkd)
         gp_r = ExactGaussianProcess(kernel_r, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_r.hyp_list().set_all_inactive()
-        result_r = GPMaximumLikelihoodFitter(bkd).fit(
-            gp_r, X_scaled, y_train
-        )
+        result_r = GPMaximumLikelihoodFitter(bkd).fit(gp_r, X_scaled, y_train)
         gp_r = result_r.surrogate()
 
         np.random.seed(99)
@@ -302,17 +296,15 @@ class TestGPInputTransform:
         kernel_t = _create_kernel(bkd)
         gp_t = ExactGaussianProcess(kernel_t, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_t.hyp_list().set_all_inactive()
-        result_t = GPMaximumLikelihoodFitter(
-            bkd, input_transform=scaler
-        ).fit(gp_t, X_train, y_train)
+        result_t = GPMaximumLikelihoodFitter(bkd, input_transform=scaler).fit(
+            gp_t, X_train, y_train
+        )
         gp_t = result_t.surrogate()
 
         kernel_r = _create_kernel(bkd)
         gp_r = ExactGaussianProcess(kernel_r, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_r.hyp_list().set_all_inactive()
-        result_r = GPMaximumLikelihoodFitter(bkd).fit(
-            gp_r, X_scaled, y_train
-        )
+        result_r = GPMaximumLikelihoodFitter(bkd).fit(gp_r, X_scaled, y_train)
         gp_r = result_r.surrogate()
 
         np.random.seed(99)
@@ -338,17 +330,15 @@ class TestGPInputTransform:
         kernel_t = _create_kernel(bkd)
         gp_t = ExactGaussianProcess(kernel_t, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_t.hyp_list().set_all_inactive()
-        result_t = GPMaximumLikelihoodFitter(
-            bkd, input_transform=scaler
-        ).fit(gp_t, X_train, y_train)
+        result_t = GPMaximumLikelihoodFitter(bkd, input_transform=scaler).fit(
+            gp_t, X_train, y_train
+        )
         gp_t = result_t.surrogate()
 
         kernel_r = _create_kernel(bkd)
         gp_r = ExactGaussianProcess(kernel_r, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_r.hyp_list().set_all_inactive()
-        result_r = GPMaximumLikelihoodFitter(bkd).fit(
-            gp_r, X_scaled, y_train
-        )
+        result_r = GPMaximumLikelihoodFitter(bkd).fit(gp_r, X_scaled, y_train)
         gp_r = result_r.surrogate()
 
         np.random.seed(99)
@@ -373,17 +363,15 @@ class TestGPInputTransform:
         kernel_t = _create_kernel(bkd)
         gp_t = ExactGaussianProcess(kernel_t, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_t.hyp_list().set_all_inactive()
-        result_t = GPMaximumLikelihoodFitter(
-            bkd, input_transform=scaler
-        ).fit(gp_t, X_train, y_train)
+        result_t = GPMaximumLikelihoodFitter(bkd, input_transform=scaler).fit(
+            gp_t, X_train, y_train
+        )
         gp_t = result_t.surrogate()
 
         kernel_r = _create_kernel(bkd)
         gp_r = ExactGaussianProcess(kernel_r, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_r.hyp_list().set_all_inactive()
-        result_r = GPMaximumLikelihoodFitter(bkd).fit(
-            gp_r, X_scaled, y_train
-        )
+        result_r = GPMaximumLikelihoodFitter(bkd).fit(gp_r, X_scaled, y_train)
         gp_r = result_r.surrogate()
 
         # Check hvp is available
@@ -412,9 +400,7 @@ class TestGPInputTransform:
 
         gp = ExactGaussianProcess(_create_kernel(bkd), nvars=2, bkd=bkd, nugget=_NUGGET)
         gp.hyp_list().set_all_inactive()
-        result = GPMaximumLikelihoodFitter(bkd).fit(
-            gp, X_train, y_train
-        )
+        result = GPMaximumLikelihoodFitter(bkd).fit(gp, X_train, y_train)
         gp = result.surrogate()
 
         # input_transform should be identity (never None)
@@ -433,9 +419,9 @@ class TestGPInputTransform:
 
         gp = ExactGaussianProcess(_create_kernel(bkd), nvars=2, bkd=bkd, nugget=_NUGGET)
         gp.hyp_list().set_all_inactive()
-        result = GPMaximumLikelihoodFitter(
-            bkd, input_transform=scaler
-        ).fit(gp, X_train, y_train)
+        result = GPMaximumLikelihoodFitter(bkd, input_transform=scaler).fit(
+            gp, X_train, y_train
+        )
         gp = result.surrogate()
 
         pred = gp.predict(X_train)
@@ -450,7 +436,7 @@ class TestGPInputTransform:
 def _create_quadrature_bases(
     marginals: List[Any], nquad_points: int, bkd: Backend
 ) -> List[Any]:
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     bases = [f.create_basis() for f in factories]
     for b in bases:
         b.set_nterms(nquad_points)
@@ -532,9 +518,9 @@ class TestStatisticsWithBothTransformsVsMC:
         kernel_ref = scaling_ref * base_kernel_ref
         gp_ref = ExactGaussianProcess(kernel_ref, nvars=2, bkd=bkd, nugget=_NUGGET)
         gp_ref.hyp_list().set_all_inactive()
-        result_ref = GPMaximumLikelihoodFitter(
-            bkd, output_transform=output_scaler
-        ).fit(gp_ref, X_scaled, y_train)
+        result_ref = GPMaximumLikelihoodFitter(bkd, output_transform=output_scaler).fit(
+            gp_ref, X_scaled, y_train
+        )
         gp_ref = result_ref.surrogate()
 
         sh = input_scaler.shift()
@@ -568,9 +554,7 @@ class TestStatisticsWithBothTransformsVsMC:
             rtol=0.05,
         )
 
-    def test_input_mean_of_posterior_mean_matches_manual_scaling(
-        self, bkd
-    ) -> None:
+    def test_input_mean_of_posterior_mean_matches_manual_scaling(self, bkd) -> None:
         """Posterior mean matches manually-scaled GP."""
         _, stats, stats_ref, _, bkd = self._setup(bkd)
 
@@ -580,9 +564,7 @@ class TestStatisticsWithBothTransformsVsMC:
             rtol=1e-8,
         )
 
-    def test_gp_variance_of_posterior_mean_matches_manual_scaling(
-        self, bkd
-    ) -> None:
+    def test_gp_variance_of_posterior_mean_matches_manual_scaling(self, bkd) -> None:
         """GP variance of posterior mean matches manually-scaled GP."""
         _, stats, stats_ref, _, bkd = self._setup(bkd)
 
@@ -592,9 +574,7 @@ class TestStatisticsWithBothTransformsVsMC:
             rtol=1e-8,
         )
 
-    def test_input_mean_of_posterior_variance_matches_manual_scaling(
-        self, bkd
-    ) -> None:
+    def test_input_mean_of_posterior_variance_matches_manual_scaling(self, bkd) -> None:
         """Mean of posterior variance matches manually-scaled GP."""
         _, stats, stats_ref, _, bkd = self._setup(bkd)
 

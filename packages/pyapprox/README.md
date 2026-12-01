@@ -55,7 +55,7 @@ from pyapprox.functions.fromcallable.function import (
     FunctionFromCallable,
 )
 from pyapprox.probability import UniformMarginal, IndependentJoint
-from pyapprox.surrogates.sparsegrids import create_basis_factories
+from pyapprox.surrogates.sparsegrids import GaussLagrangeFactory
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     IsotropicSparseGridFitter,
 )
@@ -76,7 +76,7 @@ func = FunctionFromCallable(1, 2, target, bkd)
 
 marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(2)]
 joint = IndependentJoint(marginals, bkd)
-factories = create_basis_factories(joint.marginals(), bkd, "gauss")
+factories = [GaussLagrangeFactory(m, bkd) for m in joint.marginals()]
 growth = LinearGrowthRule(scale=1, shift=1)
 tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
 fitter = IsotropicSparseGridFitter(bkd, tp_factory, level=3)

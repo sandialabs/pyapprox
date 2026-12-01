@@ -94,7 +94,7 @@ class MarginalizedGP(Generic[Array]):
     ...     SeparableKernelIntegralCalculator,
     ... )
     >>> from pyapprox.surrogates.sparsegrids.basis_factory import (
-    ...     create_basis_factories,
+    ...     GaussLagrangeFactory,
     ... )
     >>> from pyapprox.probability.univariate import UniformMarginal
     >>> from pyapprox.util.backends.numpy import NumpyBkd
@@ -116,7 +116,7 @@ class MarginalizedGP(Generic[Array]):
     ... ).surrogate()
     >>>
     >>> marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(3)]
-    >>> factories = create_basis_factories(marginals, bkd, "gauss")
+    >>> factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     >>> bases = [f.create_basis() for f in factories]
     >>> for b in bases:
     ...     b.set_nterms(20)

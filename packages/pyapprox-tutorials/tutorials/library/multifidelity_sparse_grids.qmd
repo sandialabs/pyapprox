@@ -97,7 +97,7 @@ where $\epsilon_0 = 0.5$ (low fidelity, biased) and $\epsilon_1 = 0$ (high fidel
 
 from pyapprox.surrogates.sparsegrids import (
     IsotropicSparseGridFitter,
-    create_basis_factories,
+    GaussLagrangeFactory,
     TensorProductSubspaceFactory,
 )
 from pyapprox.multiindex import LinearGrowthRule
@@ -108,7 +108,7 @@ epsilons = {0: 0.5, 1: 0.0}
 z_plot = np.linspace(-1, 1, 300)
 
 margs_1d = [UniformMarginal(-1.0, 1.0, bkd)]
-facs_1d = create_basis_factories(margs_1d, bkd, "gauss")
+facs_1d = [GaussLagrangeFactory(m, bkd) for m in margs_1d]
 growth = LinearGrowthRule(2, 1)
 
 # Low-fidelity approximation (level 2 = 5 points)

@@ -37,6 +37,7 @@ from pyapprox.probability import (
     IndependentJoint,
     UniformMarginal,
 )
+from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions.pce import (
     PolynomialChaosExpansion,
@@ -47,12 +48,10 @@ from pyapprox.surrogates.affine.protocols import (
     IndexGrowthRuleProtocol,
     PhysicalDomainBasis1DProtocol,
 )
-from pyapprox.surrogates.sparsegrids import (
-    TensorProductSubspace,
-    create_basis_factories,
-)
+from pyapprox.surrogates.sparsegrids import TensorProductSubspace
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
+    ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
     LejaLagrangeFactory,
     PiecewiseFactory,
@@ -108,14 +107,49 @@ GROWTH_RULES: Dict[str, IndexGrowthRule] = {
 }
 
 
-def _get_default_growth_rule(basis_type: str) -> IndexGrowthRuleProtocol:
-    """Get the default growth rule for a basis type."""
-    if basis_type == "piecewise_cubic":
+# =============================================================================
+# Basis factory constructors
+# =============================================================================
+
+# Builds the basis factory of one dimension from its marginal.
+BasisFactoryConstructor = Callable[
+    [MarginalProtocol[Array], Backend[Array]], BasisFactoryProtocol[Array]
+]
+
+
+def piecewise_linear_factory(
+    marginal: MarginalProtocol[Array], bkd: Backend[Array]
+) -> PiecewiseFactory[Array]:
+    """Piecewise linear basis factory."""
+    return PiecewiseFactory(marginal, bkd, PiecewiseLinear)
+
+
+def piecewise_quadratic_factory(
+    marginal: MarginalProtocol[Array], bkd: Backend[Array]
+) -> PiecewiseFactory[Array]:
+    """Piecewise quadratic basis factory."""
+    return PiecewiseFactory(marginal, bkd, PiecewiseQuadratic)
+
+
+def piecewise_cubic_factory(
+    marginal: MarginalProtocol[Array], bkd: Backend[Array]
+) -> PiecewiseFactory[Array]:
+    """Piecewise cubic basis factory."""
+    return PiecewiseFactory(marginal, bkd, PiecewiseCubic)
+
+
+def _get_default_growth_rule(
+    constructor: BasisFactoryConstructor[Array],
+) -> IndexGrowthRuleProtocol:
+    """Get the default growth rule for a basis factory constructor.
+
+    Cubic piecewise bases need ``3k + 1`` nodes; every other basis
+    uses the Clenshaw-Curtis rule, whose odd node counts quadratic
+    piecewise bases require.
+    """
+    if constructor is piecewise_cubic_factory:
         return CubicNestedGrowthRule()
-    elif basis_type.startswith("piecewise_") or basis_type == "clenshaw_curtis":
-        return ClenshawCurtisGrowthRule()
-    else:
-        return ClenshawCurtisGrowthRule()
+    return ClenshawCurtisGrowthRule()
 
 
 # =============================================================================
@@ -206,7 +240,7 @@ def create_test_pce(
     # Set random coefficients
     nterms = pce.nterms()
     np.random.seed(seed)
-    coeffs = bkd.asarray(np.random.randn(nterms, nqoi))  # type: ignore[arg-type]
+    coeffs = bkd.asarray(np.random.randn(nterms, nqoi))
     pce.set_coefficients(coeffs)
     return pce
 
@@ -281,7 +315,7 @@ def create_tensor_product_pce(
     # Set random coefficients
     nterms = pce.nterms()
     np.random.seed(seed)
-    coeffs = bkd.asarray(np.random.randn(nterms, nqoi))  # type: ignore[arg-type]
+    coeffs = bkd.asarray(np.random.randn(nterms, nqoi))
     pce.set_coefficients(coeffs)
     return pce
 
@@ -295,7 +329,7 @@ def create_test_tensor_product_subspace(
     joint: IndependentJoint[Array],
     npts_1d: List[int],
     bkd: Backend[Array],
-    basis_type: str = "gauss",
+    constructor: BasisFactoryConstructor[Array] = GaussLagrangeFactory,
 ) -> TensorProductSubspace[Array]:
     """Create single TensorProductSubspace (no Smolyak combination).
 
@@ -311,9 +345,9 @@ def create_test_tensor_product_subspace(
         Number of points in each dimension.
     bkd : Backend[Array]
         Computational backend.
-    basis_type : str, optional
-        Type of basis factory. One of "gauss", "leja", "piecewise_linear",
-        "piecewise_quadratic", "piecewise_cubic". Default: "gauss".
+    constructor : BasisFactoryConstructor, optional
+        Builds each dimension's basis factory from its marginal.
+        Default: ``GaussLagrangeFactory``.
 
     Returns
     -------
@@ -329,7 +363,7 @@ def create_test_tensor_product_subspace(
     >>> subspace.nsamples()  # 3 * 4 = 12
     12
     """
-    factories = create_basis_factories(joint.marginals(), bkd, basis_type)
+    factories = [constructor(m, bkd) for m in joint.marginals()]
 
     # With LinearGrowthRule(1, 1): npts = level + 1, so level = npts - 1
     growth = LinearGrowthRule(scale=1, shift=1)
@@ -341,7 +375,7 @@ def create_test_tensor_product_subspace(
 
 def create_test_tensor_product_subspace_mixed(
     joint: IndependentJoint[Array],
-    basis_types: List[str],
+    constructors: List[BasisFactoryConstructor[Array]],
     npts_1d: List[int],
     bkd: Backend[Array],
 ) -> TensorProductSubspace[Array]:
@@ -354,9 +388,8 @@ def create_test_tensor_product_subspace_mixed(
     ----------
     joint : IndependentJoint[Array]
         Joint distribution defining the marginals.
-    basis_types : List[str]
-        Basis type for each dimension. One of "gauss", "leja",
-        "piecewise_linear", "piecewise_quadratic", "piecewise_cubic".
+    constructors : List[BasisFactoryConstructor]
+        Builds the basis factory of each dimension from its marginal.
     npts_1d : List[int]
         Number of points in each dimension.
     bkd : Backend[Array]
@@ -373,29 +406,15 @@ def create_test_tensor_product_subspace_mixed(
     >>> bkd = NumpyBkd()
     >>> joint = create_test_joint("2d_uniform", bkd)
     >>> subspace = create_test_tensor_product_subspace_mixed(
-    ...     joint, ["gauss", "leja"], [3, 3], bkd
+    ...     joint, [GaussLagrangeFactory, LejaLagrangeFactory], [3, 3], bkd
     ... )
     >>> subspace.nsamples()
     9
     """
-    marginals = joint.marginals()
-    factories: List[BasisFactoryProtocol[Array]] = []
-
-    for marginal, btype in zip(marginals, basis_types):
-        factory: BasisFactoryProtocol[Array]
-        if btype == "gauss":
-            factory = GaussLagrangeFactory(marginal, bkd)
-        elif btype == "leja":
-            factory = LejaLagrangeFactory(marginal, bkd)
-        elif btype == "piecewise_linear":
-            factory = PiecewiseFactory(marginal, bkd, PiecewiseLinear)
-        elif btype == "piecewise_quadratic":
-            factory = PiecewiseFactory(marginal, bkd, PiecewiseQuadratic)
-        elif btype == "piecewise_cubic":
-            factory = PiecewiseFactory(marginal, bkd, PiecewiseCubic)
-        else:
-            raise ValueError(f"Unknown basis_type: {btype}")
-        factories.append(factory)
+    factories = [
+        constructor(marginal, bkd)
+        for marginal, constructor in zip(joint.marginals(), constructors)
+    ]
 
     growth = LinearGrowthRule(scale=1, shift=1)
     levels = [n - 1 for n in npts_1d]
@@ -475,7 +494,7 @@ def create_anisotropic_pce(
 
     # Set random coefficients
     np.random.seed(seed)
-    coeffs = bkd.asarray(np.random.randn(pce.nterms(), nqoi))  # type: ignore[arg-type]
+    coeffs = bkd.asarray(np.random.randn(pce.nterms(), nqoi))
     pce.set_coefficients(coeffs)
     return pce
 
@@ -563,7 +582,7 @@ def create_additive_pce(
     pce = PolynomialChaosExpansion(basis, bkd, nqoi=nqoi)
 
     np.random.seed(seed)
-    coeffs = bkd.asarray(np.random.randn(pce.nterms(), nqoi))  # type: ignore[arg-type]
+    coeffs = bkd.asarray(np.random.randn(pce.nterms(), nqoi))
     pce.set_coefficients(coeffs)
     return pce
 
@@ -661,12 +680,16 @@ def compute_required_sg_subspaces(
         return bkd.zeros((nvars, 1), dtype=bkd.index_dtype())
 
     # Compute minimum SG level for each PCE term
-    sg_levels = bkd.zeros((nvars, nterms), dtype=bkd.index_dtype())
-
-    for j in range(nterms):
-        for i in range(nvars):
-            degree = int(bkd.to_numpy(pce_indices[i, j]))
-            sg_levels[i, j] = inverse_growth_rule(degree, growth)
+    sg_levels = bkd.asarray(
+        [
+            [
+                inverse_growth_rule(bkd.to_int(pce_indices[i, j]), growth)
+                for j in range(nterms)
+            ]
+            for i in range(nvars)
+        ],
+        dtype=bkd.index_dtype(),
+    )
 
     # Compute downward closure
     return compute_downward_closure(sg_levels, bkd)
@@ -676,26 +699,22 @@ def compute_required_sg_subspaces(
 # Basis type configurations for extensibility
 # =============================================================================
 
-# (name, basis_type, default_growth_rule_name)
-# Extensible: add "spline", "wavelet" entries when implemented
-BASIS_TYPE_CONFIGS: List[Tuple[str, str, str]] = [
-    ("gauss", "gauss", "linear_1_1"),
-    ("leja", "leja", "linear_1_1"),
-    ("clenshaw_curtis", "clenshaw_curtis", "clenshaw_curtis"),
-    ("piecewise_linear", "piecewise_linear", "clenshaw_curtis"),
-    ("piecewise_quadratic", "piecewise_quadratic", "clenshaw_curtis"),
-    (
-        "piecewise_cubic",
-        "piecewise_cubic",
-        "cubic_nested",
-    ),  # special growth rule for cubic
+# (name, basis factory constructor, default_growth_rule_name)
+BASIS_TYPE_CONFIGS: List[Tuple[str, BasisFactoryConstructor[Any], str]] = [
+    ("gauss", GaussLagrangeFactory, "linear_1_1"),
+    ("leja", LejaLagrangeFactory, "linear_1_1"),
+    ("clenshaw_curtis", ClenshawCurtisLagrangeFactory, "clenshaw_curtis"),
+    ("piecewise_linear", piecewise_linear_factory, "clenshaw_curtis"),
+    ("piecewise_quadratic", piecewise_quadratic_factory, "clenshaw_curtis"),
+    # special growth rule for cubic
+    ("piecewise_cubic", piecewise_cubic_factory, "cubic_nested"),
 ]
 
-# Bounded-only basis types (require bounded domains)
-BOUNDED_BASIS_TYPES: List[str] = [
-    "piecewise_linear",
-    "piecewise_quadratic",
-    "piecewise_cubic",
+# Bounded-only basis factory constructors (require bounded domains)
+BOUNDED_BASIS_TYPES: List[BasisFactoryConstructor[Any]] = [
+    piecewise_linear_factory,
+    piecewise_quadratic_factory,
+    piecewise_cubic_factory,
 ]
 
 
@@ -767,6 +786,10 @@ __all__ = [
     "JOINT_CONFIGS",
     "BOUNDED_JOINT_CONFIGS",
     "GROWTH_RULES",
+    "BasisFactoryConstructor",
+    "piecewise_linear_factory",
+    "piecewise_quadratic_factory",
+    "piecewise_cubic_factory",
     "_get_default_growth_rule",
     "BASIS_TYPE_CONFIGS",
     "BOUNDED_BASIS_TYPES",

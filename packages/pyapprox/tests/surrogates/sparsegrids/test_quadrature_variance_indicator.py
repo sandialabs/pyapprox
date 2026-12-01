@@ -19,7 +19,7 @@ from pyapprox.multiindex import (
     MaxLevelCriteria,
 )
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids import create_basis_factories
+from pyapprox.surrogates.sparsegrids import GaussLagrangeFactory
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,
 )
@@ -79,7 +79,7 @@ class _Grid:
 def _build(bkd, nvars, selected_level, candidate_key, target_fn, cost=1.0):
     """Build a candidate, a grid view, and the two surrogates."""
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     tp_factory = TensorProductSubspaceFactory(
         bkd, factories, LinearGrowthRule(scale=1, shift=1)
     )
@@ -101,18 +101,12 @@ def _build(bkd, nvars, selected_level, candidate_key, target_fn, cost=1.0):
     tracker.distribute_values_to_subspaces()
 
     selection = SmolyakSelection(
-        terms=tuple(
-            (coef, subspaces[key])
-            for key, coef in smolyak.nonzero_items()
-        )
+        terms=tuple((coef, subspaces[key]) for key, coef in smolyak.nonzero_items())
     )
     candidate = Candidate(
         index=bkd.asarray(list(candidate_key), dtype=bkd.index_dtype()),
         subspace=subspaces[candidate_key],
-        box=[
-            (sign, subspaces[key])
-            for key, sign in smolyak.delta(candidate_key)
-        ],
+        box=[(sign, subspaces[key]) for key, sign in smolyak.delta(candidate_key)],
         new_sample_local_indices=tracker.get_unique_local_indices(
             positions[candidate_key]
         ),
@@ -159,8 +153,7 @@ def _expected_error(bkd, selected, sel_plus):
     delta_variance = after.variance() - before.variance()
     qstar = bkd.to_int(bkd.argmax(bkd.abs(delta_variance)))
     return bkd.to_float(
-        bkd.abs(delta_mean[qstar])
-        + bkd.abs(sigma_after[qstar] - sigma_before[qstar])
+        bkd.abs(delta_mean[qstar]) + bkd.abs(sigma_after[qstar] - sigma_before[qstar])
     )
 
 
@@ -187,31 +180,23 @@ class TestMatchesQuadratureMoments:
         )
         got = QuadratureVarianceIndicator(bkd)(candidate, grid)
         expected = _expected_error(bkd, selected, sel_plus)
-        bkd.assert_allclose(
-            bkd.asarray([got]), bkd.asarray([expected]), rtol=1e-10
-        )
+        bkd.assert_allclose(bkd.asarray([got]), bkd.asarray([expected]), rtol=1e-10)
 
     def test_selected_moments_match_the_surrogate(self, bkd) -> None:
         """The snapshot combination is QuadratureMoments of the selected."""
-        candidate, grid, selected, _ = _build(
-            bkd, 2, 2, (3, 0), _quartic(bkd)
-        )
+        candidate, grid, selected, _ = _build(bkd, 2, 2, (3, 0), _quartic(bkd))
         indicator = QuadratureVarianceIndicator(bkd)
         combined = indicator._selected_moments(grid.selection())
         moments = QuadratureMoments(selected)
         bkd.assert_allclose(combined[0], moments.mean(), rtol=1e-10)
-        bkd.assert_allclose(
-            combined[1], moments.second_moment(), rtol=1e-10
-        )
+        bkd.assert_allclose(combined[1], moments.second_moment(), rtol=1e-10)
 
 
 class TestErrorForm:
     """|Delta m| + |Delta sigma|, one QoI for both terms."""
 
     def test_positive_for_underresolved_target(self, bkd) -> None:
-        candidate, grid, _, _ = _build(
-            bkd, 2, 1, (2, 0), _quartic(bkd)
-        )
+        candidate, grid, _, _ = _build(bkd, 2, 1, (2, 0), _quartic(bkd))
         assert QuadratureVarianceIndicator(bkd)(candidate, grid) > 0
 
     def test_near_zero_for_resolved_target(self, bkd) -> None:
@@ -239,9 +224,7 @@ class TestErrorForm:
         error = QuadratureVarianceIndicator(bkd)(candidate, grid)
         assert error < 1e-6
 
-    def test_mean_term_survives_when_the_variance_does_not(
-        self, bkd
-    ) -> None:
+    def test_mean_term_survives_when_the_variance_does_not(self, bkd) -> None:
         """The mean term is what stops refinement stalling.
 
         For a target whose variance a candidate leaves untouched, an
@@ -253,18 +236,12 @@ class TestErrorForm:
         def two_qoi(samples):
             # QoI 0 varies in x only; QoI 1 is a large constant offset
             # plus a y term, so adding a y-refinement moves its mean.
-            return bkd.stack(
-                [samples[0] ** 4, 100.0 + samples[1] ** 4], axis=0
-            )
+            return bkd.stack([samples[0] ** 4, 100.0 + samples[1] ** 4], axis=0)
 
-        candidate, grid, selected, sel_plus = _build(
-            bkd, 2, 1, (0, 2), two_qoi
-        )
+        candidate, grid, selected, sel_plus = _build(bkd, 2, 1, (0, 2), two_qoi)
         error = QuadratureVarianceIndicator(bkd)(candidate, grid)
         expected = _expected_error(bkd, selected, sel_plus)
-        bkd.assert_allclose(
-            bkd.asarray([error]), bkd.asarray([expected]), rtol=1e-10
-        )
+        bkd.assert_allclose(bkd.asarray([error]), bkd.asarray([expected]), rtol=1e-10)
         assert error > 0
 
 
@@ -272,9 +249,7 @@ class TestSnapshotReuse:
     """The selected set is combined once per round."""
 
     def test_combined_once_per_snapshot(self, bkd) -> None:
-        candidate, grid, _, _ = _build(
-            bkd, 2, 2, (3, 0), _quartic(bkd)
-        )
+        candidate, grid, _, _ = _build(bkd, 2, 2, (3, 0), _quartic(bkd))
         indicator = QuadratureVarianceIndicator(bkd)
         first = indicator._selected_moments(grid.selection())
         for _ in range(4):
@@ -292,14 +267,12 @@ class TestProtocolAndIntegration:
     """Usable where the protocol is required, and drives refinement."""
 
     def test_satisfies_protocol(self, bkd) -> None:
-        assert isinstance(
-            QuadratureVarianceIndicator(bkd), ErrorIndicatorProtocol
-        )
+        assert isinstance(QuadratureVarianceIndicator(bkd), ErrorIndicatorProtocol)
 
     def test_end_to_end_convergence(self, bkd) -> None:
         """Refinement driven by this indicator converges."""
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
-        factories = create_basis_factories(marginals, bkd, "gauss")
+        factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
         tp_factory = TensorProductSubspaceFactory(
             bkd, factories, LinearGrowthRule(scale=1, shift=1)
         )
@@ -312,16 +285,10 @@ class TestProtocolAndIntegration:
         )
 
         def fun(samples):
-            return bkd.reshape(
-                samples[0] ** 2 + samples[0] * samples[1], (1, -1)
-            )
+            return bkd.reshape(samples[0] ** 2 + samples[0] * samples[1], (1, -1))
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 2, fun, bkd), tol=1e-12, max_steps=40
         )
-        samples = bkd.asarray(
-            [[0.1, 0.35, 0.7], [0.2, 0.55, 0.9]]
-        )
-        bkd.assert_allclose(
-            result.surrogate(samples), fun(samples), rtol=1e-8
-        )
+        samples = bkd.asarray([[0.1, 0.35, 0.7], [0.2, 0.55, 0.9]])
+        bkd.assert_allclose(result.surrogate(samples), fun(samples), rtol=1e-8)

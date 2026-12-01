@@ -31,10 +31,14 @@ from pyapprox.multiindex import (
     MaxLevelCriteria,
 )
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids import create_basis_factories
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     MultiFidelityAdaptiveSparseGridFitter,
     SingleFidelityAdaptiveSparseGridFitter,
+)
+from pyapprox.surrogates.sparsegrids.basis_factory import (
+    ClenshawCurtisLagrangeFactory,
+    GaussLagrangeFactory,
+    LejaLagrangeFactory,
 )
 from pyapprox.surrogates.sparsegrids.cost_model import (
     ExponentialConfigCostModel,
@@ -104,10 +108,7 @@ def _selected_sequence(
 
     def snapshot() -> List[Tuple[int, ...]]:
         indices = fitter.get_selected_indices()
-        return [
-            tuple(int(v) for v in indices[:, j])
-            for j in range(indices.shape[1])
-        ]
+        return [tuple(int(v) for v in indices[:, j]) for j in range(indices.shape[1])]
 
     known = set(snapshot())
     while True:
@@ -127,12 +128,12 @@ def _selected_sequence(
 def _build_sf_fitter(
     bkd,
     nvars: int,
-    basis_type: str,
+    constructor,
     indicator_name: str,
 ):
     """Build a single-fidelity fitter and its Genz oscillatory target."""
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
-    factories = create_basis_factories(marginals, bkd, basis_type)
+    factories = [constructor(m, bkd) for m in marginals]
     # Clenshaw-Curtis points are only nested under its own doubling rule;
     # pairing it with a linear rule asks the factory for point counts its
     # nested sequence cannot supply.
@@ -144,9 +145,9 @@ def _build_sf_fitter(
     # indicator scores that candidate as zero error and never refines
     # the dimension. Adding a pair avoids it, and keeps these sequences
     # measuring the choice of subspace rather than that pathology.
-    if basis_type == "clenshaw_curtis":
+    if constructor is ClenshawCurtisLagrangeFactory:
         growth = ClenshawCurtisGrowthRule()
-    elif basis_type == "leja":
+    elif constructor is LejaLagrangeFactory:
         growth = LinearGrowthRule(scale=2, shift=1)
     else:
         growth = LinearGrowthRule(scale=1, shift=1)
@@ -175,16 +176,14 @@ def _build_mf_fitter(bkd, indicator_name: str):
     """
     nvars = 2
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
-    factories = create_basis_factories(marginals, bkd, "gauss")
+    factories = [GaussLagrangeFactory(m, bkd) for m in marginals]
     growth = LinearGrowthRule(scale=1, shift=1)
     tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
     max_config_level = 1
     # One entry per index dimension: the physical caps are deliberately
     # loose, since the sample budget stops the loop, while the trailing
     # config cap keeps the hierarchy to two fidelities.
-    max_1d = bkd.asarray(
-        [20] * nvars + [max_config_level], dtype=bkd.index_dtype()
-    )
+    max_1d = bkd.asarray([20] * nvars + [max_config_level], dtype=bkd.index_dtype())
     admis = CompositeCriteria(
         MaxLevelCriteria(max_level=20, pnorm=1.0, bkd=bkd),
         Max1DLevelsCriteria(max_1d, bkd),
@@ -210,10 +209,7 @@ def _build_mf_fitter(bkd, indicator_name: str):
 
         return model
 
-    models = {
-        (alpha,): _model_for(alpha)
-        for alpha in range(max_config_level + 1)
-    }
+    models = {(alpha,): _model_for(alpha) for alpha in range(max_config_level + 1)}
 
     def target(sample_dict):
         return {cfg: models[cfg](s) for cfg, s in sample_dict.items()}
@@ -226,103 +222,320 @@ def _build_mf_fitter(bkd, indicator_name: str):
 # purchase rather than a physical refinement.
 _GOLDEN_MF: Dict[str, List[Tuple[int, ...]]] = {
     "l2": [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (2, 0, 0),
-        (1, 1, 0), (1, 0, 1), (3, 0, 0), (0, 2, 0), (2, 1, 0),
-        (2, 0, 1), (1, 2, 0), (3, 0, 1), (3, 1, 0), (0, 3, 0),
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (2, 0, 0),
+        (1, 1, 0),
+        (1, 0, 1),
+        (3, 0, 0),
+        (0, 2, 0),
+        (2, 1, 0),
+        (2, 0, 1),
+        (1, 2, 0),
+        (3, 0, 1),
+        (3, 1, 0),
+        (0, 3, 0),
     ],
     "l2global": [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (2, 0, 0),
-        (1, 1, 0), (1, 0, 1), (3, 0, 0), (0, 2, 0), (2, 1, 0),
-        (2, 0, 1), (1, 2, 0), (3, 0, 1), (0, 3, 0),
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (2, 0, 0),
+        (1, 1, 0),
+        (1, 0, 1),
+        (3, 0, 0),
+        (0, 2, 0),
+        (2, 1, 0),
+        (2, 0, 1),
+        (1, 2, 0),
+        (3, 0, 1),
+        (0, 3, 0),
     ],
     "variance": [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (2, 0, 0),
-        (1, 0, 1), (1, 1, 0), (2, 0, 1), (0, 2, 0), (3, 0, 0),
-        (2, 1, 0), (1, 2, 0), (3, 0, 1), (4, 0, 0),
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (2, 0, 0),
+        (1, 0, 1),
+        (1, 1, 0),
+        (2, 0, 1),
+        (0, 2, 0),
+        (3, 0, 0),
+        (2, 1, 0),
+        (1, 2, 0),
+        (3, 0, 1),
+        (4, 0, 0),
     ],
 }
 
 
-# Recorded sequences, keyed by (basis_type, indicator, nvars).
+# Recorded sequences, keyed by (basis name, indicator, nvars).
 # Captured from the pre-rewrite implementation; see module docstring.
 _GOLDEN: Dict[Tuple[str, str, int], List[Tuple[int, ...]]] = {
-    ('gauss', 'l2', 2): [
-        (0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (3, 0), (0, 2), (2, 1), (1,
-        2), (4, 0), (3, 1), (0, 3)
+    ("gauss", "l2", 2): [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (2, 0),
+        (1, 1),
+        (3, 0),
+        (0, 2),
+        (2, 1),
+        (1, 2),
+        (4, 0),
+        (3, 1),
+        (0, 3),
     ],
-    ('gauss', 'l2', 3): [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (2, 0, 0), (1, 1, 0),
-        (1, 0, 1), (0, 2, 0), (3, 0, 0), (2, 1, 0), (0, 1, 1)
+    ("gauss", "l2", 3): [
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (2, 0, 0),
+        (1, 1, 0),
+        (1, 0, 1),
+        (0, 2, 0),
+        (3, 0, 0),
+        (2, 1, 0),
+        (0, 1, 1),
     ],
-    ('gauss', 'l2global', 2): [
-        (0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (3, 0), (2, 1), (1,
-        2), (4, 0), (0, 3)
+    ("gauss", "l2global", 2): [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (2, 0),
+        (1, 1),
+        (0, 2),
+        (3, 0),
+        (2, 1),
+        (1, 2),
+        (4, 0),
+        (0, 3),
     ],
-    ('gauss', 'l2global', 3): [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (2, 0, 0), (0, 0, 1), (1, 1, 0),
-        (0, 2, 0), (1, 0, 1), (3, 0, 0), (2, 1, 0), (0, 0, 2)
+    ("gauss", "l2global", 3): [
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (2, 0, 0),
+        (0, 0, 1),
+        (1, 1, 0),
+        (0, 2, 0),
+        (1, 0, 1),
+        (3, 0, 0),
+        (2, 1, 0),
+        (0, 0, 2),
     ],
-    ('gauss', 'variance', 2): [
-        (0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1), (3, 0), (1,
-        2), (4, 0), (3, 1), (2, 2)
+    ("gauss", "variance", 2): [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (2, 0),
+        (1, 1),
+        (0, 2),
+        (2, 1),
+        (3, 0),
+        (1, 2),
+        (4, 0),
+        (3, 1),
+        (2, 2),
     ],
-    ('gauss', 'variance', 3): [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (2, 0, 0), (1, 1, 0),
-        (1, 0, 1), (0, 2, 0), (0, 1, 1), (2, 1, 0), (3, 0, 0)
+    ("gauss", "variance", 3): [
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (2, 0, 0),
+        (1, 1, 0),
+        (1, 0, 1),
+        (0, 2, 0),
+        (0, 1, 1),
+        (2, 1, 0),
+        (3, 0, 0),
     ],
-    ('leja', 'l2', 2): [
-        (0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (2, 1), (0, 2), (3,
-        0), (1, 2), (3, 1), (2, 2), (4, 0), (0, 3), (1, 3), (4, 1),
-        (3, 2), (2, 3)
+    ("leja", "l2", 2): [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (1, 1),
+        (2, 0),
+        (2, 1),
+        (0, 2),
+        (3, 0),
+        (1, 2),
+        (3, 1),
+        (2, 2),
+        (4, 0),
+        (0, 3),
+        (1, 3),
+        (4, 1),
+        (3, 2),
+        (2, 3),
     ],
-    ('leja', 'l2', 3): [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1,
-        0, 1), (2, 0, 0), (0, 1, 1), (1, 1, 1), (2, 1, 0), (0, 2,
-        0), (2, 0, 1)
+    ("leja", "l2", 3): [
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (1, 1, 0),
+        (1, 0, 1),
+        (2, 0, 0),
+        (0, 1, 1),
+        (1, 1, 1),
+        (2, 1, 0),
+        (0, 2, 0),
+        (2, 0, 1),
     ],
-    ('leja', 'l2global', 2): [
-        (0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (2, 1), (0, 2), (1,
-        2), (3, 0), (3, 1), (2, 2), (4, 0), (0, 3), (1, 3), (4, 1),
-        (3, 2), (2, 3)
+    ("leja", "l2global", 2): [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (1, 1),
+        (2, 0),
+        (2, 1),
+        (0, 2),
+        (1, 2),
+        (3, 0),
+        (3, 1),
+        (2, 2),
+        (4, 0),
+        (0, 3),
+        (1, 3),
+        (4, 1),
+        (3, 2),
+        (2, 3),
     ],
-    ('leja', 'l2global', 3): [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1,
-        0, 1), (2, 0, 0), (0, 1, 1), (1, 1, 1), (2, 1, 0), (2, 0,
-        1), (0, 2, 0)
+    ("leja", "l2global", 3): [
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (1, 1, 0),
+        (1, 0, 1),
+        (2, 0, 0),
+        (0, 1, 1),
+        (1, 1, 1),
+        (2, 1, 0),
+        (2, 0, 1),
+        (0, 2, 0),
     ],
-    ('leja', 'variance', 2): [
-        (0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (3, 0), (0, 2), (2,
-        1), (1, 2), (4, 0), (3, 1), (0, 3), (2, 2), (1, 3), (5, 0),
-        (4, 1)
+    ("leja", "variance", 2): [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (2, 0),
+        (1, 1),
+        (3, 0),
+        (0, 2),
+        (2, 1),
+        (1, 2),
+        (4, 0),
+        (3, 1),
+        (0, 3),
+        (2, 2),
+        (1, 3),
+        (5, 0),
+        (4, 1),
     ],
-    ('leja', 'variance', 3): [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (2, 0, 0), (0, 0, 1), (1,
-        1, 0), (3, 0, 0), (1, 0, 1), (0, 2, 0), (2, 1, 0), (0, 1,
-        1), (2, 0, 1)
+    ("leja", "variance", 3): [
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (2, 0, 0),
+        (0, 0, 1),
+        (1, 1, 0),
+        (3, 0, 0),
+        (1, 0, 1),
+        (0, 2, 0),
+        (2, 1, 0),
+        (0, 1, 1),
+        (2, 0, 1),
     ],
-    ('clenshaw_curtis', 'l2', 2): [
-        (0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (2, 1), (0, 2), (1, 2), (3,
-        0), (3, 1), (2, 2), (0, 3)
+    ("clenshaw_curtis", "l2", 2): [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (1, 1),
+        (2, 0),
+        (2, 1),
+        (0, 2),
+        (1, 2),
+        (3, 0),
+        (3, 1),
+        (2, 2),
+        (0, 3),
     ],
-    ('clenshaw_curtis', 'l2', 3): [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1),
-        (2, 0, 0), (0, 1, 1), (1, 1, 1), (2, 1, 0), (0, 2, 0), (2, 0, 1)
+    ("clenshaw_curtis", "l2", 3): [
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (1, 1, 0),
+        (1, 0, 1),
+        (2, 0, 0),
+        (0, 1, 1),
+        (1, 1, 1),
+        (2, 1, 0),
+        (0, 2, 0),
+        (2, 0, 1),
     ],
-    ('clenshaw_curtis', 'l2global', 2): [
-        (0, 0), (1, 0), (0, 1), (1, 1), (2, 0), (2, 1), (0, 2), (1, 2), (3,
-        0), (3, 1), (2, 2), (0, 3)
+    ("clenshaw_curtis", "l2global", 2): [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (1, 1),
+        (2, 0),
+        (2, 1),
+        (0, 2),
+        (1, 2),
+        (3, 0),
+        (3, 1),
+        (2, 2),
+        (0, 3),
     ],
-    ('clenshaw_curtis', 'l2global', 3): [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (1, 0, 1),
-        (2, 0, 0), (0, 1, 1), (1, 1, 1), (2, 1, 0), (2, 0, 1), (0, 2, 0)
+    ("clenshaw_curtis", "l2global", 3): [
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (1, 1, 0),
+        (1, 0, 1),
+        (2, 0, 0),
+        (0, 1, 1),
+        (1, 1, 1),
+        (2, 1, 0),
+        (2, 0, 1),
+        (0, 2, 0),
     ],
-    ('clenshaw_curtis', 'variance', 2): [
-        (0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2), (2, 1), (3, 0), (1,
-        2), (2, 2), (3, 1), (0, 3)
+    ("clenshaw_curtis", "variance", 2): [
+        (0, 0),
+        (1, 0),
+        (0, 1),
+        (2, 0),
+        (1, 1),
+        (0, 2),
+        (2, 1),
+        (3, 0),
+        (1, 2),
+        (2, 2),
+        (3, 1),
+        (0, 3),
     ],
-    ('clenshaw_curtis', 'variance', 3): [
-        (0, 0, 0), (1, 0, 0), (0, 1, 0), (2, 0, 0), (0, 0, 1), (1, 1, 0),
-        (1, 0, 1), (0, 2, 0), (2, 1, 0), (0, 1, 1), (3, 0, 0)
+    ("clenshaw_curtis", "variance", 3): [
+        (0, 0, 0),
+        (1, 0, 0),
+        (0, 1, 0),
+        (2, 0, 0),
+        (0, 0, 1),
+        (1, 1, 0),
+        (1, 0, 1),
+        (0, 2, 0),
+        (2, 1, 0),
+        (0, 1, 1),
+        (3, 0, 0),
     ],
 }
 
@@ -330,19 +543,27 @@ _GOLDEN: Dict[Tuple[str, str, int], List[Tuple[int, ...]]] = {
 class TestGoldenRefinementOrder:
     """Pin the promotion order for each rule/indicator combination."""
 
-    @pytest.mark.parametrize("basis_type", ["gauss", "leja", "clenshaw_curtis"])
     @pytest.mark.parametrize(
-        "indicator_name", ["l2", "l2global", "variance"]
+        "basis_name,constructor",
+        [
+            ("gauss", GaussLagrangeFactory),
+            ("leja", LejaLagrangeFactory),
+            ("clenshaw_curtis", ClenshawCurtisLagrangeFactory),
+        ],
     )
+    @pytest.mark.parametrize("indicator_name", ["l2", "l2global", "variance"])
     @pytest.mark.parametrize("nvars", [2, 3])
     def test_selected_sequence(
-        self, numpy_bkd, basis_type: str, indicator_name: str, nvars: int
+        self,
+        numpy_bkd,
+        basis_name: str,
+        constructor,
+        indicator_name: str,
+        nvars: int,
     ) -> None:
         """The promotion order matches the recorded sequence."""
-        key = (basis_type, indicator_name, nvars)
-        fitter, target = _build_sf_fitter(
-            numpy_bkd, nvars, basis_type, indicator_name
-        )
+        key = (basis_name, indicator_name, nvars)
+        fitter, target = _build_sf_fitter(numpy_bkd, nvars, constructor, indicator_name)
         sequence = _selected_sequence(fitter, target, _BUDGET)
         expected = _GOLDEN[key]
         assert sequence[:_NCOMPARED] == expected[:_NCOMPARED]
@@ -358,12 +579,8 @@ class TestGoldenMultiFidelityRefinementOrder:
     indices that include config dims, which is exactly what this pins.
     """
 
-    @pytest.mark.parametrize(
-        "indicator_name", ["l2", "l2global", "variance"]
-    )
-    def test_selected_sequence(
-        self, numpy_bkd, indicator_name: str
-    ) -> None:
+    @pytest.mark.parametrize("indicator_name", ["l2", "l2global", "variance"])
+    def test_selected_sequence(self, numpy_bkd, indicator_name: str) -> None:
         """The promotion order matches the recorded sequence."""
         fitter, target = _build_mf_fitter(numpy_bkd, indicator_name)
         sequence = _selected_sequence(fitter, target, _BUDGET)
