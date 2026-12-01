@@ -21,7 +21,7 @@ Features:
 - Index generation with composable admissibility criteria
 - Multivariate basis with Jacobian/Hessian support
 - Basis expansions and PCE statistics
-- Linear system solvers
+- Linear system solver protocols (the solvers are in pyapprox.optimization.linear)
 - Extended univariate polynomials (Laguerre, discrete, numeric)
 - Adaptive indexing (priority queue, refinement criteria, basis generator)
 """
@@ -162,23 +162,6 @@ from pyapprox.surrogates.affine.protocols import (
     SparseSolverProtocol,
     TensorProductBasisProtocol,
 )
-from pyapprox.surrogates.affine.solvers import (
-    BasisPursuitDenoisingSolver,
-    BasisPursuitSolver,
-    ExpectileRegressionSolver,
-    # Least squares
-    LeastSquaresSolver,
-    LinearlyConstrainedLstSqSolver,
-    # Base
-    LinearSystemSolver,
-    # Sparse
-    OMPSolver,
-    OMPTerminationFlag,
-    # Quantile
-    QuantileRegressionSolver,
-    RidgeRegressionSolver,
-    SingleQoiSolverMixin,
-)
 
 __all__ = [
     # Univariate protocols
@@ -305,21 +288,6 @@ __all__ = [
     "BasisExpansion",
     "PolynomialChaosExpansion",
     "create_pce",
-    # Solvers - Base
-    "LinearSystemSolver",
-    "SingleQoiSolverMixin",
-    # Solvers - Least squares
-    "LeastSquaresSolver",
-    "RidgeRegressionSolver",
-    "LinearlyConstrainedLstSqSolver",
-    # Solvers - Sparse
-    "OMPSolver",
-    "OMPTerminationFlag",
-    "BasisPursuitSolver",
-    "BasisPursuitDenoisingSolver",
-    # Solvers - Quantile
-    "QuantileRegressionSolver",
-    "ExpectileRegressionSolver",
     # Statistics module
     "pce_statistics",
 ]

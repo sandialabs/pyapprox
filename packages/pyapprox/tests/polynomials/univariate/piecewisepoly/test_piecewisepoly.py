@@ -1,4 +1,4 @@
-from pyapprox.surrogates.basis.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseConstantLeft,
     PiecewiseConstantMidpoint,
     PiecewiseConstantRight,
@@ -157,9 +157,7 @@ class TestPiecewisePolynomialConvergence:
         # Check convergence rate
         for i in range(1, len(errors)):
             rate = errors[i - 1] / errors[i]
-            assert rate > 2.0, (
-                "PiecewiseLinear does not converge at the expected rate."
-            )
+            assert rate > 2.0, "PiecewiseLinear does not converge at the expected rate."
 
     def test_convergence_piecewise_quadratic(self, bkd) -> None:
         """
@@ -199,9 +197,7 @@ class TestPiecewisePolynomialConvergence:
         # Check convergence rate
         for i in range(1, len(errors)):
             rate = errors[i - 1] / errors[i]
-            assert rate > 8.0, (
-                "PiecewiseCubic does not converge at the expected rate."
-            )
+            assert rate > 8.0, "PiecewiseCubic does not converge at the expected rate."
 
     def test_convergence_piecewise_constant_left(self, bkd) -> None:
         """

@@ -145,6 +145,12 @@ section is renamed to the version number when a release is tagged (see
   hyperparameter schedule does not re-optimize (a `RefitFitterProtocol`:
   `fit` and `set_prev_surrogate`); pass `GPIncrementalFitterAdapter(bkd)`
   for the previous built-in behavior, or `GPFixedFitterAdapter(bkd)`.
+- **Breaking: removed** `pyapprox.surrogates.affine.solvers` and the
+  solver re-exports from `pyapprox.surrogates.affine` (import the solvers
+  from `pyapprox.optimization.linear`), `pyapprox.surrogates.basis`
+  (import the piecewise polynomials from
+  `pyapprox.polynomials.univariate.piecewisepoly`), and the empty
+  `pyapprox.probability.marginalization`.
 - **Breaking: `FunctionTrain` input derivatives come from `derivatives()`.**
   `jacobian` and `jacobian_batch` are no longer public methods: read
   `ft.derivatives().jacobian`, `.jacobian_batch` or `.jvp`, which are None

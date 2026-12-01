@@ -28,9 +28,7 @@ def _hierarchical_surpluses_1d(basis_1d, f, max_level, bkd):
         x_node = basis_1d.node(lv, j)
         pred = 0.0
         for (lp, jp), v in surpluses.items():
-            val = bkd.to_numpy(
-                basis_1d.evaluate(bkd.asarray([x_node]), lp, jp)
-            )
+            val = bkd.to_numpy(basis_1d.evaluate(bkd.asarray([x_node]), lp, jp))
             pred += v * float(val[0])
         surpluses[(lv, j)] = f(x_node) - pred
     return pts, surpluses
@@ -150,12 +148,12 @@ class TestHierarchicalBasis1DInclude:
                     vals = bkd.to_numpy(basis.evaluate(coarse_nodes, lf, jf))
                     for k, (lc, jc) in enumerate(coarse_pts):
                         assert abs(vals[k]) < 1e-14, (
-                            f"psi_{lf},{jf}(node({lc},{jc})) = {vals[k]}, "
-                            f"expected 0"
+                            f"psi_{lf},{jf}(node({lc},{jc})) = {vals[k]}, expected 0"
                         )
 
     def test_hierarchical_interpolant_matches_nodal(self, bkd, basis):
         """Hierarchical surplus interpolant equals nodal PW-linear interp."""
+
         def f(x):
             return np.sin(2 * np.pi * x) + x**2
 
@@ -182,12 +180,9 @@ class TestHierarchicalBasis1DInclude:
 
     def test_hierarchical_quadrature_constant(self, bkd, basis):
         """Hierarchical integral of f(x)=1 equals domain width."""
-        _, surpluses = _hierarchical_surpluses_1d(
-            basis, lambda x: 1.0, 3, bkd
-        )
+        _, surpluses = _hierarchical_surpluses_1d(basis, lambda x: 1.0, 3, bkd)
         integral = sum(
-            v * basis.quadrature_weight(lv, j)
-            for (lv, j), v in surpluses.items()
+            v * basis.quadrature_weight(lv, j) for (lv, j), v in surpluses.items()
         )
         bkd.assert_allclose(
             bkd.asarray([integral]),
@@ -198,12 +193,9 @@ class TestHierarchicalBasis1DInclude:
 
     def test_hierarchical_quadrature_linear(self, bkd, basis):
         """Hierarchical integral of f(x)=x equals 0.5."""
-        _, surpluses = _hierarchical_surpluses_1d(
-            basis, lambda x: x, 3, bkd
-        )
+        _, surpluses = _hierarchical_surpluses_1d(basis, lambda x: x, 3, bkd)
         integral = sum(
-            v * basis.quadrature_weight(lv, j)
-            for (lv, j), v in surpluses.items()
+            v * basis.quadrature_weight(lv, j) for (lv, j), v in surpluses.items()
         )
         bkd.assert_allclose(
             bkd.asarray([integral]),
@@ -245,8 +237,7 @@ class TestHierarchicalBasis1DInclude:
         # Quadrature of f(x)=1 over [-1, 3] should give 4.0
         _, surpluses = _hierarchical_surpluses_1d(b, lambda x: 1.0, 2, bkd)
         integral = sum(
-            v * b.quadrature_weight(lv, j)
-            for (lv, j), v in surpluses.items()
+            v * b.quadrature_weight(lv, j) for (lv, j), v in surpluses.items()
         )
         bkd.assert_allclose(
             bkd.asarray([integral]), bkd.asarray([4.0]), rtol=0, atol=1e-14
@@ -269,9 +260,7 @@ class TestHierarchicalBasis1DQuadratic:
 
     def test_boundary_nodes_linear(self, bkd, basis):
         """Boundary nodes at level 1 use linear hat (degree 1)."""
-        x = bkd.asarray(
-            np.linspace(0, 1, 101), dtype=bkd.real_dtype()
-        )
+        x = bkd.asarray(np.linspace(0, 1, 101), dtype=bkd.real_dtype())
         # Left boundary: hat from 1 at x=0 to 0 at x=0.5
         vals_left = bkd.to_numpy(basis.evaluate(x, 1, 0))
         assert vals_left[0] == pytest.approx(1.0)
@@ -297,9 +286,7 @@ class TestHierarchicalBasis1DQuadratic:
         # (2, 1) has support [0, 0.5]
         x = bkd.asarray([0.6, 0.75, 1.0], dtype=bkd.real_dtype())
         vals = bkd.to_numpy(basis.evaluate(x, 2, 1))
-        bkd.assert_allclose(
-            bkd.asarray(vals), bkd.zeros((3,)), atol=1e-15
-        )
+        bkd.assert_allclose(bkd.asarray(vals), bkd.zeros((3,)), atol=1e-15)
 
     def test_property_a_same_level_interpolation(self, bkd, basis):
         """psi_{l,j}(node(l,j')) = delta_{j,j'} for same-level nodes."""
@@ -335,18 +322,15 @@ class TestHierarchicalBasis1DQuadratic:
                     dtype=bkd.real_dtype(),
                 )
                 for lf, jf in fine_pts:
-                    vals = bkd.to_numpy(
-                        basis.evaluate(coarse_nodes, lf, jf)
-                    )
+                    vals = bkd.to_numpy(basis.evaluate(coarse_nodes, lf, jf))
                     for k, (lc, jc) in enumerate(coarse_pts):
                         assert abs(vals[k]) < 1e-14, (
-                            f"psi_{lf},{jf}(node({lc},{jc})) = {vals[k]}"
-                            f", expected 0"
+                            f"psi_{lf},{jf}(node({lc},{jc})) = {vals[k]}, expected 0"
                         )
 
     def test_quadrature_weight_formula(self, bkd, basis):
         """Weight = 4h/3 for interior, verified against PiecewiseQuadratic."""
-        from pyapprox.surrogates.basis.piecewisepoly.quadratic import (
+        from pyapprox.polynomials.univariate.piecewisepoly.quadratic import (
             PiecewiseQuadratic,
         )
 
@@ -355,14 +339,12 @@ class TestHierarchicalBasis1DQuadratic:
             for j in basis.new_points_at_level(lv):
                 w = basis.quadrature_weight(lv, j)
                 assert w == pytest.approx(4.0 * h / 3.0), (
-                    f"({lv},{j}): weight={w}, expected {4*h/3}"
+                    f"({lv},{j}): weight={w}, expected {4 * h / 3}"
                 )
                 # Verify against PiecewiseQuadratic weights
                 left, right = basis.support(lv, j)
                 node_x = basis.node(lv, j)
-                nodes = bkd.asarray(
-                    [left, node_x, right], dtype=bkd.real_dtype()
-                )
+                nodes = bkd.asarray([left, node_x, right], dtype=bkd.real_dtype())
                 pw = PiecewiseQuadratic(nodes, bkd)
                 _, pw_weights = pw.quadrature_rule()
                 w_pw = float(bkd.to_numpy(pw_weights)[1])
@@ -372,12 +354,9 @@ class TestHierarchicalBasis1DQuadratic:
 
     def test_hierarchical_quadrature_constant(self, bkd, basis):
         """Hierarchical integral of f(x)=1 equals 1."""
-        _, surpluses = _hierarchical_surpluses_1d(
-            basis, lambda x: 1.0, 3, bkd
-        )
+        _, surpluses = _hierarchical_surpluses_1d(basis, lambda x: 1.0, 3, bkd)
         integral = sum(
-            v * basis.quadrature_weight(lv, j)
-            for (lv, j), v in surpluses.items()
+            v * basis.quadrature_weight(lv, j) for (lv, j), v in surpluses.items()
         )
         bkd.assert_allclose(
             bkd.asarray([integral]),
@@ -388,12 +367,9 @@ class TestHierarchicalBasis1DQuadratic:
 
     def test_hierarchical_quadrature_linear(self, bkd, basis):
         """Hierarchical integral of f(x)=x equals 0.5."""
-        _, surpluses = _hierarchical_surpluses_1d(
-            basis, lambda x: x, 3, bkd
-        )
+        _, surpluses = _hierarchical_surpluses_1d(basis, lambda x: x, 3, bkd)
         integral = sum(
-            v * basis.quadrature_weight(lv, j)
-            for (lv, j), v in surpluses.items()
+            v * basis.quadrature_weight(lv, j) for (lv, j), v in surpluses.items()
         )
         bkd.assert_allclose(
             bkd.asarray([integral]),
@@ -435,8 +411,7 @@ class TestHierarchicalBasis1DQuadratic:
 
         # Quadrature is exact: int_0^1 x^2 dx = 1/3
         integral = sum(
-            v * basis.quadrature_weight(lv, j)
-            for (lv, j), v in surpluses.items()
+            v * basis.quadrature_weight(lv, j) for (lv, j), v in surpluses.items()
         )
         bkd.assert_allclose(
             bkd.asarray([integral]),
@@ -579,9 +554,7 @@ class TestHierarchicalBasisND:
             if not pts:
                 continue
             # Build (2, npts) array of node coordinates
-            node_coords = bkd.hstack(
-                [basis_2d.node(sub, p) for p in pts]
-            )
+            node_coords = bkd.hstack([basis_2d.node(sub, p) for p in pts])
             for i, pi in enumerate(pts):
                 vals = bkd.to_numpy(basis_2d.evaluate(node_coords, sub, pi))
                 for k in range(len(pts)):
@@ -605,9 +578,7 @@ class TestHierarchicalBasisND:
                 continue
             for l_coarse in subspaces:
                 # l_coarse must be strictly dominated by l_fine
-                if not all(
-                    l_coarse[d] <= l_fine[d] for d in range(2)
-                ):
+                if not all(l_coarse[d] <= l_fine[d] for d in range(2)):
                     continue
                 if l_coarse == l_fine:
                     continue
@@ -618,9 +589,7 @@ class TestHierarchicalBasisND:
                     [basis_2d.node(l_coarse, p) for p in coarse_pts]
                 )
                 for jf in fine_pts:
-                    vals = bkd.to_numpy(
-                        basis_2d.evaluate(coarse_nodes, l_fine, jf)
-                    )
+                    vals = bkd.to_numpy(basis_2d.evaluate(coarse_nodes, l_fine, jf))
                     for k, jc in enumerate(coarse_pts):
                         assert abs(vals[k]) < 1e-14, (
                             f"Psi_{l_fine},{jf}(node_{l_coarse},{jc})"
@@ -653,6 +622,7 @@ class TestHierarchicalBasisND:
 
     def test_hierarchical_interpolant_2d(self, bkd, basis_2d):
         """2D hierarchical interpolant of f(x,y) = x + y is exact."""
+
         def f_2d(x, y):
             return x + y
 
@@ -670,14 +640,10 @@ class TestHierarchicalBasisND:
             pts = basis_2d.points_in_subspace(sub)
             for p in pts:
                 node = basis_2d.node(sub, p)
-                x, y = float(bkd.to_numpy(node[0, 0])), float(
-                    bkd.to_numpy(node[1, 0])
-                )
+                x, y = float(bkd.to_numpy(node[0, 0])), float(bkd.to_numpy(node[1, 0]))
                 pred = 0.0
                 for (sl, sp), v in surpluses.items():
-                    val = bkd.to_numpy(
-                        basis_2d.evaluate(node, sl, sp)
-                    )
+                    val = bkd.to_numpy(basis_2d.evaluate(node, sl, sp))
                     pred += v * float(val[0])
                 surpluses[(sub, p)] = f_2d(x, y) - pred
                 evaluated_keys.append((sub, p))
@@ -702,6 +668,7 @@ class TestHierarchicalBasisND:
 
     def test_hierarchical_quadrature_2d(self, bkd, basis_2d):
         """Hierarchical quadrature of f(x,y) = x*y over [0,1]^2."""
+
         def f_2d(x, y):
             return x * y
 
@@ -725,8 +692,7 @@ class TestHierarchicalBasisND:
                 surpluses[(sub, p)] = f_2d(x, y) - pred
 
         integral = sum(
-            v * basis_2d.quadrature_weight(sub, p)
-            for (sub, p), v in surpluses.items()
+            v * basis_2d.quadrature_weight(sub, p) for (sub, p), v in surpluses.items()
         )
         # int_0^1 int_0^1 x*y dx dy = 0.25
         bkd.assert_allclose(
