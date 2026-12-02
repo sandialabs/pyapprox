@@ -515,7 +515,9 @@ class TestQuadratureOrthonormalityBase:
 
         for prob_meas in [True, False]:
             poly = OrthonormalPolynomial1D(
-                JacobiRecurrence(0.0, 0.0, bkd, probability=prob_meas)
+                JacobiRecurrence(
+                    bkd.asarray(0.0), bkd.asarray(0.0), bkd, probability=prob_meas
+                )
             )
             poly.set_nterms(nterms)
 

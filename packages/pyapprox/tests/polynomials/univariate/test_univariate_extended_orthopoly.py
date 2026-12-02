@@ -39,7 +39,7 @@ class TestLaguerrePolynomial:
     def test_recursion_coefficients_shape(self):
         """Test recursion coefficients shape."""
         bkd = NumpyBkd()
-        ab = laguerre_recurrence(10, rho=0.5, bkd=bkd)
+        ab = laguerre_recurrence(10, rho=bkd.asarray(0.5), bkd=bkd)
         assert ab.shape == (10, 2)
 
     def test_orthonormality(self):
@@ -131,7 +131,9 @@ class TestHahnPolynomial:
     def test_recursion_shape(self):
         """Test recursion coefficients shape."""
         bkd = NumpyBkd()
-        ab = hahn_recurrence(5, N=10, alpha=1.0, beta=2.0, bkd=bkd)
+        ab = hahn_recurrence(
+            5, N=10, alpha=bkd.asarray(1.0), beta=bkd.asarray(2.0), bkd=bkd
+        )
         assert ab.shape == (5, 2)
 
 
@@ -240,9 +242,7 @@ class TestDiscreteNumericPolynomial:
         samples = bkd.asarray(np.arange(N), dtype=float)
         weights = bkd.ones((N,)) / N
 
-        numeric_poly = DiscreteNumericOrthonormalPolynomial1D(
-            bkd, samples, weights
-        )
+        numeric_poly = DiscreteNumericOrthonormalPolynomial1D(bkd, samples, weights)
         numeric_poly.set_nterms(5)
         chebyshev_poly = DiscreteChebyshevPolynomial1D(bkd, N=N)
         chebyshev_poly.set_nterms(5)

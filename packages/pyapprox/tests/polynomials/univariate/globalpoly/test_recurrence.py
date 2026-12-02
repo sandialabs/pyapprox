@@ -2,7 +2,7 @@
 
 import math
 import pickle
-from typing import Generic, List, Optional, Tuple
+from typing import Callable, Generic, List, Optional, Tuple
 
 import pytest
 
@@ -33,6 +33,7 @@ from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
     RecurrenceProtocol,
 )
+from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 
 _RECURRENCE_NAMES = [
@@ -53,15 +54,16 @@ def _recurrences(bkd: Backend[Array]) -> List[RecurrenceProtocol[Array]]:
 
     Every discrete support has at least 13 points, so 10 rows are valid.
     """
+    v = bkd.asarray
     return [
-        JacobiRecurrence(1.5, -0.5, bkd),
-        JacobiRecurrence(1.5, -0.5, bkd, False),
-        HermiteRecurrence(bkd),
-        HermiteRecurrence(bkd, 0.5, False),
-        LaguerreRecurrence(bkd, 1.3),
-        KrawtchoukRecurrence(bkd, 12, 0.3),
-        HahnRecurrence(bkd, 12, 2.0, 3.0),
-        CharlierRecurrence(bkd, 2.5),
+        JacobiRecurrence(v(1.5), v(-0.5), bkd),
+        JacobiRecurrence(v(1.5), v(-0.5), bkd, False),
+        HermiteRecurrence(bkd, v(0.0)),
+        HermiteRecurrence(bkd, v(0.5), False),
+        LaguerreRecurrence(bkd, v(1.3)),
+        KrawtchoukRecurrence(bkd, 12, v(0.3)),
+        HahnRecurrence(bkd, 12, v(2.0), v(3.0)),
+        CharlierRecurrence(bkd, v(2.5)),
         DiscreteChebyshevRecurrence(bkd, 13),
     ]
 
@@ -81,21 +83,29 @@ _NAMED_NAMES = [
 def _named_pairs(
     bkd: Backend[Array],
 ) -> List[Tuple[OrthonormalPolynomial1D[Array], RecurrenceProtocol[Array]]]:
-    """Each named class beside its recurrence, per ``_NAMED_NAMES``."""
+    """Each named class beside its recurrence, per ``_NAMED_NAMES``.
+
+    The named classes take floats and the recurrences the same values as
+    arrays.
+    """
+    v = bkd.asarray
     return [
-        (LegendrePolynomial1D(bkd), JacobiRecurrence(0.0, 0.0, bkd)),
-        (JacobiPolynomial1D(1.0, 2.0, bkd), JacobiRecurrence(1.0, 2.0, bkd)),
-        (HermitePolynomial1D(bkd), HermiteRecurrence(bkd)),
-        (LaguerrePolynomial1D(bkd, 1.3), LaguerreRecurrence(bkd, 1.3)),
+        (LegendrePolynomial1D(bkd), JacobiRecurrence(v(0.0), v(0.0), bkd)),
+        (
+            JacobiPolynomial1D(1.0, 2.0, bkd),
+            JacobiRecurrence(v(1.0), v(2.0), bkd),
+        ),
+        (HermitePolynomial1D(bkd), HermiteRecurrence(bkd, v(0.0))),
+        (LaguerrePolynomial1D(bkd, 1.3), LaguerreRecurrence(bkd, v(1.3))),
         (
             KrawtchoukPolynomial1D(bkd, 12, 0.3),
-            KrawtchoukRecurrence(bkd, 12, 0.3),
+            KrawtchoukRecurrence(bkd, 12, v(0.3)),
         ),
         (
             HahnPolynomial1D(bkd, 12, 2.0, 3.0),
-            HahnRecurrence(bkd, 12, 2.0, 3.0),
+            HahnRecurrence(bkd, 12, v(2.0), v(3.0)),
         ),
-        (CharlierPolynomial1D(bkd, 2.5), CharlierRecurrence(bkd, 2.5)),
+        (CharlierPolynomial1D(bkd, 2.5), CharlierRecurrence(bkd, v(2.5))),
         (
             DiscreteChebyshevPolynomial1D(bkd, 13),
             DiscreteChebyshevRecurrence(bkd, 13),
@@ -233,7 +243,7 @@ class TestCoefficientStore:
             bkd.assert_allclose(got, expected)
 
     def test_recurrence_is_asked_only_for_new_rows(self, bkd: Backend[Array]) -> None:
-        counting = _CountingRecurrence(HermiteRecurrence(bkd))
+        counting = _CountingRecurrence(HermiteRecurrence(bkd, bkd.asarray(0.0)))
         poly = OrthonormalPolynomial1D(counting)
         poly.set_nterms(4)
         poly.set_nterms(2)
@@ -321,7 +331,9 @@ class TestNonProbabilityMeasures:
     def test_jacobi_mass(self, bkd: Backend[Array]) -> None:
         # (1 - x)^1 (1 + x)^2 on [-1, 1] has mass 2^4 Gamma(2) Gamma(3)
         # / Gamma(5) = 4/3
-        poly = OrthonormalPolynomial1D(JacobiRecurrence(1.0, 2.0, bkd, False))
+        poly = OrthonormalPolynomial1D(
+            JacobiRecurrence(bkd.asarray(1.0), bkd.asarray(2.0), bkd, False)
+        )
         poly.set_nterms(4)
         _, weights = poly.gauss_quadrature_rule(4)
         bkd.assert_allclose(
@@ -338,3 +350,184 @@ class TestNonProbabilityMeasures:
             bkd.asarray([math.sqrt(math.pi) / 2.0]),
             rtol=1e-14,
         )
+
+
+def _rows_flat(recurrence: RecurrenceProtocol[Array], nterms: int) -> Array:
+    """The rows as a vector (a_0, b_0, a_1, b_1, ...)."""
+    return recurrence.bkd().reshape(recurrence.extend(None, nterms), (-1,))
+
+
+def _central_differences(
+    fun: Callable[[Array], Array], params: Array, bkd: Backend[Array]
+) -> Array:
+    """Central finite-difference Jacobian of ``fun`` at 1-D ``params``."""
+    step = 1e-6
+    columns = []
+    for ii in range(params.shape[0]):
+        unit = bkd.asarray([1.0 if jj == ii else 0.0 for jj in range(params.shape[0])])
+        columns.append(
+            (fun(params + step * unit) - fun(params - step * unit)) / (2.0 * step)
+        )
+    return bkd.stack(columns, axis=1)
+
+
+def _interleave(a: List[float], b: List[float], bkd: Backend[Array]) -> Array:
+    """Column (a_0, b_0, a_1, b_1, ...) of shape (2 n, 1)."""
+    return bkd.reshape(bkd.stack([bkd.asarray(a), bkd.asarray(b)], axis=1), (-1, 1))
+
+
+class TestDifferentiableParameters:
+    """Gradients flow from the recurrence parameters through the rows."""
+
+    def test_krawtchouk_rows_match_closed_form(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        bkd = autodiff_bkd
+        n_trials, p, nterms = 12, 0.3, 8
+
+        def rows(params: Array) -> Array:
+            return _rows_flat(KrawtchoukRecurrence(bkd, n_trials, params[0]), nterms)
+
+        # a_k = p (n - k) + k (1 - p); b_k = sqrt(p (1 - p) k (n - k + 1))
+        da = [float(n_trials - 2 * k) for k in range(nterms)]
+        db = [0.0] + [
+            (1 - 2 * p)
+            * k
+            * (n_trials - k + 1)
+            / (2 * math.sqrt(p * (1 - p) * k * (n_trials - k + 1)))
+            for k in range(1, nterms)
+        ]
+        bkd.assert_allclose(
+            bkd.jacobian(rows, bkd.asarray([p])),
+            _interleave(da, db, bkd),
+            rtol=1e-12,
+        )
+
+    def test_charlier_rows_match_closed_form(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        bkd = autodiff_bkd
+        mu, nterms = 2.5, 8
+
+        def rows(params: Array) -> Array:
+            return _rows_flat(CharlierRecurrence(bkd, params[0]), nterms)
+
+        # a_k = mu + k; b_k = sqrt(mu k)
+        da = [1.0] * nterms
+        db = [0.0] + [math.sqrt(k / mu) / 2 for k in range(1, nterms)]
+        bkd.assert_allclose(
+            bkd.jacobian(rows, bkd.asarray([mu])),
+            _interleave(da, db, bkd),
+            rtol=1e-12,
+        )
+
+    def test_laguerre_rows_match_closed_form(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        bkd = autodiff_bkd
+        rho, nterms = 1.3, 8
+
+        def rows(params: Array) -> Array:
+            return _rows_flat(LaguerreRecurrence(bkd, params[0]), nterms)
+
+        # a_n = 2 n + 1 + rho; b_0 = 1; b_n = sqrt(n (n + rho))
+        da = [1.0] * nterms
+        db = [0.0] + [n / (2 * math.sqrt(n * (n + rho))) for n in range(1, nterms)]
+        bkd.assert_allclose(
+            bkd.jacobian(rows, bkd.asarray([rho])),
+            _interleave(da, db, bkd),
+            rtol=1e-12,
+        )
+
+    @pytest.mark.parametrize("probability", [True, False])
+    def test_jacobi_rows_match_finite_differences(
+        self, autodiff_bkd: AutodiffBackend[Array], probability: bool
+    ) -> None:
+        bkd = autodiff_bkd
+
+        def rows(params: Array) -> Array:
+            recurrence = JacobiRecurrence(params[0], params[1], bkd, probability)
+            return _rows_flat(recurrence, 8)
+
+        params = bkd.asarray([1.5, -0.5])
+        bkd.assert_allclose(
+            bkd.jacobian(rows, params),
+            _central_differences(rows, params, bkd),
+            rtol=1e-6,
+            atol=1e-8,
+        )
+
+    def test_hermite_rows_match_finite_differences(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        bkd = autodiff_bkd
+
+        def rows(params: Array) -> Array:
+            return _rows_flat(HermiteRecurrence(bkd, params[0], False), 8)
+
+        params = bkd.asarray([0.5])
+        bkd.assert_allclose(
+            bkd.jacobian(rows, params),
+            _central_differences(rows, params, bkd),
+            rtol=1e-6,
+            atol=1e-8,
+        )
+
+    @pytest.mark.parametrize("alpha, beta", [(2.0, 3.0), (-13.0, -21.0)])
+    def test_hahn_rows_match_finite_differences(
+        self, autodiff_bkd: AutodiffBackend[Array], alpha: float, beta: float
+    ) -> None:
+        # (2, 3): beta-binomial; (-13, -21): hypergeometric, 12 draws from
+        # 32 items holding 12 successes
+        bkd = autodiff_bkd
+
+        def rows(params: Array) -> Array:
+            return _rows_flat(HahnRecurrence(bkd, 12, params[0], params[1]), 10)
+
+        params = bkd.asarray([alpha, beta])
+        bkd.assert_allclose(
+            bkd.jacobian(rows, params),
+            _central_differences(rows, params, bkd),
+            rtol=1e-6,
+            atol=1e-8,
+        )
+
+    def test_gauss_rule_matches_finite_differences(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        bkd = autodiff_bkd
+
+        def rule(params: Array) -> Array:
+            poly = OrthonormalPolynomial1D(
+                JacobiRecurrence(params[0], bkd.asarray(1.0), bkd)
+            )
+            poly.set_nterms(5)
+            points, weights = poly.gauss_quadrature_rule(5)
+            return bkd.concatenate([points[0], weights[:, 0]])
+
+        params = bkd.asarray([0.5])
+        bkd.assert_allclose(
+            bkd.jacobian(rule, params),
+            _central_differences(rule, params, bkd),
+            rtol=1e-6,
+            atol=1e-8,
+        )
+
+
+class TestParameterRanges:
+    def test_out_of_range_parameters_raise_at_construction(
+        self, numpy_bkd: Backend[Array]
+    ) -> None:
+        bkd = numpy_bkd
+        v = bkd.asarray
+        with pytest.raises(ValueError, match="alpha and beta must be > -1"):
+            JacobiRecurrence(v(-1.0), v(0.0), bkd)
+        with pytest.raises(ValueError, match="rho must be > -1/2"):
+            HermiteRecurrence(bkd, v(-0.5))
+        with pytest.raises(ValueError, match="rho must be > -1"):
+            LaguerreRecurrence(bkd, v(-1.0))
+        for p in (0.0, 1.0):
+            with pytest.raises(ValueError, match="p must be in"):
+                KrawtchoukRecurrence(bkd, 5, v(p))
+        with pytest.raises(ValueError, match="mu must be > 0"):
+            CharlierRecurrence(bkd, v(0.0))

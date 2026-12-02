@@ -7,6 +7,7 @@ from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import extend_rec
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.polynomials.univariate.globalpoly.hermite import hermite_recurrence as hermite_recurrence
+from pyapprox.polynomials.univariate.globalpoly.hermite import _hermite_rows as _hermite_rows
 from pyapprox.polynomials.univariate.globalpoly.hermite import HermiteRecurrence as HermiteRecurrence
 from pyapprox.polynomials.univariate.globalpoly.hermite import HermitePolynomial1D as HermitePolynomial1D
-__all__ = ['hermite_recurrence', 'HermiteRecurrence', 'HermitePolynomial1D']
+__all__ = ['hermite_recurrence', '_hermite_rows', 'HermiteRecurrence', 'HermitePolynomial1D']

@@ -19,6 +19,16 @@ from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
 from pyapprox.util.backends.protocols import Array, Backend
 
 
+def _jacobi_log_mass(alpha: Array, beta: Array, bkd: Backend[Array]) -> Array:
+    """Log of the integral of (1-x)^alpha (1+x)^beta over [-1, 1]."""
+    return (
+        (alpha + beta + 1.0) * math.log(2.0)
+        + bkd.gammaln(alpha + 1.0)
+        + bkd.gammaln(beta + 1.0)
+        - bkd.gammaln(alpha + beta + 2.0)
+    )
+
+
 def jacobi_recurrence(
     ncoefs: int,
     alpha: Array,
@@ -39,9 +49,9 @@ def jacobi_recurrence(
     ncoefs : int
         Number of coefficients to compute.
     alpha : Array
-        First Jacobi parameter.
+        First Jacobi parameter (0-d). Its gradient flows through the rows.
     beta : Array
-        Second Jacobi parameter.
+        Second Jacobi parameter (0-d). Its gradient flows through the rows.
     probability : bool
         If True, normalize for probability measure (set b[0] = 1.0).
     bkd : Backend[Array]
@@ -78,19 +88,7 @@ def jacobi_recurrence(
         if probability:
             b_parts.append(bkd.ones((1,)))
         else:
-            b_parts.append(
-                _entry(
-                    bkd.exp(
-                        0.5
-                        * (
-                            (alpha + beta + 1.0) * math.log(2.0)
-                            + bkd.gammaln(alpha + 1.0)
-                            + bkd.gammaln(beta + 1.0)
-                            - bkd.gammaln(alpha + beta + 2.0)
-                        )
-                    )
-                )
-            )
+            b_parts.append(_entry(bkd.exp(0.5 * _jacobi_log_mass(alpha, beta, bkd))))
 
     if start <= 1 < ncoefs:
         a_parts.append(
@@ -139,10 +137,12 @@ class JacobiRecurrence(Generic[Array]):
 
     Parameters
     ----------
-    alpha : float
-        First Jacobi parameter. For Beta(a,b) distribution, use alpha=b-1.
-    beta : float
-        Second Jacobi parameter. For Beta(a,b) distribution, use beta=a-1.
+    alpha : Array
+        First Jacobi parameter (0-d, > -1). For Beta(a,b) distribution,
+        use alpha=b-1. Its gradient flows through the rows.
+    beta : Array
+        Second Jacobi parameter (0-d, > -1). For Beta(a,b) distribution,
+        use beta=a-1. Its gradient flows through the rows.
     bkd : Backend[Array]
         Computational backend.
     probability : bool, optional
@@ -151,11 +151,16 @@ class JacobiRecurrence(Generic[Array]):
 
     def __init__(
         self,
-        alpha: float,
-        beta: float,
+        alpha: Array,
+        beta: Array,
         bkd: Backend[Array],
         probability: bool = True,
     ) -> None:
+        if bkd.to_float(alpha) <= -1 or bkd.to_float(beta) <= -1:
+            raise ValueError(
+                f"alpha and beta must be > -1, got alpha={bkd.to_float(alpha)}, "
+                f"beta={bkd.to_float(beta)}"
+            )
         self._alpha = alpha
         self._beta = beta
         self._bkd = bkd
@@ -165,12 +170,12 @@ class JacobiRecurrence(Generic[Array]):
         """Return the computational backend."""
         return self._bkd
 
-    def alpha(self) -> float:
-        """Return the first Jacobi parameter."""
+    def alpha(self) -> Array:
+        """Return the first Jacobi parameter (0-d)."""
         return self._alpha
 
-    def beta(self) -> float:
-        """Return the second Jacobi parameter."""
+    def beta(self) -> Array:
+        """Return the second Jacobi parameter (0-d)."""
         return self._beta
 
     def extend(self, ab: Optional[Array], nterms: int) -> Array:
@@ -180,8 +185,8 @@ class JacobiRecurrence(Generic[Array]):
     def _rows(self, start: int, nterms: int) -> Array:
         return jacobi_recurrence(
             nterms,
-            alpha=self._bkd.asarray(self._alpha),
-            beta=self._bkd.asarray(self._beta),
+            alpha=self._alpha,
+            beta=self._beta,
             probability=self._probability,
             bkd=self._bkd,
             start=start,
@@ -189,7 +194,8 @@ class JacobiRecurrence(Generic[Array]):
 
     def __repr__(self) -> str:
         return (
-            f"JacobiRecurrence(alpha={self._alpha}, beta={self._beta}, "
+            f"JacobiRecurrence(alpha={self._bkd.to_float(self._alpha)}, "
+            f"beta={self._bkd.to_float(self._beta)}, "
             f"probability={self._probability})"
         )
 
@@ -210,7 +216,9 @@ class JacobiPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
     """
 
     def __init__(self, alpha: float, beta: float, bkd: Backend[Array]) -> None:
-        self._jacobi_recurrence = JacobiRecurrence(alpha, beta, bkd)
+        self._jacobi_recurrence = JacobiRecurrence(
+            bkd.asarray(alpha), bkd.asarray(beta), bkd
+        )
         super().__init__(self._jacobi_recurrence)
 
     def gauss_lobatto_quadrature_rule(self, npoints: int) -> Tuple[Array, Array]:
@@ -246,37 +254,29 @@ class JacobiPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         beta = self._jacobi_recurrence.beta()
         rcoefs = self.recursion_coefficients()[:npoints]
 
-        # Set b_0 to the square root of the unnormalized weight's mass, so
-        # the weights integrate (1-x)^alpha (1+x)^beta
-        rcoefs = bkd.index_update(
-            rcoefs,
-            (0, 1),
-            math.exp(
-                0.5
-                * (
-                    (alpha + beta + 1.0) * math.log(2.0)
-                    + bkd.gammaln(bkd.asarray(alpha) + 1.0)
-                    + bkd.gammaln(bkd.asarray(beta) + 1.0)
-                    - bkd.gammaln(bkd.asarray(alpha + beta) + 2.0)
-                )
-            ),
-        )
-
-        # Modify last coefficients for Lobatto rule
-        rcoefs = bkd.index_update(
-            rcoefs,
-            (npoints - 1, 0),
-            (alpha - beta) / (2 * N + alpha + beta + 2),
-        )
-        last_b = math.sqrt(
+        # b_0 is the square root of the unnormalized weight's mass, so the
+        # weights integrate (1-x)^alpha (1+x)^beta; the last row is
+        # replaced so the rule includes both endpoints
+        first_b = bkd.exp(0.5 * _jacobi_log_mass(alpha, beta, bkd))
+        last_a = (alpha - beta) / (2 * N + alpha + beta + 2)
+        last_b = bkd.sqrt(
             4
             * (N + alpha + 1)
             * (N + beta + 1)
             * (N + alpha + beta + 1)
             / ((2 * N + alpha + beta + 1) * (2 * N + alpha + beta + 2) ** 2)
         )
-        rcoefs = bkd.index_update(rcoefs, (npoints - 1, 1), last_b)
-        return self._gauss_quadrature_from_rcoefs(npoints, rcoefs)
+        a_col = bkd.concatenate([rcoefs[:-1, 0], bkd.reshape(last_a, (1,))])
+        b_col = bkd.concatenate(
+            [
+                bkd.reshape(first_b, (1,)),
+                rcoefs[1:-1, 1],
+                bkd.reshape(last_b, (1,)),
+            ]
+        )
+        return self._gauss_quadrature_from_rcoefs(
+            npoints, bkd.stack([a_col, b_col], axis=1)
+        )
 
 
 class LegendrePolynomial1D(JacobiPolynomial1D[Array], Generic[Array]):

@@ -7,6 +7,8 @@ from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import extend_rec
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.polynomials.univariate.globalpoly.laguerre import laguerre_recurrence as laguerre_recurrence
+from pyapprox.polynomials.univariate.globalpoly.laguerre import _check_laguerre as _check_laguerre
+from pyapprox.polynomials.univariate.globalpoly.laguerre import _laguerre_rows as _laguerre_rows
 from pyapprox.polynomials.univariate.globalpoly.laguerre import LaguerreRecurrence as LaguerreRecurrence
 from pyapprox.polynomials.univariate.globalpoly.laguerre import LaguerrePolynomial1D as LaguerrePolynomial1D
-__all__ = ['laguerre_recurrence', 'LaguerreRecurrence', 'LaguerrePolynomial1D']
+__all__ = ['laguerre_recurrence', '_check_laguerre', '_laguerre_rows', 'LaguerreRecurrence', 'LaguerrePolynomial1D']

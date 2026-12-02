@@ -45,6 +45,20 @@ def hermite_recurrence(
         Recursion coefficients. Shape: (ncoefs - start, 2), or (0, 2) if
         ``start >= ncoefs``.
     """
+    standard_normal = probability and bkd.to_float(rho) == 0.0
+    return _hermite_rows(ncoefs, rho, probability, standard_normal, bkd, start)
+
+
+def _hermite_rows(
+    ncoefs: int,
+    rho: Array,
+    probability: bool,
+    standard_normal: bool,
+    bkd: Backend[Array],
+    start: int,
+) -> Array:
+    """Rows ``start`` to ``ncoefs - 1``; ``standard_normal`` picks the
+    scaling ``b_n^2 = n`` of N(0, 1) over ``n / 2`` of exp(-x^2)."""
     if start >= ncoefs:
         return bkd.zeros((0, 2))
 
@@ -62,7 +76,7 @@ def hermite_recurrence(
         inds = bkd.asarray([float(n) for n in rows])
         # rho is added to the squared b of every odd row
         odd = bkd.asarray([float(n % 2) for n in rows])
-        scale = 1.0 if (bkd.to_float(rho) == 0.0 and probability) else 0.5
+        scale = 1.0 if standard_normal else 0.5
         b_parts.append(bkd.sqrt(scale * inds + rho * odd))
 
     b_col = bkd.concatenate(b_parts)
@@ -73,14 +87,16 @@ class HermiteRecurrence(Generic[Array]):
     """Recurrence of the Hermite polynomials on (-inf, inf).
 
     Weight function: w(x) = |x|^(2*rho) * exp(-x^2), rescaled to the
-    standard normal density when ``rho == 0`` and ``probability``.
+    standard normal density when ``rho == 0`` and ``probability``. That
+    choice is made here, once, from the value of ``rho``; the rows stay
+    differentiable in ``rho`` on either side of it.
 
     Parameters
     ----------
     bkd : Backend[Array]
         Computational backend.
-    rho : float, optional
-        Hermite parameter. Default 0.0 for probabilists' Hermite.
+    rho : Array
+        Hermite parameter (0-d, > -1/2); 0 for probabilists' Hermite.
     probability : bool, optional
         If True (default), use probability measure normalization.
     """
@@ -88,12 +104,15 @@ class HermiteRecurrence(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        rho: float = 0.0,
+        rho: Array,
         probability: bool = True,
     ) -> None:
+        if bkd.to_float(rho) <= -0.5:
+            raise ValueError(f"rho must be > -1/2, got {bkd.to_float(rho)}")
         self._bkd = bkd
         self._rho = rho
         self._probability = probability
+        self._standard_normal = probability and bkd.to_float(rho) == 0.0
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
@@ -104,16 +123,20 @@ class HermiteRecurrence(Generic[Array]):
         return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
 
     def _rows(self, start: int, nterms: int) -> Array:
-        return hermite_recurrence(
+        return _hermite_rows(
             nterms,
-            rho=self._bkd.asarray(self._rho),
-            probability=self._probability,
-            bkd=self._bkd,
-            start=start,
+            self._rho,
+            self._probability,
+            self._standard_normal,
+            self._bkd,
+            start,
         )
 
     def __repr__(self) -> str:
-        return f"HermiteRecurrence(rho={self._rho}, probability={self._probability})"
+        return (
+            f"HermiteRecurrence(rho={self._bkd.to_float(self._rho)}, "
+            f"probability={self._probability})"
+        )
 
 
 class HermitePolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -139,4 +162,4 @@ class HermitePolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         rho: float = 0.0,
         prob_meas: bool = True,
     ) -> None:
-        super().__init__(HermiteRecurrence(bkd, rho, prob_meas))
+        super().__init__(HermiteRecurrence(bkd, bkd.asarray(rho), prob_meas))

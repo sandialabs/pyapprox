@@ -131,6 +131,16 @@ section is renamed to the version number when a release is tagged (see
   and setting `_prob_meas` on a polynomial; build
   `OrthonormalPolynomial1D(JacobiRecurrence(a, b, bkd, probability=False))`
   for the unnormalized Jacobi weight.
+- **Breaking: recurrence parameters are arrays, and the recursion
+  coefficients and Gauss rules are differentiable in them.** The
+  recurrence objects and functions take real parameters as 0-d backend
+  arrays (Jacobi `alpha`, `beta`; Hermite and Laguerre `rho`;
+  Krawtchouk `p`; Hahn `alpha`, `beta`; Charlier `mu`), e.g.
+  `JacobiRecurrence(bkd.asarray(1.0), bkd.asarray(2.0), bkd)` or
+  `hahn_recurrence(n, N, bkd.asarray(a), bkd.asarray(b), bkd)`;
+  integer parameters stay `int`. The named classes still take floats.
+  Out-of-range parameters now raise at construction, including Jacobi
+  `alpha`, `beta <= -1` and Hermite `rho <= -1/2`.
 - Importing `pyapprox.polynomials.univariate` no longer loads
   `scipy.special`, the NumPy backend or `scipy.sparse.linalg` (about
   120 ms after NumPy and SciPy, plus about 260 ms for `scipy.special`

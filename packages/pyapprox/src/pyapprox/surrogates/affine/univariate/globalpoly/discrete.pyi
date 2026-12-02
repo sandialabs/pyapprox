@@ -9,17 +9,22 @@ from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import extend_rec
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.polynomials.univariate.globalpoly.discrete import _recurrence_array as _recurrence_array
+from pyapprox.polynomials.univariate.globalpoly.discrete import _general_rows as _general_rows
+from pyapprox.polynomials.univariate.globalpoly.discrete import _stack_unit_b0 as _stack_unit_b0
 from pyapprox.polynomials.univariate.globalpoly.discrete import _check_krawtchouk as _check_krawtchouk
+from pyapprox.polynomials.univariate.globalpoly.discrete import _krawtchouk_rows as _krawtchouk_rows
 from pyapprox.polynomials.univariate.globalpoly.discrete import krawtchouk_recurrence as krawtchouk_recurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import KrawtchoukRecurrence as KrawtchoukRecurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import KrawtchoukPolynomial1D as KrawtchoukPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.discrete import hahn_recurrence as hahn_recurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import HahnRecurrence as HahnRecurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import HahnPolynomial1D as HahnPolynomial1D
+from pyapprox.polynomials.univariate.globalpoly.discrete import _check_charlier as _check_charlier
+from pyapprox.polynomials.univariate.globalpoly.discrete import _charlier_rows as _charlier_rows
 from pyapprox.polynomials.univariate.globalpoly.discrete import charlier_recurrence as charlier_recurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import CharlierRecurrence as CharlierRecurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import CharlierPolynomial1D as CharlierPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.discrete import discrete_chebyshev_recurrence as discrete_chebyshev_recurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import DiscreteChebyshevRecurrence as DiscreteChebyshevRecurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import DiscreteChebyshevPolynomial1D as DiscreteChebyshevPolynomial1D
-__all__ = ['_recurrence_array', '_check_krawtchouk', 'krawtchouk_recurrence', 'KrawtchoukRecurrence', 'KrawtchoukPolynomial1D', 'hahn_recurrence', 'HahnRecurrence', 'HahnPolynomial1D', 'charlier_recurrence', 'CharlierRecurrence', 'CharlierPolynomial1D', 'discrete_chebyshev_recurrence', 'DiscreteChebyshevRecurrence', 'DiscreteChebyshevPolynomial1D']
+__all__ = ['_recurrence_array', '_general_rows', '_stack_unit_b0', '_check_krawtchouk', '_krawtchouk_rows', 'krawtchouk_recurrence', 'KrawtchoukRecurrence', 'KrawtchoukPolynomial1D', 'hahn_recurrence', 'HahnRecurrence', 'HahnPolynomial1D', '_check_charlier', '_charlier_rows', 'charlier_recurrence', 'CharlierRecurrence', 'CharlierPolynomial1D', 'discrete_chebyshev_recurrence', 'DiscreteChebyshevRecurrence', 'DiscreteChebyshevPolynomial1D']

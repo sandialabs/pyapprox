@@ -15,7 +15,7 @@ from pyapprox.util.backends.protocols import Array, Backend
 
 def laguerre_recurrence(
     nterms: int,
-    rho: float,
+    rho: Array,
     bkd: Backend[Array],
     probability: bool = True,
     start: int = 0,
@@ -31,8 +31,9 @@ def laguerre_recurrence(
     ----------
     nterms : int
         Number of terms (recursion coefficients).
-    rho : float
-        Shape parameter (rho > -1).
+    rho : Array
+        Shape parameter (0-d, rho > -1). Its gradient flows through the
+        rows.
     bkd : Backend[Array]
         Computational backend.
     probability : bool
@@ -48,24 +49,43 @@ def laguerre_recurrence(
         Column 0: a_n coefficients
         Column 1: b_n coefficients
     """
-    if rho <= -1:
-        raise ValueError(f"rho must be > -1, got {rho}")
+    _check_laguerre(rho, bkd)
+    return _laguerre_rows(nterms, rho, probability, bkd, start)
+
+
+def _check_laguerre(rho: Array, bkd: Backend[Array]) -> None:
+    if bkd.to_float(rho) <= -1:
+        raise ValueError(f"rho must be > -1, got {bkd.to_float(rho)}")
+
+
+def _laguerre_rows(
+    nterms: int,
+    rho: Array,
+    probability: bool,
+    bkd: Backend[Array],
+    start: int,
+) -> Array:
+    """Rows ``start`` to ``nterms - 1``, without checking ``rho``."""
     if start >= nterms:
         return bkd.zeros((0, 2))
 
     inds = bkd.arange(start, nterms, dtype=bkd.real_dtype())
     # a_n = 2*n + 1 + rho for n >= 0
     a_col = 2.0 * inds + 1.0 + rho
-    # b_n = sqrt(n * (n + rho)) for n >= 1
-    b_col = bkd.sqrt(inds * (inds + rho))
+    b_parts = []
     if start == 0:
         # b_0 = 1 for the probability measure, else sqrt(Gamma(1 + rho))
         if probability:
-            b0 = bkd.ones((1,))
+            b_parts.append(bkd.ones((1,)))
         else:
-            b0 = bkd.sqrt(bkd.exp(bkd.gammaln(bkd.asarray([1.0 + rho]))))
-        b_col = bkd.concatenate([b0, b_col[1:]])
-    return bkd.stack([a_col, b_col], axis=1)
+            b_parts.append(bkd.reshape(bkd.exp(0.5 * bkd.gammaln(1.0 + rho)), (1,)))
+    # b_n = sqrt(n * (n + rho)) for n >= 1; row 0 is never passed to the
+    # square root, whose derivative at 0 would make the gradient NaN
+    first_general = max(1, start)
+    if nterms > first_general:
+        general = bkd.arange(first_general, nterms, dtype=bkd.real_dtype())
+        b_parts.append(bkd.sqrt(general * (general + rho)))
+    return bkd.stack([a_col, bkd.concatenate(b_parts)], axis=1)
 
 
 class LaguerreRecurrence(Generic[Array]):
@@ -78,13 +98,13 @@ class LaguerreRecurrence(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    rho : float, optional
-        Shape parameter (rho > -1). Default 0.0.
+    rho : Array
+        Shape parameter (0-d, rho > -1). Its gradient flows through the
+        rows.
     """
 
-    def __init__(self, bkd: Backend[Array], rho: float = 0.0) -> None:
-        if rho <= -1:
-            raise ValueError(f"rho must be > -1, got {rho}")
+    def __init__(self, bkd: Backend[Array], rho: Array) -> None:
+        _check_laguerre(rho, bkd)
         self._bkd = bkd
         self._rho = rho
 
@@ -97,10 +117,10 @@ class LaguerreRecurrence(Generic[Array]):
         return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
 
     def _rows(self, start: int, nterms: int) -> Array:
-        return laguerre_recurrence(nterms, self._rho, self._bkd, start=start)
+        return _laguerre_rows(nterms, self._rho, True, self._bkd, start)
 
     def __repr__(self) -> str:
-        return f"LaguerreRecurrence(rho={self._rho})"
+        return f"LaguerreRecurrence(rho={self._bkd.to_float(self._rho)})"
 
 
 class LaguerrePolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -131,4 +151,4 @@ class LaguerrePolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         bkd: Backend[Array],
         rho: float = 0.0,
     ) -> None:
-        super().__init__(LaguerreRecurrence(bkd, rho))
+        super().__init__(LaguerreRecurrence(bkd, bkd.asarray(rho)))

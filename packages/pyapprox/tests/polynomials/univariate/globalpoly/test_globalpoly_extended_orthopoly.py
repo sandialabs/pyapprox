@@ -42,7 +42,7 @@ class TestLaguerrePolynomial:
     def test_recursion_coefficients_shape(self, numpy_bkd):
         """Test recursion coefficients shape."""
         bkd = numpy_bkd
-        ab = laguerre_recurrence(10, rho=0.5, bkd=bkd)
+        ab = laguerre_recurrence(10, rho=bkd.asarray(0.5), bkd=bkd)
         assert ab.shape == (10, 2)
 
     def test_orthonormality(self, numpy_bkd):
@@ -134,7 +134,9 @@ class TestHahnPolynomial:
     def test_recursion_shape(self, numpy_bkd):
         """Test recursion coefficients shape."""
         bkd = numpy_bkd
-        ab = hahn_recurrence(5, N=10, alpha=1.0, beta=2.0, bkd=bkd)
+        ab = hahn_recurrence(
+            5, N=10, alpha=bkd.asarray(1.0), beta=bkd.asarray(2.0), bkd=bkd
+        )
         assert ab.shape == (5, 2)
 
     @staticmethod
@@ -186,7 +188,7 @@ class TestHahnPolynomial:
             bkd.asarray([m / total for m in masses]),
         )
         bkd.assert_allclose(
-            hahn_recurrence(N + 1, N, alpha, beta, bkd),
+            hahn_recurrence(N + 1, N, bkd.asarray(alpha), bkd.asarray(beta), bkd),
             lanczos._get_recursion_coefficients(N + 1),
             rtol=1e-12,
             atol=1e-13,

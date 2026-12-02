@@ -8,10 +8,11 @@ from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import Orthonorma
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import extend_recurrence_rows
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.polynomials.univariate.globalpoly.jacobi import _jacobi_log_mass as _jacobi_log_mass
 from pyapprox.polynomials.univariate.globalpoly.jacobi import jacobi_recurrence as jacobi_recurrence
 from pyapprox.polynomials.univariate.globalpoly.jacobi import JacobiRecurrence as JacobiRecurrence
 from pyapprox.polynomials.univariate.globalpoly.jacobi import JacobiPolynomial1D as JacobiPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D as LegendrePolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.jacobi import Chebyshev1stKindPolynomial1D as Chebyshev1stKindPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.jacobi import Chebyshev2ndKindPolynomial1D as Chebyshev2ndKindPolynomial1D
-__all__ = ['jacobi_recurrence', 'JacobiRecurrence', 'JacobiPolynomial1D', 'LegendrePolynomial1D', 'Chebyshev1stKindPolynomial1D', 'Chebyshev2ndKindPolynomial1D']
+__all__ = ['_jacobi_log_mass', 'jacobi_recurrence', 'JacobiRecurrence', 'JacobiPolynomial1D', 'LegendrePolynomial1D', 'Chebyshev1stKindPolynomial1D', 'Chebyshev2ndKindPolynomial1D']

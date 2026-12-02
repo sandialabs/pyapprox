@@ -25,17 +25,63 @@ def _recurrence_array(a: List[float], b: List[float], bkd: Backend[Array]) -> Ar
     return bkd.stack([bkd.asarray(a), bkd.asarray(b)], axis=1)
 
 
-def _check_krawtchouk(n_trials: int, p: float) -> None:
-    if not 0 < p < 1:
-        raise ValueError(f"p must be in (0, 1), got {p}")
+def _general_rows(start: int, nterms: int, bkd: Backend[Array]) -> Optional[Array]:
+    """Indices ``max(1, start)`` to ``nterms - 1`` as reals, or None.
+
+    Row 0 takes ``b_0 = 1`` and is kept out of the general formulas: their
+    square root vanishes there, and its infinite derivative would turn the
+    gradient NaN even for a value later discarded.
+    """
+    first = max(1, start)
+    if nterms <= first:
+        return None
+    return bkd.arange(first, nterms, dtype=bkd.real_dtype())
+
+
+def _stack_unit_b0(
+    a_col: Array, b_general: Optional[Array], start: int, bkd: Backend[Array]
+) -> Array:
+    """Stack ``a`` beside ``b``, prefixing ``b_0 = 1`` when row 0 is included."""
+    b_parts = [bkd.ones((1,))] if start == 0 else []
+    if b_general is not None:
+        b_parts.append(b_general)
+    return bkd.stack([a_col, bkd.concatenate(b_parts)], axis=1)
+
+
+def _check_krawtchouk(n_trials: int, p: Array, bkd: Backend[Array]) -> None:
+    if not 0 < bkd.to_float(p) < 1:
+        raise ValueError(f"p must be in (0, 1), got {bkd.to_float(p)}")
     if n_trials < 1:
         raise ValueError(f"n_trials must be >= 1, got {n_trials}")
+
+
+def _krawtchouk_rows(
+    nterms: int, n_trials: int, p: Array, bkd: Backend[Array], start: int
+) -> Array:
+    """Rows ``start`` to ``nterms - 1``, without checking the parameters."""
+    if nterms > n_trials + 1:
+        raise ValueError(
+            f"nterms ({nterms}) cannot exceed n_trials + 1 ({n_trials + 1})"
+        )
+    if start >= nterms:
+        return bkd.zeros((0, 2))
+    kk = bkd.arange(start, nterms, dtype=bkd.real_dtype())
+    # a_k = p*(n-k) + k*(1-p)
+    a_col = p * (n_trials - kk) + kk * (1.0 - p)
+    # b_0 = 1 (probability measure); b_k = sqrt(p*(1-p)*k*(n-k+1)), k >= 1
+    general = _general_rows(start, nterms, bkd)
+    b_general = (
+        None
+        if general is None
+        else bkd.sqrt(p * (1.0 - p) * general * (n_trials - general + 1.0))
+    )
+    return _stack_unit_b0(a_col, b_general, start, bkd)
 
 
 def krawtchouk_recurrence(
     nterms: int,
     n_trials: int,
-    p: float,
+    p: Array,
     bkd: Backend[Array],
     start: int = 0,
 ) -> Array:
@@ -50,8 +96,9 @@ def krawtchouk_recurrence(
         Number of terms (recursion coefficients).
     n_trials : int
         Number of trials in binomial distribution.
-    p : float
-        Success probability (0 < p < 1).
+    p : Array
+        Success probability (0-d, 0 < p < 1). Its gradient flows through
+        the rows.
     bkd : Backend[Array]
         Computational backend.
     start : int
@@ -63,22 +110,8 @@ def krawtchouk_recurrence(
         Recursion coefficients. Shape: (nterms - start, 2), or (0, 2) if
         ``start >= nterms``.
     """
-    _check_krawtchouk(n_trials, p)
-    if nterms > n_trials + 1:
-        raise ValueError(
-            f"nterms ({nterms}) cannot exceed n_trials + 1 ({n_trials + 1})"
-        )
-
-    rows = range(start, nterms)
-    # a_k = p*(n-k) + k*(1-p)
-    a = [p * (n_trials - kk) + kk * (1 - p) for kk in rows]
-    # b_0 = 1 (probability measure)
-    # b_k = sqrt(p*(1-p)*k*(n-k+1)) for k >= 1
-    b = [
-        1.0 if kk == 0 else math.sqrt(p * (1 - p) * kk * (n_trials - kk + 1))
-        for kk in rows
-    ]
-    return _recurrence_array(a, b, bkd)
+    _check_krawtchouk(n_trials, p, bkd)
+    return _krawtchouk_rows(nterms, n_trials, p, bkd, start)
 
 
 class KrawtchoukRecurrence(Generic[Array]):
@@ -90,12 +123,13 @@ class KrawtchoukRecurrence(Generic[Array]):
         Computational backend.
     n_trials : int
         Number of trials in binomial distribution.
-    p : float
-        Success probability (0 < p < 1).
+    p : Array
+        Success probability (0-d, 0 < p < 1). Its gradient flows through
+        the rows.
     """
 
-    def __init__(self, bkd: Backend[Array], n_trials: int, p: float) -> None:
-        _check_krawtchouk(n_trials, p)
+    def __init__(self, bkd: Backend[Array], n_trials: int, p: Array) -> None:
+        _check_krawtchouk(n_trials, p, bkd)
         self._bkd = bkd
         self._n_trials = n_trials
         self._p = p
@@ -109,12 +143,13 @@ class KrawtchoukRecurrence(Generic[Array]):
         return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
 
     def _rows(self, start: int, nterms: int) -> Array:
-        return krawtchouk_recurrence(
-            nterms, self._n_trials, self._p, self._bkd, start=start
-        )
+        return _krawtchouk_rows(nterms, self._n_trials, self._p, self._bkd, start)
 
     def __repr__(self) -> str:
-        return f"KrawtchoukRecurrence(n_trials={self._n_trials}, p={self._p})"
+        return (
+            f"KrawtchoukRecurrence(n_trials={self._n_trials}, "
+            f"p={self._bkd.to_float(self._p)})"
+        )
 
 
 class KrawtchoukPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -141,14 +176,14 @@ class KrawtchoukPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         n_trials: int,
         p: float,
     ) -> None:
-        super().__init__(KrawtchoukRecurrence(bkd, n_trials, p))
+        super().__init__(KrawtchoukRecurrence(bkd, n_trials, bkd.asarray(p)))
 
 
 def hahn_recurrence(
     nterms: int,
     N: int,
-    alpha: float,
-    beta: float,
+    alpha: Array,
+    beta: Array,
     bkd: Backend[Array],
     start: int = 0,
 ) -> Array:
@@ -189,10 +224,12 @@ def hahn_recurrence(
         Number of terms (recursion coefficients).
     N : int
         Largest support point; the support is {0, 1, ..., N}.
-    alpha : float
-        First shape parameter (alpha > -1 or alpha < -N).
-    beta : float
-        Second shape parameter (beta > -1 or beta < -N).
+    alpha : Array
+        First shape parameter (0-d, alpha > -1 or alpha < -N). Its
+        gradient flows through the rows.
+    beta : Array
+        Second shape parameter (0-d, beta > -1 or beta < -N). Its gradient
+        flows through the rows.
     bkd : Backend[Array]
         Computational backend.
     start : int
@@ -206,22 +243,32 @@ def hahn_recurrence(
     """
     if nterms > N + 1:
         raise ValueError(f"nterms ({nterms}) cannot exceed N + 1 ({N + 1})")
+    if start >= nterms:
+        return bkd.zeros((0, 2))
 
-    def coef_a(n: int) -> float:
-        if n == 0:
-            return (alpha + 1) * N / (alpha + beta + 2)
-        s = 2 * n + alpha + beta
+    def coef_a(n: Array) -> Array:
+        s = 2.0 * n + alpha + beta
         return (n + alpha + beta + 1) * (n + alpha + 1) * (N - n) / ((s + 1) * (s + 2))
 
-    def coef_c(n: int) -> float:
-        s = 2 * n + alpha + beta
+    def coef_c(n: Array) -> Array:
+        s = 2.0 * n + alpha + beta
         return n * (n + alpha + beta + N + 1) * (n + beta) / (s * (s + 1))
 
-    rows = range(start, nterms)
-    a = [coef_a(0) if n == 0 else coef_a(n) + coef_c(n) for n in rows]
-    # b_0 = 1 (probability measure)
-    b = [1.0 if n == 0 else math.sqrt(coef_a(n - 1) * coef_c(n)) for n in rows]
-    return _recurrence_array(a, b, bkd)
+    # A_0 in its cancelled form, never through coef_a, whose 0/0 at
+    # alpha + beta = -1 would make the value and the gradient NaN
+    a0 = bkd.reshape((alpha + 1) * N / (alpha + beta + 2), (1,))
+    a_parts = [a0] if start == 0 else []
+    general = _general_rows(start, nterms, bkd)
+    b_general = None
+    if general is not None:
+        a_parts.append(coef_a(general) + coef_c(general))
+        # A_{n-1}; for n = 1 that is A_0
+        if start <= 1:
+            a_prev = bkd.concatenate([a0, coef_a(general[1:] - 1.0)])
+        else:
+            a_prev = coef_a(general - 1.0)
+        b_general = bkd.sqrt(a_prev * coef_c(general))
+    return _stack_unit_b0(bkd.concatenate(a_parts), b_general, start, bkd)
 
 
 class HahnRecurrence(Generic[Array]):
@@ -235,13 +282,15 @@ class HahnRecurrence(Generic[Array]):
         Computational backend.
     N : int
         Largest support point.
-    alpha : float
-        First shape parameter (alpha > -1 or alpha < -N).
-    beta : float
-        Second shape parameter (beta > -1 or beta < -N).
+    alpha : Array
+        First shape parameter (0-d, alpha > -1 or alpha < -N). Its
+        gradient flows through the rows.
+    beta : Array
+        Second shape parameter (0-d, beta > -1 or beta < -N). Its gradient
+        flows through the rows.
     """
 
-    def __init__(self, bkd: Backend[Array], N: int, alpha: float, beta: float) -> None:
+    def __init__(self, bkd: Backend[Array], N: int, alpha: Array, beta: Array) -> None:
         self._bkd = bkd
         self._N = N
         self._alpha = alpha
@@ -261,7 +310,10 @@ class HahnRecurrence(Generic[Array]):
         )
 
     def __repr__(self) -> str:
-        return f"HahnRecurrence(N={self._N}, alpha={self._alpha}, beta={self._beta})"
+        return (
+            f"HahnRecurrence(N={self._N}, alpha={self._bkd.to_float(self._alpha)}, "
+            f"beta={self._bkd.to_float(self._beta)})"
+        )
 
 
 class HahnPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -295,12 +347,29 @@ class HahnPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         alpha: float,
         beta: float,
     ) -> None:
-        super().__init__(HahnRecurrence(bkd, N, alpha, beta))
+        super().__init__(HahnRecurrence(bkd, N, bkd.asarray(alpha), bkd.asarray(beta)))
+
+
+def _check_charlier(mu: Array, bkd: Backend[Array]) -> None:
+    if bkd.to_float(mu) <= 0:
+        raise ValueError(f"mu must be > 0, got {bkd.to_float(mu)}")
+
+
+def _charlier_rows(nterms: int, mu: Array, bkd: Backend[Array], start: int) -> Array:
+    """Rows ``start`` to ``nterms - 1``, without checking ``mu``."""
+    if start >= nterms:
+        return bkd.zeros((0, 2))
+    # a_k = mu + k
+    a_col = mu + bkd.arange(start, nterms, dtype=bkd.real_dtype())
+    # b_0 = 1 (probability measure); b_k = sqrt(mu * k) for k >= 1
+    general = _general_rows(start, nterms, bkd)
+    b_general = None if general is None else bkd.sqrt(mu * general)
+    return _stack_unit_b0(a_col, b_general, start, bkd)
 
 
 def charlier_recurrence(
     nterms: int,
-    mu: float,
+    mu: Array,
     bkd: Backend[Array],
     start: int = 0,
 ) -> Array:
@@ -313,8 +382,9 @@ def charlier_recurrence(
     ----------
     nterms : int
         Number of terms (recursion coefficients).
-    mu : float
-        Poisson rate parameter (mu > 0).
+    mu : Array
+        Poisson rate parameter (0-d, mu > 0). Its gradient flows through
+        the rows.
     bkd : Backend[Array]
         Computational backend.
     start : int
@@ -326,16 +396,8 @@ def charlier_recurrence(
         Recursion coefficients. Shape: (nterms - start, 2), or (0, 2) if
         ``start >= nterms``.
     """
-    if mu <= 0:
-        raise ValueError(f"mu must be > 0, got {mu}")
-
-    rows = range(start, nterms)
-    # a_k = mu + k
-    a = [mu + kk for kk in rows]
-    # b_0 = 1 (probability measure)
-    # b_k = sqrt(mu * k) for k >= 1
-    b = [1.0 if kk == 0 else math.sqrt(mu * kk) for kk in rows]
-    return _recurrence_array(a, b, bkd)
+    _check_charlier(mu, bkd)
+    return _charlier_rows(nterms, mu, bkd, start)
 
 
 class CharlierRecurrence(Generic[Array]):
@@ -345,13 +407,13 @@ class CharlierRecurrence(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    mu : float
-        Poisson rate parameter (mu > 0).
+    mu : Array
+        Poisson rate parameter (0-d, mu > 0). Its gradient flows through
+        the rows.
     """
 
-    def __init__(self, bkd: Backend[Array], mu: float) -> None:
-        if mu <= 0:
-            raise ValueError(f"mu must be > 0, got {mu}")
+    def __init__(self, bkd: Backend[Array], mu: Array) -> None:
+        _check_charlier(mu, bkd)
         self._bkd = bkd
         self._mu = mu
 
@@ -364,10 +426,10 @@ class CharlierRecurrence(Generic[Array]):
         return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
 
     def _rows(self, start: int, nterms: int) -> Array:
-        return charlier_recurrence(nterms, self._mu, self._bkd, start=start)
+        return _charlier_rows(nterms, self._mu, self._bkd, start)
 
     def __repr__(self) -> str:
-        return f"CharlierRecurrence(mu={self._mu})"
+        return f"CharlierRecurrence(mu={self._bkd.to_float(self._mu)})"
 
 
 class CharlierPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -394,7 +456,7 @@ class CharlierPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         bkd: Backend[Array],
         mu: float,
     ) -> None:
-        super().__init__(CharlierRecurrence(bkd, mu))
+        super().__init__(CharlierRecurrence(bkd, bkd.asarray(mu)))
 
 
 def discrete_chebyshev_recurrence(
