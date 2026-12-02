@@ -15,7 +15,6 @@ from typing import Callable, cast
 
 import numpy as np
 
-from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.optional_deps import package_available
 
@@ -32,6 +31,14 @@ def _is_torch(bkd: Backend[Array]) -> bool:
     missing."""
     module = sys.modules.get("pyapprox.util.backends.torch")
     return module is not None and isinstance(bkd, module.TorchBkd)
+
+
+def _is_numpy(bkd: Backend[Array]) -> bool:
+    """Check if backend is NumPy, without importing the NumPy backend
+    (and the SciPy sparse modules it loads): a NumpyBkd exists only once
+    its module has been imported."""
+    module = sys.modules.get("pyapprox.util.backends.numpy")
+    return module is not None and isinstance(bkd, module.NumpyBkd)
 
 
 # ---------------------------------------------------------------------------
@@ -161,7 +168,7 @@ def get_lagrange_eval_impl(bkd: Backend[Array]) -> LagrangeEvalImpl[Array]:
         Implementation with signature:
         (abscissa, samples, bary_weights, bkd) -> Array
     """
-    if isinstance(bkd, NumpyBkd) and package_available("numba"):
+    if _is_numpy(bkd) and package_available("numba"):
         return _numba_lagrange_eval
     if _is_torch(bkd):
         return _compiled_lagrange_eval
@@ -316,7 +323,7 @@ def get_lagrange_jacobian_impl(bkd: Backend[Array]) -> LagrangeDerivImpl[Array]:
         Implementation with signature:
         (abscissa, samples, bary_weights, bkd) -> Array
     """
-    if isinstance(bkd, NumpyBkd) and package_available("numba"):
+    if _is_numpy(bkd) and package_available("numba"):
         return _numba_lagrange_jacobian
     if _is_torch(bkd):
         return _compiled_lagrange_jacobian
@@ -478,7 +485,7 @@ def get_lagrange_hessian_impl(bkd: Backend[Array]) -> LagrangeDerivImpl[Array]:
         Implementation with signature:
         (abscissa, samples, bary_weights, bkd) -> Array
     """
-    if isinstance(bkd, NumpyBkd) and package_available("numba"):
+    if _is_numpy(bkd) and package_available("numba"):
         return _numba_lagrange_hessian
     if _is_torch(bkd):
         return _compiled_lagrange_hessian
