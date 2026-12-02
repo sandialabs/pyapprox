@@ -15,6 +15,7 @@ from typing import Generic, Optional, Tuple
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
     extend_recurrence_rows,
+    gauss_lobatto_rule,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -216,20 +217,19 @@ class JacobiPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
     """
 
     def __init__(self, alpha: float, beta: float, bkd: Backend[Array]) -> None:
-        self._jacobi_recurrence = JacobiRecurrence(
-            bkd.asarray(alpha), bkd.asarray(beta), bkd
-        )
-        super().__init__(self._jacobi_recurrence)
+        super().__init__(JacobiRecurrence(bkd.asarray(alpha), bkd.asarray(beta), bkd))
 
     def gauss_lobatto_quadrature_rule(self, npoints: int) -> Tuple[Array, Array]:
-        """Compute Gauss-Lobatto quadrature rule.
+        """Compute the Gauss-Lobatto rule, whose nodes include -1 and 1.
 
-        Gauss-Lobatto quadrature includes the endpoints [-1, 1].
+        See :func:`gauss_lobatto_rule`. The weights sum to the same mass
+        as :meth:`gauss_quadrature_rule`'s (1 for the probability
+        measure).
 
         Parameters
         ----------
         npoints : int
-            Number of quadrature points (must be >= 3).
+            Number of quadrature points: 1 (the Gauss point) or >= 3.
 
         Returns
         -------
@@ -247,35 +247,8 @@ class JacobiPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
                 f"npoints={npoints} > nterms={self.nterms()}. "
                 "Call set_nterms with a larger value first."
             )
-
-        N = npoints - 2
-        bkd = self._bkd
-        alpha = self._jacobi_recurrence.alpha()
-        beta = self._jacobi_recurrence.beta()
-        rcoefs = self.recursion_coefficients()[:npoints]
-
-        # b_0 is the square root of the unnormalized weight's mass, so the
-        # weights integrate (1-x)^alpha (1+x)^beta; the last row is
-        # replaced so the rule includes both endpoints
-        first_b = bkd.exp(0.5 * _jacobi_log_mass(alpha, beta, bkd))
-        last_a = (alpha - beta) / (2 * N + alpha + beta + 2)
-        last_b = bkd.sqrt(
-            4
-            * (N + alpha + 1)
-            * (N + beta + 1)
-            * (N + alpha + beta + 1)
-            / ((2 * N + alpha + beta + 1) * (2 * N + alpha + beta + 2) ** 2)
-        )
-        a_col = bkd.concatenate([rcoefs[:-1, 0], bkd.reshape(last_a, (1,))])
-        b_col = bkd.concatenate(
-            [
-                bkd.reshape(first_b, (1,)),
-                rcoefs[1:-1, 1],
-                bkd.reshape(last_b, (1,)),
-            ]
-        )
-        return self._gauss_quadrature_from_rcoefs(
-            npoints, bkd.stack([a_col, b_col], axis=1)
+        return gauss_lobatto_rule(
+            self.recursion_coefficients(), npoints, -1.0, 1.0, self._bkd
         )
 
 

@@ -6,6 +6,7 @@ from typing import Optional
 from typing import Tuple
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import OrthonormalPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import extend_recurrence_rows
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import gauss_lobatto_rule
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.polynomials.univariate.globalpoly.jacobi import _jacobi_log_mass as _jacobi_log_mass

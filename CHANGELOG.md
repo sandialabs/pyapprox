@@ -180,6 +180,18 @@ section is renamed to the version number when a release is tagged (see
   `evaluate_orthonormal_polynomial_derivatives_1d`,
   `convert_orthonormal_to_monomials_1d` and the
   `univariate_lagrange_*` functions from their modules.
+- **Breaking: Gauss-Lobatto weights now sum to the polynomial's own
+  mass,** as its Gauss weights do: 1 for the probability-normalized
+  Jacobi family (`JacobiPolynomial1D`, `LegendrePolynomial1D`, ... and
+  `GaussLobattoQuadratureRule`), where they previously integrated the
+  unnormalized weight `(1-x)^alpha (1+x)^beta` (sum 2 for Legendre).
+  Nodes are unchanged. New in
+  `pyapprox.polynomials.univariate.globalpoly.orthopoly_base`:
+  `gauss_lobatto_rule(rcoefs, npoints, lower, upper, bkd)`, a Lobatto
+  rule for any measure from its recursion rows (Golub's method), so
+  numeric polynomials and recurrences built from array parameters have
+  one too and it is differentiable in the rows; and
+  `gauss_quadrature_from_recurrence(rcoefs, npoints, bkd)`.
 - Importing `pyapprox.polynomials.univariate` no longer loads
   `scipy.special`, the NumPy backend or `scipy.sparse.linalg` (about
   120 ms after NumPy and SciPy, plus about 260 ms for `scipy.special`

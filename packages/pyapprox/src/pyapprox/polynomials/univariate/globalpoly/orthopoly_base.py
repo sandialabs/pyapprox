@@ -201,6 +201,127 @@ def evaluate_orthonormal_polynomial_derivatives_1d(
     return result[-1]
 
 
+def gauss_quadrature_from_recurrence(
+    rcoefs: Array, npoints: int, bkd: Backend[Array]
+) -> Tuple[Array, Array]:
+    """Return the Gauss rule of the measure with these recursion rows.
+
+    The points are the eigenvalues of the Jacobi matrix of the first
+    ``npoints`` rows (``a`` on the diagonal, ``b_1, ..., b_{npoints-1}``
+    off it). The weights are ``b_0^2`` times the squared first
+    eigenvector components, so they sum to the measure's total mass
+    ``b_0^2`` (1 for a probability measure).
+
+    Parameters
+    ----------
+    rcoefs : Array
+        Recursion coefficients, at least ``npoints`` rows. Shape: (n, 2)
+    npoints : int
+        Number of quadrature points.
+    bkd : Backend[Array]
+        Computational backend.
+
+    Returns
+    -------
+    points : Array
+        Quadrature points. Shape: (1, npoints)
+    weights : Array
+        Quadrature weights. Shape: (npoints, 1)
+    """
+    if rcoefs.shape[0] < npoints:
+        raise ValueError(
+            f"{npoints} points need {npoints} recursion rows, got {rcoefs.shape[0]}"
+        )
+    return _gauss_rule(rcoefs[:npoints, 0], rcoefs[1:npoints, 1], rcoefs[0, 1], bkd)
+
+
+def _gauss_rule(
+    diagonal: Array, off_diagonal: Array, b0: Array, bkd: Backend[Array]
+) -> Tuple[Array, Array]:
+    """Points (1, n) and weights (n, 1) from a Jacobi matrix's entries."""
+    jacobi_matrix = (
+        bkd.diag(diagonal, 0) + bkd.diag(off_diagonal, 1) + bkd.diag(off_diagonal, -1)
+    )
+    points, eigvecs = bkd.eigh(jacobi_matrix)
+    weights = b0**2 * eigvecs[0, :] ** 2
+    return points[None, :], weights[:, None]
+
+
+def gauss_lobatto_rule(
+    rcoefs: Array, npoints: int, lower: float, upper: float, bkd: Backend[Array]
+) -> Tuple[Array, Array]:
+    """Return the Gauss-Lobatto rule with nodes at ``lower`` and ``upper``.
+
+    Golub's construction ("Some modified matrix eigenvalue problems",
+    SIAM Review 15, 1973): keep the Jacobi matrix ``J`` of the first
+    ``npoints - 1`` rows and replace the last row so that ``lower`` and
+    ``upper`` are eigenvalues. With ``g(x)`` the last component of
+    ``(J - x I)^{-1} e_last``, the new off-diagonal ``b`` and diagonal
+    ``a`` solve ``a - b^2 g(lower) = lower`` and ``a - b^2 g(upper) =
+    upper``. Only the recursion rows are used, so any measure supported
+    on [lower, upper] has a rule, and the result is differentiable in
+    the rows. The weights sum to ``b_0^2``, as the Gauss rule's do.
+
+    Parameters
+    ----------
+    rcoefs : Array
+        Recursion coefficients, at least ``npoints - 1`` rows.
+        Shape: (n, 2)
+    npoints : int
+        Number of quadrature points, at least 2.
+    lower, upper : float
+        The two prescribed nodes; they must bound the measure's support.
+    bkd : Backend[Array]
+        Computational backend.
+
+    Returns
+    -------
+    points : Array
+        Quadrature points, ascending. Shape: (1, npoints)
+    weights : Array
+        Quadrature weights. Shape: (npoints, 1)
+
+    Raises
+    ------
+    ValueError
+        If ``npoints < 2``, there are too few rows, ``lower >= upper``,
+        or the endpoints do not bound the Gauss points of the first
+        ``npoints - 1`` rows (the replacement ``b^2`` is not positive).
+    """
+    if npoints < 2:
+        raise ValueError(f"Gauss-Lobatto needs at least 2 points, got {npoints}")
+    nkept = npoints - 1
+    if rcoefs.shape[0] < nkept:
+        raise ValueError(
+            f"{npoints} Lobatto points need {nkept} recursion rows, "
+            f"got {rcoefs.shape[0]}"
+        )
+    if not lower < upper:
+        raise ValueError(f"need lower < upper, got [{lower}, {upper}]")
+    diagonal = rcoefs[:nkept, 0]
+    off_diagonal = rcoefs[1:nkept, 1]
+    jacobi_matrix = (
+        bkd.diag(diagonal, 0) + bkd.diag(off_diagonal, 1) + bkd.diag(off_diagonal, -1)
+    )
+    identity = bkd.eye(nkept, dtype=rcoefs.dtype)
+    last = identity[:, nkept - 1 :]
+    g_lower = bkd.solve(jacobi_matrix - lower * identity, last)[nkept - 1, 0]
+    g_upper = bkd.solve(jacobi_matrix - upper * identity, last)[nkept - 1, 0]
+    b_sq = (lower - upper) / (g_upper - g_lower)
+    if not bkd.to_bool(b_sq > 0.0):
+        raise ValueError(
+            f"[{lower}, {upper}] does not bound the {nkept}-point Gauss rule "
+            "of these rows; the endpoints must bound the measure's support"
+        )
+    a_last = lower + b_sq * g_lower
+    return _gauss_rule(
+        bkd.concatenate([diagonal, bkd.reshape(a_last, (1,))]),
+        bkd.concatenate([off_diagonal, bkd.reshape(bkd.sqrt(b_sq), (1,))]),
+        rcoefs[0, 1],
+        bkd,
+    )
+
+
 class OrthonormalPolynomial1D(Generic[Array]):
     """Orthonormal polynomials defined by an injected recurrence.
 
@@ -427,46 +548,9 @@ class OrthonormalPolynomial1D(Generic[Array]):
                 f"npoints={npoints} > nterms={self._nterms}. "
                 "Call set_nterms with a larger value first."
             )
-        return self._gauss_quadrature_from_rcoefs(
-            npoints, self.recursion_coefficients()
+        return gauss_quadrature_from_recurrence(
+            self.recursion_coefficients(), npoints, self._bkd
         )
-
-    def _gauss_quadrature_from_rcoefs(
-        self, npoints: int, rcoefs: Array
-    ) -> Tuple[Array, Array]:
-        """Compute Gaussian quadrature from recursion coefficients.
-
-        Forms the Jacobi matrix and computes eigenvalues/eigenvectors.
-        The weights are ``b_0^2`` times the squared first eigenvector
-        components, so they sum to the measure's total mass ``b_0^2``
-        (1 for a probability measure).
-
-        Parameters
-        ----------
-        npoints : int
-            Number of quadrature points.
-        rcoefs : Array
-            Recursion coefficients.
-
-        Returns
-        -------
-        points : Array
-            Quadrature points. Shape: (1, npoints)
-        weights : Array
-            Quadrature weights. Shape: (npoints, 1)
-        """
-        a = rcoefs[:, 0]
-        b = rcoefs[:, 1]
-
-        # Form Jacobi matrix
-        J = (
-            self._bkd.diag(a[:npoints], 0)
-            + self._bkd.diag(b[1:npoints], 1)
-            + self._bkd.diag(b[1:npoints], -1)
-        )
-        x, eigvecs = self._bkd.eigh(J)
-        w = b[0] ** 2 * eigvecs[0, :] ** 2
-        return x[None, :], w[:, None]
 
     def __repr__(self) -> str:
         return (

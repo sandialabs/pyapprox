@@ -12,5 +12,8 @@ from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import Recurrence
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import extend_recurrence_rows as extend_recurrence_rows
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import evaluate_orthonormal_polynomial_1d as evaluate_orthonormal_polynomial_1d
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import evaluate_orthonormal_polynomial_derivatives_1d as evaluate_orthonormal_polynomial_derivatives_1d
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import gauss_quadrature_from_recurrence as gauss_quadrature_from_recurrence
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import _gauss_rule as _gauss_rule
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import gauss_lobatto_rule as gauss_lobatto_rule
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import OrthonormalPolynomial1D as OrthonormalPolynomial1D
-__all__ = ['RecurrenceProtocol', 'extend_recurrence_rows', 'evaluate_orthonormal_polynomial_1d', 'evaluate_orthonormal_polynomial_derivatives_1d', 'OrthonormalPolynomial1D']
+__all__ = ['RecurrenceProtocol', 'extend_recurrence_rows', 'evaluate_orthonormal_polynomial_1d', 'evaluate_orthonormal_polynomial_derivatives_1d', 'gauss_quadrature_from_recurrence', '_gauss_rule', 'gauss_lobatto_rule', 'OrthonormalPolynomial1D']
