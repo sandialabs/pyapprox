@@ -113,6 +113,28 @@ section is renamed to the version number when a release is tagged (see
   `ProbabilityMeasureQuadratureFactory` now build picklable rules (they
   held lambdas before). `TensorProductQuadratureRule` accepts any
   callable `rule(npoints) -> (points, weights)`.
+- **Breaking: `OrthonormalPolynomial1D` is one concrete class taking a
+  recurrence.** `OrthonormalPolynomial1D(recurrence)` accepts any object
+  satisfying `RecurrenceProtocol` (`bkd()`, `extend(ab, nterms)`), so a
+  new family is a recurrence passed in, not a subclass. New recurrence
+  objects in `pyapprox.polynomials.univariate.globalpoly`:
+  `JacobiRecurrence`, `HermiteRecurrence`, `LaguerreRecurrence`,
+  `KrawtchoukRecurrence`, `HahnRecurrence`, `CharlierRecurrence`,
+  `DiscreteChebyshevRecurrence`; `polynomial.recurrence()` returns the
+  one in use. The named classes (`LegendrePolynomial1D`,
+  `HermitePolynomial1D`, ...) keep their constructors. `set_nterms`
+  now computes only the rows not yet held: lowering `nterms` keeps the
+  computed rows, and raising it again computes nothing. The recurrence
+  functions (`jacobi_recurrence`, ...) take `start` to compute only rows
+  `start` onward. Removed: the parameter properties of the discrete and
+  Laguerre classes (`n_trials`, `p`, `N`, `alpha`, `beta`, `mu`, `rho`)
+  and setting `_prob_meas` on a polynomial; build
+  `OrthonormalPolynomial1D(JacobiRecurrence(a, b, bkd, probability=False))`
+  for the unnormalized Jacobi weight.
+- Importing `pyapprox.polynomials.univariate` no longer loads
+  `scipy.special`, the NumPy backend or `scipy.sparse.linalg` (about
+  120 ms after NumPy and SciPy, plus about 260 ms for `scipy.special`
+  when cold).
 - Discrete marginals now get closed-form families where they exist:
   SciPy binomial -> Krawtchouk, beta-binomial and hypergeometric (full
   support) -> Hahn, `DiscreteChebyshevMarginal` -> discrete Chebyshev,

@@ -30,9 +30,13 @@ from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
 )
 from pyapprox.polynomials.univariate.globalpoly.discrete import (
     CharlierPolynomial1D,
+    CharlierRecurrence,
     DiscreteChebyshevPolynomial1D,
+    DiscreteChebyshevRecurrence,
     HahnPolynomial1D,
+    HahnRecurrence,
     KrawtchoukPolynomial1D,
+    KrawtchoukRecurrence,
     charlier_recurrence,
     discrete_chebyshev_recurrence,
     hahn_recurrence,
@@ -40,17 +44,20 @@ from pyapprox.polynomials.univariate.globalpoly.discrete import (
 )
 from pyapprox.polynomials.univariate.globalpoly.hermite import (
     HermitePolynomial1D,
+    HermiteRecurrence,
     hermite_recurrence,
 )
 from pyapprox.polynomials.univariate.globalpoly.jacobi import (
     Chebyshev1stKindPolynomial1D,
     Chebyshev2ndKindPolynomial1D,
     JacobiPolynomial1D,
+    JacobiRecurrence,
     LegendrePolynomial1D,
     jacobi_recurrence,
 )
 from pyapprox.polynomials.univariate.globalpoly.laguerre import (
     LaguerrePolynomial1D,
+    LaguerreRecurrence,
     laguerre_recurrence,
 )
 from pyapprox.polynomials.univariate.globalpoly.monomial_conversion import (
@@ -63,6 +70,7 @@ from pyapprox.polynomials.univariate.globalpoly.numeric import (
 )
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
+    RecurrenceProtocol,
     evaluate_orthonormal_polynomial_1d,
     evaluate_orthonormal_polynomial_derivatives_1d,
 )
@@ -73,8 +81,9 @@ from pyapprox.polynomials.univariate.globalpoly.quadrature import (
 )
 
 __all__ = [
-    # Base class and functions
+    # Polynomial, recurrence protocol and functions
     "OrthonormalPolynomial1D",
+    "RecurrenceProtocol",
     "evaluate_orthonormal_polynomial_1d",
     "evaluate_orthonormal_polynomial_derivatives_1d",
     # Jacobi family (continuous)
@@ -82,21 +91,28 @@ __all__ = [
     "LegendrePolynomial1D",
     "Chebyshev1stKindPolynomial1D",
     "Chebyshev2ndKindPolynomial1D",
+    "JacobiRecurrence",
     "jacobi_recurrence",
     # Hermite family (continuous)
     "HermitePolynomial1D",
+    "HermiteRecurrence",
     "hermite_recurrence",
     # Laguerre family (continuous)
     "LaguerrePolynomial1D",
+    "LaguerreRecurrence",
     "laguerre_recurrence",
     # Discrete polynomials
     "KrawtchoukPolynomial1D",
+    "KrawtchoukRecurrence",
     "krawtchouk_recurrence",
     "HahnPolynomial1D",
+    "HahnRecurrence",
     "hahn_recurrence",
     "CharlierPolynomial1D",
+    "CharlierRecurrence",
     "charlier_recurrence",
     "DiscreteChebyshevPolynomial1D",
+    "DiscreteChebyshevRecurrence",
     "discrete_chebyshev_recurrence",
     # Numeric/arbitrary polynomials
     "DiscreteNumericOrthonormalPolynomial1D",

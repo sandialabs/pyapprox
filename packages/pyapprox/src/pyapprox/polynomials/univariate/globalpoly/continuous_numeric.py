@@ -484,6 +484,28 @@ class PredictorCorrector(Generic[Array]):
         return self._bkd.index_update(ab, (i, j), val)
 
 
+class _PredictorCorrectorRecurrence(Generic[Array]):
+    """Recurrence computed by a configured :class:`PredictorCorrector`.
+
+    Recomputes every row from row 0 on each call; the rows it returns
+    first are those of ``ab``.
+    """
+
+    def __init__(
+        self, predictor_corrector: PredictorCorrector[Array], bkd: Backend[Array]
+    ) -> None:
+        self._predictor_corrector = predictor_corrector
+        self._bkd = bkd
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def extend(self, ab: Optional[Array], nterms: int) -> Array:
+        """Return ``nterms`` rows of the recurrence."""
+        return self._predictor_corrector(nterms)
+
+
 def _check_measure(marginal: object) -> None:
     """Raise TypeError unless ``marginal`` satisfies the measure protocol."""
     if not isinstance(marginal, ContinuousMeasureProtocol):
@@ -542,7 +564,6 @@ class _ContinuousNumericOrthonormalPolynomial1DBase(
         self._nquad_points = nquad_points
         self._integrator_options = integrator_options or {}
         self._predictor_corrector = PredictorCorrector(bkd)
-        self._recursion_coef: Optional[Array] = None
 
         # Setup canonical domain transformation
         self._setup_domain(bkd)
@@ -550,7 +571,7 @@ class _ContinuousNumericOrthonormalPolynomial1DBase(
         # Setup integration before calling parent __init__
         self._setup_integration(bkd)
 
-        super().__init__(bkd)
+        super().__init__(_PredictorCorrectorRecurrence(self._predictor_corrector, bkd))
 
     def _setup_domain(self, bkd: Backend[Array]) -> None:
         """Setup canonical domain transformation."""
@@ -640,25 +661,6 @@ class _ContinuousNumericOrthonormalPolynomial1DBase(
         integrator.set_bounds((self._can_lb, self._can_ub))
         self._predictor_corrector.set_integrator(integrator)
         self._predictor_corrector.set_measure(measure)
-
-    def _get_recursion_coefficients(self, nterms: int) -> Array:
-        """Compute recursion coefficients via predictor-corrector.
-
-        Parameters
-        ----------
-        nterms : int
-            Number of coefficients needed.
-
-        Returns
-        -------
-        Array
-            Recursion coefficients. Shape: (nterms, 2)
-        """
-        # Cache recursion coefficients
-        if self._recursion_coef is None or self._recursion_coef.shape[0] < nterms:
-            self._recursion_coef = self._predictor_corrector(nterms)
-
-        return self._recursion_coef[:nterms, :]
 
     def __repr__(self) -> str:
         return (

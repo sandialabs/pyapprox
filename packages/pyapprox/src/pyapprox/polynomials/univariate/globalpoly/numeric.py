@@ -55,11 +55,8 @@ def lanczos_recursion(
 
     # Normalize weights
     weights = weights / bkd.sum(weights)
-
-    ab = bkd.zeros((nterms, 2))
-
-    # Initialize with weighted samples
-    bkd.sqrt(weights)
+    if nterms == 0:
+        return bkd.zeros((0, 2))
 
     # Store polynomial values at sample points
     # p_{-1} = 0, p_0 = 1/sqrt(sum(weights)) = 1 (normalized)
@@ -67,35 +64,69 @@ def lanczos_recursion(
     p_curr = bkd.ones_like(samples)
 
     # b_0 = 1 (probability measure normalization)
-    ab[0, 1] = 1.0
+    a_list = []
+    b_list = [bkd.ones((), dtype=samples.dtype)]
 
     for nn in range(nterms):
         # a_n = <x * p_n, p_n> = sum(weights * samples * p_n^2)
-        ab[nn, 0] = bkd.sum(weights * samples * p_curr * p_curr)
+        a_list.append(bkd.sum(weights * samples * p_curr * p_curr))
 
         if nn == nterms - 1:
             break
 
         # Compute unnormalized p_{n+1}
-        p_next = (samples - ab[nn, 0]) * p_curr
+        p_next = (samples - a_list[nn]) * p_curr
 
         if nn > 0:
-            p_next = p_next - ab[nn, 1] * p_prev
+            p_next = p_next - b_list[nn] * p_prev
 
         # b_{n+1} = sqrt(<p_{n+1}, p_{n+1}>)
         norm_sq = bkd.sum(weights * p_next * p_next)
-        if norm_sq < ortho_tol:
+        if bkd.to_bool(norm_sq < ortho_tol):
             raise ValueError(
                 f"Lanczos breakdown at term {nn + 1}: norm^2 = {bkd.to_float(norm_sq)}"
             )
 
-        ab[nn + 1, 1] = bkd.sqrt(bkd.asarray([norm_sq]))[0]
+        b_list.append(bkd.sqrt(norm_sq))
 
         # Normalize p_{n+1}
         p_prev = p_curr
-        p_curr = p_next / ab[nn + 1, 1]
+        p_curr = p_next / b_list[nn + 1]
 
-    return ab
+    return bkd.stack([bkd.stack(a_list), bkd.stack(b_list)], axis=1)
+
+
+class _LanczosRecurrence(Generic[Array]):
+    """Recurrence of a discrete measure, by the Lanczos procedure.
+
+    Recomputes every row from row 0 on each call; the rows it returns
+    first are those of ``ab``.
+    """
+
+    def __init__(
+        self,
+        bkd: Backend[Array],
+        samples: Array,
+        weights: Array,
+        ortho_tol: float,
+    ) -> None:
+        self._bkd = bkd
+        self._samples = samples
+        self._weights = weights
+        self._ortho_tol = ortho_tol
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def extend(self, ab: Optional[Array], nterms: int) -> Array:
+        """Return ``nterms`` rows of the recurrence."""
+        return lanczos_recursion(
+            self._samples, self._weights, nterms, self._bkd, self._ortho_tol
+        )
+
+    def __repr__(self) -> str:
+        return f"_LanczosRecurrence(nsamples={len(self._samples)})"
 
 
 class DiscreteNumericOrthonormalPolynomial1D(
@@ -144,9 +175,9 @@ class DiscreteNumericOrthonormalPolynomial1D(
     ):
         self._samples = samples
         self._weights = weights / bkd.sum(weights)  # Normalize
-        self._ortho_tol = ortho_tol
-        self._recursion_coef: Optional[Array] = None
-        super().__init__(bkd)
+        super().__init__(
+            _LanczosRecurrence(bkd, self._samples, self._weights, ortho_tol)
+        )
 
     @property
     def samples(self) -> Array:
@@ -157,31 +188,6 @@ class DiscreteNumericOrthonormalPolynomial1D(
     def weights(self) -> Array:
         """Return normalized weights."""
         return self._weights
-
-    def _get_recursion_coefficients(self, nterms: int) -> Array:
-        """Compute recursion coefficients using Lanczos algorithm.
-
-        Parameters
-        ----------
-        nterms : int
-            Number of coefficients needed.
-
-        Returns
-        -------
-        Array
-            Recursion coefficients. Shape: (nterms, 2)
-        """
-        # Cache recursion coefficients
-        if self._recursion_coef is None or self._recursion_coef.shape[0] < nterms:
-            self._recursion_coef = lanczos_recursion(
-                self._samples,
-                self._weights,
-                nterms,
-                self._bkd,
-                self._ortho_tol,
-            )
-
-        return self._recursion_coef[:nterms, :]
 
     def check_orthonormality(self, tol: float = 1e-8) -> bool:
         """Check if polynomials are orthonormal with respect to measure.

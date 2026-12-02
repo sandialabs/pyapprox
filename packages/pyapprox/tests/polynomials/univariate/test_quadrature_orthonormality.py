@@ -23,9 +23,11 @@ from pyapprox.polynomials.univariate.globalpoly import (
     HahnPolynomial1D,
     HermitePolynomial1D,
     JacobiPolynomial1D,
+    JacobiRecurrence,
     KrawtchoukPolynomial1D,
     LaguerrePolynomial1D,
     LegendrePolynomial1D,
+    OrthonormalPolynomial1D,
 )
 
 
@@ -512,8 +514,9 @@ class TestQuadratureOrthonormalityBase:
         nterms = 5
 
         for prob_meas in [True, False]:
-            poly = LegendrePolynomial1D(bkd)
-            poly._prob_meas = prob_meas
+            poly = OrthonormalPolynomial1D(
+                JacobiRecurrence(0.0, 0.0, bkd, probability=prob_meas)
+            )
             poly.set_nterms(nterms)
 
             x, w = poly.gauss_quadrature_rule(nterms)

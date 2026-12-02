@@ -10,12 +10,11 @@ Special cases:
 """
 
 import math
-from typing import Generic, Tuple
-
-from scipy import special as sp
+from typing import Generic, Optional, Tuple
 
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
+    extend_recurrence_rows,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -26,8 +25,9 @@ def jacobi_recurrence(
     beta: Array,
     probability: bool,
     bkd: Backend[Array],
+    start: int = 0,
 ) -> Array:
-    """Compute recursion coefficients for Jacobi polynomials.
+    """Compute rows ``start`` to ``ncoefs - 1`` of the Jacobi recurrence.
 
     Jacobi polynomials are orthonormal w.r.t. the weight function:
         w(x) = (1-x)^alpha * (1+x)^beta  on [-1, 1]
@@ -46,11 +46,14 @@ def jacobi_recurrence(
         If True, normalize for probability measure (set b[0] = 1.0).
     bkd : Backend[Array]
         Computational backend.
+    start : int
+        First row to compute. Default 0.
 
     Returns
     -------
     Array
-        Recursion coefficients. Shape: (ncoefs, 2) or (0, 2) if ncoefs == 0.
+        Recursion coefficients. Shape: (ncoefs - start, 2), or (0, 2) if
+        ``start >= ncoefs``.
 
     Notes
     -----
@@ -60,66 +63,135 @@ def jacobi_recurrence(
 
     For Legendre (alpha=beta=0): a[0]=0, b[0]=1, so 1-pt quad is x=0, w=1.
     """
-    if ncoefs == 0:
-        return bkd.ones((0, 2))
+    if start >= ncoefs:
+        return bkd.zeros((0, 2))
 
     def _entry(value: Array) -> Array:
         return bkd.reshape(value, (1,))
 
     beta2_minus_alpha2 = beta**2.0 - alpha**2.0
+    a_parts = []
+    b_parts = []
 
-    # First coefficient (always needed for ncoefs >= 1)
-    a_parts = [_entry((beta - alpha) / (alpha + beta + 2.0))]
-    b_parts = [
-        _entry(
-            bkd.exp(
-                (alpha + beta + 1.0) * math.log(2.0)
-                + bkd.asarray(
-                    sp.gammaln(bkd.to_numpy(alpha + 1.0))
-                    + sp.gammaln(bkd.to_numpy(beta + 1.0))
-                    - sp.gammaln(bkd.to_numpy(alpha + beta + 2.0))
+    if start == 0:
+        a_parts.append(_entry((beta - alpha) / (alpha + beta + 2.0)))
+        if probability:
+            b_parts.append(bkd.ones((1,)))
+        else:
+            b_parts.append(
+                _entry(
+                    bkd.exp(
+                        0.5
+                        * (
+                            (alpha + beta + 1.0) * math.log(2.0)
+                            + bkd.gammaln(alpha + 1.0)
+                            + bkd.gammaln(beta + 1.0)
+                            - bkd.gammaln(alpha + beta + 2.0)
+                        )
+                    )
                 )
             )
-        )
-    ]
 
-    if ncoefs > 1:
+    if start <= 1 < ncoefs:
         a_parts.append(
             _entry(beta2_minus_alpha2 / ((2.0 + alpha + beta) * (4.0 + alpha + beta)))
         )
         b_parts.append(
             _entry(
-                4.0
-                * (alpha + 1.0)
-                * (beta + 1.0)
-                / ((alpha + beta + 2.0) ** 2 * (alpha + beta + 3.0))
+                bkd.sqrt(
+                    4.0
+                    * (alpha + 1.0)
+                    * (beta + 1.0)
+                    / ((alpha + beta + 2.0) ** 2 * (alpha + beta + 3.0))
+                )
             )
         )
 
-    if ncoefs > 2:
-        inds = bkd.arange(2, ncoefs, dtype=bkd.real_dtype())
+    first_general = max(2, start)
+    if ncoefs > first_general:
+        inds = bkd.arange(first_general, ncoefs, dtype=bkd.real_dtype())
         a_parts.append(
             beta2_minus_alpha2
             / ((2.0 * inds + alpha + beta) * (2 * inds + alpha + beta + 2.0))
         )
         b_parts.append(
-            4
-            * inds
-            * (inds + alpha)
-            * (inds + beta)
-            * (inds + alpha + beta)
-            / (
-                (2.0 * inds + alpha + beta) ** 2
-                * (2.0 * inds + alpha + beta + 1.0)
-                * (2.0 * inds + alpha + beta - 1)
+            bkd.sqrt(
+                4
+                * inds
+                * (inds + alpha)
+                * (inds + beta)
+                * (inds + alpha + beta)
+                / (
+                    (2.0 * inds + alpha + beta) ** 2
+                    * (2.0 * inds + alpha + beta + 1.0)
+                    * (2.0 * inds + alpha + beta - 1)
+                )
             )
         )
 
-    b_col = bkd.sqrt(bkd.concatenate(b_parts))
-    if probability:
-        b_col = bkd.concatenate([bkd.ones((1,), dtype=b_col.dtype), b_col[1:]])
+    return bkd.stack([bkd.concatenate(a_parts), bkd.concatenate(b_parts)], axis=1)
 
-    return bkd.stack([bkd.concatenate(a_parts), b_col], axis=1)
+
+class JacobiRecurrence(Generic[Array]):
+    """Recurrence of the Jacobi polynomials on [-1, 1].
+
+    Weight function: w(x) = (1-x)^alpha * (1+x)^beta.
+
+    Parameters
+    ----------
+    alpha : float
+        First Jacobi parameter. For Beta(a,b) distribution, use alpha=b-1.
+    beta : float
+        Second Jacobi parameter. For Beta(a,b) distribution, use beta=a-1.
+    bkd : Backend[Array]
+        Computational backend.
+    probability : bool, optional
+        If True (default), normalize the weight to a probability measure.
+    """
+
+    def __init__(
+        self,
+        alpha: float,
+        beta: float,
+        bkd: Backend[Array],
+        probability: bool = True,
+    ) -> None:
+        self._alpha = alpha
+        self._beta = beta
+        self._bkd = bkd
+        self._probability = probability
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def alpha(self) -> float:
+        """Return the first Jacobi parameter."""
+        return self._alpha
+
+    def beta(self) -> float:
+        """Return the second Jacobi parameter."""
+        return self._beta
+
+    def extend(self, ab: Optional[Array], nterms: int) -> Array:
+        """Return ``nterms`` rows, computing only those ``ab`` lacks."""
+        return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
+
+    def _rows(self, start: int, nterms: int) -> Array:
+        return jacobi_recurrence(
+            nterms,
+            alpha=self._bkd.asarray(self._alpha),
+            beta=self._bkd.asarray(self._beta),
+            probability=self._probability,
+            bkd=self._bkd,
+            start=start,
+        )
+
+    def __repr__(self) -> str:
+        return (
+            f"JacobiRecurrence(alpha={self._alpha}, beta={self._beta}, "
+            f"probability={self._probability})"
+        )
 
 
 class JacobiPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -137,19 +209,9 @@ class JacobiPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         Computational backend.
     """
 
-    def __init__(self, alpha: float, beta: float, bkd: Backend[Array]):
-        super().__init__(bkd)
-        self._alpha = alpha
-        self._beta = beta
-
-    def _get_recursion_coefficients(self, ncoefs: int) -> Array:
-        return jacobi_recurrence(
-            ncoefs,
-            alpha=self._bkd.asarray(self._alpha),
-            beta=self._bkd.asarray(self._beta),
-            probability=self._prob_meas,
-            bkd=self._bkd,
-        )
+    def __init__(self, alpha: float, beta: float, bkd: Backend[Array]) -> None:
+        self._jacobi_recurrence = JacobiRecurrence(alpha, beta, bkd)
+        super().__init__(self._jacobi_recurrence)
 
     def gauss_lobatto_quadrature_rule(self, npoints: int) -> Tuple[Array, Array]:
         """Compute Gauss-Lobatto quadrature rule.
@@ -172,27 +234,31 @@ class JacobiPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
             return self.gauss_quadrature_rule(npoints)
         if npoints < 3:
             raise ValueError("Gauss-Lobatto requires at least 3 points")
-        if self._rcoefs is None:
-            raise ValueError("Must set nterms before computing quadrature")
-        if npoints > self._ncoefs():
+        if npoints > self.nterms():
             raise ValueError(
-                f"npoints={npoints} > ncoefs={self._ncoefs()}. "
+                f"npoints={npoints} > nterms={self.nterms()}. "
                 "Call set_nterms with a larger value first."
             )
 
         N = npoints - 2
         bkd = self._bkd
-        rcoefs = self._rcoefs[:npoints]
+        alpha = self._jacobi_recurrence.alpha()
+        beta = self._jacobi_recurrence.beta()
+        rcoefs = self.recursion_coefficients()[:npoints]
 
-        # Correct first b coefficient
+        # Set b_0 to the square root of the unnormalized weight's mass, so
+        # the weights integrate (1-x)^alpha (1+x)^beta
         rcoefs = bkd.index_update(
             rcoefs,
             (0, 1),
             math.exp(
-                (self._alpha + self._beta + 1.0) * math.log(2.0)
-                + bkd.gammaln(bkd.asarray(self._alpha) + 1.0)
-                + bkd.gammaln(bkd.asarray(self._beta) + 1.0)
-                - bkd.gammaln(bkd.asarray(self._alpha + self._beta) + 2.0)
+                0.5
+                * (
+                    (alpha + beta + 1.0) * math.log(2.0)
+                    + bkd.gammaln(bkd.asarray(alpha) + 1.0)
+                    + bkd.gammaln(bkd.asarray(beta) + 1.0)
+                    - bkd.gammaln(bkd.asarray(alpha + beta) + 2.0)
+                )
             ),
         )
 
@@ -200,26 +266,17 @@ class JacobiPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         rcoefs = bkd.index_update(
             rcoefs,
             (npoints - 1, 0),
-            (self._alpha - self._beta) / (2 * N + self._alpha + self._beta + 2),
+            (alpha - beta) / (2 * N + alpha + beta + 2),
         )
         last_b = math.sqrt(
             4
-            * (N + self._alpha + 1)
-            * (N + self._beta + 1)
-            * (N + self._alpha + self._beta + 1)
-            / (
-                (2 * N + self._alpha + self._beta + 1)
-                * (2 * N + self._alpha + self._beta + 2) ** 2
-            )
+            * (N + alpha + 1)
+            * (N + beta + 1)
+            * (N + alpha + beta + 1)
+            / ((2 * N + alpha + beta + 1) * (2 * N + alpha + beta + 2) ** 2)
         )
         rcoefs = bkd.index_update(rcoefs, (npoints - 1, 1), last_b)
         return self._gauss_quadrature_from_rcoefs(npoints, rcoefs)
-
-    def __repr__(self) -> str:
-        return (
-            f"{self.__class__.__name__}(alpha={self._alpha}, "
-            f"beta={self._beta}, nterms={self.nterms()})"
-        )
 
 
 class LegendrePolynomial1D(JacobiPolynomial1D[Array], Generic[Array]):
@@ -234,11 +291,8 @@ class LegendrePolynomial1D(JacobiPolynomial1D[Array], Generic[Array]):
         Computational backend.
     """
 
-    def __init__(self, bkd: Backend[Array]):
+    def __init__(self, bkd: Backend[Array]) -> None:
         super().__init__(0.0, 0.0, bkd)
-
-    def __repr__(self) -> str:
-        return f"LegendrePolynomial1D(nterms={self.nterms()})"
 
 
 class Chebyshev1stKindPolynomial1D(JacobiPolynomial1D[Array], Generic[Array]):
@@ -253,7 +307,7 @@ class Chebyshev1stKindPolynomial1D(JacobiPolynomial1D[Array], Generic[Array]):
         Computational backend.
     """
 
-    def __init__(self, bkd: Backend[Array]):
+    def __init__(self, bkd: Backend[Array]) -> None:
         super().__init__(-0.5, -0.5, bkd)
 
     def __call__(self, samples: Array) -> Array:
@@ -309,9 +363,6 @@ class Chebyshev1stKindPolynomial1D(JacobiPolynomial1D[Array], Generic[Array]):
         quad_x, quad_w = super().gauss_quadrature_rule(npoints)
         return quad_x, quad_w * math.pi
 
-    def __repr__(self) -> str:
-        return f"Chebyshev1stKindPolynomial1D(nterms={self.nterms()})"
-
 
 class Chebyshev2ndKindPolynomial1D(JacobiPolynomial1D[Array], Generic[Array]):
     """Chebyshev polynomials of the second kind.
@@ -325,7 +376,7 @@ class Chebyshev2ndKindPolynomial1D(JacobiPolynomial1D[Array], Generic[Array]):
         Computational backend.
     """
 
-    def __init__(self, bkd: Backend[Array]):
+    def __init__(self, bkd: Backend[Array]) -> None:
         super().__init__(0.5, 0.5, bkd)
 
     def gauss_quadrature_rule(self, npoints: int) -> Tuple[Array, Array]:
@@ -335,6 +386,3 @@ class Chebyshev2ndKindPolynomial1D(JacobiPolynomial1D[Array], Generic[Array]):
         """
         quad_x, quad_w = super().gauss_quadrature_rule(npoints)
         return quad_x, quad_w * math.pi / 2
-
-    def __repr__(self) -> str:
-        return f"Chebyshev2ndKindPolynomial1D(nterms={self.nterms()})"

@@ -21,9 +21,10 @@ from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import Integr
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import GaussLegendreIntegrator as GaussLegendreIntegrator
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import UnboundedIntegrator as UnboundedIntegrator
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import PredictorCorrector as PredictorCorrector
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import _PredictorCorrectorRecurrence as _PredictorCorrectorRecurrence
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import _check_measure as _check_measure
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import _ContinuousNumericOrthonormalPolynomial1DBase as _ContinuousNumericOrthonormalPolynomial1DBase
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import BoundedContinuousNumericOrthonormalPolynomial1D as BoundedContinuousNumericOrthonormalPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import UnboundedContinuousNumericOrthonormalPolynomial1D as UnboundedContinuousNumericOrthonormalPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import ContinuousNumericOrthonormalPolynomial1D as ContinuousNumericOrthonormalPolynomial1D
-__all__ = ['ContinuousMeasureProtocol', 'IntegratorProtocol', 'GaussLegendreIntegrator', 'UnboundedIntegrator', 'PredictorCorrector', '_check_measure', '_ContinuousNumericOrthonormalPolynomial1DBase', 'BoundedContinuousNumericOrthonormalPolynomial1D', 'UnboundedContinuousNumericOrthonormalPolynomial1D', 'ContinuousNumericOrthonormalPolynomial1D']
+__all__ = ['ContinuousMeasureProtocol', 'IntegratorProtocol', 'GaussLegendreIntegrator', 'UnboundedIntegrator', 'PredictorCorrector', '_PredictorCorrectorRecurrence', '_check_measure', '_ContinuousNumericOrthonormalPolynomial1DBase', 'BoundedContinuousNumericOrthonormalPolynomial1D', 'UnboundedContinuousNumericOrthonormalPolynomial1D', 'ContinuousNumericOrthonormalPolynomial1D']

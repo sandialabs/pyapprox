@@ -3,16 +3,23 @@
 import math
 from typing import Generic
 from typing import List
+from typing import Optional
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import OrthonormalPolynomial1D
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import extend_recurrence_rows
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.polynomials.univariate.globalpoly.discrete import _recurrence_array as _recurrence_array
+from pyapprox.polynomials.univariate.globalpoly.discrete import _check_krawtchouk as _check_krawtchouk
 from pyapprox.polynomials.univariate.globalpoly.discrete import krawtchouk_recurrence as krawtchouk_recurrence
+from pyapprox.polynomials.univariate.globalpoly.discrete import KrawtchoukRecurrence as KrawtchoukRecurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import KrawtchoukPolynomial1D as KrawtchoukPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.discrete import hahn_recurrence as hahn_recurrence
+from pyapprox.polynomials.univariate.globalpoly.discrete import HahnRecurrence as HahnRecurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import HahnPolynomial1D as HahnPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.discrete import charlier_recurrence as charlier_recurrence
+from pyapprox.polynomials.univariate.globalpoly.discrete import CharlierRecurrence as CharlierRecurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import CharlierPolynomial1D as CharlierPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.discrete import discrete_chebyshev_recurrence as discrete_chebyshev_recurrence
+from pyapprox.polynomials.univariate.globalpoly.discrete import DiscreteChebyshevRecurrence as DiscreteChebyshevRecurrence
 from pyapprox.polynomials.univariate.globalpoly.discrete import DiscreteChebyshevPolynomial1D as DiscreteChebyshevPolynomial1D
-__all__ = ['_recurrence_array', 'krawtchouk_recurrence', 'KrawtchoukPolynomial1D', 'hahn_recurrence', 'HahnPolynomial1D', 'charlier_recurrence', 'CharlierPolynomial1D', 'discrete_chebyshev_recurrence', 'DiscreteChebyshevPolynomial1D']
+__all__ = ['_recurrence_array', '_check_krawtchouk', 'krawtchouk_recurrence', 'KrawtchoukRecurrence', 'KrawtchoukPolynomial1D', 'hahn_recurrence', 'HahnRecurrence', 'HahnPolynomial1D', 'charlier_recurrence', 'CharlierRecurrence', 'CharlierPolynomial1D', 'discrete_chebyshev_recurrence', 'DiscreteChebyshevRecurrence', 'DiscreteChebyshevPolynomial1D']

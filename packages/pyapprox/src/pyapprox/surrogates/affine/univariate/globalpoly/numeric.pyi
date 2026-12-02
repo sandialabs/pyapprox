@@ -6,6 +6,7 @@ from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import Orthonorma
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.polynomials.univariate.globalpoly.numeric import lanczos_recursion as lanczos_recursion
+from pyapprox.polynomials.univariate.globalpoly.numeric import _LanczosRecurrence as _LanczosRecurrence
 from pyapprox.polynomials.univariate.globalpoly.numeric import DiscreteNumericOrthonormalPolynomial1D as DiscreteNumericOrthonormalPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.numeric import WeightedSamplePolynomial1D as WeightedSamplePolynomial1D
-__all__ = ['lanczos_recursion', 'DiscreteNumericOrthonormalPolynomial1D', 'WeightedSamplePolynomial1D']
+__all__ = ['lanczos_recursion', '_LanczosRecurrence', 'DiscreteNumericOrthonormalPolynomial1D', 'WeightedSamplePolynomial1D']

@@ -1,14 +1,84 @@
-"""Base class for orthonormal polynomial 1D basis functions.
+"""Orthonormal polynomial 1D basis functions defined by a recurrence.
 
-This module provides the abstract base class for orthonormal polynomial
-families. Concrete implementations (Jacobi, Hermite, etc.) inherit from
-OrthonormalPolynomial1D and implement _get_recursion_coefficients.
+Orthonormal polynomial families differ only in how their three-term
+recursion coefficients are computed. That computation is an object
+satisfying :class:`RecurrenceProtocol`, injected into the one concrete
+:class:`OrthonormalPolynomial1D`, which stores, evaluates and
+differentiates the polynomials and builds their Gauss rules.
 """
 
-from abc import abstractmethod
-from typing import Generic, Optional, Tuple
+from typing import Callable, Generic, Optional, Protocol, Tuple, runtime_checkable
 
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+@runtime_checkable
+class RecurrenceProtocol(Protocol, Generic[Array]):
+    """Computes the three-term recursion coefficients of a family.
+
+    Row ``n`` holds ``(a_n, b_n)`` of the orthonormal recurrence
+    ``b_{n+1} p_{n+1}(x) = (x - a_n) p_n(x) - b_n p_{n-1}(x)`` with
+    ``p_0 = 1 / b_0``.
+    """
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        ...
+
+    def extend(self, ab: Optional[Array], nterms: int) -> Array:
+        """Return ``nterms`` rows of recursion coefficients.
+
+        Parameters
+        ----------
+        ab : Array or None
+            Rows already computed, shape ``(nstart, 2)``, or None to
+            compute from row 0.
+        nterms : int
+            Number of rows to return.
+
+        Returns
+        -------
+        Array
+            Shape ``(nterms, 2)``. The first ``nstart`` rows are ``ab``
+            when ``nterms > nstart``.
+        """
+        ...
+
+
+def extend_recurrence_rows(
+    ab: Optional[Array],
+    nterms: int,
+    rows: Callable[[int, int], Array],
+    bkd: Backend[Array],
+) -> Array:
+    """Append the rows ``ab`` lacks, computing only those.
+
+    Parameters
+    ----------
+    ab : Array or None
+        Rows already computed, shape ``(nstart, 2)``, or None.
+    nterms : int
+        Number of rows to return.
+    rows : Callable[[int, int], Array]
+        ``rows(start, nterms)`` returns rows ``start`` to ``nterms - 1``,
+        shape ``(nterms - start, 2)``.
+    bkd : Backend[Array]
+        Computational backend.
+
+    Returns
+    -------
+    Array
+        Shape ``(nterms, 2)``; ``ab[:nterms]`` when ``ab`` already holds
+        ``nterms`` rows.
+    """
+    start = 0 if ab is None else ab.shape[0]
+    if ab is None:
+        if nterms <= 0:
+            return bkd.zeros((0, 2))
+        return rows(0, nterms)
+    if nterms <= start:
+        return ab[:nterms]
+    return bkd.concatenate([ab, rows(start, nterms)], axis=0)
 
 
 def evaluate_orthonormal_polynomial_1d(
@@ -132,16 +202,17 @@ def evaluate_orthonormal_polynomial_derivatives_1d(
 
 
 class OrthonormalPolynomial1D(Generic[Array]):
-    """Base class for orthonormal polynomial 1D basis functions.
+    """Orthonormal polynomials defined by an injected recurrence.
 
-    Orthonormal polynomials are defined by their recursion coefficients.
-    Concrete subclasses implement _get_recursion_coefficients for specific
-    polynomial families.
+    The polynomial keeps the recursion coefficients in a store that only
+    grows: :meth:`set_nterms` asks the recurrence for new rows only when
+    ``nterms`` exceeds the store, and otherwise changes which leading
+    rows are in use. Every reader sees those ``nterms`` rows.
 
-    This base class operates in the canonical domain of the polynomial.
+    This class operates in the canonical domain of the polynomial.
     Transformations to/from physical domain are handled separately.
 
-    Subclasses should set the class attribute `_operates_in_physical_domain`
+    Subclasses set the class attribute `_operates_in_physical_domain`
     to True if they operate directly in the physical domain (e.g., discrete
     polynomials on actual support points). By default, polynomials operate
     in canonical domain and require a transform wrapper for physical domain
@@ -149,15 +220,12 @@ class OrthonormalPolynomial1D(Generic[Array]):
 
     Parameters
     ----------
-    bkd : Backend[Array]
-        Computational backend.
+    recurrence : RecurrenceProtocol[Array]
+        Computes the recursion coefficients. Its backend is the
+        polynomial's.
 
     Attributes
     ----------
-    _rcoefs : Array or None
-        Recursion coefficients. Shape: (nterms, 2)
-    _prob_meas : bool
-        If True, polynomials are orthonormal w.r.t. probability measure.
     _operates_in_physical_domain : bool
         Class attribute. If True, polynomial expects physical domain samples.
         If False (default), polynomial expects canonical domain samples.
@@ -166,10 +234,20 @@ class OrthonormalPolynomial1D(Generic[Array]):
     # Class attribute: override in subclasses that operate in physical domain
     _operates_in_physical_domain: bool = False
 
-    def __init__(self, bkd: Backend[Array]):
-        self._bkd = bkd
-        self._rcoefs: Optional[Array] = None
-        self._prob_meas: bool = True
+    def __init__(self, recurrence: RecurrenceProtocol[Array]) -> None:
+        if not isinstance(recurrence, RecurrenceProtocol):
+            raise TypeError(
+                "recurrence must satisfy RecurrenceProtocol (bkd, extend), "
+                f"got {type(recurrence).__name__}"
+            )
+        self._recurrence = recurrence
+        self._bkd = recurrence.bkd()
+        self._store: Optional[Array] = None
+        self._nterms = 0
+
+    def recurrence(self) -> RecurrenceProtocol[Array]:
+        """Return the recurrence that computes the coefficients."""
+        return self._recurrence
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
@@ -190,15 +268,8 @@ class OrthonormalPolynomial1D(Generic[Array]):
         """
         return self._operates_in_physical_domain
 
-    def _ncoefs(self) -> int:
-        """Return number of computed recursion coefficients."""
-        if self._rcoefs is None:
-            raise ValueError("Recursion coefficients have not been set")
-        return self._rcoefs.shape[0]
-
-    @abstractmethod
     def _get_recursion_coefficients(self, ncoefs: int) -> Array:
-        """Compute recursion coefficients for this polynomial family.
+        """Compute ``ncoefs`` rows from scratch, bypassing the store.
 
         Parameters
         ----------
@@ -210,28 +281,33 @@ class OrthonormalPolynomial1D(Generic[Array]):
         Array
             Recursion coefficients. Shape: (ncoefs, 2)
         """
-        raise NotImplementedError
+        return self._recurrence.extend(None, ncoefs)
 
     def set_nterms(self, nterms: int) -> None:
         """Set the number of basis terms.
 
-        Computes and stores recursion coefficients for nterms polynomials.
+        Asks the recurrence only for the rows the store lacks; shrinking
+        and regrowing within the store computes nothing.
 
         Parameters
         ----------
         nterms : int
             Number of polynomial terms.
         """
-        if self._rcoefs is None or self._ncoefs() < nterms:
-            self._rcoefs = self._bkd.array(self._get_recursion_coefficients(nterms))
-        elif self._ncoefs() >= nterms:
-            self._rcoefs = self._rcoefs[:nterms, :]
+        nstored = 0 if self._store is None else self._store.shape[0]
+        if nterms > nstored:
+            store = self._recurrence.extend(self._store, nterms)
+            if store.shape != (nterms, 2):
+                raise ValueError(
+                    f"recurrence returned shape {tuple(store.shape)}, "
+                    f"expected ({nterms}, 2)"
+                )
+            self._store = store
+        self._nterms = nterms
 
     def nterms(self) -> int:
         """Return the number of basis terms."""
-        if self._rcoefs is None:
-            return 0
-        return self._rcoefs.shape[0]
+        return self._nterms
 
     def recursion_coefficients(self) -> Array:
         """Return the recursion coefficients.
@@ -241,9 +317,9 @@ class OrthonormalPolynomial1D(Generic[Array]):
         Array
             Recursion coefficients. Shape: (nterms, 2)
         """
-        if self._rcoefs is None:
+        if self._store is None:
             raise ValueError("Must set nterms before accessing coefficients")
-        return self._rcoefs
+        return self._store[: self._nterms]
 
     def __call__(self, samples: Array) -> Array:
         """Evaluate basis functions at sample points.
@@ -258,9 +334,11 @@ class OrthonormalPolynomial1D(Generic[Array]):
         Array
             Polynomial values. Shape: (nsamples, nterms)
         """
-        if self._rcoefs is None:
+        if self._store is None:
             raise ValueError("Must set nterms before evaluation")
-        return evaluate_orthonormal_polynomial_1d(self._rcoefs, self._bkd, samples)
+        return evaluate_orthonormal_polynomial_1d(
+            self.recursion_coefficients(), self._bkd, samples
+        )
 
     def jacobian_batch(self, samples: Array) -> Array:
         """Evaluate first derivatives of basis functions.
@@ -342,14 +420,16 @@ class OrthonormalPolynomial1D(Generic[Array]):
         weights : Array
             Quadrature weights. Shape: (npoints, 1)
         """
-        if self._rcoefs is None:
+        if self._store is None:
             raise ValueError("Must set nterms before computing quadrature")
-        if npoints > self._ncoefs():
+        if npoints > self._nterms:
             raise ValueError(
-                f"npoints={npoints} > ncoefs={self._ncoefs()}. "
+                f"npoints={npoints} > nterms={self._nterms}. "
                 "Call set_nterms with a larger value first."
             )
-        return self._gauss_quadrature_from_rcoefs(npoints, self._rcoefs)
+        return self._gauss_quadrature_from_rcoefs(
+            npoints, self.recursion_coefficients()
+        )
 
     def _gauss_quadrature_from_rcoefs(
         self, npoints: int, rcoefs: Array
@@ -357,6 +437,9 @@ class OrthonormalPolynomial1D(Generic[Array]):
         """Compute Gaussian quadrature from recursion coefficients.
 
         Forms the Jacobi matrix and computes eigenvalues/eigenvectors.
+        The weights are ``b_0^2`` times the squared first eigenvector
+        components, so they sum to the measure's total mass ``b_0^2``
+        (1 for a probability measure).
 
         Parameters
         ----------
@@ -382,14 +465,10 @@ class OrthonormalPolynomial1D(Generic[Array]):
             + self._bkd.diag(b[1:npoints], -1)
         )
         x, eigvecs = self._bkd.eigh(J)
-
-        if self._prob_meas:
-            w = b[0] * eigvecs[0, :] ** 2
-        else:
-            vals = self(x[None, :])[:, :npoints]
-            w = 1.0 / self._bkd.sum(vals**2, axis=1)
-
+        w = b[0] ** 2 * eigvecs[0, :] ** 2
         return x[None, :], w[:, None]
 
     def __repr__(self) -> str:
-        return f"{self.__class__.__name__}(nterms={self.nterms()})"
+        return (
+            f"{self.__class__.__name__}({self._recurrence!r}, nterms={self.nterms()})"
+        )

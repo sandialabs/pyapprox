@@ -9,17 +9,27 @@ probability distributions:
 """
 
 import math
-from typing import Generic, List
+from typing import Generic, List, Optional
 
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
+    extend_recurrence_rows,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
 
 def _recurrence_array(a: List[float], b: List[float], bkd: Backend[Array]) -> Array:
-    """Stack the a and b coefficients into shape (nterms, 2)."""
+    """Stack the a and b coefficients into shape (nrows, 2)."""
+    if len(a) == 0:
+        return bkd.zeros((0, 2))
     return bkd.stack([bkd.asarray(a), bkd.asarray(b)], axis=1)
+
+
+def _check_krawtchouk(n_trials: int, p: float) -> None:
+    if not 0 < p < 1:
+        raise ValueError(f"p must be in (0, 1), got {p}")
+    if n_trials < 1:
+        raise ValueError(f"n_trials must be >= 1, got {n_trials}")
 
 
 def krawtchouk_recurrence(
@@ -27,8 +37,9 @@ def krawtchouk_recurrence(
     n_trials: int,
     p: float,
     bkd: Backend[Array],
+    start: int = 0,
 ) -> Array:
-    """Compute recursion coefficients for Krawtchouk polynomials.
+    """Compute rows ``start`` to ``nterms - 1`` of the Krawtchouk recurrence.
 
     Krawtchouk polynomials are orthogonal with respect to the
     Binomial(n_trials, p) distribution.
@@ -43,29 +54,67 @@ def krawtchouk_recurrence(
         Success probability (0 < p < 1).
     bkd : Backend[Array]
         Computational backend.
+    start : int
+        First row to compute. Default 0.
 
     Returns
     -------
     Array
-        Recursion coefficients. Shape: (nterms, 2)
+        Recursion coefficients. Shape: (nterms - start, 2), or (0, 2) if
+        ``start >= nterms``.
     """
-    if not 0 < p < 1:
-        raise ValueError(f"p must be in (0, 1), got {p}")
-    if n_trials < 1:
-        raise ValueError(f"n_trials must be >= 1, got {n_trials}")
+    _check_krawtchouk(n_trials, p)
     if nterms > n_trials + 1:
         raise ValueError(
             f"nterms ({nterms}) cannot exceed n_trials + 1 ({n_trials + 1})"
         )
 
+    rows = range(start, nterms)
     # a_k = p*(n-k) + k*(1-p)
-    a = [p * (n_trials - kk) + kk * (1 - p) for kk in range(nterms)]
+    a = [p * (n_trials - kk) + kk * (1 - p) for kk in rows]
     # b_0 = 1 (probability measure)
     # b_k = sqrt(p*(1-p)*k*(n-k+1)) for k >= 1
-    b = [1.0] + [
-        math.sqrt(p * (1 - p) * kk * (n_trials - kk + 1)) for kk in range(1, nterms)
+    b = [
+        1.0 if kk == 0 else math.sqrt(p * (1 - p) * kk * (n_trials - kk + 1))
+        for kk in rows
     ]
     return _recurrence_array(a, b, bkd)
+
+
+class KrawtchoukRecurrence(Generic[Array]):
+    """Recurrence of the Krawtchouk polynomials (Binomial(n_trials, p)).
+
+    Parameters
+    ----------
+    bkd : Backend[Array]
+        Computational backend.
+    n_trials : int
+        Number of trials in binomial distribution.
+    p : float
+        Success probability (0 < p < 1).
+    """
+
+    def __init__(self, bkd: Backend[Array], n_trials: int, p: float) -> None:
+        _check_krawtchouk(n_trials, p)
+        self._bkd = bkd
+        self._n_trials = n_trials
+        self._p = p
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def extend(self, ab: Optional[Array], nterms: int) -> Array:
+        """Return ``nterms`` rows, computing only those ``ab`` lacks."""
+        return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
+
+    def _rows(self, start: int, nterms: int) -> Array:
+        return krawtchouk_recurrence(
+            nterms, self._n_trials, self._p, self._bkd, start=start
+        )
+
+    def __repr__(self) -> str:
+        return f"KrawtchoukRecurrence(n_trials={self._n_trials}, p={self._p})"
 
 
 class KrawtchoukPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -91,33 +140,8 @@ class KrawtchoukPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         bkd: Backend[Array],
         n_trials: int,
         p: float,
-    ):
-        if not 0 < p < 1:
-            raise ValueError(f"p must be in (0, 1), got {p}")
-        if n_trials < 1:
-            raise ValueError(f"n_trials must be >= 1, got {n_trials}")
-        self._n_trials = n_trials
-        self._p = p
-        super().__init__(bkd)
-
-    @property
-    def n_trials(self) -> int:
-        """Return number of trials."""
-        return self._n_trials
-
-    @property
-    def p(self) -> float:
-        """Return success probability."""
-        return self._p
-
-    def _get_recursion_coefficients(self, nterms: int) -> Array:
-        return krawtchouk_recurrence(nterms, self._n_trials, self._p, self._bkd)
-
-    def __repr__(self) -> str:
-        return (
-            f"KrawtchoukPolynomial1D(n_trials={self._n_trials}, "
-            f"p={self._p}, nterms={self.nterms()})"
-        )
+    ) -> None:
+        super().__init__(KrawtchoukRecurrence(bkd, n_trials, p))
 
 
 def hahn_recurrence(
@@ -126,8 +150,9 @@ def hahn_recurrence(
     alpha: float,
     beta: float,
     bkd: Backend[Array],
+    start: int = 0,
 ) -> Array:
-    r"""Compute recursion coefficients for Hahn polynomials.
+    r"""Compute rows ``start`` to ``nterms - 1`` of the Hahn recurrence.
 
     Hahn polynomials are orthogonal on :math:`\{0, 1, \ldots, N\}` with
     respect to the weight
@@ -170,11 +195,14 @@ def hahn_recurrence(
         Second shape parameter (beta > -1 or beta < -N).
     bkd : Backend[Array]
         Computational backend.
+    start : int
+        First row to compute. Default 0.
 
     Returns
     -------
     Array
-        Recursion coefficients. Shape: (nterms, 2)
+        Recursion coefficients. Shape: (nterms - start, 2), or (0, 2) if
+        ``start >= nterms``.
     """
     if nterms > N + 1:
         raise ValueError(f"nterms ({nterms}) cannot exceed N + 1 ({N + 1})")
@@ -189,10 +217,51 @@ def hahn_recurrence(
         s = 2 * n + alpha + beta
         return n * (n + alpha + beta + N + 1) * (n + beta) / (s * (s + 1))
 
-    a = [coef_a(0)] + [coef_a(n) + coef_c(n) for n in range(1, nterms)]
+    rows = range(start, nterms)
+    a = [coef_a(0) if n == 0 else coef_a(n) + coef_c(n) for n in rows]
     # b_0 = 1 (probability measure)
-    b = [1.0] + [math.sqrt(coef_a(n - 1) * coef_c(n)) for n in range(1, nterms)]
+    b = [1.0 if n == 0 else math.sqrt(coef_a(n - 1) * coef_c(n)) for n in rows]
     return _recurrence_array(a, b, bkd)
+
+
+class HahnRecurrence(Generic[Array]):
+    """Recurrence of the Hahn polynomials on {0, 1, ..., N}.
+
+    See :func:`hahn_recurrence` for the weight and parameter ranges.
+
+    Parameters
+    ----------
+    bkd : Backend[Array]
+        Computational backend.
+    N : int
+        Largest support point.
+    alpha : float
+        First shape parameter (alpha > -1 or alpha < -N).
+    beta : float
+        Second shape parameter (beta > -1 or beta < -N).
+    """
+
+    def __init__(self, bkd: Backend[Array], N: int, alpha: float, beta: float) -> None:
+        self._bkd = bkd
+        self._N = N
+        self._alpha = alpha
+        self._beta = beta
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def extend(self, ab: Optional[Array], nterms: int) -> Array:
+        """Return ``nterms`` rows, computing only those ``ab`` lacks."""
+        return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
+
+    def _rows(self, start: int, nterms: int) -> Array:
+        return hahn_recurrence(
+            nterms, self._N, self._alpha, self._beta, self._bkd, start=start
+        )
+
+    def __repr__(self) -> str:
+        return f"HahnRecurrence(N={self._N}, alpha={self._alpha}, beta={self._beta})"
 
 
 class HahnPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -225,43 +294,17 @@ class HahnPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         N: int,
         alpha: float,
         beta: float,
-    ):
-        self._N = N
-        self._alpha = alpha
-        self._beta = beta
-        super().__init__(bkd)
-
-    @property
-    def N(self) -> int:
-        """Return population size parameter."""
-        return self._N
-
-    @property
-    def alpha(self) -> float:
-        """Return first shape parameter."""
-        return self._alpha
-
-    @property
-    def beta(self) -> float:
-        """Return second shape parameter."""
-        return self._beta
-
-    def _get_recursion_coefficients(self, nterms: int) -> Array:
-        return hahn_recurrence(nterms, self._N, self._alpha, self._beta, self._bkd)
-
-    def __repr__(self) -> str:
-        return (
-            f"HahnPolynomial1D(N={self._N}, alpha={self._alpha}, "
-            f"beta={self._beta}, nterms={self.nterms()})"
-        )
+    ) -> None:
+        super().__init__(HahnRecurrence(bkd, N, alpha, beta))
 
 
 def charlier_recurrence(
     nterms: int,
     mu: float,
     bkd: Backend[Array],
+    start: int = 0,
 ) -> Array:
-    """Compute recursion coefficients for Charlier polynomials.
+    """Compute rows ``start`` to ``nterms - 1`` of the Charlier recurrence.
 
     Charlier polynomials are orthogonal with respect to the
     Poisson(mu) distribution.
@@ -274,21 +317,57 @@ def charlier_recurrence(
         Poisson rate parameter (mu > 0).
     bkd : Backend[Array]
         Computational backend.
+    start : int
+        First row to compute. Default 0.
 
     Returns
     -------
     Array
-        Recursion coefficients. Shape: (nterms, 2)
+        Recursion coefficients. Shape: (nterms - start, 2), or (0, 2) if
+        ``start >= nterms``.
     """
     if mu <= 0:
         raise ValueError(f"mu must be > 0, got {mu}")
 
+    rows = range(start, nterms)
     # a_k = mu + k
-    a = [mu + kk for kk in range(nterms)]
+    a = [mu + kk for kk in rows]
     # b_0 = 1 (probability measure)
     # b_k = sqrt(mu * k) for k >= 1
-    b = [1.0] + [math.sqrt(mu * kk) for kk in range(1, nterms)]
+    b = [1.0 if kk == 0 else math.sqrt(mu * kk) for kk in rows]
     return _recurrence_array(a, b, bkd)
+
+
+class CharlierRecurrence(Generic[Array]):
+    """Recurrence of the Charlier polynomials (Poisson(mu)).
+
+    Parameters
+    ----------
+    bkd : Backend[Array]
+        Computational backend.
+    mu : float
+        Poisson rate parameter (mu > 0).
+    """
+
+    def __init__(self, bkd: Backend[Array], mu: float) -> None:
+        if mu <= 0:
+            raise ValueError(f"mu must be > 0, got {mu}")
+        self._bkd = bkd
+        self._mu = mu
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def extend(self, ab: Optional[Array], nterms: int) -> Array:
+        """Return ``nterms`` rows, computing only those ``ab`` lacks."""
+        return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
+
+    def _rows(self, start: int, nterms: int) -> Array:
+        return charlier_recurrence(nterms, self._mu, self._bkd, start=start)
+
+    def __repr__(self) -> str:
+        return f"CharlierRecurrence(mu={self._mu})"
 
 
 class CharlierPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -314,30 +393,17 @@ class CharlierPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         self,
         bkd: Backend[Array],
         mu: float,
-    ):
-        if mu <= 0:
-            raise ValueError(f"mu must be > 0, got {mu}")
-        self._mu = mu
-        super().__init__(bkd)
-
-    @property
-    def mu(self) -> float:
-        """Return Poisson rate parameter."""
-        return self._mu
-
-    def _get_recursion_coefficients(self, nterms: int) -> Array:
-        return charlier_recurrence(nterms, self._mu, self._bkd)
-
-    def __repr__(self) -> str:
-        return f"CharlierPolynomial1D(mu={self._mu}, nterms={self.nterms()})"
+    ) -> None:
+        super().__init__(CharlierRecurrence(bkd, mu))
 
 
 def discrete_chebyshev_recurrence(
     nterms: int,
     N: int,
     bkd: Backend[Array],
+    start: int = 0,
 ) -> Array:
-    """Compute recursion coefficients for discrete Chebyshev polynomials.
+    """Compute rows ``start`` to ``nterms - 1`` of the discrete Chebyshev recurrence.
 
     Discrete Chebyshev polynomials are orthogonal with respect to
     the uniform discrete distribution on N points {0, 1, ..., N-1}.
@@ -350,26 +416,64 @@ def discrete_chebyshev_recurrence(
         Number of discrete points.
     bkd : Backend[Array]
         Computational backend.
+    start : int
+        First row to compute. Default 0.
 
     Returns
     -------
     Array
-        Recursion coefficients. Shape: (nterms, 2)
+        Recursion coefficients. Shape: (nterms - start, 2), or (0, 2) if
+        ``start >= nterms``.
     """
     if N < 1:
         raise ValueError(f"N must be >= 1, got {N}")
     if nterms > N:
         raise ValueError(f"nterms ({nterms}) cannot exceed N ({N})")
 
+    rows = range(start, nterms)
     # a_k = (N-1)/2 (constant for symmetric measure)
-    a = [0.5 * N * (1.0 - 1.0 / N)] * nterms
+    a = [0.5 * N * (1.0 - 1.0 / N) for _ in rows]
     # b_0 = 1 (probability measure)
     # b_k^2 = 0.25 * N^2 * (1 - (k/N)^2) / (4 - 1/k^2) for k >= 1
-    b = [1.0] + [
-        math.sqrt(0.25 * N * N * (1 - (kk * 1.0 / N) ** 2) / (4 - 1.0 / kk**2))
-        for kk in range(1, nterms)
+    b = [
+        1.0
+        if kk == 0
+        else math.sqrt(0.25 * N * N * (1 - (kk * 1.0 / N) ** 2) / (4 - 1.0 / kk**2))
+        for kk in rows
     ]
     return _recurrence_array(a, b, bkd)
+
+
+class DiscreteChebyshevRecurrence(Generic[Array]):
+    """Recurrence of the discrete Chebyshev polynomials on {0, ..., N-1}.
+
+    Parameters
+    ----------
+    bkd : Backend[Array]
+        Computational backend.
+    N : int
+        Number of discrete points.
+    """
+
+    def __init__(self, bkd: Backend[Array], N: int) -> None:
+        if N < 1:
+            raise ValueError(f"N must be >= 1, got {N}")
+        self._bkd = bkd
+        self._N = N
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def extend(self, ab: Optional[Array], nterms: int) -> Array:
+        """Return ``nterms`` rows, computing only those ``ab`` lacks."""
+        return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
+
+    def _rows(self, start: int, nterms: int) -> Array:
+        return discrete_chebyshev_recurrence(nterms, self._N, self._bkd, start=start)
+
+    def __repr__(self) -> str:
+        return f"DiscreteChebyshevRecurrence(N={self._N})"
 
 
 class DiscreteChebyshevPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
@@ -393,19 +497,5 @@ class DiscreteChebyshevPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Arra
         self,
         bkd: Backend[Array],
         N: int,
-    ):
-        if N < 1:
-            raise ValueError(f"N must be >= 1, got {N}")
-        self._N = N
-        super().__init__(bkd)
-
-    @property
-    def N(self) -> int:
-        """Return number of discrete points."""
-        return self._N
-
-    def _get_recursion_coefficients(self, nterms: int) -> Array:
-        return discrete_chebyshev_recurrence(nterms, self._N, self._bkd)
-
-    def __repr__(self) -> str:
-        return f"DiscreteChebyshevPolynomial1D(N={self._N}, nterms={self.nterms()})"
+    ) -> None:
+        super().__init__(DiscreteChebyshevRecurrence(bkd, N))
