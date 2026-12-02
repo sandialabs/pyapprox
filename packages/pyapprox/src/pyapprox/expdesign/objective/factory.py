@@ -7,15 +7,16 @@ supports any forward model satisfying FunctionProtocol, enabling
 both linear and nonlinear models.
 """
 
-#TODO: This factory is only for KL based OED modify file doc string and rename file name
+# TODO: This factory is only for KL based OED modify file doc string and rename file name
 
-from typing import Optional
+from typing import List, Optional
 
 from pyapprox.expdesign.likelihood import GaussianOEDInnerLoopLikelihood
 from pyapprox.expdesign.objective.kl_objective import KLOEDObjective
 from pyapprox.expdesign.quadrature.strategies import SamplerStrategy, get_sampler
 from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.probability.joint.independent import IndependentJoint
+from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -97,8 +98,9 @@ def create_kl_oed_objective(
 
     # Build joint distribution for outer loop: [prior, latent]
     # Latent is always standard normal N(0,1) for reparameterization trick
-    latent_marginals = [GaussianMarginal(0.0, 1.0, bkd) for _ in range(nobs)]
-    outer_joint = IndependentJoint(list(prior.marginals()) + latent_marginals, bkd)
+    outer_marginals: List[MarginalProtocol[Array]] = list(prior.marginals())
+    outer_marginals += [GaussianMarginal(0.0, 1.0, bkd) for _ in range(nobs)]
+    outer_joint = IndependentJoint(outer_marginals, bkd)
 
     # Get sampler strategies
     outer_strategy: SamplerStrategy[Array] = get_sampler(outer_sampler_type)()

@@ -5,7 +5,7 @@ This module provides a wrapper around the surrogates quadrature infrastructure
 to create tensor product Gauss-Hermite quadrature for standard normal distributions.
 """
 
-from typing import Generic, Optional, Tuple
+from typing import Generic, Tuple
 
 from pyapprox.polynomials.univariate import (
     GaussQuadratureRule,
@@ -15,7 +15,7 @@ from pyapprox.quadrature import TensorProductQuadratureRule
 from pyapprox.util.backends.protocols import Array, Backend
 
 
-#TODO: should use univariate quadrature factory from marginals. Should work for
+# TODO: should use univariate quadrature factory from marginals. Should work for
 # any marginals not just gaussian.
 class GaussianQuadratureSampler(Generic[Array]):
     """
@@ -63,12 +63,10 @@ class GaussianQuadratureSampler(Generic[Array]):
         self._bkd = bkd
         self._nvars = nvars
         self._npoints_1d = npoints_1d
-        self._samples: Optional[Array] = None
-        self._weights: Optional[Array] = None
-        self._setup_quadrature()
+        self._samples, self._weights = self._build_quadrature()
 
-    def _setup_quadrature(self) -> None:
-        """Set up tensor product Gauss-Hermite quadrature using surrogates."""
+    def _build_quadrature(self) -> Tuple[Array, Array]:
+        """Build the tensor product Gauss-Hermite samples and weights."""
         # Create Hermite polynomial for standard normal (rho=0, prob_meas=True)
         hermite = HermitePolynomial1D(self._bkd, rho=0.0, prob_meas=True)
         hermite.set_nterms(self._npoints_1d)
@@ -88,7 +86,7 @@ class GaussianQuadratureSampler(Generic[Array]):
         )
 
         # Get samples and weights
-        self._samples, self._weights = tp_rule()
+        return tp_rule()
 
     def bkd(self) -> Backend[Array]:
         """Get the backend used for computations."""
@@ -127,8 +125,6 @@ class GaussianQuadratureSampler(Generic[Array]):
         weights : Array
             Quadrature weights. Shape: (npoints_total,)
         """
-        if self._samples is None:
-            self._setup_quadrature()
         return self._samples, self._weights
 
     def npoints(self) -> int:
@@ -140,4 +136,4 @@ class GaussianQuadratureSampler(Generic[Array]):
         int
             Total number of points (npoints_1d ** nvars).
         """
-        return self._npoints_1d**self._nvars
+        return self._samples.shape[1]

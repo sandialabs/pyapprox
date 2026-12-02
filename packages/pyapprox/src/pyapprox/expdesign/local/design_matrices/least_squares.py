@@ -72,7 +72,8 @@ class LeastSquaresDesignMatrices(DesignMatricesBase[Array], Generic[Array]):
         # Using einsum: "ij,il->ijl" computes outer product for each row
         M1k = self._bkd.einsum("ij,il->ijl", self._design_factors, self._design_factors)
 
-        if self.is_homoscedastic():
+        noise_mult = self._noise_mult
+        if noise_mult is None:
             # M0 = M1 when noise is constant
             return M1k, M1k
 
@@ -81,6 +82,6 @@ class LeastSquaresDesignMatrices(DesignMatricesBase[Array], Generic[Array]):
         M0k = self._bkd.einsum(
             "ij,il->ijl",
             self._design_factors,
-            self._noise_mult[:, None] ** 2 * self._design_factors,
+            noise_mult[:, None] ** 2 * self._design_factors,
         )
         return M0k, M1k

@@ -48,9 +48,7 @@ class Evidence(Generic[Array]):
     ):
         self._bkd = bkd
         self._loglike = inner_likelihood
-        self._evidence_jacobian_fn: Optional[
-            Callable[[Array, Array], Array]
-        ] = (
+        self._evidence_jacobian_fn: Optional[Callable[[Array, Array], Array]] = (
             inner_likelihood.evidence_jacobian
             if isinstance(
                 inner_likelihood,
@@ -140,9 +138,7 @@ class Evidence(Generic[Array]):
 
         # evidence[j] = sum_i quad_weights[i] * like[i, j]
         # like_matrix: (ninner, nouter), quad_weights: (ninner,)
-        evidence = self._bkd.sum(
-            self._quad_weights[:, None] * like_matrix, axis=0
-        )
+        evidence = self._bkd.sum(self._quad_weights[:, None] * like_matrix, axis=0)
         return self._bkd.reshape(evidence, (1, -1))
 
     def jacobian(self, design_weights: Array) -> Array:
@@ -221,7 +217,7 @@ class Evidence(Generic[Array]):
         design_weights: Array,
         weights_a: Array,
         weights_b: Array,
-    ):
+    ) -> Tuple[Array, Array]:
         """Fused jacobian contractions with two independent inner-weight
         matrices.
 
@@ -276,9 +272,10 @@ class Evidence(Generic[Array]):
             ``has_fused_weighted_jacobian()`` first.
         """
         loglike = self._loglike
-        if not isinstance(
-            loglike, OEDInnerLoopLikelihoodWithWeightedJacobianProtocol
-        ) or not loglike.has_weighted_jacobian():
+        if (
+            not isinstance(loglike, OEDInnerLoopLikelihoodWithWeightedJacobianProtocol)
+            or not loglike.has_weighted_jacobian()
+        ):
             raise RuntimeError(
                 "No fused weighted_jacobian kernel for this backend / "
                 "likelihood; check has_fused_weighted_jacobian() and fall "
@@ -290,23 +287,27 @@ class Evidence(Generic[Array]):
 
         # evidence[j] = sum_i quad_weights[i] * like[i, j]
         qwl = self._quad_weights[:, None] * like_matrix
-        evid = bkd.sum(qwl, axis=0)                           # (nouter,)
-        qwl_ratio = qwl / evid                                 # (ninner, nouter)
+        evid = bkd.sum(qwl, axis=0)  # (nouter,)
+        qwl_ratio = qwl / evid  # (ninner, nouter)
 
         # First term via fused kernel.
         part_a, part_b = loglike.weighted_jacobian(
-            design_weights, qwl_ratio, weights_a, weights_b,
+            design_weights,
+            qwl_ratio,
+            weights_a,
+            weights_b,
         )
 
         # Second term: rank-1 outer product over (j, k).
         #   M[q, j] = sum_i weights[i, q] * qwl[i, j] / evid[j]**2
-        qwl_by_evid2 = qwl / (evid ** 2)                       # (ninner, nouter)
+        qwl_by_evid2 = qwl / (evid**2)  # (ninner, nouter)
         M_a = bkd.einsum("iq,io->qo", weights_a, qwl_by_evid2)  # (npred, nouter)
         M_b = bkd.einsum("iq,io->qo", weights_b, qwl_by_evid2)
 
         evid_jac = loglike.evidence_jacobian(
-            design_weights, qwl,
-        )                                                       # (nouter, nobs)
+            design_weights,
+            qwl,
+        )  # (nouter, nobs)
 
         full_a = part_a - M_a[:, :, None] * evid_jac[None, :, :]
         full_b = part_b - M_b[:, :, None] * evid_jac[None, :, :]
@@ -399,9 +400,7 @@ class LogEvidence(Generic[Array]):
     ):
         self._bkd = bkd
         self._loglike = inner_likelihood
-        self._evidence_jacobian_fn: Optional[
-            Callable[[Array, Array], Array]
-        ] = (
+        self._evidence_jacobian_fn: Optional[Callable[[Array, Array], Array]] = (
             inner_likelihood.evidence_jacobian
             if isinstance(
                 inner_likelihood,
@@ -440,9 +439,7 @@ class LogEvidence(Generic[Array]):
         """Number of outer (observation) samples."""
         return self._nouter
 
-    def _compute_log_evidence(
-        self, design_weights: Array
-    ) -> Tuple[Array, Array]:
+    def _compute_log_evidence(self, design_weights: Array) -> Tuple[Array, Array]:
         """Compute and cache log-evidence using log-sum-exp.
 
         Skips recomputation when ``design_weights`` is elementwise identical

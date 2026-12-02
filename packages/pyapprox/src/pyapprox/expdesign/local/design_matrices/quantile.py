@@ -68,7 +68,8 @@ class QuantileDesignMatrices(DesignMatricesBase[Array], Generic[Array]):
         # M0_k = phi_k @ phi_k^T for each design point k
         M0k = self._bkd.einsum("ij,il->ijl", self._design_factors, self._design_factors)
 
-        if self.is_homoscedastic():
+        noise_mult = self._noise_mult
+        if noise_mult is None:
             # M0 = M1 when noise is constant
             return M0k, M0k
 
@@ -76,6 +77,6 @@ class QuantileDesignMatrices(DesignMatricesBase[Array], Generic[Array]):
         M1k = self._bkd.einsum(
             "ij,il->ijl",
             self._design_factors,
-            (1.0 / self._noise_mult[:, None]) * self._design_factors,
+            (1.0 / noise_mult[:, None]) * self._design_factors,
         )
         return M0k, M1k

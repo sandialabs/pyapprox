@@ -263,11 +263,11 @@ def _numba_jacobian_matrix(
     from pyapprox.expdesign.likelihood.compute_numba import jacobian_matrix_numba
 
     has_latent = latent_samples is not None
-    if not has_latent:
+    if latent_samples is None:
         # Numba needs a concrete array; pass zeros (ignored)
         latent_samples_np = np.zeros_like(obs)
     else:
-        latent_samples_np = latent_samples
+        latent_samples_np = np.asarray(latent_samples)
     return bkd.asarray(
         jacobian_matrix_numba(
             np.asarray(shapes),
@@ -295,10 +295,10 @@ def _numba_evidence_jacobian(
     )
 
     has_latent = latent_samples is not None
-    if not has_latent:
+    if latent_samples is None:
         latent_samples_np = np.zeros_like(obs)
     else:
-        latent_samples_np = latent_samples
+        latent_samples_np = np.asarray(latent_samples)
     return bkd.asarray(
         fused_evidence_jacobian_numba(
             np.asarray(shapes),
@@ -329,10 +329,10 @@ def _numba_weighted_jacobian(
     )
 
     has_latent = latent_samples is not None
-    if not has_latent:
+    if latent_samples is None:
         latent_samples_np = np.zeros_like(obs)
     else:
-        latent_samples_np = latent_samples
+        latent_samples_np = np.asarray(latent_samples)
 
     # Transpose to the contiguous layout the kernel expects.
     shapes_ik = np.ascontiguousarray(shapes.T)  # (ninner, nobs)
