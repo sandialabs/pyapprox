@@ -2,7 +2,6 @@
 # ruff: noqa
 from typing import Generic
 from typing import Union
-import numpy as np
 from pyapprox.randomfields.utils import eigendecomposition_generalized
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend

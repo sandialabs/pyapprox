@@ -2,7 +2,6 @@
 # ruff: noqa
 from typing import Generic
 from typing import Protocol
-from typing import cast
 from typing import runtime_checkable
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
