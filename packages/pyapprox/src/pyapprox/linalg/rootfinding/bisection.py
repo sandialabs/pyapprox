@@ -1,4 +1,4 @@
-from typing import Generic, Protocol, cast, runtime_checkable
+from typing import Generic, Protocol, runtime_checkable
 
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -22,12 +22,7 @@ class BisectionSearch(Generic[Array]):
         residual_lb = self._residual(lb)
         residual_ub = self._residual(ub)
         if self._bkd.to_bool(
-            self._bkd.any(
-                cast(
-                    Array,
-                    self._bkd.sign(residual_lb) == self._bkd.sign(residual_ub),
-                )
-            )
+            self._bkd.any(self._bkd.sign(residual_lb) == self._bkd.sign(residual_ub))
         ):
             raise RuntimeError
         while it < self._maxiters:
@@ -38,20 +33,12 @@ class BisectionSearch(Generic[Array]):
                 print("iter {0}: {1}".format(it, residual_norm))
             if residual_norm < self._atol:
                 return center
-            idx1 = self._bkd.nonzero(
-                cast(
-                    Array,
-                    self._bkd.sign(residual_center) == self._bkd.sign(residual_lb),
-                )
-            )[0]
-            idx2 = self._bkd.nonzero(
-                cast(
-                    Array,
-                    self._bkd.sign(residual_center) != self._bkd.sign(residual_lb),
-                )
-            )[0]
-            lb[idx1] = center[idx1]
-            ub[idx2] = center[idx2]
+            # The center replaces whichever bound has the same residual sign
+            same_sign_as_lb = self._bkd.sign(residual_center) == self._bkd.sign(
+                residual_lb
+            )
+            lb = self._bkd.where(same_sign_as_lb, center, lb)
+            ub = self._bkd.where(same_sign_as_lb, ub, center)
             it += 1
         return center
 

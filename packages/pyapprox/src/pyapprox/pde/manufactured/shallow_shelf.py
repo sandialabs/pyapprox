@@ -113,7 +113,8 @@ class ManufacturedShallowShelfVelocityEquations(
 
     def velocity_expressions(self) -> List[sp.Expr]:
         """Return velocity expressions."""
-        return self._expressions["solution"]
+        velocities: List[sp.Expr] = self._expressions["solution"]
+        return velocities
 
     def sympy_expressions(self) -> None:
         """Build sympy expressions for SSA equations."""
@@ -258,7 +259,8 @@ class ManufacturedShallowShelfVelocityAndDepthEquations(
 
     def velocity_expressions(self) -> List[sp.Expr]:
         """Return velocity expressions (components 1 and 2)."""
-        return self._expressions["solution"][1:]
+        velocities: List[sp.Expr] = self._expressions["solution"][1:]
+        return velocities
 
     def sympy_expressions(self) -> None:
         """Build sympy expressions including mass conservation."""

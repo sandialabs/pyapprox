@@ -2,8 +2,6 @@
 
 from typing import Generic, Union
 
-import numpy as np
-
 from pyapprox.randomfields.utils import eigendecomposition_generalized
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -47,10 +45,9 @@ class GalerkinKLE(Generic[Array]):
         nterms: int,
         sigma: float = 1.0,
         mean_field: Union[float, Array] = 0.0,
-        bkd: Backend[Array] = None,
-    ):
-        if bkd is None:
-            raise ValueError("bkd must be provided")
+        *,
+        bkd: Backend[Array],
+    ) -> None:
         self._bkd = bkd
         self._sigma = sigma
         self._nterms = nterms
@@ -59,8 +56,8 @@ class GalerkinKLE(Generic[Array]):
         if nterms > N:
             raise ValueError(f"nterms={nterms} exceeds N={N}")
 
-        if np.isscalar(mean_field):
-            self._mean_field = bkd.full((N,), 1) * mean_field
+        if isinstance(mean_field, (int, float)):
+            self._mean_field = bkd.full((N,), 1.0) * mean_field
         else:
             self._mean_field = mean_field
 
