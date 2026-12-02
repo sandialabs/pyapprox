@@ -2,29 +2,30 @@
 # ruff: noqa
 from __future__ import annotations
 import math
-from typing import Any
 from typing import Callable
+from typing import Dict
 from typing import Generic
+from typing import List
 from typing import Optional
 from typing import Protocol
 from typing import Tuple
 from typing import runtime_checkable
-import numpy as np
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import OrthonormalPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import evaluate_orthonormal_polynomial_1d
-from pyapprox.polynomials.univariate.globalpoly.quadrature import GaussQuadratureRule
+from pyapprox.polynomials.univariate.transforms import Univariate1DTransformProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import ContinuousMeasureProtocol as ContinuousMeasureProtocol
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import IntegratorProtocol as IntegratorProtocol
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import NonConvergentIntegralError as NonConvergentIntegralError
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import _LegendreRules as _LegendreRules
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import GaussLegendreIntegrator as GaussLegendreIntegrator
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import UnboundedIntegrator as UnboundedIntegrator
-from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import PredictorCorrector as PredictorCorrector
-from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import _PredictorCorrectorRecurrence as _PredictorCorrectorRecurrence
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import AffineImageMeasure as AffineImageMeasure
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import _support as _support
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import extend_predictor_corrector as extend_predictor_corrector
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import PredictorCorrectorRecurrence as PredictorCorrectorRecurrence
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import _check_measure as _check_measure
-from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import _ContinuousNumericOrthonormalPolynomial1DBase as _ContinuousNumericOrthonormalPolynomial1DBase
-from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import BoundedContinuousNumericOrthonormalPolynomial1D as BoundedContinuousNumericOrthonormalPolynomial1D
-from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import UnboundedContinuousNumericOrthonormalPolynomial1D as UnboundedContinuousNumericOrthonormalPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import ContinuousNumericOrthonormalPolynomial1D as ContinuousNumericOrthonormalPolynomial1D
-__all__ = ['ContinuousMeasureProtocol', 'IntegratorProtocol', 'GaussLegendreIntegrator', 'UnboundedIntegrator', 'PredictorCorrector', '_PredictorCorrectorRecurrence', '_check_measure', '_ContinuousNumericOrthonormalPolynomial1DBase', 'BoundedContinuousNumericOrthonormalPolynomial1D', 'UnboundedContinuousNumericOrthonormalPolynomial1D', 'ContinuousNumericOrthonormalPolynomial1D']
+__all__ = ['ContinuousMeasureProtocol', 'IntegratorProtocol', 'NonConvergentIntegralError', '_LegendreRules', 'GaussLegendreIntegrator', 'UnboundedIntegrator', 'AffineImageMeasure', '_support', 'extend_predictor_corrector', 'PredictorCorrectorRecurrence', '_check_measure', 'ContinuousNumericOrthonormalPolynomial1D']

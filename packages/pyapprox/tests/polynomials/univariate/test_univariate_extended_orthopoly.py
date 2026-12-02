@@ -12,10 +12,10 @@ from pyapprox.polynomials.univariate import (
     LaguerrePolynomial1D,
     LegendrePolynomial1D,
     WeightedSamplePolynomial1D,
-    hahn_recurrence,
-    laguerre_recurrence,
-    lanczos_recursion,
 )
+from pyapprox.polynomials.univariate.globalpoly.discrete import hahn_recurrence
+from pyapprox.polynomials.univariate.globalpoly.laguerre import laguerre_recurrence
+from pyapprox.polynomials.univariate.globalpoly.numeric import stieltjes_recursion
 from pyapprox.util.backends.numpy import NumpyBkd
 
 
@@ -281,7 +281,7 @@ class TestLanczosRecursion:
         weights = bkd.ones((n,)) / n
 
         # Get Lanczos recursion coefficients
-        ab_lanczos = lanczos_recursion(samples, weights, 5, bkd)
+        ab_lanczos = stieltjes_recursion(samples, weights, 5, bkd)
 
         # Get Legendre recursion coefficients
         legendre = LegendrePolynomial1D(bkd)
@@ -298,4 +298,4 @@ class TestLanczosRecursion:
         weights = bkd.ones((3,)) / 3
 
         with pytest.raises(ValueError):
-            lanczos_recursion(samples, weights, 10, bkd)
+            stieltjes_recursion(samples, weights, 10, bkd)

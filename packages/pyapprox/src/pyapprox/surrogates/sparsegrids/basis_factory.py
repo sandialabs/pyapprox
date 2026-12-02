@@ -52,9 +52,6 @@ from pyapprox.polynomials.leja.univariate import (
     LejaSequence1D,
 )
 from pyapprox.polynomials.leja.weighting import ChristoffelWeighting
-from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
-    ContinuousNumericOrthonormalPolynomial1D,
-)
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
 )
@@ -77,6 +74,7 @@ from pyapprox.polynomials.univariate.transforms import (
     Univariate1DTransformProtocol,
 )
 from pyapprox.probability.protocols.distribution import MarginalProtocol
+from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal
 from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 from pyapprox.surrogates.affine.protocols import (
     Basis1DProtocol,
@@ -424,13 +422,22 @@ class LejaLagrangeFactory(Generic[Array]):
             candidate = entry.polynomial_factory(self._marginal, self._bkd)
             if isinstance(candidate, OrthonormalPolynomial1D):
                 key_poly = candidate
+            self._transform = get_transform_from_marginal(self._marginal, self._bkd)
         else:
-            # Fallback for custom marginals: a numeric polynomial, whose
+            # Fallback for custom marginals: the numeric polynomial of the
+            # marginal's canonical image, with the transform that image
+            # was built with (one object for density and samples); its
             # sequence is not shared.
-            poly = ContinuousNumericOrthonormalPolynomial1D(self._marginal, self._bkd)
+            pair = polynomial_for_marginal(self._marginal, self._bkd)
+            poly = pair.polynomial
+            if pair.transform is None:
+                raise ValueError(
+                    f"{type(self._marginal).__name__} has no canonical "
+                    "transform for a Leja sequence"
+                )
+            self._transform = pair.transform
 
         user_bounds = get_bounds_from_marginal(self._marginal, self._eps)
-        self._transform = get_transform_from_marginal(self._marginal, self._bkd)
         # The orthonormal polynomial, and so the Christoffel weight built
         # from it, lives on the canonical domain, and
         # _user_domain_quad_rule maps the sequence out of it. The search

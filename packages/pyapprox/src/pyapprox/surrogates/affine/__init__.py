@@ -88,16 +88,6 @@ from pyapprox.polynomials.univariate import (
     # Base class
     OrthonormalPolynomial1D,
     WeightedSamplePolynomial1D,
-    charlier_recurrence,
-    discrete_chebyshev_recurrence,
-    evaluate_orthonormal_polynomial_1d,
-    evaluate_orthonormal_polynomial_derivatives_1d,
-    hahn_recurrence,
-    hermite_recurrence,
-    jacobi_recurrence,
-    krawtchouk_recurrence,
-    laguerre_recurrence,
-    lanczos_recursion,
 )
 from pyapprox.surrogates.affine.basis import (
     FixedTensorProductQuadratureRule,
@@ -210,33 +200,23 @@ __all__ = [
     "BasisIndexGeneratorProtocol",
     # Univariate implementations - base
     "OrthonormalPolynomial1D",
-    "evaluate_orthonormal_polynomial_1d",
-    "evaluate_orthonormal_polynomial_derivatives_1d",
     # Univariate - Jacobi family
     "JacobiPolynomial1D",
     "LegendrePolynomial1D",
     "Chebyshev1stKindPolynomial1D",
     "Chebyshev2ndKindPolynomial1D",
-    "jacobi_recurrence",
     # Univariate - Hermite
     "HermitePolynomial1D",
-    "hermite_recurrence",
     # Univariate - Laguerre
     "LaguerrePolynomial1D",
-    "laguerre_recurrence",
     # Univariate - Discrete
     "KrawtchoukPolynomial1D",
-    "krawtchouk_recurrence",
     "HahnPolynomial1D",
-    "hahn_recurrence",
     "CharlierPolynomial1D",
-    "charlier_recurrence",
     "DiscreteChebyshevPolynomial1D",
-    "discrete_chebyshev_recurrence",
     # Univariate - Numeric
     "DiscreteNumericOrthonormalPolynomial1D",
     "WeightedSamplePolynomial1D",
-    "lanczos_recursion",
     # Quadrature
     "GaussQuadratureRule",
     "GaussLobattoQuadratureRule",

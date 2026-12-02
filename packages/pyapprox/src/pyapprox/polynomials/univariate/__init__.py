@@ -19,60 +19,67 @@ Discrete Distributions
 Arbitrary Measures
 ------------------
 - DiscreteNumericOrthonormalPolynomial1D: From weighted samples
+
+Only protocols and classes are re-exported here, from their leaf
+modules; functions (the recurrence functions, polynomial evaluation,
+Lagrange formulas) are imported from their modules.
 """
 
-# Global orthonormal polynomials (re-exported from globalpoly submodule)
 from pyapprox.polynomials.univariate.bspline import (
     BSpline1D,
     HierarchicalBSpline1D,
 )
-from pyapprox.polynomials.univariate.globalpoly import (
-    BoundedContinuousNumericOrthonormalPolynomial1D,
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
+    ContinuousNumericOrthonormalPolynomial1D,
+)
+from pyapprox.polynomials.univariate.globalpoly.discrete import (
     CharlierPolynomial1D,
+    DiscreteChebyshevPolynomial1D,
+    HahnPolynomial1D,
+    KrawtchoukPolynomial1D,
+)
+from pyapprox.polynomials.univariate.globalpoly.hermite import HermitePolynomial1D
+from pyapprox.polynomials.univariate.globalpoly.jacobi import (
     Chebyshev1stKindPolynomial1D,
     Chebyshev2ndKindPolynomial1D,
-    ContinuousNumericOrthonormalPolynomial1D,
-    DiscreteChebyshevPolynomial1D,
+    JacobiPolynomial1D,
+    LegendrePolynomial1D,
+)
+from pyapprox.polynomials.univariate.globalpoly.laguerre import (
+    LaguerrePolynomial1D,
+)
+from pyapprox.polynomials.univariate.globalpoly.numeric import (
     DiscreteNumericOrthonormalPolynomial1D,
+    WeightedSamplePolynomial1D,
+)
+from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
+    OrthonormalPolynomial1D,
+    RecurrenceProtocol,
+)
+from pyapprox.polynomials.univariate.globalpoly.quadrature import (
     GaussLobattoQuadratureRule,
     GaussQuadratureRule,
-    HahnPolynomial1D,
-    HermitePolynomial1D,
-    JacobiPolynomial1D,
-    KrawtchoukPolynomial1D,
-    LaguerrePolynomial1D,
-    LegendrePolynomial1D,
-    OrthonormalPolynomial1D,
-    UnboundedContinuousNumericOrthonormalPolynomial1D,
-    WeightedSamplePolynomial1D,
-    charlier_recurrence,
-    discrete_chebyshev_recurrence,
-    evaluate_orthonormal_polynomial_1d,
-    evaluate_orthonormal_polynomial_derivatives_1d,
-    hahn_recurrence,
-    hermite_recurrence,
-    jacobi_recurrence,
-    krawtchouk_recurrence,
-    laguerre_recurrence,
-    lanczos_recursion,
 )
-from pyapprox.polynomials.univariate.lagrange import (
-    LagrangeBasis1D,
-    univariate_lagrange_first_derivative,
-    univariate_lagrange_polynomial,
-    univariate_lagrange_second_derivative,
-)
+from pyapprox.polynomials.univariate.lagrange import LagrangeBasis1D
 from pyapprox.polynomials.univariate.monomial import (
     MonomialBasis1D,
 )
-from pyapprox.polynomials.univariate.piecewisepoly import (
+from pyapprox.polynomials.univariate.piecewisepoly.cubic import PiecewiseCubic
+from pyapprox.polynomials.univariate.piecewisepoly.left_constant import (
     PiecewiseConstantLeft,
+)
+from pyapprox.polynomials.univariate.piecewisepoly.linear import PiecewiseLinear
+from pyapprox.polynomials.univariate.piecewisepoly.mid_constant import (
     PiecewiseConstantMidpoint,
-    PiecewiseConstantRight,
-    PiecewiseCubic,
-    PiecewiseLinear,
+)
+from pyapprox.polynomials.univariate.piecewisepoly.protocols import (
     PiecewisePolynomialProtocol,
+)
+from pyapprox.polynomials.univariate.piecewisepoly.quadratic import (
     PiecewiseQuadratic,
+)
+from pyapprox.polynomials.univariate.piecewisepoly.right_constant import (
+    PiecewiseConstantRight,
 )
 
 # Physical-domain basis wrappers
@@ -88,38 +95,26 @@ from pyapprox.polynomials.univariate.transforms import (
 )
 
 __all__ = [
-    # Base class and functions
+    # Polynomial and recurrence protocol
     "OrthonormalPolynomial1D",
-    "evaluate_orthonormal_polynomial_1d",
-    "evaluate_orthonormal_polynomial_derivatives_1d",
+    "RecurrenceProtocol",
     # Jacobi family (continuous)
     "JacobiPolynomial1D",
     "LegendrePolynomial1D",
     "Chebyshev1stKindPolynomial1D",
     "Chebyshev2ndKindPolynomial1D",
-    "jacobi_recurrence",
     # Hermite family (continuous)
     "HermitePolynomial1D",
-    "hermite_recurrence",
     # Laguerre family (continuous)
     "LaguerrePolynomial1D",
-    "laguerre_recurrence",
     # Discrete polynomials
     "KrawtchoukPolynomial1D",
-    "krawtchouk_recurrence",
     "HahnPolynomial1D",
-    "hahn_recurrence",
     "CharlierPolynomial1D",
-    "charlier_recurrence",
     "DiscreteChebyshevPolynomial1D",
-    "discrete_chebyshev_recurrence",
     # Numeric/arbitrary polynomials
     "DiscreteNumericOrthonormalPolynomial1D",
     "WeightedSamplePolynomial1D",
-    "lanczos_recursion",
-    # Continuous numeric polynomials
-    "BoundedContinuousNumericOrthonormalPolynomial1D",
-    "UnboundedContinuousNumericOrthonormalPolynomial1D",
     "ContinuousNumericOrthonormalPolynomial1D",
     # Quadrature
     "GaussQuadratureRule",
@@ -132,9 +127,6 @@ __all__ = [
     "HierarchicalBSpline1D",
     # Lagrange basis
     "LagrangeBasis1D",
-    "univariate_lagrange_polynomial",
-    "univariate_lagrange_first_derivative",
-    "univariate_lagrange_second_derivative",
     # Monomial basis
     "MonomialBasis1D",
     # Domain transforms

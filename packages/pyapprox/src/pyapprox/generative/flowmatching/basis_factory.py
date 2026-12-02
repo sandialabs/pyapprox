@@ -9,7 +9,7 @@ from typing import Generic
 
 from pyapprox.generative.flowmatching.basis_state import StieltjesBasisState
 from pyapprox.polynomials.univariate.globalpoly.numeric import (
-    lanczos_recursion,
+    stieltjes_recursion,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -41,9 +41,7 @@ class StieltjesBasisFactory(Generic[Array]):
         """Number of basis terms produced."""
         return self._nterms
 
-    def build(
-        self, samples_1d: Array, weights: Array
-    ) -> StieltjesBasisState[Array]:
+    def build(self, samples_1d: Array, weights: Array) -> StieltjesBasisState[Array]:
         """Build basis state from 1D samples and weights.
 
         Parameters
@@ -58,7 +56,7 @@ class StieltjesBasisFactory(Generic[Array]):
         StieltjesBasisState
             Basis state with computed recurrence coefficients.
         """
-        rcoefs = lanczos_recursion(
+        rcoefs = stieltjes_recursion(
             samples_1d,
             weights,
             self._nterms,

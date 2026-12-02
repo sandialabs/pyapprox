@@ -12,11 +12,19 @@ Functions
 ---------
 exact_polynomial_for_marginal(marginal, bkd)
     The exact family for a built-in marginal, or None.
-polynomial_for_marginal(marginal, bkd)
-    The exact family, or a numeric polynomial for any other continuous
-    marginal.
+polynomial_for_marginal(marginal, bkd, transform=None)
+    The exact family, or a numeric polynomial of the marginal's
+    canonical image for any other continuous marginal.
+canonical_transform(measure, bkd)
+    The default affine map of a continuous measure onto its canonical
+    domain.
 transform_for_marginal(marginal, bkd)
     The map between the marginal's domain and the polynomial's.
+
+A numeric polynomial and the samples it is evaluated at are mapped by the
+same transform object: the pairing builds the canonical measure,
+``AffineImageMeasure(marginal, transform)``, and returns that transform
+in the pair, so the density and the samples cannot use different maps.
 create_basis_1d(marginal, bkd)
     A physical-domain basis for a marginal.
 create_bases_1d(marginals, bkd)
@@ -39,6 +47,7 @@ from dataclasses import dataclass
 from typing import Generic, List, Optional, Sequence, Union
 
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
+    AffineImageMeasure,
     ContinuousMeasureProtocol,
     ContinuousNumericOrthonormalPolynomial1D,
 )
@@ -52,6 +61,7 @@ from pyapprox.polynomials.univariate.transformed import (
 from pyapprox.polynomials.univariate.transforms import (
     BoundedAffineTransform1D,
     IdentityTransform1D,
+    UnboundedAffineTransform1D,
     Univariate1DTransformProtocol,
 )
 from pyapprox.probability.protocols.distribution import MarginalProtocol
@@ -69,7 +79,7 @@ class MarginalPolynomial(Generic[Array]):
     transform : Univariate1DTransformProtocol[Array] or None
         Maps the marginal's domain onto the polynomial's canonical one;
         ``None`` when the polynomial is defined on the marginal's own
-        domain (discrete marginals, unbounded numeric ones).
+        domain (discrete marginals).
     """
 
     polynomial: OrthonormalPolynomial1D[Array]
@@ -211,24 +221,31 @@ def exact_polynomial_for_marginal(
 
 
 def polynomial_for_marginal(
-    marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    marginal: MarginalProtocol[Array],
+    bkd: Backend[Array],
+    transform: Optional[Univariate1DTransformProtocol[Array]] = None,
 ) -> MarginalPolynomial[Array]:
     """Return the orthonormal polynomial for a marginal and its map.
 
-    The exact family when :func:`exact_polynomial_for_marginal` has one;
-    otherwise a numeric polynomial built from the marginal's density, on
-    [-1, 1] with an affine map for a bounded marginal and on the
-    marginal's own domain for an unbounded one.
+    Without ``transform``: the exact family when
+    :func:`exact_polynomial_for_marginal` has one; otherwise a numeric
+    polynomial of the marginal's image under :func:`canonical_transform`.
+    With ``transform``: the numeric polynomial of the marginal's image
+    under it, whatever the marginal, so a caller chooses the map (for
+    example from a distribution's own location and scale). Either way
+    the transform in the pair is the one object the density was mapped
+    with.
 
     Raises
     ------
     ValueError
-        If the marginal has no exact family and does not satisfy
-        ``ContinuousMeasureProtocol`` (pdf, is_bounded, interval).
+        If a numeric polynomial is needed and the marginal does not
+        satisfy ``ContinuousMeasureProtocol`` (pdf, is_bounded, interval).
     """
-    exact = exact_polynomial_for_marginal(marginal, bkd)
-    if exact is not None:
-        return exact
+    if transform is None:
+        exact = exact_polynomial_for_marginal(marginal, bkd)
+        if exact is not None:
+            return exact
     if not isinstance(marginal, ContinuousMeasureProtocol):
         raise ValueError(
             f"Cannot determine basis for marginal type {type(marginal).__name__}: "
@@ -236,20 +253,37 @@ def polynomial_for_marginal(
             "ContinuousMeasureProtocol (pdf, is_bounded, interval). Inject "
             "the polynomial instead, e.g. TransformedBasis1D(poly, transform)."
         )
-    polynomial = ContinuousNumericOrthonormalPolynomial1D(marginal, bkd)
-    if not marginal.is_bounded():
-        return MarginalPolynomial(polynomial, None)
-    return MarginalPolynomial(polynomial, _bounded_transform(marginal, bkd))
-
-
-def _bounded_transform(
-    marginal: ContinuousMeasureProtocol[Array], bkd: Backend[Array]
-) -> BoundedAffineTransform1D[Array]:
-    """The affine map from a bounded marginal's support onto [-1, 1]."""
-    support = marginal.interval(1.0)
-    return BoundedAffineTransform1D(
-        bkd, bkd.to_float(support[0, 0]), bkd.to_float(support[0, 1])
+    if transform is None:
+        transform = canonical_transform(marginal, bkd)
+    polynomial = ContinuousNumericOrthonormalPolynomial1D(
+        AffineImageMeasure(marginal, transform), bkd
     )
+    return MarginalPolynomial(polynomial, transform)
+
+
+def canonical_transform(
+    measure: ContinuousMeasureProtocol[Array], bkd: Backend[Array]
+) -> Univariate1DTransformProtocol[Array]:
+    """Return the default affine map of a measure onto its canonical domain.
+
+    A bounded measure's support maps onto [-1, 1]. An unbounded measure
+    is centered on the midpoint of its central 50% interval and scaled
+    by the half-width of its central 68.27% interval (the standard
+    deviation for a Gaussian), using only the measure's intervals.
+    Working on the canonical domain keeps the recursion coefficients and
+    their integrals well scaled whatever the measure's location and
+    scale.
+    """
+    if measure.is_bounded():
+        support = measure.interval(1.0)
+        return BoundedAffineTransform1D(
+            bkd, bkd.to_float(support[0, 0]), bkd.to_float(support[0, 1])
+        )
+    half = measure.interval(0.5)
+    one_sigma = measure.interval(0.6827)
+    loc = 0.5 * (bkd.to_float(half[0, 0]) + bkd.to_float(half[0, 1]))
+    scale = 0.5 * (bkd.to_float(one_sigma[0, 1]) - bkd.to_float(one_sigma[0, 0]))
+    return UnboundedAffineTransform1D(bkd, loc, scale)
 
 
 def transform_for_marginal(
@@ -257,29 +291,20 @@ def transform_for_marginal(
 ) -> Univariate1DTransformProtocol[Array]:
     """Return the map from a marginal's domain onto its polynomial's.
 
-    The affine map of the exact family; the identity for a discrete
-    marginal, whose polynomial lives on its own support; the map onto
-    [-1, 1] for any other bounded marginal.
+    The transform of :func:`polynomial_for_marginal`'s pair, or the
+    identity for a discrete marginal, whose polynomial lives on its own
+    support.
 
     Raises
     ------
     ValueError
-        For an unbounded marginal without an exact family: its numeric
-        polynomial lives on the marginal's own domain, but no canonical
-        domain exists to map a quadrature rule from.
+        If the marginal has no exact family and is not a
+        ``ContinuousMeasureProtocol``.
     """
-    exact = exact_polynomial_for_marginal(marginal, bkd)
-    if exact is not None:
-        if exact.transform is None:
-            return IdentityTransform1D(bkd)
-        return exact.transform
-    if isinstance(marginal, ContinuousMeasureProtocol) and marginal.is_bounded():
-        return _bounded_transform(marginal, bkd)
-    raise ValueError(
-        f"Cannot determine transform for marginal type {type(marginal).__name__}: "
-        "it has no exact polynomial family and is not a bounded "
-        "ContinuousMeasureProtocol."
-    )
+    transform = polynomial_for_marginal(marginal, bkd).transform
+    if transform is None:
+        return IdentityTransform1D(bkd)
+    return transform
 
 
 def create_basis_1d(

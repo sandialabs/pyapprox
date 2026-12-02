@@ -145,6 +145,41 @@ section is renamed to the version number when a release is tagged (see
   integer parameters stay `int`. The named classes still take floats.
   Out-of-range parameters now raise at construction, including Jacobi
   `alpha`, `beta <= -1` and Hermite `rho <= -1/2`.
+- **Breaking: one continuous numeric polynomial, on its measure's own
+  domain, with an injected integrator.**
+  `BoundedContinuousNumericOrthonormalPolynomial1D` and
+  `UnboundedContinuousNumericOrthonormalPolynomial1D` are replaced by
+  `ContinuousNumericOrthonormalPolynomial1D(measure, bkd,
+  nquad_points=100, integrator=None)`. The polynomial no longer maps a
+  marginal onto [-1, 1] itself: pass the marginal's canonical image,
+  `AffineImageMeasure(marginal, transform)`, and map samples with the
+  same transform; passing a raw marginal now gives polynomials of the
+  marginal on its own domain. `polynomial_for_marginal` (in
+  `pyapprox.surrogates.affine.marginal_bases`) does both from one
+  transform, `canonical_transform(measure, bkd)` by default (bounded
+  support onto [-1, 1]; an unbounded measure centered on its median
+  interval and scaled by its central 68.27% half-width), or the one
+  passed as `transform=`; the pair it returns carries that transform.
+  Unbounded custom marginals are now paired on this canonical domain.
+  `IntegratorProtocol` is stateless, `integrate(integrand, lower, upper)
+  -> float`; `GaussLegendreIntegrator(bkd, npoints)` and
+  `UnboundedIntegrator` implement it, and the latter marches over
+  doubling tail intervals and raises `NonConvergentIntegralError`
+  instead of returning a partial sum (a measure with too few finite
+  moments for the requested terms now raises). `PredictorCorrector` and
+  the `integrator_options` argument are removed;
+  `PredictorCorrectorRecurrence(measure, integrator, bkd)` and
+  `StieltjesRecurrence(samples, weights, bkd)` extend the rows already
+  held instead of recomputing them. `lanczos_recursion` is renamed
+  `stieltjes_recursion` (it is the discretized Stieltjes procedure).
+- **Breaking: `pyapprox.polynomials.univariate`,
+  `pyapprox.polynomials.univariate.globalpoly` and
+  `pyapprox.surrogates.affine` no longer re-export functions.** Import
+  the recurrence functions (`jacobi_recurrence`, ...),
+  `evaluate_orthonormal_polynomial_1d`,
+  `evaluate_orthonormal_polynomial_derivatives_1d`,
+  `convert_orthonormal_to_monomials_1d` and the
+  `univariate_lagrange_*` functions from their modules.
 - Importing `pyapprox.polynomials.univariate` no longer loads
   `scipy.special`, the NumPy backend or `scipy.sparse.linalg` (about
   120 ms after NumPy and SciPy, plus about 260 ms for `scipy.special`

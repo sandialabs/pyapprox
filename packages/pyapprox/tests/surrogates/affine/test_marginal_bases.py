@@ -13,7 +13,7 @@ Every pairing is checked two independent ways:
 """
 
 import importlib
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, List, Optional, Tuple
 
 import pytest
 from scipy import stats
@@ -25,13 +25,16 @@ from pyapprox.polynomials.univariate.globalpoly import (
     HahnPolynomial1D,
     KrawtchoukPolynomial1D,
 )
-from pyapprox.polynomials.univariate.transformed import (
-    NativeBasis1D,
-    TransformedBasis1D,
+from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
+    AffineImageMeasure,
+    PredictorCorrectorRecurrence,
+    UnboundedIntegrator,
 )
+from pyapprox.polynomials.univariate.transformed import TransformedBasis1D
 from pyapprox.polynomials.univariate.transforms import (
     BoundedAffineTransform1D,
     IdentityTransform1D,
+    UnboundedAffineTransform1D,
 )
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.probability.univariate.beta import BetaMarginal
@@ -57,13 +60,13 @@ from pyapprox.util.backends.protocols import Array, Backend
 
 _Factory = Callable[[Backend[Array]], MarginalProtocol[Array]]
 
-# Precise integration for the unbounded numeric recurrences.
-_UNBOUNDED_OPTIONS: Dict[str, Any] = {
-    "interval_size": 0.5,
-    "atol": 1e-15,
-    "rtol": 1e-15,
-    "maxinner_iters": 30,
-}
+
+def _tight_unbounded(bkd: Backend[Array]) -> UnboundedIntegrator[Array]:
+    """Precise integration for the unbounded numeric recurrences."""
+    return UnboundedIntegrator(
+        bkd, npoints=200, interval_size=0.5, atol=1e-15, rtol=1e-15
+    )
+
 
 # (name, factory, expected polynomial class or None for "not Lanczos")
 _DISCRETE: List[Tuple[str, _Factory[Any]]] = [
@@ -141,12 +144,15 @@ class TestRecurrenceMatchesNumeric:
     def test_bounded_matches_numeric_pdf(
         self, bkd: Backend[Array], name: str, factory: _Factory[Array]
     ) -> None:
-        """Both live on [-1, 1], so the coefficients compare directly."""
+        """Injecting the exact family's transform gives the numeric
+        polynomial of the same canonical measure."""
         marginal = factory(bkd)
-        numeric = ContinuousNumericOrthonormalPolynomial1D(marginal, bkd)
+        exact = _exact(marginal, bkd)
+        numeric = polynomial_for_marginal(marginal, bkd, transform=exact.transform)
+        assert numeric.transform is exact.transform
         bkd.assert_allclose(
-            _exact(marginal, bkd).polynomial._get_recursion_coefficients(6),
-            numeric._get_recursion_coefficients(6),
+            exact.polynomial._get_recursion_coefficients(6),
+            numeric.polynomial._get_recursion_coefficients(6),
             rtol=1e-6,
             atol=1e-8,
         )
@@ -155,28 +161,21 @@ class TestRecurrenceMatchesNumeric:
     def test_unbounded_matches_numeric_pdf(
         self, bkd: Backend[Array], name: str, factory: _Factory[Array]
     ) -> None:
-        """The numeric polynomial lives on the marginal's domain.
-
-        Mapping the canonical recurrence through x = loc + scale * t gives
-        a_n -> loc + scale a_n and b_n -> scale b_n (b_0 stays 1), with
-        loc and scale read off the pairing's transform at t = 0 and 1.
-        """
+        """The canonical image under the exact family's transform has the
+        family's coefficients."""
         marginal = factory(bkd)
         pairing = _exact(marginal, bkd)
         assert pairing.transform is not None
-        ends = pairing.transform.map_from_canonical(bkd.asarray([[0.0, 1.0]]))
-        loc, scale = ends[0, 0], ends[0, 1] - ends[0, 0]
-        canonical = pairing.polynomial._get_recursion_coefficients(4)
-        mapped_b = bkd.concatenate([canonical[:1, 1], scale * canonical[1:, 1]])
         numeric = ContinuousNumericOrthonormalPolynomial1D(
-            marginal, bkd, nquad_points=200, integrator_options=_UNBOUNDED_OPTIONS
+            AffineImageMeasure(marginal, pairing.transform),
+            bkd,
+            integrator=_tight_unbounded(bkd),
         )
-        physical = numeric._get_recursion_coefficients(4)
+        canonical = pairing.polynomial._get_recursion_coefficients(4)
+        numeric_ab = numeric._get_recursion_coefficients(4)
         # a_n of the Hermite case is zero up to the integrator's 1e-5.
-        bkd.assert_allclose(
-            physical[:, 0], loc + scale * canonical[:, 0], rtol=1e-6, atol=1e-5
-        )
-        bkd.assert_allclose(physical[:, 1], mapped_b, rtol=1e-6)
+        bkd.assert_allclose(numeric_ab[:, 0], canonical[:, 0], rtol=1e-6, atol=1e-5)
+        bkd.assert_allclose(numeric_ab[:, 1], canonical[:, 1], rtol=1e-6)
 
 
 class TestGaussRuleMoments:
@@ -271,13 +270,46 @@ class TestPairingChoice:
         gram = bkd.dot(values.T, weights * values)
         bkd.assert_allclose(gram, bkd.eye(5), atol=1e-8)
 
-    def test_unbounded_custom_marginal_is_native(self, bkd: Backend[Array]) -> None:
-        marginal = ScipyContinuousMarginal(stats.logistic(), bkd)
+    def test_unbounded_custom_marginal_is_canonical(self, bkd: Backend[Array]) -> None:
+        """An unbounded custom marginal is standardized like a bounded one
+        is mapped onto [-1, 1], so it gets a transform and a Gauss rule."""
+        marginal = ScipyContinuousMarginal(stats.logistic(loc=3.0, scale=2.0), bkd)
         assert exact_polynomial_for_marginal(marginal, bkd) is None
-        assert polynomial_for_marginal(marginal, bkd).transform is None
-        assert isinstance(create_basis_1d(marginal, bkd), NativeBasis1D)
-        with pytest.raises(ValueError, match="Cannot determine transform"):
-            transform_for_marginal(marginal, bkd)
+        pairing = polynomial_for_marginal(marginal, bkd)
+        assert isinstance(pairing.transform, UnboundedAffineTransform1D)
+        assert isinstance(
+            transform_for_marginal(marginal, bkd), UnboundedAffineTransform1D
+        )
+        basis = create_basis_1d(marginal, bkd)
+        assert isinstance(basis, TransformedBasis1D)
+        basis.set_nterms(6)
+        points, weights = basis.gauss_quadrature_rule(6)
+        values = basis(points)[:, :4]
+        bkd.assert_allclose(bkd.dot(values.T, weights * values), bkd.eye(4), atol=1e-7)
+
+    def test_injected_transform_maps_density_and_samples(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """One transform object reaches both the density and the pair."""
+        marginal = ScipyContinuousMarginal(stats.logistic(loc=3.0, scale=2.0), bkd)
+        transform = UnboundedAffineTransform1D(bkd, 3.0, 2.0)
+        pairing = polynomial_for_marginal(marginal, bkd, transform=transform)
+        assert pairing.transform is transform
+        recurrence = pairing.polynomial.recurrence()
+        assert isinstance(recurrence, PredictorCorrectorRecurrence)
+        measure = recurrence.measure()
+        assert isinstance(measure, AffineImageMeasure)
+        assert measure.transform() is transform
+
+    def test_canonical_rows_do_not_depend_on_scale(self, bkd: Backend[Array]) -> None:
+        """Gamma(3) with scale 1 and 1000 have the same canonical image."""
+        rows = [
+            polynomial_for_marginal(
+                ScipyContinuousMarginal(stats.gamma(3.0, scale=scale), bkd), bkd
+            ).polynomial._get_recursion_coefficients(5)
+            for scale in (1.0, 1000.0)
+        ]
+        bkd.assert_allclose(rows[1], rows[0], rtol=1e-8, atol=1e-8)
 
     def test_discrete_transform_is_identity(self, numpy_bkd: Backend[Array]) -> None:
         marginal = ScipyDiscreteMarginal(stats.poisson(4.0), numpy_bkd)
