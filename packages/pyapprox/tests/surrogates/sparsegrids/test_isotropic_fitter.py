@@ -17,11 +17,11 @@ import pytest
 from pyapprox.multiindex import (
     LinearGrowthRule,
 )
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import (
     IndependentJoint,
     UniformMarginal,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.affine.protocols import (
     IndexGrowthRuleProtocol,
 )

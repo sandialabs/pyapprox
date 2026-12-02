@@ -7,7 +7,6 @@ from pyapprox.multiindex import (
 )
 from pyapprox.polynomials.univariate import (
     MonomialBasis1D,
-    create_bases_1d,
 )
 from pyapprox.probability import (
     BetaMarginal,
@@ -28,6 +27,7 @@ from pyapprox.surrogates.affine.expansions import (
 from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
     LeastSquaresFitter,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 
 # Tests are organized into separate files:
 # - test_solvers.py: Linear system solvers (LeastSquares, Ridge, OMP, etc.)

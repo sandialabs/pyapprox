@@ -23,10 +23,10 @@ from pyapprox.ode.protocols import JacobianOperatorProtocol
 from pyapprox.ode.protocols.ode_residual import (
     ImplicitODEResidualProtocol,
 )
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
 )
@@ -252,9 +252,7 @@ class TestBatchedDerivativesBundle:
         initial = bundle.initial_state()
         assert initial.properties().zero
 
-    def test_bundle_follows_the_active_coefficients(
-        self, bkd: Backend[Array]
-    ) -> None:
+    def test_bundle_follows_the_active_coefficients(self, bkd: Backend[Array]) -> None:
         """Kept between calls and across set_param (its fields read the
         current coefficients, so a step asking for it several times builds
         no spaces), and rebuilt when fixing a coefficient shrinks its

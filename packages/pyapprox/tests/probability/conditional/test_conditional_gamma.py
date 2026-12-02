@@ -19,15 +19,16 @@ from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gamma import ConditionalGamma
 from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array
 
 # TODO: Fix typing issues
+
 
 def _create_basis_expansion(
     bkd, nvars: int, max_level: int, nqoi: int = 1
@@ -40,9 +41,7 @@ def _create_basis_expansion(
     return BasisExpansion(basis, bkd, nqoi=nqoi)
 
 
-def _create_conditional_gamma(
-    bkd, nvars: int, max_level: int = 2
-) -> ConditionalGamma:
+def _create_conditional_gamma(bkd, nvars: int, max_level: int = 2) -> ConditionalGamma:
     """Helper to create a ConditionalGamma with polynomial parameter functions."""
     log_shape_func = _create_basis_expansion(bkd, nvars, max_level, nqoi=1)
     log_scale_func = _create_basis_expansion(bkd, nvars, max_level, nqoi=1)

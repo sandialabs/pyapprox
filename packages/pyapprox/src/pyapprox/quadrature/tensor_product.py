@@ -4,14 +4,25 @@ This module provides tensor product quadrature rules that combine
 univariate quadrature rules in multiple dimensions.
 """
 
-from typing import Callable, Generic, List, Protocol, Tuple, runtime_checkable
+from typing import (
+    Callable,
+    Generic,
+    List,
+    Protocol,
+    Sequence,
+    Tuple,
+    runtime_checkable,
+)
 
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.cartesian import (
     cartesian_product_samples,
     outer_product_weights,
 )
-from pyapprox.util.protocols.quadrature import UnivariateQuadratureRuleProtocol
+
+UnivariateRule = Callable[[int], Tuple[Array, Array]]
+"""A 1-D rule, as the tensor product uses it: ``rule(npoints)`` returns
+points (1, npoints) and weights (npoints, 1)."""
 
 
 @runtime_checkable
@@ -36,7 +47,7 @@ class TensorProductQuadratureRule(Generic[Array]):
 
     This is the recommended way to build quadrature rules for computing
     expectations E[f(X)] w.r.t. probability distributions. Use
-    :func:`~pyapprox.quadrature.gauss_quadrature_rule`
+    :func:`~pyapprox.surrogates.affine.marginal_quadrature.gauss_rule_for_marginal`
     to create distribution-specific univariate rules that return
     physical-domain points with probability-measure weights.
 
@@ -44,7 +55,7 @@ class TensorProductQuadratureRule(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    univariate_rules : List[UnivariateQuadratureRuleProtocol[Array]]
+    univariate_rules : Sequence[UnivariateRule[Array]]
         Univariate quadrature rules for each dimension.
     npoints_1d : List[int]
         Number of points per dimension.
@@ -53,12 +64,14 @@ class TensorProductQuadratureRule(Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability.univariate.beta import BetaMarginal
-    >>> from pyapprox.quadrature import gauss_quadrature_rule
+    >>> from pyapprox.surrogates.affine.marginal_quadrature import (
+    ...     gauss_rule_for_marginal,
+    ... )
     >>> bkd = NumpyBkd()
     >>> marginal = BetaMarginal(2.0, 5.0, bkd, lb=0.0, ub=1.0)
     >>> rule = TensorProductQuadratureRule(
     ...     bkd,
-    ...     [lambda n: gauss_quadrature_rule(marginal, n, bkd)] * 2,
+    ...     [lambda n: gauss_rule_for_marginal(marginal, n, bkd)] * 2,
     ...     [5, 5]
     ... )
     """
@@ -66,7 +79,7 @@ class TensorProductQuadratureRule(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        univariate_rules: List[UnivariateQuadratureRuleProtocol[Array]],
+        univariate_rules: Sequence[UnivariateRule[Array]],
         npoints_1d: List[int],
     ):
         self._bkd = bkd
@@ -150,7 +163,7 @@ class ParameterizedTensorProductQuadratureRule(Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    univariate_rules : List[UnivariateQuadratureRuleProtocol[Array]]
+    univariate_rules : Sequence[UnivariateRule[Array]]
         Univariate quadrature rules for each dimension.
     growth_rule : QuadratureGrowthRuleProtocol
         Rule mapping level to number of points.
@@ -167,7 +180,7 @@ class ParameterizedTensorProductQuadratureRule(Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        univariate_rules: List[UnivariateQuadratureRuleProtocol[Array]],
+        univariate_rules: Sequence[UnivariateRule[Array]],
         growth_rule: QuadratureGrowthRuleProtocol,
     ):
         self._bkd = bkd

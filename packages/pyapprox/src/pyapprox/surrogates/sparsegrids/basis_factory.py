@@ -77,7 +77,7 @@ from pyapprox.polynomials.univariate.transforms import (
     Univariate1DTransformProtocol,
 )
 from pyapprox.probability.protocols.distribution import MarginalProtocol
-from pyapprox.quadrature import gauss_quadrature_rule
+from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 from pyapprox.surrogates.affine.protocols import (
     Basis1DProtocol,
     InterpolationBasis1DProtocol,
@@ -133,7 +133,7 @@ class BasisFactoryProtocol(Protocol, Generic[Array]):
 class GaussLagrangeFactory(Generic[Array]):
     """Factory that creates Lagrange basis with Gauss quadrature from marginal.
 
-    Uses :func:`~pyapprox.quadrature.gauss_quadrature_rule`
+    Uses :func:`~pyapprox.surrogates.affine.marginal_quadrature.gauss_rule_for_marginal`
     to compute distribution-specific Gauss quadrature points in the
     marginal's physical domain with probability-measure weights.
 
@@ -167,7 +167,7 @@ class GaussLagrangeFactory(Generic[Array]):
 
     def _user_domain_quad_rule(self, npoints: int) -> Tuple[Array, Array]:
         """Quadrature rule that returns user-domain points."""
-        return gauss_quadrature_rule(self._marginal, npoints, self._bkd)
+        return gauss_rule_for_marginal(self._marginal, npoints, self._bkd)
 
     def create_basis(self) -> LagrangeBasis1D[Array]:
         """Create a Lagrange basis with user-domain Gauss quadrature.
@@ -678,7 +678,7 @@ class PrebuiltBasisFactory(Generic[Array]):
     ----------
     basis : Basis1DProtocol[Array]
         Pre-built basis to wrap. Must have a quadrature rule method
-        (gauss_quadrature_rule or quadrature_rule).
+        (gauss_rule_for_marginal or quadrature_rule).
 
     Examples
     --------

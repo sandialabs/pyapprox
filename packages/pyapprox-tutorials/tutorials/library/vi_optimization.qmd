@@ -176,7 +176,7 @@ from pyapprox.probability.likelihood.gaussian import (
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.inverse.variational.elbo import make_single_problem_elbo
 from pyapprox.inverse.variational.fitter import VariationalFitter
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates

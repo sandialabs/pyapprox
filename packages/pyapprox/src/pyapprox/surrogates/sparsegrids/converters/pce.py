@@ -126,7 +126,7 @@ class TensorProductSubspaceToPCEConverter(Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability import UniformMarginal
-    >>> from pyapprox.polynomials.univariate import create_bases_1d
+    >>> from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
     >>> bkd = NumpyBkd()
     >>> marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
     >>> bases_1d = create_bases_1d(marginals, bkd)
@@ -228,7 +228,7 @@ class TensorProductSubspaceToPCEConverter(Generic[Array]):
         """
         npts = nodes.shape[0]
         neval = x.shape[0]
-        result = self._bkd.zeros((neval, npts))
+        columns = []
 
         for j in range(npts):
             # L_j(x) = prod_{k != j} (x - x_k) / (x_j - x_k)
@@ -238,9 +238,9 @@ class TensorProductSubspaceToPCEConverter(Generic[Array]):
                 if k != j:
                     x_k = self._bkd.to_float(nodes[k])
                     L_j = L_j * (x - x_k) / (x_j - x_k)
-            result[:, j] = L_j
+            columns.append(L_j)
 
-        return result
+        return self._bkd.stack(columns, axis=1)
 
     def _get_projection_coefficients(
         self,
@@ -274,9 +274,7 @@ class TensorProductSubspaceToPCEConverter(Generic[Array]):
 
         return self._cached_projection_coefs[cache_key]
 
-    def _validate_bases(
-        self, subspace: TensorProductSubspace[Array]
-    ) -> None:
+    def _validate_bases(self, subspace: TensorProductSubspace[Array]) -> None:
         """Raise unless every dimension uses a polynomial basis.
 
         Spectral projection integrates each interpolation basis function
@@ -385,7 +383,7 @@ class SparseGridToPCEConverter(Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability import UniformMarginal
-    >>> from pyapprox.polynomials.univariate import create_bases_1d
+    >>> from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
     >>> from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     ...     IsotropicSparseGridFitter,
     ... )
@@ -499,15 +497,20 @@ class SparseGridToPCEConverter(Generic[Array]):
 
         # Build final PCE
         nterms = len(all_indices)
-        pce_indices = self._bkd.zeros(
-            (self._nvars, nterms), dtype=self._bkd.index_dtype()
-        )
-        pce_coefficients = self._bkd.zeros((nqoi, nterms))
-
-        for j, (idx_tuple, coefs) in enumerate(all_indices.items()):
-            for dim in range(self._nvars):
-                pce_indices[dim, j] = idx_tuple[dim]
-            pce_coefficients[:, j] = coefs
+        if nterms == 0:
+            pce_indices = self._bkd.zeros(
+                (self._nvars, 0), dtype=self._bkd.index_dtype()
+            )
+            pce_coefficients = self._bkd.zeros((nqoi, 0))
+        else:
+            pce_indices = self._bkd.asarray(
+                [
+                    [idx_tuple[dim] for idx_tuple in all_indices]
+                    for dim in range(self._nvars)
+                ],
+                dtype=self._bkd.index_dtype(),
+            )
+            pce_coefficients = self._bkd.stack(list(all_indices.values()), axis=1)
 
         # Determine maximum index in each dimension and set 1D basis nterms
         max_indices = [0] * self._nvars

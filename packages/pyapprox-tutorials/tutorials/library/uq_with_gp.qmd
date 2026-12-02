@@ -244,13 +244,13 @@ evaluations). These serve as ground truth for the GP-based estimates.
 ```{python}
 from pyapprox.quadrature import (
     TensorProductQuadratureRule,
-    gauss_quadrature_rule,
 )
+from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 
 # Reference: true model evaluated on TP Gauss-Hermite quadrature
 nquad_ref = 5
 univariate_rules = [
-    lambda n, m=marginals[d]: gauss_quadrature_rule(m, n, bkd)
+    lambda n, m=marginals[d]: gauss_rule_for_marginal(m, n, bkd)
     for d in range(nvars)
 ]
 tp_rule = TensorProductQuadratureRule(bkd, univariate_rules, [nquad_ref] * nvars)

@@ -12,7 +12,6 @@ from pyapprox.surrogates.affine.expansions.pce_marginalize import (
 
 
 class TestPCEDimensionReducer:
-
     def _build_3d_pce(self, bkd, nqoi: int = 1):
         """Build a 3D PCE for f(x,y,z) = 1 + x + 2y + 3z + xy + xz + yz + xyz.
 
@@ -33,11 +32,13 @@ class TestPCEDimensionReducer:
         # Build quadrature for projection
         from pyapprox.quadrature import (
             TensorProductQuadratureRule,
-            gauss_quadrature_rule,
+        )
+        from pyapprox.surrogates.affine.marginal_quadrature import (
+            gauss_rule_for_marginal,
         )
 
         nquad = 5
-        rules = [lambda n, m=m: gauss_quadrature_rule(m, n, bkd) for m in marginals]
+        rules = [lambda n, m=m: gauss_rule_for_marginal(m, n, bkd) for m in marginals]
         quad = TensorProductQuadratureRule(bkd, rules, [nquad] * 3)
         pts, wts = quad()
 
@@ -138,7 +139,7 @@ class TestPCEDimensionReducer:
 
     def test_equivalence_with_quadrature(self, bkd) -> None:
         """PCE analytical marginalization matches quadrature-based."""
-        from pyapprox.quadrature.probability_measure_factory import (
+        from pyapprox.surrogates.affine.marginal_quadrature import (
             ProbabilityMeasureQuadratureFactory,
         )
 

@@ -13,7 +13,6 @@ import pytest
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -26,6 +25,7 @@ from pyapprox.surrogates.affine.expansions.fitters.results import (
 from pyapprox.surrogates.affine.expansions.fitters.ridge import (
     RidgeFitter,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 
 
 class TestRidgeFitter:
@@ -113,9 +113,7 @@ class TestRidgeFitter:
         result_lstsq = fitter_lstsq.fit(expansion_lstsq, samples, values)
 
         # Should be very close
-        bkd.assert_allclose(
-            result_ridge.params(), result_lstsq.params(), rtol=1e-5
-        )
+        bkd.assert_allclose(result_ridge.params(), result_lstsq.params(), rtol=1e-5)
 
     def test_invalid_alpha_raises(self, bkd) -> None:
         """Non-positive alpha raises ValueError."""

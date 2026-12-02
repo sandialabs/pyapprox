@@ -355,12 +355,12 @@ We define "failure" as tip deflection exceeding a threshold $c$. We choose $c$ s
 #| echo: false
 from pyapprox.quadrature import (
     TensorProductQuadratureRule,
-    gauss_quadrature_rule,
 )
+from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 
 nquad = 40
 marginals = variable.marginals()
-quad_rules = [lambda n, m=m: gauss_quadrature_rule(m, n, bkd) for m in marginals]
+quad_rules = [lambda n, m=m: gauss_rule_for_marginal(m, n, bkd) for m in marginals]
 
 quad_rule = TensorProductQuadratureRule(bkd, quad_rules, [nquad] * len(marginals))
 quad_pts, quad_wts = quad_rule()

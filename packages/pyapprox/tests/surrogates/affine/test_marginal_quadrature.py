@@ -1,13 +1,23 @@
-"""Tests for ProbabilityMeasureQuadratureFactory."""
+"""Tests for Gauss quadrature under marginal distributions."""
+
+import importlib
+import pickle
 
 import numpy as np
+import pytest
 
+from pyapprox._moved import MOVED
 from pyapprox.functions.marginalize import (
     QuadratureFactoryProtocol,
 )
-from pyapprox.quadrature.probability_measure_factory import (
+from pyapprox.probability.univariate.beta import BetaMarginal
+from pyapprox.probability.univariate.uniform import UniformMarginal
+from pyapprox.surrogates.affine import marginal_quadrature
+from pyapprox.surrogates.affine.marginal_quadrature import (
     ProbabilityMeasureQuadratureFactory,
+    gauss_rule_for_marginal,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class TestProbabilityMeasureQuadratureFactory:
@@ -129,3 +139,56 @@ class TestProbabilityMeasureQuadratureFactory:
         marginals = [UniformMarginal(-1.0, 1.0, bkd)]
         factory = ProbabilityMeasureQuadratureFactory(marginals, [5], bkd)
         assert isinstance(factory, QuadratureFactoryProtocol)
+
+
+class TestGaussRuleForMarginal:
+    def test_beta_rule_reproduces_moments(self, bkd: Backend[Array]) -> None:
+        """Beta(2, 5) on [0, 1]: mean 2/7, variance 10/392."""
+        marginal = BetaMarginal(2.0, 5.0, bkd)
+        points, weights = gauss_rule_for_marginal(marginal, 4, bkd)
+        first = bkd.dot(points, weights)[0]
+        second = bkd.dot(points**2, weights)[0]
+        bkd.assert_allclose(first, bkd.asarray([2.0 / 7.0]), rtol=1e-13)
+        bkd.assert_allclose(second - first**2, bkd.asarray([10.0 / 392.0]), rtol=1e-12)
+
+    def test_uniform_two_point_nodes(self, bkd: Backend[Array]) -> None:
+        """Gauss-Legendre on [0, 2]: 1 -+ 1/sqrt(3), weights 1/2."""
+        points, weights = gauss_rule_for_marginal(
+            UniformMarginal(0.0, 2.0, bkd), 2, bkd
+        )
+        offset = 1.0 / 3.0**0.5
+        bkd.assert_allclose(points, bkd.asarray([[1.0 - offset, 1.0 + offset]]))
+        bkd.assert_allclose(weights, bkd.asarray([[0.5], [0.5]]))
+
+
+class TestOldModulePath:
+    """The factory's old module paths resolve to this module object."""
+
+    @pytest.mark.filterwarnings("ignore::DeprecationWarning")
+    def test_alias_is_same_module(self) -> None:
+        direct = next(
+            old for old, new in MOVED.items() if new == marginal_quadrature.__name__
+        )
+        paths = [direct] + [
+            old + direct[len(new) :]
+            for old, new in MOVED.items()
+            if direct.startswith(new + ".")
+        ]
+        assert len(paths) == 2, "expected the quadrature directory to have moved"
+        for old in paths:
+            assert importlib.import_module(old) is marginal_quadrature
+
+
+class TestProbabilityMeasureQuadratureFactoryPickles:
+    def test_factory_and_rule_pickle(self, numpy_bkd: Backend[Array]) -> None:
+        """The factory and the rules it builds survive a pickle round trip."""
+        marginals = [
+            BetaMarginal(2.0, 5.0, numpy_bkd),
+            UniformMarginal(-1.0, 3.0, numpy_bkd),
+        ]
+        factory = ProbabilityMeasureQuadratureFactory(marginals, [4, 3], numpy_bkd)
+        samples, weights = factory([0, 1])()
+        rule = pickle.loads(pickle.dumps(pickle.loads(pickle.dumps(factory))([0, 1])))
+        restored_samples, restored_weights = rule()
+        numpy_bkd.assert_allclose(restored_samples, samples)
+        numpy_bkd.assert_allclose(restored_weights, weights)

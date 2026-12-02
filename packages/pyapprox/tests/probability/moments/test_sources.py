@@ -32,8 +32,8 @@ from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.quadrature import (
     ParameterizedTensorProductQuadratureRule,
     TensorProductQuadratureRule,
-    gauss_quadrature_rule,
 )
+from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -106,7 +106,7 @@ class TestQuadratureMoments:
     def _univariate_rules(self, bkd: Backend[Array]) -> list:
         marginals = [GaussianMarginal(m, s, bkd) for m, s in zip(self._mu, self._std)]
         return [
-            (lambda n, marginal=marginal: gauss_quadrature_rule(marginal, n, bkd))
+            (lambda n, marginal=marginal: gauss_rule_for_marginal(marginal, n, bkd))
             for marginal in marginals
         ]
 

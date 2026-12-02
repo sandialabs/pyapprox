@@ -11,8 +11,8 @@ import numpy as np
 # polynomial_chaos_surrogates.qmd — echo:false → Convention A
 # ---------------------------------------------------------------------------
 
-def plot_pce_predictions(pce, samples_test, values_test, qoi_labels, bkd,
-                         axes):
+
+def plot_pce_predictions(pce, samples_test, values_test, qoi_labels, bkd, axes):
     """polynomial_chaos_surrogates.qmd → fig-pce-predictions
 
     Predicted-vs-true scatter for each QoI on the test set.
@@ -24,10 +24,19 @@ def plot_pce_predictions(pce, samples_test, values_test, qoi_labels, bkd,
     nqoi = vals_np.shape[0]
 
     for k, ax in enumerate(axes[:nqoi]):
-        ax.scatter(vals_np[k, :], preds_np[k, :], s=10, alpha=0.5,
-                   color="#2C7FB8", edgecolors="k", lw=0.2)
-        lims = [min(vals_np[k, :].min(), preds_np[k, :].min()),
-                max(vals_np[k, :].max(), preds_np[k, :].max())]
+        ax.scatter(
+            vals_np[k, :],
+            preds_np[k, :],
+            s=10,
+            alpha=0.5,
+            color="#2C7FB8",
+            edgecolors="k",
+            lw=0.2,
+        )
+        lims = [
+            min(vals_np[k, :].min(), preds_np[k, :].min()),
+            max(vals_np[k, :].max(), preds_np[k, :].max()),
+        ]
         ax.plot(lims, lims, "r--", lw=1.5)
         ax.set_xlabel(f"True {qoi_labels[k]}", fontsize=11)
         ax.set_ylabel(f"PCE {qoi_labels[k]}", fontsize=11)
@@ -45,8 +54,8 @@ def plot_pce_predictions(pce, samples_test, values_test, qoi_labels, bkd,
 # pce_sensitivity.qmd — echo:false → Convention A
 # ---------------------------------------------------------------------------
 
-def plot_pce_convergence(func, prior, marginals, nvars, gt_main, gt_total,
-                         bkd, axes):
+
+def plot_pce_convergence(func, prior, marginals, nvars, gt_main, gt_total, bkd, axes):
     """pce_sensitivity.qmd → fig-convergence
 
     Sobol index convergence with PCE degree (first-order and total-order).
@@ -88,11 +97,10 @@ def plot_pce_convergence(func, prior, marginals, nvars, gt_main, gt_total,
 
     ax1, ax2 = axes[0], axes[1]
     colors = ["#2C7FB8", "#E67E22", "#27AE60"]
-    input_labels = [f"$x_{i+1}$" for i in range(nvars)]
+    input_labels = [f"$x_{i + 1}$" for i in range(nvars)]
 
     for i in range(nvars):
-        ax1.plot(degrees, S_vs_degree[i], "o-", color=colors[i],
-                 label=input_labels[i])
+        ax1.plot(degrees, S_vs_degree[i], "o-", color=colors[i], label=input_labels[i])
         ax1.axhline(gt_main[i], color=colors[i], linestyle="--", alpha=0.5)
     ax1.set_xlabel("PCE degree", fontsize=11)
     ax1.set_ylabel("$S_i$", fontsize=11)
@@ -101,8 +109,7 @@ def plot_pce_convergence(func, prior, marginals, nvars, gt_main, gt_total,
     apply_style(ax1)
 
     for i in range(nvars):
-        ax2.plot(degrees, T_vs_degree[i], "o-", color=colors[i],
-                 label=input_labels[i])
+        ax2.plot(degrees, T_vs_degree[i], "o-", color=colors[i], label=input_labels[i])
         ax2.axhline(gt_total[i], color=colors[i], linestyle="--", alpha=0.5)
     ax2.set_xlabel("PCE degree", fontsize=11)
     ax2.set_ylabel("$S_i^T$", fontsize=11)
@@ -115,8 +122,10 @@ def plot_pce_convergence(func, prior, marginals, nvars, gt_main, gt_total,
 # practical_pce_fitting.qmd — echo:false → Convention A
 # ---------------------------------------------------------------------------
 
-def plot_truncation_error(model, prior, marginals, nvars, nqoi,
-                          samples_test, values_test, bkd, ax):
+
+def plot_truncation_error(
+    model, prior, marginals, nvars, nqoi, samples_test, values_test, bkd, ax
+):
     """practical_pce_fitting.qmd → fig-truncation-error
 
     Test-set L2 error vs training size for several total-degree PCEs.
@@ -156,7 +165,10 @@ def plot_truncation_error(model, prior, marginals, nvars, nqoi,
                 v_tr = model(s_tr)
 
                 pce_rep = create_pce_from_marginals(
-                    marginals, deg, bkd, nqoi=nqoi,
+                    marginals,
+                    deg,
+                    bkd,
+                    nqoi=nqoi,
                 )
                 fitted_rep = ls_fitter.fit(pce_rep, s_tr, v_tr).surrogate()
 
@@ -169,10 +181,16 @@ def plot_truncation_error(model, prior, marginals, nvars, nqoi,
             min_errors.append(np.min(rep_errors))
             max_errors.append(np.max(rep_errors))
 
-        ax.fill_between(valid_N, min_errors, max_errors, alpha=0.15,
-                         color=color)
-        ax.semilogy(valid_N, mean_errors, "o-", ms=5, color=color, lw=1.5,
-                     label=f"Degree {deg} ({nterms} terms)")
+        ax.fill_between(valid_N, min_errors, max_errors, alpha=0.15, color=color)
+        ax.semilogy(
+            valid_N,
+            mean_errors,
+            "o-",
+            ms=5,
+            color=color,
+            lw=1.5,
+            label=f"Degree {deg} ({nterms} terms)",
+        )
 
     ax.set_xlabel("Number of training samples $N$", fontsize=11)
     ax.set_ylabel("Relative $L_2$ error", fontsize=11)
@@ -190,35 +208,61 @@ def plot_train_test_cv(res, nterms_list, N_train, axes):
     ax, ax_cond = axes[0], axes[1]
 
     # --- Top panel: errors ---
-    ax.fill_between(degs, res["te_min"], res["te_max"], alpha=0.15,
-                    color="#C0392B")
-    ax.semilogy(degs, res["te_mean"], "s--", ms=6, lw=2, color="#C0392B",
-                label="Test error")
+    ax.fill_between(degs, res["te_min"], res["te_max"], alpha=0.15, color="#C0392B")
+    ax.semilogy(
+        degs, res["te_mean"], "s--", ms=6, lw=2, color="#C0392B", label="Test error"
+    )
 
     cv_ok = res["cv_any_valid"]
     cv_degs = np.array(degs)[cv_ok]
-    ax.fill_between(cv_degs, res["cv_min"][cv_ok], res["cv_max"][cv_ok],
-                    alpha=0.15, color="#E67E22")
-    ax.semilogy(cv_degs, res["cv_mean"][cv_ok], "D-.", ms=6, lw=2,
-                color="#E67E22", label="5-fold CV score")
+    ax.fill_between(
+        cv_degs, res["cv_min"][cv_ok], res["cv_max"][cv_ok], alpha=0.15, color="#E67E22"
+    )
+    ax.semilogy(
+        cv_degs,
+        res["cv_mean"][cv_ok],
+        "D-.",
+        ms=6,
+        lw=2,
+        color="#E67E22",
+        label="5-fold CV score",
+    )
 
     best_i = np.argmin(res["cv_mean"][cv_ok])
-    ax.plot(cv_degs[best_i], res["cv_mean"][cv_ok][best_i], "*", ms=18,
-            color="#E67E22", zorder=5, markeredgecolor="k",
-            markeredgewidth=0.5)
+    ax.plot(
+        cv_degs[best_i],
+        res["cv_mean"][cv_ok][best_i],
+        "*",
+        ms=18,
+        color="#E67E22",
+        zorder=5,
+        markeredgecolor="k",
+        markeredgewidth=0.5,
+    )
 
     # Annotate nterms
     for i, (d, nt) in enumerate(zip(degs, nterms_list)):
-        ax.annotate(f"P={nt}", (d, res["te_mean"][i]),
-                    textcoords="offset points", xytext=(6, 6),
-                    fontsize=7, color="#C0392B")
+        ax.annotate(
+            f"P={nt}",
+            (d, res["te_mean"][i]),
+            textcoords="offset points",
+            xytext=(6, 6),
+            fontsize=7,
+            color="#C0392B",
+        )
 
     # Mark the underdetermined boundary
     for i, (d, nt) in enumerate(zip(degs, nterms_list)):
         if nt >= N_train:
             ax.axvline(d - 0.5, color="gray", ls=":", lw=1, alpha=0.6)
-            ax.text(d - 0.35, ax.get_ylim()[1] * 0.3,
-                    r"$P \geq N$", fontsize=9, color="gray", va="top")
+            ax.text(
+                d - 0.35,
+                ax.get_ylim()[1] * 0.3,
+                r"$P \geq N$",
+                fontsize=9,
+                color="gray",
+                va="top",
+            )
             break
 
     ax.set_ylabel("Relative $L_2$ error", fontsize=11)
@@ -230,8 +274,7 @@ def plot_train_test_cv(res, nterms_list, N_train, axes):
     ax.grid(True, alpha=0.2, which="both")
 
     # --- Bottom panel: condition number ---
-    ax_cond.semilogy(degs, res["cond_mean"], "^-", ms=5, lw=1.5,
-                     color="#7B2D8E")
+    ax_cond.semilogy(degs, res["cond_mean"], "^-", ms=5, lw=1.5, color="#7B2D8E")
     ax_cond.set_xlabel("Total polynomial degree", fontsize=11)
     ax_cond.set_ylabel("cond($\\mathbf{\\Phi}$)", fontsize=11)
     ax_cond.grid(True, alpha=0.2, which="both")
@@ -241,8 +284,10 @@ def plot_train_test_cv(res, nterms_list, N_train, axes):
 # practical_pce_fitting.qmd — echo:true → Convention B
 # ---------------------------------------------------------------------------
 
-def plot_train_test_cv_2panel(results_left, results_right, nterms_list,
-                              N_left, N_right, axes):
+
+def plot_train_test_cv_2panel(
+    results_left, results_right, nterms_list, N_left, N_right, axes
+):
     """practical_pce_fitting.qmd → fig-train-test-cv-2panel
 
     Side-by-side test error and CV score vs degree for two training sizes.
@@ -253,28 +298,52 @@ def plot_train_test_cv_2panel(results_left, results_right, nterms_list,
     ]:
         degs = res["degrees"]
 
-        ax.fill_between(degs, res["te_min"], res["te_max"], alpha=0.15,
-                        color="#C0392B")
-        ax.semilogy(degs, res["te_mean"], "s--", ms=6, lw=2, color="#C0392B",
-                    label="Test error")
+        ax.fill_between(degs, res["te_min"], res["te_max"], alpha=0.15, color="#C0392B")
+        ax.semilogy(
+            degs, res["te_mean"], "s--", ms=6, lw=2, color="#C0392B", label="Test error"
+        )
 
         cv_ok = res["cv_any_valid"]
         cv_d = np.array(degs)[cv_ok]
-        ax.fill_between(cv_d, res["cv_min"][cv_ok], res["cv_max"][cv_ok],
-                        alpha=0.15, color="#E67E22")
-        ax.semilogy(cv_d, res["cv_mean"][cv_ok], "D-.", ms=6, lw=2,
-                    color="#E67E22", label="5-fold CV score")
+        ax.fill_between(
+            cv_d,
+            res["cv_min"][cv_ok],
+            res["cv_max"][cv_ok],
+            alpha=0.15,
+            color="#E67E22",
+        )
+        ax.semilogy(
+            cv_d,
+            res["cv_mean"][cv_ok],
+            "D-.",
+            ms=6,
+            lw=2,
+            color="#E67E22",
+            label="5-fold CV score",
+        )
 
         best_i = np.argmin(res["cv_mean"][cv_ok])
-        ax.plot(cv_d[best_i], res["cv_mean"][cv_ok][best_i], "*", ms=18,
-                color="#E67E22", zorder=5, markeredgecolor="k",
-                markeredgewidth=0.5)
+        ax.plot(
+            cv_d[best_i],
+            res["cv_mean"][cv_ok][best_i],
+            "*",
+            ms=18,
+            color="#E67E22",
+            zorder=5,
+            markeredgecolor="k",
+            markeredgewidth=0.5,
+        )
 
         # Annotate nterms
         for i, (d, nt) in enumerate(zip(degs, nterms_list)):
-            ax.annotate(f"P={nt}", (d, res["te_mean"][i]),
-                        textcoords="offset points", xytext=(6, 6),
-                        fontsize=7, color="#C0392B")
+            ax.annotate(
+                f"P={nt}",
+                (d, res["te_mean"][i]),
+                textcoords="offset points",
+                xytext=(6, 6),
+                fontsize=7,
+                color="#C0392B",
+            )
 
         ax.set_xlabel("Total polynomial degree", fontsize=11)
         ax.set_ylabel("Relative $L_2$ error", fontsize=11)
@@ -287,6 +356,7 @@ def plot_train_test_cv_2panel(results_left, results_right, nterms_list,
 # sparse_pce_fitting.qmd — echo:true → Convention B
 # ---------------------------------------------------------------------------
 
+
 def plot_coefficient_decay(sorted_abs, degree, nterms, N_train, ax):
     """sparse_pce_fitting.qmd → fig-coefficient-decay
 
@@ -294,13 +364,13 @@ def plot_coefficient_decay(sorted_abs, degree, nterms, N_train, ax):
     """
     from ._style import apply_style
 
-    ax.bar(range(len(sorted_abs)), sorted_abs, color="#2C7FB8", alpha=0.7,
-           width=1.0)
+    ax.bar(range(len(sorted_abs)), sorted_abs, color="#2C7FB8", alpha=0.7, width=1.0)
     ax.set_yscale("log")
     ax.set_xlabel("Rank (sorted by magnitude)", fontsize=11)
     ax.set_ylabel("|Coefficient|", fontsize=11)
-    ax.set_title(f"Degree-{degree} LS PCE: {nterms} terms, "
-                 f"N = {N_train} samples", fontsize=11)
+    ax.set_title(
+        f"Degree-{degree} LS PCE: {nterms} terms, N = {N_train} samples", fontsize=11
+    )
     apply_style(ax)
 
 
@@ -311,8 +381,9 @@ def plot_omp_residual(res_hist, ax):
     """
     from ._style import apply_style
 
-    ax.semilogy(range(1, len(res_hist) + 1), res_hist, "o-", ms=6, lw=1.5,
-                color="#E67E22")
+    ax.semilogy(
+        range(1, len(res_hist) + 1), res_hist, "o-", ms=6, lw=1.5, color="#E67E22"
+    )
     ax.set_xlabel("Number of selected terms", fontsize=11)
     ax.set_ylabel("Residual norm", fontsize=11)
     ax.set_title("OMP residual history", fontsize=11)
@@ -328,15 +399,18 @@ def plot_sparse_coefficients(results, fitter_names, bkd, axes):
 
     for ax, name, result, color in zip(axes, fitter_names, results, colors):
         coef = bkd.to_numpy(result.params())[:, 0]
-        ax.bar(range(len(coef)), np.abs(coef), color=color, alpha=0.7,
-               width=1.0)
+        ax.bar(range(len(coef)), np.abs(coef), color=color, alpha=0.7, width=1.0)
         ax.set_yscale("log")
         ax.set_xlabel("Basis term index", fontsize=11)
         ax.set_title(f"{name}", fontsize=11)
         n_nz = np.sum(np.abs(coef) > 1e-12)
         ax.annotate(
-            f"{n_nz} non-zero", xy=(0.95, 0.95), xycoords="axes fraction",
-            ha="right", va="top", fontsize=10,
+            f"{n_nz} non-zero",
+            xy=(0.95, 0.95),
+            xycoords="axes fraction",
+            ha="right",
+            va="top",
+            fontsize=10,
             bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="gray"),
         )
 
@@ -350,10 +424,24 @@ def plot_accuracy_vs_n(N_values, ls3_errors, omp5_errors, ax):
     """
     from ._style import apply_style
 
-    ax.semilogy(N_values, ls3_errors, "o-", ms=7, lw=2, color="#2C7FB8",
-                label="LS degree-3 (10 terms)")
-    ax.semilogy(N_values, omp5_errors, "s--", ms=7, lw=2, color="#E67E22",
-                label="OMP degree-5 (sparse)")
+    ax.semilogy(
+        N_values,
+        ls3_errors,
+        "o-",
+        ms=7,
+        lw=2,
+        color="#2C7FB8",
+        label="LS degree-3 (10 terms)",
+    )
+    ax.semilogy(
+        N_values,
+        omp5_errors,
+        "s--",
+        ms=7,
+        lw=2,
+        color="#E67E22",
+        label="OMP degree-5 (sparse)",
+    )
     ax.set_xlabel("Number of training samples $N$", fontsize=12)
     ax.set_ylabel("Relative $L_2$ test error", fontsize=12)
     ax.set_title("Dense vs. sparse fitting", fontsize=11)
@@ -365,8 +453,10 @@ def plot_accuracy_vs_n(N_values, ls3_errors, omp5_errors, ax):
 # uq_with_pce.qmd — echo:true → Convention B
 # ---------------------------------------------------------------------------
 
-def plot_pce_marginal_densities(vals_mc, preds_pce, N_mc, N_train, M_pce,
-                                qoi_labels, axes):
+
+def plot_pce_marginal_densities(
+    vals_mc, preds_pce, N_mc, N_train, M_pce, qoi_labels, axes
+):
     """uq_with_pce.qmd → fig-marginal-densities
 
     Marginal density histograms at equal wall-clock cost (MC vs PCE).
@@ -375,12 +465,26 @@ def plot_pce_marginal_densities(vals_mc, preds_pce, N_mc, N_train, M_pce,
 
     nqoi = vals_mc.shape[0]
     for k, ax in enumerate(axes[:nqoi]):
-        ax.hist(vals_mc[k, :], bins=40, density=True, alpha=0.5,
-                color="#2C7FB8", edgecolor="k", lw=0.2,
-                label=f"MC ({N_mc} beam evals)")
-        ax.hist(preds_pce[k, :], bins=80, density=True, alpha=0.4,
-                color="#E67E22", edgecolor="k", lw=0.1,
-                label=f"PCE ({N_train}+{M_pce:,} evals)")
+        ax.hist(
+            vals_mc[k, :],
+            bins=40,
+            density=True,
+            alpha=0.5,
+            color="#2C7FB8",
+            edgecolor="k",
+            lw=0.2,
+            label=f"MC ({N_mc} beam evals)",
+        )
+        ax.hist(
+            preds_pce[k, :],
+            bins=80,
+            density=True,
+            alpha=0.4,
+            color="#E67E22",
+            edgecolor="k",
+            lw=0.1,
+            label=f"PCE ({N_train}+{M_pce:,} evals)",
+        )
         ax.set_xlabel(qoi_labels[k], fontsize=11)
         ax.set_ylabel("Density", fontsize=11)
         ax.legend(fontsize=8)
@@ -391,8 +495,10 @@ def plot_pce_marginal_densities(vals_mc, preds_pce, N_mc, N_train, M_pce,
 # uq_with_pce.qmd — echo:false → Convention A
 # ---------------------------------------------------------------------------
 
-def plot_pce_vs_mc(model, prior, marginals, ls_fitter, bkd,
-                   nvars, nqoi, qoi_labels, axes):
+
+def plot_pce_vs_mc(
+    model, prior, marginals, ls_fitter, bkd, nvars, nqoi, qoi_labels, axes
+):
     """uq_with_pce.qmd → fig-pce-vs-mc
 
     PCE vs MC efficiency: relative error in mean and variance vs budget.
@@ -400,17 +506,15 @@ def plot_pce_vs_mc(model, prior, marginals, ls_fitter, bkd,
     from pyapprox.multiindex import compute_hyperbolic_indices
     from pyapprox.quadrature import (
         TensorProductQuadratureRule,
-        gauss_quadrature_rule,
     )
     from pyapprox.surrogates.affine.expansions.pce import (
         create_pce_from_marginals,
     )
+    from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 
     # True moments via tensor-product Gauss quadrature
     nquad = 20
-    quad_rules = [
-        lambda n, m=m: gauss_quadrature_rule(m, n, bkd) for m in marginals
-    ]
+    quad_rules = [lambda n, m=m: gauss_rule_for_marginal(m, n, bkd) for m in marginals]
     quad_rule = TensorProductQuadratureRule(bkd, quad_rules, [nquad] * nvars)
     quad_pts, quad_wts = quad_rule()
     qoi_quad = model(quad_pts)
@@ -445,33 +549,27 @@ def plot_pce_vs_mc(model, prior, marginals, ls_fitter, bkd,
 
             mc_mu = np.mean(v[qoi_plot, :])
             mc_va = np.var(v[qoi_plot, :], ddof=1)
-            mc_mean_errors[N_bud].append(
-                abs(mc_mu - true_mean) / abs(true_mean)
-            )
-            mc_var_errors[N_bud].append(
-                abs(mc_va - true_var) / abs(true_var)
-            )
+            mc_mean_errors[N_bud].append(abs(mc_mu - true_mean) / abs(true_mean))
+            mc_var_errors[N_bud].append(abs(mc_va - true_var) / abs(true_var))
 
             pce_rep = create_pce_from_marginals(
-                marginals, deg, bkd, nqoi=nqoi,
+                marginals,
+                deg,
+                bkd,
+                nqoi=nqoi,
             )
             try:
                 rep_result = ls_fitter.fit(pce_rep, s, bkd.asarray(v))
                 fitted_rep = rep_result.surrogate()
                 pce_mu = bkd.to_numpy(fitted_rep.mean())[qoi_plot]
                 pce_va = bkd.to_numpy(fitted_rep.variance())[qoi_plot]
-                pce_mean_errors[N_bud].append(
-                    abs(pce_mu - true_mean) / abs(true_mean)
-                )
-                pce_var_errors[N_bud].append(
-                    abs(pce_va - true_var) / abs(true_var)
-                )
+                pce_mean_errors[N_bud].append(abs(pce_mu - true_mean) / abs(true_mean))
+                pce_var_errors[N_bud].append(abs(pce_va - true_var) / abs(true_var))
             except Exception:
                 pce_mean_errors[N_bud].append(np.nan)
                 pce_var_errors[N_bud].append(np.nan)
 
-    def _plot_convergence(ax, N_vals, mc_errs, pce_errs, ylabel, title,
-                          deg_labels):
+    def _plot_convergence(ax, N_vals, mc_errs, pce_errs, ylabel, title, deg_labels):
         mc_med = [np.nanmedian(mc_errs[N]) for N in N_vals]
         mc_lo = [np.nanpercentile(mc_errs[N], 10) for N in N_vals]
         mc_hi = [np.nanpercentile(mc_errs[N], 90) for N in N_vals]
@@ -480,16 +578,21 @@ def plot_pce_vs_mc(model, prior, marginals, ls_fitter, bkd,
         pce_hi = [np.nanpercentile(pce_errs[N], 90) for N in N_vals]
 
         ax.fill_between(N_vals, mc_lo, mc_hi, alpha=0.15, color="#2C7FB8")
-        ax.semilogy(N_vals, mc_med, "o-", ms=5, color="#2C7FB8", lw=1.5,
-                    label="Monte Carlo")
+        ax.semilogy(
+            N_vals, mc_med, "o-", ms=5, color="#2C7FB8", lw=1.5, label="Monte Carlo"
+        )
         ax.fill_between(N_vals, pce_lo, pce_hi, alpha=0.15, color="#E67E22")
-        ax.semilogy(N_vals, pce_med, "s-", ms=5, color="#E67E22", lw=1.5,
-                    label="PCE")
+        ax.semilogy(N_vals, pce_med, "s-", ms=5, color="#E67E22", lw=1.5, label="PCE")
         for N, deg_lbl in zip(N_vals, deg_labels):
             idx = N_vals.index(N)
-            ax.annotate(f"p={deg_lbl}", (N, pce_med[idx]),
-                        textcoords="offset points", xytext=(6, -12),
-                        fontsize=7, color="#E67E22")
+            ax.annotate(
+                f"p={deg_lbl}",
+                (N, pce_med[idx]),
+                textcoords="offset points",
+                xytext=(6, -12),
+                fontsize=7,
+                color="#E67E22",
+            )
         ax.set_xlabel("Number of model evaluations $N$", fontsize=11)
         ax.set_ylabel(ylabel, fontsize=11)
         ax.set_title(title, fontsize=11)
@@ -499,13 +602,19 @@ def plot_pce_vs_mc(model, prior, marginals, ls_fitter, bkd,
     deg_labels = [str(d) for _, d in budget_degree_pairs]
     ax1, ax2 = axes[0], axes[1]
     _plot_convergence(
-        ax1, N_budget_values, mc_mean_errors, pce_mean_errors,
+        ax1,
+        N_budget_values,
+        mc_mean_errors,
+        pce_mean_errors,
         "Relative error in mean",
         f"Mean of {qoi_labels[qoi_plot]}",
         deg_labels,
     )
     _plot_convergence(
-        ax2, N_budget_values, mc_var_errors, pce_var_errors,
+        ax2,
+        N_budget_values,
+        mc_var_errors,
+        pce_var_errors,
         "Relative error in variance",
         f"Variance of {qoi_labels[qoi_plot]}",
         deg_labels,
@@ -516,6 +625,7 @@ def plot_pce_vs_mc(model, prior, marginals, ls_fitter, bkd,
 # uq_with_gp.qmd — echo:true → Convention B
 # ---------------------------------------------------------------------------
 
+
 def plot_gp_marginal_density(mu_mc, gp_mean, gp_std, ax):
     """uq_with_gp.qmd → fig-marginal-density
 
@@ -523,16 +633,32 @@ def plot_gp_marginal_density(mu_mc, gp_mean, gp_std, ax):
     """
     from ._style import apply_style
 
-    ax.hist(mu_mc, bins=60, density=True, alpha=0.7, color="#2C7FB8",
-            edgecolor="k", linewidth=0.2, label="GP surrogate")
+    ax.hist(
+        mu_mc,
+        bins=60,
+        density=True,
+        alpha=0.7,
+        color="#2C7FB8",
+        edgecolor="k",
+        linewidth=0.2,
+        label="GP surrogate",
+    )
 
     ax.axvline(
-        gp_mean, color="#084594", lw=1.5, linestyle="--",
-        label=(rf"$\mathbb{{E}}_{{\boldsymbol{{\xi}}}}[\mu^*]"
-               rf" = {gp_mean:.4f}$"),
+        gp_mean,
+        color="#084594",
+        lw=1.5,
+        linestyle="--",
+        label=(
+            rf"$\mathbb{{E}}_{{\boldsymbol{{\xi}}}}[\mu^*]"
+            rf" = {gp_mean:.4f}$"
+        ),
     )
     ax.axvspan(
-        gp_mean - gp_std, gp_mean + gp_std, alpha=0.15, color="#084594",
+        gp_mean - gp_std,
+        gp_mean + gp_std,
+        alpha=0.15,
+        color="#084594",
         label=rf"$\pm 1\sigma$ ($\sigma = {gp_std:.4f}$)",
     )
 

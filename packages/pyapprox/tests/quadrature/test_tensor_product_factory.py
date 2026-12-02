@@ -1,10 +1,13 @@
 """Tests for TensorProductQuadratureFactory."""
 
+import pickle
+
 import numpy as np
 
 from pyapprox.quadrature.tensor_product_factory import (
     TensorProductQuadratureFactory,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class TestTensorProductQuadratureFactory:
@@ -85,3 +88,17 @@ class TestTensorProductQuadratureFactory:
         result = quad.integrate(func)
         # int_0^2 int_0^3 x*y dy dx = (2^2/2) * (3^2/2) = 2 * 4.5 = 9
         bkd.assert_allclose(result, bkd.asarray([9.0]), rtol=1e-12)
+
+
+class TestTensorProductQuadratureFactoryPickles:
+    def test_factory_and_rule_pickle(self, numpy_bkd: Backend[Array]) -> None:
+        """The factory and the rules it builds survive a pickle round trip."""
+        domain = numpy_bkd.asarray([[0.0, 2.0], [1.0, 4.0]])
+        factory = TensorProductQuadratureFactory([4, 4], domain, numpy_bkd)
+        restored = pickle.loads(pickle.dumps(factory))
+        samples, weights = factory([0, 1])()
+        restored_samples, restored_weights = pickle.loads(
+            pickle.dumps(restored([0, 1]))
+        )()
+        numpy_bkd.assert_allclose(restored_samples, samples)
+        numpy_bkd.assert_allclose(restored_weights, weights)

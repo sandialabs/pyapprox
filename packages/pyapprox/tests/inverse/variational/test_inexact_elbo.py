@@ -11,7 +11,6 @@ from pyapprox.inverse.variational.inexact_elbo import (
     make_inexact_single_problem_elbo,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gaussian import ConditionalGaussian
 from pyapprox.probability.conditional.joint import (
     ConditionalIndependentJoint,
@@ -30,6 +29,7 @@ from pyapprox.riskopt.inexact.protocols import (
 )
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.util.backends.protocols import Backend
 from tests._helpers.markers import slow_test
 

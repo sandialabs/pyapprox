@@ -15,10 +15,10 @@ from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.functiontrain.additive import (
     ConstantExpansion,
     create_additive_functiontrain,

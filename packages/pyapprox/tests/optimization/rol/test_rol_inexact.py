@@ -506,16 +506,16 @@ def _make_tp_rule(bkd):
     """Create TP quadrature rule for 1D Uniform(-1,1)."""
     from pyapprox.multiindex import LinearGrowthRule
     from pyapprox.probability.univariate import UniformMarginal
-    from pyapprox.quadrature import gauss_quadrature_rule
     from pyapprox.quadrature.tensor_product import (
         ParameterizedTensorProductQuadratureRule,
     )
+    from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 
     marginal = UniformMarginal(-1.0, 1.0, bkd)
     growth = LinearGrowthRule(scale=1, shift=1)
 
     def univar_rule(npts):
-        return gauss_quadrature_rule(marginal, npts, bkd)
+        return gauss_rule_for_marginal(marginal, npts, bkd)
 
     return ParameterizedTensorProductQuadratureRule(
         bkd,

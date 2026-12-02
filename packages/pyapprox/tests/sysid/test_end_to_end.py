@@ -14,10 +14,10 @@ from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.ode.stepping_methods import RungeKutta, SteppingMethodProtocol
 from pyapprox.ode.tableau import backward_euler
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
 )
@@ -226,9 +226,7 @@ class TestAdjointGradient:
         wrapper = BatchedBoundODEResidual(fitted, n_dynamic, mu_batch=mu_batch)
 
         init_state = bkd.array([0.5, 0.3])
-        loss = _build_trajectory_matching_loss(
-            wrapper, init_state, 0.0, 0.3, 0.01, bkd
-        )
+        loss = _build_trajectory_matching_loss(wrapper, init_state, 0.0, 0.3, 0.01, bkd)
 
         eta = fitted.hyp_list().get_active_values()
         sample = bkd.reshape(eta, (eta.shape[0], 1))
@@ -261,9 +259,7 @@ class TestAdjointGradient:
         wrapper = BatchedBoundODEResidual(fitted, n_dynamic, mu_batch=mu_batch)
 
         init_flat = bkd.array([0.5, 0.3] * k)
-        loss = _build_trajectory_matching_loss(
-            wrapper, init_flat, 0.0, 0.2, 0.01, bkd
-        )
+        loss = _build_trajectory_matching_loss(wrapper, init_flat, 0.0, 0.2, 0.01, bkd)
 
         eta = fitted.hyp_list().get_active_values()
         sample = bkd.reshape(eta, (eta.shape[0], 1))

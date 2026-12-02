@@ -14,10 +14,10 @@ import numpy as np
 import pytest
 
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.functiontrain import (
     create_additive_functiontrain,
     create_pce_functiontrain,
@@ -344,5 +344,3 @@ class TestFTJacobianCached:
         ref_jac = ft.jacobian_wrt_params(samples)
         cached_jac = ft_jacobian_wrt_params_cached(ft.cores(), samples, cache, bkd)
         bkd.assert_allclose(cached_jac, ref_jac, rtol=1e-12)
-
-

@@ -25,12 +25,12 @@ from pyapprox.polynomials.induced import (
     WeightedSample,
     christoffel_function,
 )
-from pyapprox.polynomials.univariate.factory import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.operatorlearning import (
     gram_condition_number,
     sample_complexity,

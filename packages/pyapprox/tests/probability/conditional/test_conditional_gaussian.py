@@ -19,16 +19,17 @@ from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.gaussian import ConditionalGaussian
 from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array
 
 # TODO: Fix typing issues
+
 
 def _create_basis_expansion(
     bkd, nvars: int, max_level: int, nqoi: int = 1

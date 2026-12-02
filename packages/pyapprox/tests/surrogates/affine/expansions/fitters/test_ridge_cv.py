@@ -13,7 +13,6 @@ import pytest
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -23,10 +22,10 @@ from pyapprox.surrogates.affine.expansions.fitters.results import (
 from pyapprox.surrogates.affine.expansions.fitters.ridge_cv import (
     RidgeCVFitter,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 
 
 class TestRidgeCVFitter:
-
     def _create_expansion(self, bkd, nvars, max_level, nqoi=1):
         marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(nvars)]
         bases_1d = create_bases_1d(marginals, bkd)
@@ -130,16 +129,12 @@ class TestRidgeCVFitter:
         samples = bkd.asarray(np.random.uniform(-1, 1, (nvars, ntrain)))
 
         basis_mat = expansion.basis_matrix(samples)
-        true_coef = bkd.asarray(
-            np.random.RandomState(7).randn(nterms, 1)
-        )
+        true_coef = bkd.asarray(np.random.RandomState(7).randn(nterms, 1))
         signal = (basis_mat @ true_coef).T
-        coef_norm_sq = float(bkd.sum(true_coef ** 2))
+        coef_norm_sq = float(bkd.sum(true_coef**2))
 
         sigma = 0.3
-        noise = bkd.asarray(
-            np.random.RandomState(8).normal(0, sigma, (1, ntrain))
-        )
+        noise = bkd.asarray(np.random.RandomState(8).normal(0, sigma, (1, ntrain)))
         values = signal + noise
         alpha_theory = nterms * sigma**2 / coef_norm_sq
 
@@ -183,10 +178,14 @@ class TestRidgeCVFitter:
         expansion = self._create_expansion(bkd, nvars=1, max_level=3, nqoi=2)
         ntrain = 100
         samples = bkd.asarray(np.random.uniform(-1, 1, (1, ntrain)))
-        values = bkd.asarray(np.vstack([
-            samples[0, :] ** 2,
-            samples[0, :] ** 3,
-        ]))
+        values = bkd.asarray(
+            np.vstack(
+                [
+                    samples[0, :] ** 2,
+                    samples[0, :] ** 3,
+                ]
+            )
+        )
 
         fitter = RidgeCVFitter(bkd, alphas=[1e-10, 1e-4, 1.0])
         result = fitter.fit(expansion, samples, values)
@@ -225,7 +224,7 @@ class TestRidgeCVFitter:
         np.random.seed(42)
         samples = bkd.asarray(np.random.uniform(-1, 1, (2, ntrain)))
         x, y = samples[0, :], samples[1, :]
-        values = bkd.reshape(x**2 + 2*x*y + y, (1, -1))
+        values = bkd.reshape(x**2 + 2 * x * y + y, (1, -1))
 
         fitter = RidgeCVFitter(bkd, alphas=[1e-12, 1e-8, 1e-4, 1.0])
         result = fitter.fit(expansion, samples, values)
@@ -233,5 +232,5 @@ class TestRidgeCVFitter:
         test_samples = bkd.asarray(np.random.uniform(-1, 1, (2, 20)))
         xt, yt = test_samples[0, :], test_samples[1, :]
         predicted = result(test_samples)
-        expected = bkd.reshape(xt**2 + 2*xt*yt + yt, (1, -1))
+        expected = bkd.reshape(xt**2 + 2 * xt * yt + yt, (1, -1))
         bkd.assert_allclose(predicted, expected, atol=1e-10)

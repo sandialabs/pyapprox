@@ -14,7 +14,6 @@ from pyapprox.linalg.inner_product import DiagonalInnerProduct
 from pyapprox.multiindex.utils import (
     compute_hyperbolic_indices,
 )
-from pyapprox.polynomials.univariate.factory import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
@@ -22,6 +21,7 @@ from pyapprox.surrogates.affine.basis.orthonormal_poly import (
 from pyapprox.surrogates.affine.expansions.pce import (
     PolynomialChaosExpansion,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.operatorlearning import (
     GramProjectionEncoder,
     IdentityFieldEncoder,
@@ -56,9 +56,7 @@ def _linear_expansion(
     """
     marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(nvars)]
     basis = OrthonormalPolynomialBasis(create_bases_1d(marginals, bkd), bkd)
-    basis.set_indices(
-        bkd.asarray(np.eye(nvars, dtype=int), dtype=bkd.index_dtype())
-    )
+    basis.set_indices(bkd.asarray(np.eye(nvars, dtype=int), dtype=bkd.index_dtype()))
     return PolynomialChaosExpansion(basis, bkd, nqoi=noutputs)
 
 
@@ -71,9 +69,7 @@ def _affine_expansion(
     """
     marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(nvars)]
     basis = OrthonormalPolynomialBasis(create_bases_1d(marginals, bkd), bkd)
-    indices = np.vstack(
-        [np.zeros((1, nvars), dtype=int), np.eye(nvars, dtype=int)]
-    ).T
+    indices = np.vstack([np.zeros((1, nvars), dtype=int), np.eye(nvars, dtype=int)]).T
     basis.set_indices(bkd.asarray(indices, dtype=bkd.index_dtype()))
     return PolynomialChaosExpansion(basis, bkd, nqoi=noutputs)
 
@@ -98,9 +94,7 @@ def _sine_encoder(bkd: Backend, ngrid: int, ncodes: int) -> Any:
     return GramProjectionEncoder(bkd.asarray(sine), mass, bkd)
 
 
-def _decaying_realizations(
-    bkd: Backend, ncodes: int, nsamples: int
-) -> Tuple[Any, Any]:
+def _decaying_realizations(bkd: Backend, ncodes: int, nsamples: int) -> Tuple[Any, Any]:
     """Realizations with a KLE-like decaying spectrum.
 
     Coefficients drawn uniformly would give white-noise fields, which
@@ -125,28 +119,20 @@ class TestWeightedLeastSquaresOperatorFitter:
         """
         np.random.seed(0)
         expansion = _expansion(bkd, 2, 3, 4)
-        true_params = bkd.asarray(
-            np.random.normal(0.0, 1.0, (expansion.nterms(), 4))
-        )
+        true_params = bkd.asarray(np.random.normal(0.0, 1.0, (expansion.nterms(), 4)))
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (2, 200)))
         coefs_out = expansion.with_params(true_params)(coefs_in)
 
-        result = _identity_fitter(bkd, 2, 4).fit_encoded(
-            expansion, coefs_in, coefs_out
-        )
+        result = _identity_fitter(bkd, 2, 4).fit_encoded(expansion, coefs_in, coefs_out)
         bkd.assert_allclose(result.params(), true_params, atol=1e-11)
         # The prediction is the claim that matters, not just the params.
-        bkd.assert_allclose(
-            result.surrogate()(coefs_in), coefs_out, atol=1e-11
-        )
+        bkd.assert_allclose(result.surrogate()(coefs_in), coefs_out, atol=1e-11)
 
     def test_recovers_with_weights(self, bkd: Backend) -> None:
         """Weighting changes the estimator but not an exact in-span fit."""
         np.random.seed(0)
         expansion = _expansion(bkd, 2, 3, 4)
-        true_params = bkd.asarray(
-            np.random.normal(0.0, 1.0, (expansion.nterms(), 4))
-        )
+        true_params = bkd.asarray(np.random.normal(0.0, 1.0, (expansion.nterms(), 4)))
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (2, 200)))
         coefs_out = expansion.with_params(true_params)(coefs_in)
         weights = bkd.asarray(np.random.uniform(0.5, 2.0, (200,)))
@@ -172,17 +158,11 @@ class TestWeightedLeastSquaresOperatorFitter:
 
         fitter = _identity_fitter(bkd, 2, 1)
         unweighted = fitter.fit_encoded(expansion, coefs_in, coefs_out)
-        weighted = fitter.fit_encoded(
-            expansion, coefs_in, coefs_out, weights=weights
-        )
-        difference = float(
-            bkd.max(bkd.abs(unweighted.params() - weighted.params()))
-        )
+        weighted = fitter.fit_encoded(expansion, coefs_in, coefs_out, weights=weights)
+        difference = float(bkd.max(bkd.abs(unweighted.params() - weighted.params())))
         assert difference > 1e-6
 
-    def test_operator_matrix_recovers_a_dense_linear_map(
-        self, bkd: Backend
-    ) -> None:
+    def test_operator_matrix_recovers_a_dense_linear_map(self, bkd: Backend) -> None:
         """T6: an arbitrary linear operator is recovered exactly.
 
         The operator here is dense, so passing requires recovering
@@ -218,14 +198,10 @@ class TestWeightedLeastSquaresOperatorFitter:
         """
         np.random.seed(0)
         nvars = 4
-        eigenvalues = np.array(
-            [-1.0 / (np.pi**2 * (n + 1) ** 2) for n in range(nvars)]
-        )
+        eigenvalues = np.array([-1.0 / (np.pi**2 * (n + 1) ** 2) for n in range(nvars)])
         expansion = _linear_expansion(bkd, nvars, nvars)
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (nvars, 200)))
-        coefs_out = bkd.asarray(
-            eigenvalues[:, None] * bkd.to_numpy(coefs_in)
-        )
+        coefs_out = bkd.asarray(eigenvalues[:, None] * bkd.to_numpy(coefs_in))
 
         result = _identity_fitter(bkd, nvars, nvars).fit_encoded(
             expansion, coefs_in, coefs_out
@@ -253,9 +229,7 @@ class TestWeightedLeastSquaresOperatorFitter:
         offset = np.random.normal(0.0, 1.0, (nvars,))
         expansion = _affine_expansion(bkd, nvars, nvars)
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (nvars, 200)))
-        coefs_out = bkd.asarray(
-            operator @ bkd.to_numpy(coefs_in) + offset[:, None]
-        )
+        coefs_out = bkd.asarray(operator @ bkd.to_numpy(coefs_in) + offset[:, None])
 
         result = _identity_fitter(bkd, nvars, nvars).fit_encoded(
             expansion, coefs_in, coefs_out
@@ -269,22 +243,16 @@ class TestWeightedLeastSquaresOperatorFitter:
         assert recovered is not None
         bkd.assert_allclose(recovered, bkd.asarray(offset), atol=1e-11)
 
-    def test_intercept_is_none_without_a_constant_term(
-        self, bkd: Backend
-    ) -> None:
+    def test_intercept_is_none_without_a_constant_term(self, bkd: Backend) -> None:
         """A strictly linear index set has no intercept to report."""
         np.random.seed(0)
         expansion = _linear_expansion(bkd, 3, 3)
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (3, 100)))
         coefs_out = bkd.asarray(np.random.normal(0.0, 1.0, (3, 100)))
-        result = _identity_fitter(bkd, 3, 3).fit_encoded(
-            expansion, coefs_in, coefs_out
-        )
+        result = _identity_fitter(bkd, 3, 3).fit_encoded(expansion, coefs_in, coefs_out)
         assert result.intercept() is None
 
-    def test_operator_matrix_excludes_the_constant_row(
-        self, bkd: Backend
-    ) -> None:
+    def test_operator_matrix_excludes_the_constant_row(self, bkd: Backend) -> None:
         """The matrix has one row per input, not one per basis term."""
         np.random.seed(0)
         nvars = 3
@@ -297,17 +265,13 @@ class TestWeightedLeastSquaresOperatorFitter:
         assert expansion.nterms() == nvars + 1
         assert result.operator_matrix().shape == (nvars, 2)
 
-    def test_operator_matrix_rejects_nonlinear_index_set(
-        self, bkd: Backend
-    ) -> None:
+    def test_operator_matrix_rejects_nonlinear_index_set(self, bkd: Backend) -> None:
         """No matrix represents a surrogate with higher-order terms."""
         np.random.seed(0)
         expansion = _expansion(bkd, 2, 3, 2)
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (2, 50)))
         coefs_out = bkd.asarray(np.random.normal(0.0, 1.0, (2, 50)))
-        result = _identity_fitter(bkd, 2, 2).fit_encoded(
-            expansion, coefs_in, coefs_out
-        )
+        result = _identity_fitter(bkd, 2, 2).fit_encoded(expansion, coefs_in, coefs_out)
         with pytest.raises(ValueError, match="first order"):
             result.operator_matrix()
         with pytest.raises(ValueError, match="first order"):
@@ -320,9 +284,7 @@ class TestWeightedLeastSquaresOperatorFitter:
         before = bkd.to_numpy(expansion.get_coefficients()).copy()
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (2, 100)))
         coefs_out = bkd.asarray(np.random.normal(0.0, 1.0, (3, 100)))
-        _identity_fitter(bkd, 2, 3).fit_encoded(
-            expansion, coefs_in, coefs_out
-        )
+        _identity_fitter(bkd, 2, 3).fit_encoded(expansion, coefs_in, coefs_out)
         after = bkd.to_numpy(expansion.get_coefficients())
         assert np.array_equal(before, after)
 
@@ -377,9 +339,7 @@ class TestWeightedLeastSquaresOperatorFitter:
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (2, 20)))
         coefs_out = bkd.asarray(np.random.uniform(-1.0, 1.0, (3, 20)))
         with pytest.raises(ValueError, match="isometry"):
-            fitter.fit_encoded(
-                _expansion(bkd, 2, 2, 3), coefs_in, coefs_out
-            )
+            fitter.fit_encoded(_expansion(bkd, 2, 2, 3), coefs_in, coefs_out)
 
     def test_allow_proxy_fits_against_a_non_isometric_encoder(
         self, bkd: Backend
@@ -399,18 +359,14 @@ class TestWeightedLeastSquaresOperatorFitter:
         )
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (2, 20)))
         coefs_out = bkd.asarray(np.random.uniform(-1.0, 1.0, (3, 20)))
-        result = fitter.fit_encoded(
-            _expansion(bkd, 2, 2, 3), coefs_in, coefs_out
-        )
+        result = fitter.fit_encoded(_expansion(bkd, 2, 2, 3), coefs_in, coefs_out)
         assert result.surrogate()(coefs_in).shape == (3, 20)
 
 
 class TestFitFromFields:
     """End-to-end fits from field realizations, not coefficients."""
 
-    def test_recovers_an_unknown_diagonal_operator(
-        self, numpy_bkd: Backend
-    ) -> None:
+    def test_recovers_an_unknown_diagonal_operator(self, numpy_bkd: Backend) -> None:
         """Fit smooth fields produced by an operator the fitter is not told.
 
         The data is generated by applying a known operator to smooth
@@ -440,41 +396,29 @@ class TestFitFromFields:
         # basis expects in [-1, 1]; the decaying scale is part of the
         # operator being learned.
         expansion = _linear_expansion(numpy_bkd, ncodes, ncodes)
-        fitter = WeightedLeastSquaresOperatorFitter(
-            encoder, encoder, numpy_bkd
-        )
+        fitter = WeightedLeastSquaresOperatorFitter(encoder, encoder, numpy_bkd)
         result = fitter.fit_encoded(expansion, coefs_in, coefs_out)
 
         predicted_fields = result.surrogate()(input_fields)
-        error = bochner_error(
-            encoder, predicted_fields, output_fields, numpy_bkd
-        )
+        error = bochner_error(encoder, predicted_fields, output_fields, numpy_bkd)
         assert error < 1e-10
 
-    def test_fit_from_fields_matches_fit_encoded(
-        self, numpy_bkd: Backend
-    ) -> None:
+    def test_fit_from_fields_matches_fit_encoded(self, numpy_bkd: Backend) -> None:
         """fit() is exactly fit_encoded() with the encoding done first."""
         np.random.seed(0)
         ngrid, ncodes = 64, 4
         encoder = _sine_encoder(numpy_bkd, ngrid, ncodes)
         coefs_in, _ = _decaying_realizations(numpy_bkd, ncodes, 200)
         operator = np.random.normal(0.0, 1.0, (ncodes, ncodes))
-        coefs_out = numpy_bkd.asarray(
-            operator @ numpy_bkd.to_numpy(coefs_in)
-        )
+        coefs_out = numpy_bkd.asarray(operator @ numpy_bkd.to_numpy(coefs_in))
 
         expansion = _linear_expansion(numpy_bkd, ncodes, ncodes)
-        fitter = WeightedLeastSquaresOperatorFitter(
-            encoder, encoder, numpy_bkd
-        )
+        fitter = WeightedLeastSquaresOperatorFitter(encoder, encoder, numpy_bkd)
         from_fields = fitter.fit(
             expansion, encoder.decode(coefs_in), encoder.decode(coefs_out)
         )
         from_coefs = fitter.fit_encoded(expansion, coefs_in, coefs_out)
-        numpy_bkd.assert_allclose(
-            from_fields.params(), from_coefs.params(), atol=1e-10
-        )
+        numpy_bkd.assert_allclose(from_fields.params(), from_coefs.params(), atol=1e-10)
 
 
 class _DenseLatentMap:
@@ -509,9 +453,7 @@ class TestWideningToNonExpansionLatentMaps:
 
     def _map(self, bkd: Backend, nqoi: int = 3, nvars: int = 2):
         rng = np.random.RandomState(0)
-        return _DenseLatentMap(
-            bkd.asarray(rng.standard_normal((nqoi, nvars))), bkd
-        )
+        return _DenseLatentMap(bkd.asarray(rng.standard_normal((nqoi, nvars))), bkd)
 
     def test_satisfies_the_minimal_protocol_only(self, bkd: Backend) -> None:
         latent_map = self._map(bkd)
@@ -547,9 +489,7 @@ class TestWideningToNonExpansionLatentMaps:
                 bkd,
             )
 
-    def test_indices_refuses_without_an_index_set(
-        self, bkd: Backend
-    ) -> None:
+    def test_indices_refuses_without_an_index_set(self, bkd: Backend) -> None:
         surrogate = OperatorSurrogate(
             IdentityFieldEncoder(2, bkd),
             IdentityFieldEncoder(3, bkd),
@@ -559,9 +499,7 @@ class TestWideningToNonExpansionLatentMaps:
         with pytest.raises(TypeError, match="MultiIndexLatentMapProtocol"):
             surrogate.indices()
 
-    def test_is_affine_refuses_rather_than_answering_false(
-        self, bkd: Backend
-    ) -> None:
+    def test_is_affine_refuses_rather_than_answering_false(self, bkd: Backend) -> None:
         """Refusing and answering False are different claims.
 
         False asserts the map is nonlinear; this map may well be linear,
@@ -581,9 +519,7 @@ class TestWideningToNonExpansionLatentMaps:
         fitter = _identity_fitter(bkd, 2, 3)
         coefs_in = bkd.asarray(np.random.uniform(-1.0, 1.0, (2, 20)))
         coefs_out = bkd.asarray(np.random.uniform(-1.0, 1.0, (3, 20)))
-        with pytest.raises(
-            TypeError, match="LinearInParamsLatentMapProtocol"
-        ):
+        with pytest.raises(TypeError, match="LinearInParamsLatentMapProtocol"):
             fitter.fit_encoded(self._map(bkd), coefs_in, coefs_out)
 
 
@@ -599,9 +535,7 @@ class TestOperatorSurrogate:
         fields = bkd.asarray(np.random.uniform(-1.0, 1.0, (2, 7)))
         assert surrogate(fields).shape == (3, 7)
 
-    def test_accepts_a_non_isometric_output_encoder(
-        self, bkd: Backend
-    ) -> None:
+    def test_accepts_a_non_isometric_output_encoder(self, bkd: Backend) -> None:
         """The surrogate measures nothing, so the isometry is not its concern.
 
         It encodes, maps and decodes. The fitters that minimize a
@@ -619,9 +553,7 @@ class TestOperatorSurrogate:
         fields = bkd.asarray(np.random.uniform(-1.0, 1.0, (2, 7)))
         assert surrogate(fields).shape == (3, 7)
 
-    def test_accepts_a_kle_encoder_on_both_sides(
-        self, bkd: Backend
-    ) -> None:
+    def test_accepts_a_kle_encoder_on_both_sides(self, bkd: Backend) -> None:
         """A KLE basis is the canonical encoder for this surrogate.
 
         It was structurally excluded until ``KLEEncoder`` could answer
@@ -636,15 +568,11 @@ class TestOperatorSurrogate:
         enc_out = fit_kle_encoder(
             bkd.asarray(rng.standard_normal((8, 40))), bkd, latent_dim=2
         )
-        surrogate = OperatorSurrogate(
-            enc_in, enc_out, _expansion(bkd, 3, 2, 2), bkd
-        )
+        surrogate = OperatorSurrogate(enc_in, enc_out, _expansion(bkd, 3, 2, 2), bkd)
         fields = bkd.asarray(rng.standard_normal((10, 5)))
         assert surrogate(fields).shape == (8, 5)
 
-    def test_accepts_a_non_isometric_input_encoder(
-        self, bkd: Backend
-    ) -> None:
+    def test_accepts_a_non_isometric_input_encoder(self, bkd: Backend) -> None:
         """The isometry is an output-side property only.
 
         Nothing reads ``is_isometry`` on the input encoder, so demanding

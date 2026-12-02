@@ -7,11 +7,11 @@ import pytest
 from pyapprox.multiindex.utils import (
     compute_hyperbolic_indices,
 )
-from pyapprox.polynomials.univariate.factory import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.operatorlearning import SeparableOperatorBasis
 from pyapprox.util.backends.protocols import Backend
 
@@ -60,9 +60,7 @@ class TestSeparableOperatorBasis:
         scalar = _scalar_basis(bkd, 2, 3)
         coefs = bkd.asarray([[0.1, -0.7, 0.3], [-0.4, 0.5, 0.9]])
         reference = SeparableOperatorBasis(scalar, 1, bkd).christoffel(coefs)
-        actual = SeparableOperatorBasis(scalar, noutputs, bkd).christoffel(
-            coefs
-        )
+        actual = SeparableOperatorBasis(scalar, noutputs, bkd).christoffel(coefs)
         bkd.assert_allclose(actual, reference, rtol=1e-14)
 
     def test_neffective_independent_of_noutputs(self, bkd: Backend) -> None:

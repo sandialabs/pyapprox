@@ -1,14 +1,13 @@
 """Tests for FunctionTrainMoments."""
 
-
 import numpy as np
 import pytest
 
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.functiontrain import (
     ALSFitter,
     FunctionTrain,
@@ -367,9 +366,9 @@ class TestFunctionTrainMoments:
         fit_error = bkd.sqrt(bkd.mean((ft_predictions - test_values) ** 2)) / bkd.sqrt(
             bkd.mean(test_values**2)
         )
-        assert (
-            float(fit_error) < 1e-6
-        ), f"FT fit error {float(fit_error):.2e} exceeds 1e-6"
+        assert float(fit_error) < 1e-6, (
+            f"FT fit error {float(fit_error):.2e} exceeds 1e-6"
+        )
 
         # Wrap in PCEFunctionTrain and compute moments
         pce_ft = PCEFunctionTrain(fitted_ft)
@@ -381,12 +380,8 @@ class TestFunctionTrainMoments:
 
         # Mean error < 1e-8
         mean_error = abs(float(ft_mean[0]) - exact_mean) / abs(exact_mean)
-        assert (
-            mean_error < 1e-8
-        ), f"Mean relative error {mean_error:.2e} exceeds 1e-8"
+        assert mean_error < 1e-8, f"Mean relative error {mean_error:.2e} exceeds 1e-8"
 
         # Variance error < 1e-5
         var_error = abs(float(ft_var[0]) - exact_var) / abs(exact_var)
-        assert (
-            var_error < 1e-5
-        ), f"Variance relative error {var_error:.2e} exceeds 1e-5"
+        assert var_error < 1e-5, f"Variance relative error {var_error:.2e} exceeds 1e-5"

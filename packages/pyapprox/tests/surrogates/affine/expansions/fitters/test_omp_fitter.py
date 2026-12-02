@@ -15,7 +15,6 @@ from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
 from pyapprox.optimization.linear.sparse import OMPTerminationFlag
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -25,6 +24,7 @@ from pyapprox.surrogates.affine.expansions.fitters.omp import (
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     OMPResult,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 
 
 class TestOMPFitter:
@@ -222,7 +222,10 @@ class TestOMPFitter:
 
         # Create target with known sparse coefficients for 2 QoIs
         target_expansion = self._create_expansion(
-            bkd, nvars=nvars, max_level=max_level, nqoi=2,
+            bkd,
+            nvars=nvars,
+            max_level=max_level,
+            nqoi=2,
         )
         nterms = target_expansion.nterms()
         true_coef = bkd.zeros((nterms, 2))
@@ -241,7 +244,10 @@ class TestOMPFitter:
 
         # Fit with multi-QoI OMP
         fit_expansion = self._create_expansion(
-            bkd, nvars=nvars, max_level=max_level, nqoi=2,
+            bkd,
+            nvars=nvars,
+            max_level=max_level,
+            nqoi=2,
         )
         fitter = OMPFitter(bkd, max_nonzeros=5, rtol=1e-10)
         result = fitter.fit(fit_expansion, samples, values)

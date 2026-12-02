@@ -13,7 +13,6 @@ import pytest
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -23,6 +22,7 @@ from pyapprox.surrogates.affine.expansions.fitters.quantile import (
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     DirectSolverResult,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 
 
 class TestQuantileFitter:

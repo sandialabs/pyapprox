@@ -149,7 +149,7 @@ The key ingredients are:
 2. The fitted `CombinationSurrogate`
 
 ```{python}
-from pyapprox.polynomials.univariate import create_bases_1d
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.sparsegrids.converters.pce import (
     SparseGridToPCEConverter,
 )
@@ -271,13 +271,13 @@ We compare moment estimation efficiency by increasing the sparse grid level with
 
 from pyapprox.quadrature import (
     TensorProductQuadratureRule,
-    gauss_quadrature_rule,
 )
+from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 from pyapprox_tutorials.figures._sparse_grids import plot_sg_vs_mc
 
 # True moments via tensor-product Gauss quadrature
 nquad = 20
-quad_rules = [lambda n, m=m: gauss_quadrature_rule(m, n, bkd) for m in marginals]
+quad_rules = [lambda n, m=m: gauss_rule_for_marginal(m, n, bkd) for m in marginals]
 quad_rule = TensorProductQuadratureRule(bkd, quad_rules, [nquad] * nvars)
 quad_pts, quad_wts = quad_rule()
 qoi_quad = model(quad_pts)

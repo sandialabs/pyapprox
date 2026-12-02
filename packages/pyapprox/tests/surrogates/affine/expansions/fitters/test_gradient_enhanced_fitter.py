@@ -14,7 +14,6 @@ import pytest
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -24,6 +23,7 @@ from pyapprox.surrogates.affine.expansions.fitters.gradient_enhanced import (
 from pyapprox.surrogates.affine.expansions.fitters.results import (
     DirectSolverResult,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 
 
 class TestGradientEnhancedPCEFitter:
@@ -57,9 +57,9 @@ class TestGradientEnhancedPCEFitter:
 
         # Get function values and gradients from target
         values = target_expansion(samples)  # (1, nsamples)
-        gradients = target_expansion.derivatives().jacobian_batch(samples)[
-            :, 0, :
-        ].T  # (nvars, nsamples)
+        gradients = (
+            target_expansion.derivatives().jacobian_batch(samples)[:, 0, :].T
+        )  # (nvars, nsamples)
 
         # Fit
         fitter = GradientEnhancedPCEFitter(bkd)
@@ -364,9 +364,9 @@ class TestGradientEnhancedPCEFitter:
 
         # Get exact function values and gradients
         values = target_expansion(samples)
-        target_gradients = target_expansion.derivatives().jacobian_batch(
-            samples
-        )[:, 0, :].T
+        target_gradients = (
+            target_expansion.derivatives().jacobian_batch(samples)[:, 0, :].T
+        )
 
         # Fit
         fitter = GradientEnhancedPCEFitter(bkd)
@@ -374,8 +374,8 @@ class TestGradientEnhancedPCEFitter:
         result = fitter.fit(fit_expansion, samples, values, target_gradients)
 
         # Check gradient matching at training points
-        fitted_gradients = result.surrogate().derivatives().jacobian_batch(samples)[
-            :, 0, :
-        ].T
+        fitted_gradients = (
+            result.surrogate().derivatives().jacobian_batch(samples)[:, 0, :].T
+        )
 
         bkd.assert_allclose(fitted_gradients, target_gradients, rtol=1e-8)

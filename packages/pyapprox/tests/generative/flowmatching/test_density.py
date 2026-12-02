@@ -80,6 +80,7 @@ class TestComputeFlowDensity:
         vf = _LinearVF(0.5, bkd)
         x = bkd.reshape(bkd.linspace(-1, 1, 5), (1, -1))
         import pytest
+
         with pytest.raises(ValueError, match="Unknown ODE scheme"):
             compute_flow_density(vf, x, bkd, scheme="rk4")
 
@@ -103,10 +104,12 @@ class TestComputeKLDivergence:
 
         # Quadrature points for the Gaussian target
         from pyapprox.probability import GaussianMarginal
-        from pyapprox.quadrature import gauss_quadrature_rule
+        from pyapprox.surrogates.affine.marginal_quadrature import (
+            gauss_rule_for_marginal,
+        )
 
         marginal = GaussianMarginal(0.0, sigma_q, bkd)
-        pts, wts = gauss_quadrature_rule(marginal, 50, bkd)
+        pts, wts = gauss_rule_for_marginal(marginal, 50, bkd)
 
         kl = compute_kl_divergence(
             vf, target_pdf, pts, wts, bkd, n_steps=500, scheme="heun"

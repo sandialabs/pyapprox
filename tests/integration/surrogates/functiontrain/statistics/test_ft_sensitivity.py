@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.functiontrain import (
     ALSFitter,
     FunctionTrain,
@@ -148,9 +148,9 @@ class TestFunctionTrainSensitivity:
         main = sensitivity.all_main_effects()
         total = sensitivity.all_total_effects()
         for k in range(3):
-            assert (
-                float(total[k]) >= float(main[k]) - 1e-10
-            ), f"S_{k}^T = {total[k]} < S_{k} = {main[k]}"
+            assert float(total[k]) >= float(main[k]) - 1e-10, (
+                f"S_{k}^T = {total[k]} < S_{k} = {main[k]}"
+            )
 
     def test_indices_in_unit_interval(self, bkd) -> None:
         """All Sobol indices should be in [0, 1]."""
@@ -389,9 +389,9 @@ class TestIshigamiBenchmark:
         fit_error = bkd.sqrt(bkd.mean((ft_predictions - test_values) ** 2)) / bkd.sqrt(
             bkd.mean(test_values**2)
         )
-        assert (
-            float(fit_error) < 1e-4
-        ), f"FT fit error {float(fit_error):.2e} exceeds 1e-4"
+        assert float(fit_error) < 1e-4, (
+            f"FT fit error {float(fit_error):.2e} exceeds 1e-4"
+        )
 
         # Wrap in PCEFunctionTrain and compute sensitivity indices
         pce_ft = PCEFunctionTrain(fitted_ft)

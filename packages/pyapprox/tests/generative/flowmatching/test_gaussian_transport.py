@@ -55,10 +55,10 @@ from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
 from pyapprox.ode.explicit_steppers.heun import HeunStepper
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from tests._helpers.markers import slow_test
 
 
@@ -184,6 +184,7 @@ class TestGaussianTransport:
 #  Helpers for independent quadrature tests                           #
 # ------------------------------------------------------------------ #
 
+
 def _make_vf_for_independent(bkd, d, degree):
     """Create a BasisExpansion VF with input_dim = 1+d, nqoi = d."""
     marginals = [UniformMarginal(0.0, 1.0, bkd)]
@@ -203,8 +204,7 @@ def _gaussian_forward_map(L, mu, bkd):
     return forward_map
 
 
-def _gaussian_analytical_velocity_1d(mu_1, sigma_1, x_t, t,
-                                     coupling="pushforward"):
+def _gaussian_analytical_velocity_1d(mu_1, sigma_1, x_t, t, coupling="pushforward"):
     """Analytical marginal velocity for 1D Gaussian transport.
 
     Source N(0,1) -> Target N(mu_1, sigma_1^2) with linear path.
@@ -233,16 +233,23 @@ def _gaussian_analytical_velocity_1d(mu_1, sigma_1, x_t, t,
         sigma_t = (1 - t) + t * sigma_1
         return mu_1 + (sigma_1 - 1) / sigma_t * (x_t - t * mu_1)
     elif coupling == "independent":
-        var_xt = (1 - t) ** 2 + t ** 2 * sigma_1 ** 2
-        slope = (t * sigma_1 ** 2 - (1 - t)) / var_xt
+        var_xt = (1 - t) ** 2 + t**2 * sigma_1**2
+        slope = (t * sigma_1**2 - (1 - t)) / var_xt
         return mu_1 + slope * (x_t - t * mu_1)
     else:
         raise ValueError(f"Unknown coupling: {coupling!r}")
 
 
-def _mc_velocity_rms_1d(fitted_vf, mu_1, sigma_1, bkd,
-                        coupling="pushforward",
-                        n_mc=5000, n_t_eval=50, seed=99):
+def _mc_velocity_rms_1d(
+    fitted_vf,
+    mu_1,
+    sigma_1,
+    bkd,
+    coupling="pushforward",
+    n_mc=5000,
+    n_t_eval=50,
+    seed=99,
+):
     """RMS velocity error on MC test points for 1D Gaussian transport.
 
     Test points x_t are drawn from the marginal p_t induced by the
@@ -263,12 +270,18 @@ def _mc_velocity_rms_1d(fitted_vf, mu_1, sigma_1, bkd,
     for t_val in t_eval:
         x_t = (1 - t_val) * x0_test + t_val * x1_test
         u_true = _gaussian_analytical_velocity_1d(
-            mu_1, sigma_1, x_t, t_val, coupling=coupling,
+            mu_1,
+            sigma_1,
+            x_t,
+            t_val,
+            coupling=coupling,
         )
-        inp = bkd.vstack([
-            bkd.asarray(np.full((1, n_mc), t_val)),
-            bkd.asarray(x_t.reshape(1, -1)),
-        ])
+        inp = bkd.vstack(
+            [
+                bkd.asarray(np.full((1, n_mc), t_val)),
+                bkd.asarray(x_t.reshape(1, -1)),
+            ]
+        )
         v_pred = bkd.to_numpy(fitted_vf(inp)).flatten()
         vel_errs.append(np.mean((v_pred - u_true) ** 2))
 
@@ -306,15 +319,24 @@ class TestIndependentQuadrature:
         forward_map = _gaussian_forward_map(L_np, mu_np, bkd)
 
         det_rule = pushforward_pair_rule(
-            gauss_hermite_rule(bkd), forward_map, bkd,
+            gauss_hermite_rule(bkd),
+            forward_map,
+            bkd,
         )
         qd = build_independent_quad_data(
-            gauss_legendre_rule(bkd), det_rule, 6, 10, bkd,
+            gauss_legendre_rule(bkd),
+            det_rule,
+            6,
+            10,
+            bkd,
         )
         result = self._fit_with_quad_data(bkd, 1, 4, qd)
 
         rms = _mc_velocity_rms_1d(
-            result.surrogate(), mu_1, sigma_1, bkd,
+            result.surrogate(),
+            mu_1,
+            sigma_1,
+            bkd,
             coupling="pushforward",
         )
         assert rms < 1e-3, f"Pushforward velocity RMS {rms:.2e}"
@@ -334,24 +356,31 @@ class TestIndependentQuadrature:
         forward_map = _gaussian_forward_map(L_np, mu_np, bkd)
 
         ind_rule = tensor_product_pair_rule(
-            gauss_hermite_rule(bkd), gauss_hermite_rule(bkd),
-            forward_map, bkd,
+            gauss_hermite_rule(bkd),
+            gauss_hermite_rule(bkd),
+            forward_map,
+            bkd,
         )
         qd = build_independent_quad_data(
-            gauss_legendre_rule(bkd), ind_rule, 8, 10, bkd,
+            gauss_legendre_rule(bkd),
+            ind_rule,
+            8,
+            10,
+            bkd,
         )
         result = self._fit_with_quad_data(bkd, 1, 6, qd)
 
         rms = _mc_velocity_rms_1d(
-            result.surrogate(), mu_1, sigma_1, bkd,
+            result.surrogate(),
+            mu_1,
+            sigma_1,
+            bkd,
             coupling="independent",
         )
         assert rms < 0.01, f"Independent velocity RMS {rms:.2e}"
 
     @pytest.mark.parametrize("d", [1])
-    def test_independent_velocity_rms_decreases_with_degree(
-        self, bkd, d: int
-    ) -> None:
+    def test_independent_velocity_rms_decreases_with_degree(self, bkd, d: int) -> None:
         """Velocity RMS with independent quadrature decreases with degree.
 
         The independent-coupling velocity has a rational dependence on t,
@@ -363,18 +392,27 @@ class TestIndependentQuadrature:
         forward_map = _gaussian_forward_map(L_np, mu_np, bkd)
 
         ind_rule = tensor_product_pair_rule(
-            gauss_hermite_rule(bkd), gauss_hermite_rule(bkd),
-            forward_map, bkd,
+            gauss_hermite_rule(bkd),
+            gauss_hermite_rule(bkd),
+            forward_map,
+            bkd,
         )
 
         rms_values = []
         for degree in [1, 2, 3, 4, 5, 6]:
             qd = build_independent_quad_data(
-                gauss_legendre_rule(bkd), ind_rule, 8, 10, bkd,
+                gauss_legendre_rule(bkd),
+                ind_rule,
+                8,
+                10,
+                bkd,
             )
             result = self._fit_with_quad_data(bkd, d, degree, qd)
             rms = _mc_velocity_rms_1d(
-                result.surrogate(), mu_1, sigma_1, bkd,
+                result.surrogate(),
+                mu_1,
+                sigma_1,
+                bkd,
                 coupling="independent",
             )
             rms_values.append(rms)
@@ -397,18 +435,26 @@ class TestIndependentQuadrature:
         from pyapprox.generative.flowmatching.density import (
             compute_kl_divergence,
         )
-        from pyapprox.quadrature import gauss_quadrature_rule
+        from pyapprox.surrogates.affine.marginal_quadrature import (
+            gauss_rule_for_marginal,
+        )
 
         mu_np, L_np = _gaussian_params(d)
         mu = bkd.array(mu_np.tolist())
         forward_map = _gaussian_forward_map(L_np, mu_np, bkd)
 
         ind_rule = tensor_product_pair_rule(
-            gauss_hermite_rule(bkd), gauss_hermite_rule(bkd),
-            forward_map, bkd,
+            gauss_hermite_rule(bkd),
+            gauss_hermite_rule(bkd),
+            forward_map,
+            bkd,
         )
         qd = build_independent_quad_data(
-            gauss_legendre_rule(bkd), ind_rule, 8, 12, bkd,
+            gauss_legendre_rule(bkd),
+            ind_rule,
+            8,
+            12,
+            bkd,
         )
         result = self._fit_with_quad_data(bkd, d, 6, qd)
         fitted_vf = result.surrogate()
@@ -449,14 +495,19 @@ class TestIndependentQuadrature:
         sigma_target = float(np.sqrt(Sigma_np[0, 0]))
         mu_target = float(mu_np[0, 0])
         target_marginal = GaussianMarginal(mu_target, sigma_target, bkd)
-        pts, wts = gauss_quadrature_rule(target_marginal, 50, bkd)
+        pts, wts = gauss_rule_for_marginal(target_marginal, 50, bkd)
 
         def target_pdf(x):
             return target_marginal.pdf(x)
 
         kl = compute_kl_divergence(
-            fitted_vf, target_pdf, pts, wts, bkd,
-            n_steps=200, scheme="heun",
+            fitted_vf,
+            target_pdf,
+            pts,
+            wts,
+            bkd,
+            n_steps=200,
+            scheme="heun",
         )
         assert abs(kl) < 0.05, f"Expected KL near 0, got {kl}"
 
@@ -465,13 +516,14 @@ class TestIndependentQuadrature:
 #  Sample-coupling Gaussian identities                                #
 # ------------------------------------------------------------------ #
 
+
 def _sample_coupling_marginal_variance(sigma_0, sigma_1, t):
     r"""Variance of x_t = (1-t)*x_0 + t*x_1 under sample coupling.
 
     With x_0 ~ N(0, sigma_0^2), x_1 ~ N(mu_1, sigma_1^2) independent:
         Var(x_t) = (1-t)^2 * sigma_0^2 + t^2 * sigma_1^2
     """
-    return (1 - t) ** 2 * sigma_0 ** 2 + t ** 2 * sigma_1 ** 2
+    return (1 - t) ** 2 * sigma_0**2 + t**2 * sigma_1**2
 
 
 def _sample_coupling_conditional_cov(sigma_0, sigma_1, t):
@@ -485,8 +537,8 @@ def _sample_coupling_conditional_cov(sigma_0, sigma_1, t):
         Cov(x_0, x_1 | x_t) = -t*(1-t) * sigma_0^2 * sigma_1^2 / sigma_t^2
     """
     var_t = _sample_coupling_marginal_variance(sigma_0, sigma_1, t)
-    s0s1 = sigma_0 ** 2 * sigma_1 ** 2
-    var_x0 = t ** 2 * s0s1 / var_t
+    s0s1 = sigma_0**2 * sigma_1**2
+    var_x0 = t**2 * s0s1 / var_t
     var_x1 = (1 - t) ** 2 * s0s1 / var_t
     cov_01 = -t * (1 - t) * s0s1 / var_t
     return var_x0, var_x1, cov_01
@@ -522,7 +574,11 @@ class TestSampleCouplingGaussianIdentities:
         [(1.0, 1.5, 0.0), (1.0, 1.5, 2.0), (0.5, 3.0, -1.0)],
     )
     def test_marginal_variance(
-        self, numpy_bkd, sigma_0, sigma_1, mu_1,
+        self,
+        numpy_bkd,
+        sigma_0,
+        sigma_1,
+        mu_1,
     ) -> None:
         """MC estimate of Var(x_t) matches analytical formula."""
         rng = np.random.RandomState(0)
@@ -545,7 +601,11 @@ class TestSampleCouplingGaussianIdentities:
         [(1.0, 1.5, 0.0), (1.0, 1.5, 2.0), (0.5, 3.0, -1.0)],
     )
     def test_marginal_mean(
-        self, numpy_bkd, sigma_0, sigma_1, mu_1,
+        self,
+        numpy_bkd,
+        sigma_0,
+        sigma_1,
+        mu_1,
     ) -> None:
         """MC estimate of E[x_t] matches mu_t = t * mu_1."""
         rng = np.random.RandomState(0)
@@ -568,7 +628,11 @@ class TestSampleCouplingGaussianIdentities:
         [(1.0, 1.5, 0.0), (0.5, 3.0, -1.0)],
     )
     def test_conditional_variances(
-        self, numpy_bkd, sigma_0, sigma_1, mu_1,
+        self,
+        numpy_bkd,
+        sigma_0,
+        sigma_1,
+        mu_1,
     ) -> None:
         """Residual variance after regressing on x_t matches Var(x_i|x_t).
 
@@ -583,22 +647,22 @@ class TestSampleCouplingGaussianIdentities:
 
         for t in [0.2, 0.5, 0.8]:
             x_t = (1 - t) * x0 + t * x1
-            var_x0_exact, var_x1_exact, cov_01_exact = (
-                _sample_coupling_conditional_cov(sigma_0, sigma_1, t)
+            var_x0_exact, var_x1_exact, cov_01_exact = _sample_coupling_conditional_cov(
+                sigma_0, sigma_1, t
             )
 
             var_t = _sample_coupling_marginal_variance(sigma_0, sigma_1, t)
 
             # E[x_0 | x_t] = E[x_0] + Cov(x_0,x_t)/Var(x_t) * (x_t - E[x_t])
             # Cov(x_0, x_t) = (1-t) * sigma_0^2
-            cov_x0_xt = (1 - t) * sigma_0 ** 2
+            cov_x0_xt = (1 - t) * sigma_0**2
             beta_0 = cov_x0_xt / var_t
             resid_x0 = x0 - beta_0 * (x_t - t * mu_1)
             var_x0_mc = np.var(resid_x0)
 
             # E[x_1 | x_t] = mu_1 + Cov(x_1,x_t)/Var(x_t) * (x_t - t*mu_1)
             # Cov(x_1, x_t) = t * sigma_1^2
-            cov_x1_xt = t * sigma_1 ** 2
+            cov_x1_xt = t * sigma_1**2
             beta_1 = cov_x1_xt / var_t
             resid_x1 = (x1 - mu_1) - beta_1 * (x_t - t * mu_1)
             var_x1_mc = np.var(resid_x1)
@@ -629,7 +693,11 @@ class TestSampleCouplingGaussianIdentities:
         [(1.0, 1.5, 0.0), (1.0, 1.5, 2.0), (0.5, 3.0, -1.0)],
     )
     def test_conditional_velocity_variance_constant(
-        self, numpy_bkd, sigma_0, sigma_1, mu_1,
+        self,
+        numpy_bkd,
+        sigma_0,
+        sigma_1,
+        mu_1,
     ) -> None:
         r"""Var(x_1 - x_0 | x_t) = sigma_0^2 * sigma_1^2 / sigma_t^2.
 
@@ -645,12 +713,12 @@ class TestSampleCouplingGaussianIdentities:
         for t in [0.2, 0.5, 0.8]:
             x_t = (1 - t) * x0 + t * x1
             var_t = _sample_coupling_marginal_variance(sigma_0, sigma_1, t)
-            var_vel_exact = sigma_0 ** 2 * sigma_1 ** 2 / var_t
+            var_vel_exact = sigma_0**2 * sigma_1**2 / var_t
 
             # E[vel | x_t] is affine in x_t (jointly Gaussian).
             # Cov(vel, x_t) = Cov(x1-x0, (1-t)*x0 + t*x1)
             #   = t*sigma_1^2 - (1-t)*sigma_0^2
-            cov_vel_xt = t * sigma_1 ** 2 - (1 - t) * sigma_0 ** 2
+            cov_vel_xt = t * sigma_1**2 - (1 - t) * sigma_0**2
             beta = cov_vel_xt / var_t
             mean_vel = mu_1  # E[x1-x0] = mu_1
             resid = vel - mean_vel - beta * (x_t - t * mu_1)
@@ -667,7 +735,10 @@ class TestSampleCouplingGaussianIdentities:
         [(1.0, 1.0), (1.0, 1.5), (0.5, 3.0), (2.0, 0.7)],
     )
     def test_minimum_loss_formula(
-        self, numpy_bkd, sigma_0, sigma_1,
+        self,
+        numpy_bkd,
+        sigma_0,
+        sigma_1,
     ) -> None:
         r"""Verify L* = pi * sigma_0 * sigma_1 / 2 by numerical quadrature.
 
@@ -679,8 +750,8 @@ class TestSampleCouplingGaussianIdentities:
         s0, s1 = sigma_0, sigma_1
 
         def integrand(t):
-            var_t = (1 - t) ** 2 * s0 ** 2 + t ** 2 * s1 ** 2
-            return s0 ** 2 * s1 ** 2 / var_t
+            var_t = (1 - t) ** 2 * s0**2 + t**2 * s1**2
+            return s0**2 * s1**2 / var_t
 
         loss_numerical, _ = quad(integrand, 0, 1)
         loss_formula = _sample_coupling_minimum_loss(s0, s1)
@@ -696,7 +767,10 @@ class TestSampleCouplingGaussianIdentities:
         [(1.0, 1.0), (1.0, 2.0), (0.5, 3.0)],
     )
     def test_minimum_loss_mc(
-        self, numpy_bkd, sigma_0, sigma_1,
+        self,
+        numpy_bkd,
+        sigma_0,
+        sigma_1,
     ) -> None:
         r"""MC estimate of CFM loss at the true velocity matches L*.
 
@@ -721,8 +795,8 @@ class TestSampleCouplingGaussianIdentities:
             vel = x1 - x0
 
             # Analytical marginal velocity (independent coupling, mu=0)
-            var_t = (1 - t) ** 2 * sigma_0 ** 2 + t ** 2 * sigma_1 ** 2
-            slope = (t * sigma_1 ** 2 - (1 - t) * sigma_0 ** 2) / var_t
+            var_t = (1 - t) ** 2 * sigma_0**2 + t**2 * sigma_1**2
+            slope = (t * sigma_1**2 - (1 - t) * sigma_0**2) / var_t
             u_true = slope * x_t  # mu_1 = 0 simplifies
 
             loss_terms.append(np.mean((vel - u_true) ** 2))

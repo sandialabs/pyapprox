@@ -87,6 +87,40 @@ section is renamed to the version number when a release is tagged (see
   numeric orthonormal polynomials now accept any object with the methods
   they use (`rvs`; `pdf`, `is_bounded`, `interval`), not only
   `pyapprox.probability` distributions.
+- **Breaking: pairing marginals with polynomials moved to
+  `pyapprox.surrogates.affine.marginal_bases`.** `create_basis_1d` and
+  `create_bases_1d` are no longer re-exported from
+  `pyapprox.polynomials.univariate`, and `get_transform_from_marginal`
+  no longer from there either (it becomes `transform_for_marginal`);
+  import them from `pyapprox.surrogates.affine.marginal_bases`. Their
+  old module (`factory` in that package) still resolves, with a
+  deprecation warning. New in that module:
+  `exact_polynomial_for_marginal`, `polynomial_for_marginal` and the
+  `MarginalPolynomial` pair (polynomial, affine map or None). Callers
+  who know the family can instead build the basis directly, e.g.
+  `TransformedBasis1D(LegendrePolynomial1D(bkd), transform)`.
+- **Breaking: `pyapprox.quadrature` no longer takes marginals.**
+  `gauss_quadrature_rule(marginal, npoints, bkd)` is now
+  `gauss_rule_for_marginal` and, with `ProbabilityMeasureQuadratureFactory`,
+  lives in `pyapprox.surrogates.affine.marginal_quadrature` (the old
+  factory module path still resolves, with a deprecation warning).
+  `marginal_gauss_rule(marginal, bkd)` returns the rule as an object.
+- `AffineGaussRule(polynomial, transform=None)` in
+  `pyapprox.polynomials.univariate.gauss_rule`: the Gauss rule of any
+  orthonormal polynomial mapped by an affine transform (e.g.
+  Gauss-Legendre on [a, b]), with no distribution object. It pickles, so
+  `TensorProductQuadratureFactory` and
+  `ProbabilityMeasureQuadratureFactory` now build picklable rules (they
+  held lambdas before). `TensorProductQuadratureRule` accepts any
+  callable `rule(npoints) -> (points, weights)`.
+- Discrete marginals now get closed-form families where they exist:
+  SciPy binomial -> Krawtchouk, beta-binomial and hypergeometric (full
+  support) -> Hahn, `DiscreteChebyshevMarginal` -> discrete Chebyshev,
+  instead of Lanczos on the masses (equal to rounding). A SciPy Poisson
+  with a nonzero `loc` now gets Lanczos on its masses instead of a
+  Charlier polynomial that ignored the shift. A bounded
+  `ScipyContinuousMarginal` now gets a basis instead of raising
+  `AttributeError` (no `bounds()`); its map comes from `interval(1.0)`.
 - **Breaking: fewer package re-exports.** Package `__init__` files now
   re-export only their own light names, so importing them no longer
   loads SciPy, local OED or the analytical benchmarks. Import the

@@ -14,7 +14,6 @@ import pytest
 from pyapprox.multiindex.utils import (
     compute_hyperbolic_indices,
 )
-from pyapprox.polynomials.univariate.factory import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
@@ -22,6 +21,7 @@ from pyapprox.surrogates.affine.basis.orthonormal_poly import (
 from pyapprox.surrogates.affine.expansions.pce import (
     PolynomialChaosExpansion,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.operatorlearning import (
     FieldEncoderProtocol,
     GramProjectionEncoder,
@@ -87,13 +87,9 @@ def _relative_projection_error(encoder, snapshots, domain) -> float:
     """
     bkd = domain.bkd()
     metric = domain.inner_product()
-    mean = bkd.reshape(
-        bkd.mean(snapshots, axis=1), (int(snapshots.shape[0]), 1)
-    )
+    mean = bkd.reshape(bkd.mean(snapshots, axis=1), (int(snapshots.shape[0]), 1))
     centered = snapshots - mean
-    residual = centered - (
-        encoder.decode(encoder.encode(snapshots)) - mean
-    )
+    residual = centered - (encoder.decode(encoder.encode(snapshots)) - mean)
     total = float(bkd.sum(centered * metric.apply(centered)))
     return float(bkd.sum(residual * metric.apply(residual))) / total
 
@@ -112,9 +108,7 @@ def _discarded_spectrum_fraction(snapshots, domain, nmodes: int) -> float:
     bkd = domain.bkd()
     full = fit_kle_encoder(snapshots, bkd, metric=domain.inner_product())
     eigenvalues = np.asarray(bkd.to_numpy(full.kle().eigenvalues()))
-    return float(
-        eigenvalues[nmodes:].sum() / eigenvalues.sum()
-    )
+    return float(eigenvalues[nmodes:].sum() / eigenvalues.sum())
 
 
 class TestMPODProvenance:
@@ -130,9 +124,7 @@ class TestMPODProvenance:
     def _setup(self, bkd: Backend):
         x = _graded_axis(bkd)
         domain = UniformGridDomain([x], bkd)
-        snapshots = _snapshots_concentrated_in_the_refined_region(
-            bkd, x, 40
-        )
+        snapshots = _snapshots_concentrated_in_the_refined_region(bkd, x, 40)
         return domain, snapshots
 
     def _euclidean_then_repaired(self, bkd: Backend, domain, snapshots, p):
@@ -141,12 +133,8 @@ class TestMPODProvenance:
             bkd.mean(snapshots, axis=1), (int(snapshots.shape[0]), 1)
         )
         left, _, _ = bkd.svd(centered, full_matrices=False)
-        repaired = orthonormalize_basis(
-            left[:, :p], domain.inner_product(), bkd
-        )
-        return GramProjectionEncoder(
-            repaired, domain.inner_product(), bkd
-        )
+        repaired = orthonormalize_basis(left[:, :p], domain.inner_product(), bkd)
+        return GramProjectionEncoder(repaired, domain.inner_product(), bkd)
 
     def test_m_pod_attains_the_optimal_projection_error(
         self, numpy_bkd: Backend
@@ -193,16 +181,12 @@ class TestMPODProvenance:
             latent_dim=nmodes,
             metric=domain.inner_product(),
         )
-        repaired = self._euclidean_then_repaired(
-            bkd, domain, snapshots, nmodes
-        )
+        repaired = self._euclidean_then_repaired(bkd, domain, snapshots, nmodes)
         assert _relative_projection_error(
             repaired, snapshots, domain
         ) > _relative_projection_error(m_pod, snapshots, domain)
 
-    def test_orthonormality_is_not_the_discriminator(
-        self, numpy_bkd: Backend
-    ) -> None:
+    def test_orthonormality_is_not_the_discriminator(self, numpy_bkd: Backend) -> None:
         """Both bases pass ``is_isometry``, which is the whole point.
 
         The cheap check cannot distinguish them, so a reader who
@@ -221,9 +205,7 @@ class TestMPODProvenance:
 
 
 class TestBasisOverADomain:
-    def test_is_an_isometry_in_the_domain_metric(
-        self, bkd: Backend
-    ) -> None:
+    def test_is_an_isometry_in_the_domain_metric(self, bkd: Backend) -> None:
         """What lets a fitter read its coefficient residual as a field error."""
         domain = UniformGridDomain([_graded_axis(bkd)], bkd)
         snapshots = _snapshots_concentrated_in_the_refined_region(
@@ -249,10 +231,7 @@ class TestBasisOverADomain:
         # Large constant offset plus small variation.
         snapshots = bkd.asarray(
             np.array(
-                [
-                    50.0 + 0.1 * a * np.sin(np.pi * x)
-                    for a in rng.uniform(-1.0, 1.0, 25)
-                ]
+                [50.0 + 0.1 * a * np.sin(np.pi * x) for a in rng.uniform(-1.0, 1.0, 25)]
             ).T
         )
         centered = fit_kle_encoder(
@@ -268,9 +247,7 @@ class TestBasisOverADomain:
 
         def relative_error(encoder) -> float:
             return float(
-                bkd.norm(
-                    encoder.decode(encoder.encode(snapshots)) - snapshots
-                )
+                bkd.norm(encoder.decode(encoder.encode(snapshots)) - snapshots)
                 / bkd.norm(snapshots)
             )
 
@@ -305,17 +282,12 @@ class TestMultiFieldComposition:
         freqs = 1.0 + 0.6 * rng.uniform(0.0, 1.0, 40)
         shifts = 0.2 * rng.uniform(-1.0, 1.0, 40)
         small = bkd.asarray(
-            np.array(
-                [np.sin(np.pi * f * x9 + s) for f, s in zip(freqs, shifts)]
-            ).T
+            np.array([np.sin(np.pi * f * x9 + s) for f, s in zip(freqs, shifts)]).T
         )
         # Five orders of magnitude larger, as pressure is beside velocity.
         large = bkd.asarray(
             np.array(
-                [
-                    1e5 * np.cos(np.pi * f * x5 + s)
-                    for f, s in zip(freqs, shifts)
-                ]
+                [1e5 * np.cos(np.pi * f * x5 + s) for f, s in zip(freqs, shifts)]
             ).T
         )
         return (d_fine, small), (d_coarse, large)
@@ -332,9 +304,7 @@ class TestMultiFieldComposition:
         ]
         return ProductFieldEncoder(encoders, bkd)
 
-    def test_product_of_per_field_bases_is_an_isometry(
-        self, bkd: Backend
-    ) -> None:
+    def test_product_of_per_field_bases_is_an_isometry(self, bkd: Backend) -> None:
         first, second = self._two_fields(bkd)
         product = self._product(bkd, first, second, (3, 2))
         assert product.is_isometry()
@@ -353,9 +323,7 @@ class TestMultiFieldComposition:
         well on their own few modes.
         """
         (d_small, small), (d_large, large) = self._two_fields(bkd)
-        product = self._product(
-            bkd, (d_small, small), (d_large, large), (3, 2)
-        )
+        product = self._product(bkd, (d_small, small), (d_large, large), (3, 2))
         stacked = bkd.concatenate([small, large], axis=0)
         round_trip = product.decode(product.encode(stacked))
         # Each component must reconstruct as well through the product as
@@ -366,23 +334,19 @@ class TestMultiFieldComposition:
             (small, round_trip[:9], d_small, 3),
             (large, round_trip[9:], d_large, 2),
         ):
-            mean = bkd.reshape(
-                bkd.mean(values, axis=1), (int(values.shape[0]), 1)
-            )
+            mean = bkd.reshape(bkd.mean(values, axis=1), (int(values.shape[0]), 1))
             metric = domain.inner_product()
             centered = values - mean
             residual = centered - (reconstructed - mean)
-            relative = float(
-                bkd.sum(residual * metric.apply(residual))
-            ) / float(bkd.sum(centered * metric.apply(centered)))
+            relative = float(bkd.sum(residual * metric.apply(residual))) / float(
+                bkd.sum(centered * metric.apply(centered))
+            )
             assert relative == pytest.approx(
                 _discarded_spectrum_fraction(values, domain, nmodes),
                 rel=1e-10,
             )
 
-    def test_fields_may_live_on_different_grids(
-        self, bkd: Backend
-    ) -> None:
+    def test_fields_may_live_on_different_grids(self, bkd: Backend) -> None:
         """Each component carries its own metric.
 
         The assumption a shared-metric joint decomposition makes
@@ -391,10 +355,7 @@ class TestMultiFieldComposition:
         """
         (d_small, _), (d_large, _) = self._two_fields(bkd)
         assert d_small.nsites() != d_large.nsites()
-        assert (
-            d_small.inner_product().nstates()
-            != d_large.inner_product().nstates()
-        )
+        assert d_small.inner_product().nstates() != d_large.inner_product().nstates()
 
 
 def _travelling_front(bkd: Backend, domain, nsamples: int):
@@ -410,9 +371,7 @@ def _travelling_front(bkd: Backend, domain, nsamples: int):
     rng = np.random.RandomState(0)
     x = np.asarray(bkd.to_numpy(domain.sample_points()[0]))
     positions = rng.uniform(0.2, 0.8, nsamples)
-    return bkd.asarray(
-        np.array([np.tanh((x - p) / 0.08) for p in positions]).T
-    )
+    return bkd.asarray(np.array([np.tanh((x - p) / 0.08) for p in positions]).T)
 
 
 class TestManifoldEncoderAlongsidePOD:
@@ -430,9 +389,7 @@ class TestManifoldEncoderAlongsidePOD:
     """
 
     def _domain(self, bkd: Backend):
-        return UniformGridDomain(
-            [bkd.asarray(np.linspace(0.0, 1.0, 40))], bkd
-        )
+        return UniformGridDomain([bkd.asarray(np.linspace(0.0, 1.0, 40))], bkd)
 
     def _relative_error(self, encoder, snapshots, domain) -> float:
         bkd = domain.bkd()
@@ -473,13 +430,11 @@ class TestManifoldEncoderAlongsidePOD:
             latent_dim=latent_dim,
             metric=domain.inner_product(),
         )
-        assert self._relative_error(
-            manifold, snapshots, domain
-        ) < self._relative_error(pod, snapshots, domain)
+        assert self._relative_error(manifold, snapshots, domain) < self._relative_error(
+            pod, snapshots, domain
+        )
 
-    @pytest.mark.parametrize(
-        "degrees,expected_order", [((0, 1), 1), ((0, 1, 2), 2)]
-    )
+    @pytest.mark.parametrize("degrees,expected_order", [((0, 1), 1), ((0, 1, 2), 2)])
     def test_degree_sets_the_convergence_order(
         self, numpy_bkd: Backend, degrees, expected_order: int
     ) -> None:
@@ -498,9 +453,7 @@ class TestManifoldEncoderAlongsidePOD:
         identically -- the error then measures the solve, not a rate.
         """
         bkd = numpy_bkd
-        domain = UniformGridDomain(
-            [bkd.asarray(np.linspace(0.0, 1.0, 30))], bkd
-        )
+        domain = UniformGridDomain([bkd.asarray(np.linspace(0.0, 1.0, 30))], bkd)
         x = np.asarray(bkd.to_numpy(domain.sample_points()[0]))
         shapes = [np.sin(k * np.pi * x) for k in (1, 2, 3)]
 
@@ -531,9 +484,7 @@ class TestManifoldEncoderAlongsidePOD:
         # without demanding an asymptotic constant.
         assert abs(observed - expected_order) < 0.5
 
-    def test_reports_itself_non_isometric(
-        self, numpy_bkd: Backend
-    ) -> None:
+    def test_reports_itself_non_isometric(self, numpy_bkd: Backend) -> None:
         """Honestly, which is what makes the guards below possible.
 
         The correction ``W h(z)`` means a coefficient distance is not a
@@ -578,9 +529,9 @@ class TestManifoldEncoderAlongsidePOD:
 
         with pytest.raises(ValueError, match="isometry"):
             bochner_error(manifold, snapshots, snapshots, bkd)
-        assert coefficient_error(
-            manifold, snapshots, snapshots, bkd
-        ) == pytest.approx(0.0)
+        assert coefficient_error(manifold, snapshots, snapshots, bkd) == pytest.approx(
+            0.0
+        )
 
 
 def _expansion(bkd: Backend, nvars: int, max_level: int, noutputs: int):
@@ -607,9 +558,7 @@ def _front_position_operator(bkd: Backend, domain, nsamples: int, seed: int):
     rng = np.random.RandomState(seed)
     positions = rng.uniform(0.25, 0.75, nsamples)
     x = np.asarray(bkd.to_numpy(domain.sample_points()[0]))
-    fields = bkd.asarray(
-        np.array([np.tanh((x - p) / 0.08) for p in positions]).T
-    )
+    fields = bkd.asarray(np.array([np.tanh((x - p) / 0.08) for p in positions]).T)
     return bkd.asarray(positions[None, :]), fields
 
 
@@ -637,9 +586,7 @@ class TestOperatorSurrogateOverAManifold:
     """
 
     def _domain(self, bkd: Backend):
-        return UniformGridDomain(
-            [bkd.asarray(np.linspace(0.0, 1.0, 60))], bkd
-        )
+        return UniformGridDomain([bkd.asarray(np.linspace(0.0, 1.0, 60))], bkd)
 
     def _fit(self, bkd: Backend, encoder, positions, fields):
         """Closed-form least squares through the given output encoder."""
@@ -680,9 +627,7 @@ class TestOperatorSurrogateOverAManifold:
         train_p, train_f = _front_position_operator(bkd, domain, 120, 0)
         test_p, test_f = _front_position_operator(bkd, domain, 120, 7)
 
-        pod = fit_kle_encoder(
-            train_f, bkd, latent_dim=latent_dim, metric=metric
-        )
+        pod = fit_kle_encoder(train_f, bkd, latent_dim=latent_dim, metric=metric)
         manifold = MonomialManifoldEncoder.fit_from_data(
             train_f, bkd, latent_dim=latent_dim, metric=metric
         )

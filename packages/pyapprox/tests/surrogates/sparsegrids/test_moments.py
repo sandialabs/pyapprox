@@ -23,9 +23,9 @@ from pyapprox.multiindex import (
     ClenshawCurtisGrowthRule,
     LinearGrowthRule,
 )
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.expansions import pce_statistics
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,

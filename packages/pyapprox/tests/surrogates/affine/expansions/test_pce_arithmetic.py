@@ -6,7 +6,6 @@ import pytest
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import (
     GaussianMarginal,
     UniformMarginal,
@@ -17,6 +16,7 @@ from pyapprox.surrogates.affine.basis import (
 from pyapprox.surrogates.affine.expansions import (
     PolynomialChaosExpansion,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 

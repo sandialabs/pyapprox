@@ -1,6 +1,5 @@
 """Tests for sparse grid quadrature weights and parameterized rule."""
 
-
 from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability.univariate import UniformMarginal
 from pyapprox.surrogates.sparsegrids import (
@@ -164,11 +163,11 @@ class TestParameterizedSparseGridRule:
 
     def test_fewer_samples_than_tensor_product(self, bkd) -> None:
         """Sparse grid has fewer points than tensor product at higher dimension."""
-        from pyapprox.quadrature import (
-            gauss_quadrature_rule,
-        )
         from pyapprox.quadrature.tensor_product import (
             ParameterizedTensorProductQuadratureRule,
+        )
+        from pyapprox.surrogates.affine.marginal_quadrature import (
+            gauss_rule_for_marginal,
         )
 
         marginal = UniformMarginal(-1.0, 1.0, bkd)
@@ -183,10 +182,12 @@ class TestParameterizedSparseGridRule:
 
         # Tensor product: npts = growth(level) = 4 per dim, 4^5 = 1024
         def univar_rule(npts):
-            return gauss_quadrature_rule(marginal, npts, bkd)
+            return gauss_rule_for_marginal(marginal, npts, bkd)
 
         tp_rule = ParameterizedTensorProductQuadratureRule(
-            bkd, [univar_rule] * nvars, growth,
+            bkd,
+            [univar_rule] * nvars,
+            growth,
         )
         tp_samples, _ = tp_rule(level)
 

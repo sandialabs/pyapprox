@@ -14,8 +14,8 @@ from typing import Callable, Generic, Optional, Tuple
 
 import numpy as np
 
-from pyapprox.polynomials.univariate import create_basis_1d
 from pyapprox.probability import GaussianMarginal, UniformMarginal
+from pyapprox.surrogates.affine.marginal_bases import create_basis_1d
 from pyapprox.util.backends.protocols import Array, Backend
 
 QuadRule1D = Callable[[int], Tuple[Array, Array]]
@@ -131,6 +131,7 @@ class FlowMatchingQuadData(Generic[Array]):
 #  Built-in 1-D quadrature rule factories                             #
 # ------------------------------------------------------------------ #
 
+
 def gauss_legendre_rule(bkd: Backend[Array]) -> QuadRule1D[Array]:
     """Gauss-Legendre quadrature on [0, 1].
 
@@ -163,9 +164,7 @@ def gauss_hermite_rule(bkd: Backend[Array]) -> QuadRule1D[Array]:
     return rule
 
 
-def uniform_rule(
-    lo: float, hi: float, bkd: Backend[Array]
-) -> QuadRule1D[Array]:
+def uniform_rule(lo: float, hi: float, bkd: Backend[Array]) -> QuadRule1D[Array]:
     """Equispaced nodes on [lo, hi] with trapezoidal weights.
 
     Returns a callable ``(n) -> (nodes, weights)`` where nodes has
@@ -178,16 +177,14 @@ def uniform_rule(
         wts = bkd.full((n,), h)
         # Trapezoidal: half weight at endpoints
         if n > 1:
-            wts[0] = h / 2.0
-            wts[n - 1] = h / 2.0
+            wts = bkd.index_update(wts, 0, h / 2.0)
+            wts = bkd.index_update(wts, n - 1, h / 2.0)
         return nodes, wts
 
     return rule
 
 
-def fixed_nodes_rule(
-    nodes: Array, weights: Array
-) -> QuadRule1D[Array]:
+def fixed_nodes_rule(nodes: Array, weights: Array) -> QuadRule1D[Array]:
     """Rule from pre-computed nodes and weights.
 
     The ``n`` argument to the returned callable is ignored; the same
@@ -219,6 +216,7 @@ def mc_rule(bkd: Backend[Array], seed: int = 0) -> QuadRule1D[Array]:
 # ------------------------------------------------------------------ #
 #  Builders                                                           #
 # ------------------------------------------------------------------ #
+
 
 def build_flow_matching_quad_data(
     t_rule: QuadRule1D[Array],
@@ -264,14 +262,16 @@ def build_flow_matching_quad_data(
     x0_flat = bkd.reshape(bkd.flatten(x_grid), (1, -1))
 
     # Outer product of weights
-    w_flat = bkd.flatten(
-        bkd.reshape(t_wts, (-1, 1)) * x_wts
-    )
+    w_flat = bkd.flatten(bkd.reshape(t_wts, (-1, 1)) * x_wts)
 
     x1_flat = forward_map(x0_flat)
 
     return FlowMatchingQuadData(
-        t=t_flat, x0=x0_flat, x1=x1_flat, weights=w_flat, bkd=bkd,
+        t=t_flat,
+        x0=x0_flat,
+        x1=x1_flat,
+        weights=w_flat,
+        bkd=bkd,
     )
 
 
@@ -319,9 +319,7 @@ def tensor_product_pair_rule(
     def rule(n: int) -> Tuple[Array, Array, Array]:
         x0_nodes, x0_wts = x0_rule(n)
         xi1_nodes, xi1_wts = x1_rule(n)
-        x1_nodes = bkd.flatten(
-            forward_map(bkd.reshape(xi1_nodes, (1, -1)))
-        )
+        x1_nodes = bkd.flatten(forward_map(bkd.reshape(xi1_nodes, (1, -1))))
 
         # Tensor product: n × n pairs
         x0_flat = bkd.reshape(bkd.repeat(x0_nodes, n), (1, -1))
@@ -441,5 +439,9 @@ def build_independent_quad_data(
     w_flat = bkd.tile(pair_wts, (n_t,)) * bkd.repeat(t_wts, n_p)
 
     return FlowMatchingQuadData(
-        t=t_flat, x0=x0_flat, x1=x1_flat, weights=w_flat, bkd=bkd,
+        t=t_flat,
+        x0=x0_flat,
+        x1=x1_flat,
+        weights=w_flat,
+        bkd=bkd,
     )

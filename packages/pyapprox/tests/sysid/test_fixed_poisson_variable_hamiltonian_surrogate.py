@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.sysid.protocols import (
     LearnedFunctionProtocol,
 )
@@ -151,15 +151,15 @@ class TestWithParams:
 class TestCanonicalFactory:
     def test_poisson_matrix_is_canonical_J(self, bkd):
         expansion = _make_expansion(bkd, nvars=4, max_level=2)
-        surrogate = FixedPoissonVariableHamiltonianSurrogate.canonical(
-            expansion
-        )
+        surrogate = FixedPoissonVariableHamiltonianSurrogate.canonical(expansion)
         L = surrogate.poisson_matrix()
         n = 2
-        expected = bkd.vstack([
-            bkd.hstack([bkd.zeros((n, n)), bkd.eye(n)]),
-            bkd.hstack([-bkd.eye(n), bkd.zeros((n, n))]),
-        ])
+        expected = bkd.vstack(
+            [
+                bkd.hstack([bkd.zeros((n, n)), bkd.eye(n)]),
+                bkd.hstack([-bkd.eye(n), bkd.zeros((n, n))]),
+            ]
+        )
         bkd.assert_allclose(L, expected, atol=1e-15)
 
     def test_odd_dim_raises(self, bkd):
@@ -233,9 +233,7 @@ class TestValidation:
 class TestSkewSymmetryPreserved:
     def test_L_plus_LT_is_zero(self, bkd):
         expansion = _make_expansion(bkd, nvars=4, max_level=2)
-        surrogate = FixedPoissonVariableHamiltonianSurrogate.canonical(
-            expansion
-        )
+        surrogate = FixedPoissonVariableHamiltonianSurrogate.canonical(expansion)
         L = surrogate.poisson_matrix()
         bkd.assert_allclose(
             L + bkd.transpose(L),

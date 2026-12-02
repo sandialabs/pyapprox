@@ -131,9 +131,6 @@ def _least_squares_affine_fit(bkd: Backend, codes_in, codes_out):
     than a hand-rolled normal-equation solve, so the comparison is
     against the code that ships.
     """
-    from pyapprox.polynomials.univariate.factory import (
-        create_bases_1d,
-    )
     from pyapprox.probability import UniformMarginal
     from pyapprox.surrogates.affine.basis.orthonormal_poly import (
         OrthonormalPolynomialBasis,
@@ -141,6 +138,7 @@ def _least_squares_affine_fit(bkd: Backend, codes_in, codes_out):
     from pyapprox.surrogates.affine.expansions.pce import (
         PolynomialChaosExpansion,
     )
+    from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 
     nvars = int(codes_in.shape[0])
     marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(nvars)]

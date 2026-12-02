@@ -40,7 +40,6 @@ from pyapprox.pde.models.collocation.steady_residual import (
     collocation_steady_residual,
 )
 from pyapprox.polynomials.induced import InducedSampler
-from pyapprox.polynomials.univariate.factory import create_bases_1d
 from pyapprox.polynomials.univariate.globalpoly.quadrature import (
     ClenshawCurtisQuadratureRule,
 )
@@ -51,6 +50,7 @@ from pyapprox.surrogates.affine.basis.orthonormal_poly import (
 from pyapprox.surrogates.affine.expansions.pce import (
     PolynomialChaosExpansion,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.operatorlearning import (
     GramProjectionEncoder,
     WeightedLeastSquaresOperatorFitter,

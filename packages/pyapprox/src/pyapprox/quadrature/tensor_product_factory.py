@@ -7,12 +7,15 @@ the domain of each variable.
 This factory is designed for **Lebesgue-measure integration** (e.g.,
 function marginalization), NOT for computing expectations E[f(X)]
 w.r.t. probability distributions. For the latter, use
-:func:`~pyapprox.quadrature.gauss_quadrature_rule`
+:func:`~pyapprox.surrogates.affine.marginal_quadrature.gauss_rule_for_marginal`
 with :class:`~pyapprox.quadrature.TensorProductQuadratureRule`.
 """
 
 from typing import Callable, Generic, List, Tuple
 
+from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
+from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
+from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.quadrature.tensor_product import (
     TensorProductQuadratureRule,
 )
@@ -22,7 +25,7 @@ from pyapprox.util.backends.protocols import Array, Backend
 class _LebesgueMappedQuadratureRule(Generic[Array]):
     """Tensor product rule with Lebesgue-measure weights.
 
-    Uses :func:`gauss_quadrature_rule` with uniform marginals to produce
+    Uses Gauss-Legendre rules mapped to each interval to produce
     quadrature points in the physical domain, then scales weights by the
     domain volume so that they integrate against the Lebesgue measure.
 
@@ -91,15 +94,15 @@ class _LebesgueMappedQuadratureRule(Generic[Array]):
 class TensorProductQuadratureFactory(Generic[Array]):
     """Factory building Lebesgue-measure quadrature rules for variable subsets.
 
-    Uses Gauss-Legendre rules mapped to the domain of each variable via
-    uniform marginals. The resulting weights are scaled by the domain
-    volume so that they integrate against the Lebesgue measure.
+    Uses Gauss-Legendre rules mapped affinely to the domain of each
+    variable. The resulting weights are scaled by the domain volume so
+    that they integrate against the Lebesgue measure.
 
     This factory is intended for **function marginalization**, where one
     integrates out a subset of variables with respect to the Lebesgue
     measure. For computing expectations E[f(X)] w.r.t. probability
     distributions, use
-    :func:`~pyapprox.quadrature.gauss_quadrature_rule`
+    :func:`~pyapprox.surrogates.affine.marginal_quadrature.gauss_rule_for_marginal`
     with
     :class:`~pyapprox.quadrature.TensorProductQuadratureRule`
     instead.
@@ -144,24 +147,20 @@ class TensorProductQuadratureFactory(Generic[Array]):
             Quadrature rule with Lebesgue-measure weights on the domain
             of the specified variables.
         """
-        from pyapprox.probability.univariate.uniform import (
-            UniformMarginal,
-        )
-        from pyapprox.quadrature import (
-            gauss_quadrature_rule,
-        )
-
         bkd = self._bkd
         npts = [self._npoints_1d[i] for i in integrate_indices]
 
-        # Build uniform marginals for each dimension
+        # Gauss-Legendre on each variable's interval, weights summing to 1
         rules = []
         volume = 1.0
         for i in integrate_indices:
-            lb_i = float(self._domain[i, 0])
-            ub_i = float(self._domain[i, 1])
-            marginal = UniformMarginal(lower=lb_i, upper=ub_i, bkd=bkd)
-            rules.append(lambda n, m=marginal: gauss_quadrature_rule(m, n, bkd))
+            lb_i = bkd.to_float(self._domain[i, 0])
+            ub_i = bkd.to_float(self._domain[i, 1])
+            rules.append(
+                AffineGaussRule(
+                    LegendrePolynomial1D(bkd), BoundedAffineTransform1D(bkd, lb_i, ub_i)
+                )
+            )
             volume *= ub_i - lb_i
 
         tp = TensorProductQuadratureRule(bkd, rules, npts)

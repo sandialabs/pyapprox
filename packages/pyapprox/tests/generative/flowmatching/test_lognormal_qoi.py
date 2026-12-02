@@ -37,10 +37,10 @@ from pyapprox.multiindex import (
     compute_hyperbolic_indices,
 )
 from pyapprox.ode.explicit_steppers.heun import HeunStepper
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from tests._helpers.markers import slow_test
 
 
@@ -190,9 +190,7 @@ class TestLogNormalQoI:
     def test_lognormal_mean(self, bkd, d: int, m: int) -> None:
         """ODE-pushed QoI samples approximate LogNormal mean."""
         deg = 4
-        vf, path, qd, conjugate, test_y, a_np = _build_lognormal_setup(
-            bkd, d, m, deg
-        )
+        vf, path, qd, conjugate, test_y, a_np = _build_lognormal_setup(bkd, d, m, deg)
         result = LeastSquaresFitter(bkd).fit(vf, path, qd)
         fitted_vf = result.surrogate()
 
@@ -239,9 +237,7 @@ class TestLogNormalQoI:
     def test_lognormal_variance(self, bkd, d: int, m: int) -> None:
         """ODE-pushed QoI samples approximate LogNormal variance."""
         deg = 4
-        vf, path, qd, conjugate, test_y, a_np = _build_lognormal_setup(
-            bkd, d, m, deg
-        )
+        vf, path, qd, conjugate, test_y, a_np = _build_lognormal_setup(bkd, d, m, deg)
         result = LeastSquaresFitter(bkd).fit(vf, path, qd)
         fitted_vf = result.surrogate()
 

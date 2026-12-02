@@ -26,12 +26,6 @@ from pyapprox.polynomials.univariate.bspline import (
     BSpline1D,
     HierarchicalBSpline1D,
 )
-
-# Factory for creating physical-domain bases from marginals
-from pyapprox.polynomials.univariate.factory import (
-    create_bases_1d,
-    create_basis_1d,
-)
 from pyapprox.polynomials.univariate.globalpoly import (
     BoundedContinuousNumericOrthonormalPolynomial1D,
     CharlierPolynomial1D,
@@ -79,11 +73,6 @@ from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseLinear,
     PiecewisePolynomialProtocol,
     PiecewiseQuadratic,
-)
-
-# Transform utilities
-from pyapprox.polynomials.univariate.registry import (
-    get_transform_from_marginal,
 )
 
 # Physical-domain basis wrappers
@@ -138,10 +127,6 @@ __all__ = [
     # Physical-domain basis wrappers
     "TransformedBasis1D",
     "NativeBasis1D",
-    # Factory functions
-    "create_basis_1d",
-    "create_bases_1d",
-    "get_transform_from_marginal",
     # B-splines
     "BSpline1D",
     "HierarchicalBSpline1D",

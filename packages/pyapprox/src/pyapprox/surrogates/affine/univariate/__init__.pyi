@@ -2,8 +2,6 @@
 # ruff: noqa
 from pyapprox.polynomials.univariate.bspline import BSpline1D
 from pyapprox.polynomials.univariate.bspline import HierarchicalBSpline1D
-from pyapprox.polynomials.univariate.factory import create_bases_1d
-from pyapprox.polynomials.univariate.factory import create_basis_1d
 from pyapprox.polynomials.univariate.globalpoly import BoundedContinuousNumericOrthonormalPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly import CharlierPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly import Chebyshev1stKindPolynomial1D
@@ -44,11 +42,10 @@ from pyapprox.polynomials.univariate.piecewisepoly import PiecewiseCubic
 from pyapprox.polynomials.univariate.piecewisepoly import PiecewiseLinear
 from pyapprox.polynomials.univariate.piecewisepoly import PiecewisePolynomialProtocol
 from pyapprox.polynomials.univariate.piecewisepoly import PiecewiseQuadratic
-from pyapprox.polynomials.univariate.registry import get_transform_from_marginal
 from pyapprox.polynomials.univariate.transformed import NativeBasis1D
 from pyapprox.polynomials.univariate.transformed import TransformedBasis1D
 from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.polynomials.univariate.transforms import IdentityTransform1D
 from pyapprox.polynomials.univariate.transforms import UnboundedAffineTransform1D
 from pyapprox.polynomials.univariate.transforms import Univariate1DTransformProtocol
-__all__ = ['OrthonormalPolynomial1D', 'evaluate_orthonormal_polynomial_1d', 'evaluate_orthonormal_polynomial_derivatives_1d', 'JacobiPolynomial1D', 'LegendrePolynomial1D', 'Chebyshev1stKindPolynomial1D', 'Chebyshev2ndKindPolynomial1D', 'jacobi_recurrence', 'HermitePolynomial1D', 'hermite_recurrence', 'LaguerrePolynomial1D', 'laguerre_recurrence', 'KrawtchoukPolynomial1D', 'krawtchouk_recurrence', 'HahnPolynomial1D', 'hahn_recurrence', 'CharlierPolynomial1D', 'charlier_recurrence', 'DiscreteChebyshevPolynomial1D', 'discrete_chebyshev_recurrence', 'DiscreteNumericOrthonormalPolynomial1D', 'WeightedSamplePolynomial1D', 'lanczos_recursion', 'BoundedContinuousNumericOrthonormalPolynomial1D', 'UnboundedContinuousNumericOrthonormalPolynomial1D', 'ContinuousNumericOrthonormalPolynomial1D', 'GaussQuadratureRule', 'GaussLobattoQuadratureRule', 'TransformedBasis1D', 'NativeBasis1D', 'create_basis_1d', 'create_bases_1d', 'get_transform_from_marginal', 'BSpline1D', 'HierarchicalBSpline1D', 'LagrangeBasis1D', 'univariate_lagrange_polynomial', 'univariate_lagrange_first_derivative', 'univariate_lagrange_second_derivative', 'MonomialBasis1D', 'Univariate1DTransformProtocol', 'IdentityTransform1D', 'BoundedAffineTransform1D', 'UnboundedAffineTransform1D', 'PiecewiseLinear', 'PiecewiseQuadratic', 'PiecewiseCubic', 'PiecewiseConstantLeft', 'PiecewiseConstantRight', 'PiecewiseConstantMidpoint', 'PiecewisePolynomialProtocol']
+__all__ = ['OrthonormalPolynomial1D', 'evaluate_orthonormal_polynomial_1d', 'evaluate_orthonormal_polynomial_derivatives_1d', 'JacobiPolynomial1D', 'LegendrePolynomial1D', 'Chebyshev1stKindPolynomial1D', 'Chebyshev2ndKindPolynomial1D', 'jacobi_recurrence', 'HermitePolynomial1D', 'hermite_recurrence', 'LaguerrePolynomial1D', 'laguerre_recurrence', 'KrawtchoukPolynomial1D', 'krawtchouk_recurrence', 'HahnPolynomial1D', 'hahn_recurrence', 'CharlierPolynomial1D', 'charlier_recurrence', 'DiscreteChebyshevPolynomial1D', 'discrete_chebyshev_recurrence', 'DiscreteNumericOrthonormalPolynomial1D', 'WeightedSamplePolynomial1D', 'lanczos_recursion', 'BoundedContinuousNumericOrthonormalPolynomial1D', 'UnboundedContinuousNumericOrthonormalPolynomial1D', 'ContinuousNumericOrthonormalPolynomial1D', 'GaussQuadratureRule', 'GaussLobattoQuadratureRule', 'TransformedBasis1D', 'NativeBasis1D', 'BSpline1D', 'HierarchicalBSpline1D', 'LagrangeBasis1D', 'univariate_lagrange_polynomial', 'univariate_lagrange_first_derivative', 'univariate_lagrange_second_derivative', 'MonomialBasis1D', 'Univariate1DTransformProtocol', 'IdentityTransform1D', 'BoundedAffineTransform1D', 'UnboundedAffineTransform1D', 'PiecewiseLinear', 'PiecewiseQuadratic', 'PiecewiseCubic', 'PiecewiseConstantLeft', 'PiecewiseConstantRight', 'PiecewiseConstantMidpoint', 'PiecewisePolynomialProtocol']

@@ -6,10 +6,10 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.sysid.dataset import SnapshotDataset
 from pyapprox.sysid.fitters.fixed_poisson_variable_hamiltonian_fitter import (  # noqa: E501
     FixedPoissonVariableHamiltonianDerivativeMatchingFitter,
@@ -67,9 +67,7 @@ class TestFixedPoissonDerivativeMatching:
         states, derivs = _sho_data(bkd, omega, nsamples, rng)
 
         expansion = _make_sho_basis(bkd, nvars=2, max_level=3)
-        surrogate = FixedPoissonVariableHamiltonianSurrogate.canonical(
-            expansion
-        )
+        surrogate = FixedPoissonVariableHamiltonianSurrogate.canonical(expansion)
 
         dataset = SnapshotDataset(states, derivs, bkd)
         fitter = FixedPoissonVariableHamiltonianDerivativeMatchingFitter(bkd)
@@ -89,9 +87,7 @@ class TestFixedPoissonDerivativeMatching:
         coef = bkd.array(rng.randn(nterms, 1) * 0.1)
         expansion.set_coefficients(coef)
 
-        surrogate = FixedPoissonVariableHamiltonianSurrogate.canonical(
-            expansion
-        )
+        surrogate = FixedPoissonVariableHamiltonianSurrogate.canonical(expansion)
 
         nsamples = 200
         states = bkd.array(rng.uniform(-2, 2, (2, nsamples)))
@@ -145,9 +141,7 @@ class TestFixedPoissonDerivativeMatching:
         ntest = 100
         q = rng.uniform(-2.0, 2.0, ntest)
         p = rng.uniform(-2.0, 2.0, ntest)
-        test_states = bkd.array(
-            np.stack([q, p, np.full(ntest, test_k)], axis=0)
-        )
+        test_states = bkd.array(np.stack([q, p, np.full(ntest, test_k)], axis=0))
         test_derivs = bkd.array(np.stack([p, -test_k * q], axis=0))
         pred = fitted(test_states)
         bkd.assert_allclose(pred, test_derivs, atol=1e-10)

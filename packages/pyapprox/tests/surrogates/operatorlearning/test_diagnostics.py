@@ -12,11 +12,11 @@ from pyapprox.linalg.inner_product import (
 from pyapprox.multiindex.utils import (
     compute_hyperbolic_indices,
 )
-from pyapprox.polynomials.univariate.factory import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.operatorlearning import (
     IdentityFieldEncoder,
     bochner_error,
@@ -90,14 +90,10 @@ class TestGramConditionNumber:
         points, quad_weights = _tensor_quadrature(bkd, basis, 5)
         design = basis(points)
         nsamples = design.shape[0]
-        cond = gram_condition_number(
-            design, quad_weights * nsamples, bkd
-        )
+        cond = gram_condition_number(design, quad_weights * nsamples, bkd)
         assert cond == pytest.approx(1.0, abs=1e-8)
 
-    def test_rank_deficient_design_is_ill_conditioned(
-        self, bkd: Backend
-    ) -> None:
+    def test_rank_deficient_design_is_ill_conditioned(self, bkd: Backend) -> None:
         """Duplicate columns leave the Gram singular."""
         design = bkd.asarray([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]])
         assert gram_condition_number(design, None, bkd) > 1e12
@@ -109,19 +105,13 @@ class TestGramConditionNumber:
 
 class TestSampleComplexity:
     def test_grows_with_nterms(self, bkd: Backend) -> None:
-        assert sample_complexity(10, 0.5, 0.5) < sample_complexity(
-            100, 0.5, 0.5
-        )
+        assert sample_complexity(10, 0.5, 0.5) < sample_complexity(100, 0.5, 0.5)
 
     def test_grows_as_delta_tightens(self, bkd: Backend) -> None:
-        assert sample_complexity(10, 0.5, 0.5) < sample_complexity(
-            10, 0.1, 0.5
-        )
+        assert sample_complexity(10, 0.5, 0.5) < sample_complexity(10, 0.1, 0.5)
 
     def test_grows_as_epsilon_tightens(self, bkd: Backend) -> None:
-        assert sample_complexity(10, 0.5, 0.5) < sample_complexity(
-            10, 0.5, 0.01
-        )
+        assert sample_complexity(10, 0.5, 0.5) < sample_complexity(10, 0.5, 0.01)
 
     def test_exceeds_nterms(self, bkd: Backend) -> None:
         """A stable fit always needs more samples than unknowns."""
@@ -149,9 +139,7 @@ class TestSampleComplexity:
 class TestOrthonormalityDrift:
     """T2, through the shared metric utility rather than a local copy."""
 
-    def test_orthonormal_basis_under_exact_quadrature(
-        self, bkd: Backend
-    ) -> None:
+    def test_orthonormal_basis_under_exact_quadrature(self, bkd: Backend) -> None:
         """T2: E_rho[p_i p_j] = delta_ij by tensor Gauss."""
         basis = _legendre_basis(bkd, 2, 3)
         points, weights = _tensor_quadrature(bkd, basis, 6)
@@ -162,9 +150,7 @@ class TestOrthonormalityDrift:
 
     def test_detects_non_orthonormal_basis(self, bkd: Backend) -> None:
         """A monomial-like basis is not orthonormal under the measure."""
-        basis_values = bkd.asarray(
-            [[1.0, 1.0], [1.0, 2.0], [1.0, 3.0], [1.0, 4.0]]
-        )
+        basis_values = bkd.asarray([[1.0, 1.0], [1.0, 2.0], [1.0, 3.0], [1.0, 4.0]])
         weights = bkd.full((4,), 0.25)
         drift = m_orthonormality_drift(
             basis_values, DiagonalInnerProduct(weights, bkd), bkd
@@ -185,9 +171,7 @@ class TestChristoffelIntegral:
         """A basis of the wrong scale integrates away from one."""
         basis_values = bkd.asarray([[2.0], [2.0], [2.0], [2.0]])
         weights = bkd.full((4,), 0.25)
-        assert christoffel_integral(basis_values, weights, bkd) == (
-            pytest.approx(4.0)
-        )
+        assert christoffel_integral(basis_values, weights, bkd) == (pytest.approx(4.0))
 
 
 class TestBochnerError:
@@ -214,9 +198,7 @@ class TestBochnerError:
         reference = bkd.asarray([[3.0, 4.0]])
         predicted = bkd.asarray([[3.0, 0.0]])
         single = bochner_error(encoder, predicted, reference, bkd)
-        doubled = bochner_error(
-            encoder, 2 * predicted, 2 * reference, bkd
-        )
+        doubled = bochner_error(encoder, 2 * predicted, 2 * reference, bkd)
         assert single == pytest.approx(doubled)
 
     def test_matches_hand_computation(self, bkd: Backend) -> None:
@@ -260,6 +242,7 @@ class TestBochnerError:
                 bkd,
             )
 
+
 class TestCoefficientError:
     """The same ratio, named for what it is rather than what it equals."""
 
@@ -273,9 +256,7 @@ class TestCoefficientError:
             bkd,
         ) == pytest.approx(1.0)
 
-    def test_agrees_with_bochner_error_under_an_isometry(
-        self, bkd: Backend
-    ) -> None:
+    def test_agrees_with_bochner_error_under_an_isometry(self, bkd: Backend) -> None:
         """Where both are defined they are the same number.
 
         That is the whole content of the isometry condition, and it is
@@ -284,9 +265,7 @@ class TestCoefficientError:
         encoder = IdentityFieldEncoder(2, bkd)
         reference = bkd.asarray([[3.0], [4.0]])
         predicted = bkd.asarray([[1.0], [2.0]])
-        assert coefficient_error(
-            encoder, predicted, reference, bkd
-        ) == pytest.approx(
+        assert coefficient_error(encoder, predicted, reference, bkd) == pytest.approx(
             bochner_error(encoder, predicted, reference, bkd)
         )
 
@@ -307,9 +286,7 @@ def _graded_grid(bkd: Backend, nnodes: int = 41) -> Any:
         half = 0.5 * (nodes[i + 1] - nodes[i])
         weights[i] += half
         weights[i + 1] += half
-    return bkd.asarray(nodes), DiagonalInnerProduct(
-        bkd.asarray(weights), bkd
-    )
+    return bkd.asarray(nodes), DiagonalInnerProduct(bkd.asarray(weights), bkd)
 
 
 class TestFieldError:
@@ -331,13 +308,9 @@ class TestFieldError:
         metric = DiagonalInnerProduct(bkd.asarray([1.0, 2.0, 1.0]), bkd)
         reference = bkd.asarray([[2.0], [0.0], [0.0]])
         predicted = bkd.asarray([[3.0], [1.0], [1.0]])
-        assert field_error(
-            metric, predicted, reference, bkd
-        ) == pytest.approx(1.0)
+        assert field_error(metric, predicted, reference, bkd) == pytest.approx(1.0)
 
-    def test_weights_by_the_metric_not_the_node_count(
-        self, bkd: Backend
-    ) -> None:
+    def test_weights_by_the_metric_not_the_node_count(self, bkd: Backend) -> None:
         """The distinction that makes it a physical quantity.
 
         An error living entirely in the refined region is overstated by
@@ -350,9 +323,7 @@ class TestFieldError:
         nnodes = int(x.shape[0])
         euclidean = EuclideanInnerProduct(nnodes, bkd)
         reference = bkd.reshape(bkd.sin(3.14159265 * x), (nnodes, 1))
-        bump = bkd.asarray(
-            [[0.05] if i < 8 else [0.0] for i in range(nnodes)]
-        )
+        bump = bkd.asarray([[0.05] if i < 8 else [0.0] for i in range(nnodes)])
         predicted = reference + bump
 
         weighted = field_error(metric, predicted, reference, bkd)
@@ -376,15 +347,11 @@ class TestFieldError:
         this function exists to remove.
         """
         nnodes = 32
-        metric = DiagonalInnerProduct(
-            bkd.full((nnodes,), 1.0 / nnodes), bkd
-        )
+        metric = DiagonalInnerProduct(bkd.full((nnodes,), 1.0 / nnodes), bkd)
         # Mean 10, fluctuation O(0.1): the mean carries ~99% of the energy.
         mean = bkd.full((nnodes, 1), 10.0)
         fluctuation = bkd.reshape(
-            bkd.asarray(
-                [0.1 * (-1.0) ** i for i in range(nnodes)]
-            ),
+            bkd.asarray([0.1 * (-1.0) ** i for i in range(nnodes)]),
             (nnodes, 1),
         )
         reference = mean + fluctuation
@@ -392,9 +359,7 @@ class TestFieldError:
 
         field = field_error(metric, predicted, reference, bkd)
         # What a centering encoder sees: the fluctuation alone.
-        centered = field_error(
-            metric, 0.5 * fluctuation, fluctuation, bkd
-        )
+        centered = field_error(metric, 0.5 * fluctuation, fluctuation, bkd)
         assert centered == pytest.approx(0.5)
         assert field < 0.01
         assert centered > 40.0 * field
@@ -409,9 +374,7 @@ class TestFieldError:
                 bkd,
             )
 
-    def test_rejects_fields_the_metric_cannot_measure(
-        self, bkd: Backend
-    ) -> None:
+    def test_rejects_fields_the_metric_cannot_measure(self, bkd: Backend) -> None:
         """A silent wrong answer otherwise, since both are still 2-D."""
         metric = DiagonalInnerProduct(bkd.full((3,), 1.0), bkd)
         fields = bkd.asarray([[1.0], [2.0]])

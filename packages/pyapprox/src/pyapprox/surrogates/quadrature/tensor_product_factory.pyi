@@ -4,6 +4,9 @@ from typing import Callable
 from typing import Generic
 from typing import List
 from typing import Tuple
+from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
+from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
+from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend

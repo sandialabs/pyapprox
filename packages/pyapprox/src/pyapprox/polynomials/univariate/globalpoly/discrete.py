@@ -83,6 +83,9 @@ class KrawtchoukPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
         Success probability (0 < p < 1).
     """
 
+    # Operates in physical domain (binomial support {0, 1, ..., n_trials})
+    _operates_in_physical_domain = True
+
     def __init__(
         self,
         bkd: Backend[Array],
@@ -212,6 +215,9 @@ class HahnPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
     beta : float
         Second shape parameter (beta > -1 or beta < -N).
     """
+
+    # Operates in physical domain (support {0, 1, ..., N})
+    _operates_in_physical_domain = True
 
     def __init__(
         self,
@@ -379,6 +385,9 @@ class DiscreteChebyshevPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Arra
     N : int
         Number of discrete points.
     """
+
+    # Operates in physical domain (support {0, 1, ..., N-1})
+    _operates_in_physical_domain = True
 
     def __init__(
         self,

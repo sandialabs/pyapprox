@@ -57,7 +57,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.probability.univariate.uniform import UniformMarginal
-from pyapprox.polynomials.univariate import create_bases_1d
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.sparsegrids import (
     IsotropicSparseGridFitter,
     TensorProductSubspaceFactory,

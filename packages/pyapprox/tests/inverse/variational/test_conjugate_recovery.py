@@ -27,7 +27,6 @@ from pyapprox.multiindex import (
 )
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.optimization.minimize.scipy.scipy_trust_constr import ScipyTrustConstr
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability.conditional.beta import ConditionalBeta
 from pyapprox.probability.conditional.gaussian import (
     ConditionalGaussian,
@@ -45,6 +44,7 @@ from pyapprox.probability.univariate.beta import BetaMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.util.backends.protocols import Backend
 from tests._helpers.markers import slow_test
 

@@ -20,10 +20,10 @@ from pyapprox.linalg.rootfinding.nonlinear import Newton
 from pyapprox.multiindex import compute_hyperbolic_indices
 from pyapprox.ode.stepping_methods import RungeKutta, SteppingMethodProtocol
 from pyapprox.ode.tableau import crank_nicolson
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.sysid.batched_ode_residual import (
     BatchedBoundODEResidual,
 )
@@ -108,9 +108,7 @@ def _build_trajectory_loss(
     deltat: float,
     bkd: Backend[Array],
 ) -> TrajectoryMatchingLoss[Array]:
-    fwd_sols, _ = _forward_solve_cn(
-        wrapper, init_states, init_time, final_time, deltat
-    )
+    fwd_sols, _ = _forward_solve_cn(wrapper, init_states, init_time, final_time, deltat)
     nstates, ntimes = fwd_sols.shape
     obs_time_indices = bkd.arange(ntimes)
     obs_tuples = [(i, obs_time_indices) for i in range(nstates)]
@@ -155,9 +153,7 @@ class TestFixedPoissonIntegration:
 
         q0, p0, omega = 1.0, 0.0, 1.0
         init_state = bkd.array([q0, p0])
-        approx_sol, times = _forward_solve_cn(
-            wrapper, init_state, 0.0, 2 * np.pi, 0.01
-        )
+        approx_sol, times = _forward_solve_cn(wrapper, init_state, 0.0, 2 * np.pi, 0.01)
 
         times_np: NDArray[np.float64] = np.asarray(bkd.to_numpy(times))
         ref_sol = bkd.array(_sho_analytic(q0, p0, omega, times_np))

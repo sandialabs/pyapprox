@@ -22,9 +22,9 @@ from pyapprox.generative.flowmatching.fitters.least_squares import (
 from pyapprox.generative.flowmatching.linear_path import LinearPath
 from pyapprox.generative.flowmatching.quad_data import FlowMatchingQuadData
 from pyapprox.optimization.linear import LeastSquaresSolver
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import GaussianMarginal, UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.util.backends.protocols import Array, Backend
 
 

@@ -7,10 +7,10 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
 )
 from pyapprox.multiindex import compute_hyperbolic_indices
-from pyapprox.polynomials.univariate import create_bases_1d
 from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
+from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.sysid.dataset import SnapshotDataset
 from pyapprox.sysid.losses.derivative_matching import (
     DerivativeMatchingLoss,
@@ -54,6 +54,7 @@ class TestDerivativeMatchingLoss:
         from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
             LeastSquaresFitter,
         )
+
         fitter = LeastSquaresFitter(bkd)
         fitted = fitter.fit(expansion, states, derivs).surrogate()
 
@@ -76,6 +77,7 @@ class TestDerivativeMatchingLoss:
         from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
             LeastSquaresFitter,
         )
+
         fitted = LeastSquaresFitter(bkd).fit(expansion, states, derivs).surrogate()
 
         dataset = SnapshotDataset(states, derivs, bkd)
@@ -102,6 +104,7 @@ class TestDerivativeMatchingLoss:
         from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
             LeastSquaresFitter,
         )
+
         fitted = LeastSquaresFitter(bkd).fit(expansion, states, derivs).surrogate()
 
         dataset = SnapshotDataset(states, derivs, bkd)
@@ -128,6 +131,7 @@ class TestDerivativeMatchingLoss:
         from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
             LeastSquaresFitter,
         )
+
         fitted = LeastSquaresFitter(bkd).fit(expansion, aug_states, derivs).surrogate()
 
         dataset = SnapshotDataset(aug_states, derivs, bkd)
