@@ -352,6 +352,14 @@ section is renamed to the version number when a release is tagged (see
 - `TorchBkd.prod` with `axis=None, keepdims=True` raised `RuntimeError`;
   it now matches NumPy semantics.
 
+### Removed
+
+- **Breaking:** `ParallelDiagonalGaussianLogLikelihood` (use
+  `ChunkedVectorizedLogLikelihood(DiagonalGaussianLogLikelihood(...),
+  mapper, nchunks)`), and the experimental
+  `ParallelGaussianOEDInnerLoopLikelihood` and `ParallelKLOEDObjective`
+  from `pyapprox.expdesign`.
+
 ## [2.0.0] - 2026-06-07
 
 Ground-up redesign of the library. See the
@@ -387,14 +395,6 @@ is the headline view.
 - Backend abstraction with interchangeable NumPy and Torch (GPU-capable)
   backends.
 - New subpackages: `ode` (steppers/operators), `generative` (including
-### Removed
-
-- **Breaking:** `ParallelDiagonalGaussianLogLikelihood` (use
-  `ChunkedVectorizedLogLikelihood(DiagonalGaussianLogLikelihood(...),
-  mapper, nchunks)`), and the experimental
-  `ParallelGaussianOEDInnerLoopLikelihood` and `ParallelKLOEDObjective`
-  from `pyapprox.expdesign`.
-
   flow matching), `risk`, `statest.groupacv` (group ACV estimators),
   `statest.aetc` (AETC family), `surrogates.kle`, `surrogates.supn`,
   `surrogates.mfnets`, GP adaptive-sampling builders.
