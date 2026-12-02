@@ -77,6 +77,10 @@ section is renamed to the version number when a release is tagged (see
   subspaces and `CombinationSurrogate`. Each evaluates every point in one
   contraction rather than looping, and is declared exactly when its
   single-sample counterpart is.
+- `ChunkedVectorizedLogLikelihood` in `pyapprox.probability.likelihood`:
+  evaluates any vectorized log-likelihood over chunks of observation
+  samples through an injected mapper (any `pyapprox.evaluation.parallel`
+  backend, e.g. `SequentialBackend` or `FuturesBackend`).
 
 ### Changed
 
@@ -383,6 +387,14 @@ is the headline view.
 - Backend abstraction with interchangeable NumPy and Torch (GPU-capable)
   backends.
 - New subpackages: `ode` (steppers/operators), `generative` (including
+### Removed
+
+- **Breaking:** `ParallelDiagonalGaussianLogLikelihood` (use
+  `ChunkedVectorizedLogLikelihood(DiagonalGaussianLogLikelihood(...),
+  mapper, nchunks)`), and the experimental
+  `ParallelGaussianOEDInnerLoopLikelihood` and `ParallelKLOEDObjective`
+  from `pyapprox.expdesign`.
+
   flow matching), `risk`, `statest.groupacv` (group ACV estimators),
   `statest.aetc` (AETC family), `surrogates.kle`, `surrogates.supn`,
   `surrogates.mfnets`, GP adaptive-sampling builders.

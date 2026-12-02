@@ -15,7 +15,6 @@ from .factory import (
     create_kl_oed_objective_from_data,
 )
 from .kl_objective import KLOEDObjective
-from .parallel_kl_objective import ParallelKLOEDObjective
 from .prediction_factory import (
     create_deviation_measure,
     create_prediction_oed_objective,
@@ -25,7 +24,6 @@ from .prediction_objective import PredictionOEDObjective
 
 __all__ = [
     "KLOEDObjective",
-    "ParallelKLOEDObjective",
     "PredictionOEDObjective",
     "DOptimalLinearModelObjective",
     "LogNormalDataMeanQoIAVaRStdDevObjective",

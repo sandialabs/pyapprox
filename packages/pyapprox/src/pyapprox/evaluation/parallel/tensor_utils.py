@@ -5,7 +5,9 @@ conversion, which is necessary for multiprocessing since PyTorch
 tensors cannot be pickled directly in some contexts.
 """
 
-from typing import Callable, Generic, TypeVar
+from typing import Any, Callable, Generic, TypeVar
+
+from numpy.typing import NDArray
 
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -42,7 +44,7 @@ class TensorTransfer(Generic[Array]):
         """Return the array backend."""
         return self._bkd
 
-    def to_numpy(self, arr: Array) -> "Array":
+    def to_numpy(self, arr: Array) -> NDArray[Any]:
         """Convert array to NumPy for serialization.
 
         Parameters
@@ -57,7 +59,7 @@ class TensorTransfer(Generic[Array]):
         """
         return self._bkd.to_numpy(arr)
 
-    def from_numpy(self, arr: "Array") -> Array:
+    def from_numpy(self, arr: NDArray[Any]) -> Array:
         """Convert NumPy array back to backend type.
 
         Parameters
@@ -75,7 +77,7 @@ class TensorTransfer(Generic[Array]):
     def wrap_function(
         self,
         func: Callable[[Array], Array],
-    ) -> Callable[["Array"], "Array"]:
+    ) -> Callable[[NDArray[Any]], NDArray[Any]]:
         """Wrap function to handle numpy conversion for multiprocessing.
 
         The wrapped function:
@@ -95,7 +97,7 @@ class TensorTransfer(Generic[Array]):
             Wrapped function that accepts/returns NumPy arrays.
         """
 
-        def wrapped(arr_np: "Array") -> "Array":
+        def wrapped(arr_np: NDArray[Any]) -> NDArray[Any]:
             arr = self.from_numpy(arr_np)
             result = func(arr)
             return self.to_numpy(result)
@@ -105,7 +107,7 @@ class TensorTransfer(Generic[Array]):
     def wrap_starmap_function(
         self,
         func: Callable[..., Array],
-    ) -> Callable[..., "Array"]:
+    ) -> Callable[..., NDArray[Any]]:
         """Wrap function for starmap with numpy conversion.
 
         Similar to wrap_function but for functions with multiple arguments.
@@ -121,7 +123,7 @@ class TensorTransfer(Generic[Array]):
             Wrapped function that accepts/returns NumPy arrays.
         """
 
-        def wrapped(*args_np: "Array") -> "Array":
+        def wrapped(*args_np: NDArray[Any]) -> NDArray[Any]:
             args = tuple(self.from_numpy(arg) for arg in args_np)
             result = func(*args)
             return self.to_numpy(result)

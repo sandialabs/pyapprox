@@ -10,12 +10,8 @@ from .gaussian import (
     GaussianOEDInnerLoopLikelihood,
     GaussianOEDOuterLoopLikelihood,
 )
-from .parallel_gaussian import (
-    ParallelGaussianOEDInnerLoopLikelihood,
-)
 
 __all__ = [
     "GaussianOEDOuterLoopLikelihood",
     "GaussianOEDInnerLoopLikelihood",
-    "ParallelGaussianOEDInnerLoopLikelihood",
 ]

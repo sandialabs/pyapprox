@@ -13,8 +13,19 @@ equivalent composition. The rest of this subpackage is not deprecated --
 expdesign likelihoods and objectives independently of this module.
 """
 
-from typing import Generic, Literal, Optional, Union
+from typing import Any, Generic, Literal, Optional, Union
 
+from numpy.typing import NDArray
+
+from pyapprox.evaluation.parallel.batch_utils import BatchSplitter
+from pyapprox.evaluation.parallel.config import (
+    ParallelConfig,
+    SequentialBackend,
+)
+from pyapprox.evaluation.parallel.protocols import (
+    ParallelBackendProtocol,
+)
+from pyapprox.evaluation.parallel.tensor_utils import TensorTransfer
 from pyapprox.functions.derivatives import (
     Derivatives,
     HessianFn,
@@ -25,15 +36,6 @@ from pyapprox.functions.derivatives import (
 from pyapprox.functions.protocols.objective import (
     ObjectiveProtocol,
 )
-from pyapprox.evaluation.parallel.batch_utils import BatchSplitter
-from pyapprox.evaluation.parallel.config import (
-    ParallelConfig,
-    SequentialBackend,
-)
-from pyapprox.evaluation.parallel.protocols import (
-    ParallelBackendProtocol,
-)
-from pyapprox.evaluation.parallel.tensor_utils import TensorTransfer
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -113,17 +115,13 @@ class ParallelFunctionWrapper(Generic[Array]):
         self._function_hessian: Optional[HessianFn[Array]] = fd.hessian
         self._derivs: Derivatives[Array] = Derivatives(
             jacobian=fd.jacobian,
-            jacobian_batch=None
-            if fd.jacobian is None
-            else self._jacobian_batch,
+            jacobian_batch=None if fd.jacobian is None else self._jacobian_batch,
             hvp=fd.hvp,
             hvp_batch=None if fd.hvp is None else self._hvp_batch,
             whvp=fd.whvp,
             whvp_batch=None if fd.whvp is None else self._whvp_batch,
             hessian=fd.hessian,
-            hessian_batch=None
-            if fd.hessian is None
-            else self._hessian_batch,
+            hessian_batch=None if fd.hessian is None else self._hessian_batch,
             inexact=fd.inexact,
         )
 
@@ -307,9 +305,7 @@ class ParallelFunctionWrapper(Generic[Array]):
             raise ValueError("hvp_batch only valid for nqoi == 1")
         function_hvp = self._function_hvp
         if function_hvp is None:
-            raise RuntimeError(
-                "hvp is unavailable; check derivatives() before calling"
-            )
+            raise RuntimeError("hvp is unavailable; check derivatives() before calling")
 
         bkd = self.bkd()
         splitter = BatchSplitter(bkd)
@@ -361,9 +357,9 @@ class ParallelFunctionWrapper(Generic[Array]):
         vec_singles = splitter.split_to_singles(vecs)
         weights_np = transfer.to_numpy(weights)
 
-        # TensorTransfer types the numpy side with the same Array
-        # variable, so the closure is annotated to match.
-        def whvp_with_weights(sample_np: Array, vec_np: Array) -> Array:
+        def whvp_with_weights(
+            sample_np: NDArray[Any], vec_np: NDArray[Any]
+        ) -> NDArray[Any]:
             sample = transfer.from_numpy(sample_np)
             vec = transfer.from_numpy(vec_np)
             w = transfer.from_numpy(weights_np)

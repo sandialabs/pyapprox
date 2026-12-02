@@ -13,7 +13,6 @@ from pyapprox.probability.likelihood import (
     DiagonalGaussianLogLikelihood,
     GaussianLogLikelihood,
 )
-from pyapprox.util.optional_deps import package_available
 
 # TODO: should test classes be split into files that mirrow module structure?
 
@@ -24,9 +23,7 @@ class TestGaussianLogLikelihood:
     def _setup(self, bkd):
         nobs = 3
         noise_cov = 0.01 * np.eye(nobs)
-        noise_op = DenseCholeskyCovarianceOperator(
-            bkd.asarray(noise_cov), bkd
-        )
+        noise_op = DenseCholeskyCovarianceOperator(bkd.asarray(noise_cov), bkd)
         likelihood = GaussianLogLikelihood(noise_op, bkd)
         return nobs, noise_cov, noise_op, likelihood
 
@@ -149,9 +146,7 @@ class TestGaussianLogLikelihoodCorrelated:
     def _setup(self, bkd):
         nobs = 2
         noise_cov = np.array([[1.0, 0.5], [0.5, 1.0]])
-        noise_op = DenseCholeskyCovarianceOperator(
-            bkd.asarray(noise_cov), bkd
-        )
+        noise_op = DenseCholeskyCovarianceOperator(bkd.asarray(noise_cov), bkd)
         likelihood = GaussianLogLikelihood(noise_op, bkd)
         return nobs, noise_cov, noise_op, likelihood
 
@@ -182,9 +177,7 @@ class TestDiagonalGaussianLogLikelihood:
 
     def _setup(self, bkd):
         noise_var = np.array([0.01, 0.02, 0.01])
-        likelihood = DiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd
-        )
+        likelihood = DiagonalGaussianLogLikelihood(bkd.asarray(noise_var), bkd)
         return noise_var, likelihood
 
     def test_nobs(self, bkd) -> None:
@@ -320,9 +313,7 @@ class TestVectorizedLogLikelihood:
 
     def _setup(self, bkd):
         noise_cov = 0.01 * np.eye(2)
-        noise_op = DenseCholeskyCovarianceOperator(
-            bkd.asarray(noise_cov), bkd
-        )
+        noise_op = DenseCholeskyCovarianceOperator(bkd.asarray(noise_cov), bkd)
         likelihood = GaussianLogLikelihood(noise_op, bkd)
         return noise_cov, noise_op, likelihood
 
@@ -350,111 +341,6 @@ class TestVectorizedLogLikelihood:
             assert bkd.allclose(logpdf_vec[:, j], logpdf_seq, rtol=1e-12)
 
 
-@pytest.mark.skipif(not package_available("mpire"), reason="mpire not installed")
-class TestParallelDiagonalGaussianLogLikelihood:
-    """Tests for ParallelDiagonalGaussianLogLikelihood."""
-
-    def _setup(self, bkd):
-        noise_var = np.array([0.01, 0.02, 0.01])
-        return noise_var
-
-    def test_sequential_matches_base(self, bkd) -> None:
-        """Test nprocs=1 matches base class."""
-        noise_var = self._setup(bkd)
-        from pyapprox.probability.likelihood.parallel_diagonal_gaussian import (
-            ParallelDiagonalGaussianLogLikelihood,
-        )
-
-        base = DiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd
-        )
-        parallel = ParallelDiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd, nprocs=1
-        )
-
-        obs = bkd.asarray([[1.0], [2.0], [3.0]])
-        base.set_observations(obs)
-        parallel.set_observations(obs)
-
-        model = bkd.asarray([[1.01], [1.99], [3.02]])
-
-        logpdf_base = base.logpdf(model)
-        logpdf_parallel = parallel.logpdf(model)
-
-        assert bkd.allclose(logpdf_base, logpdf_parallel, rtol=1e-12)
-
-    def test_parallel_matches_sequential(self, bkd) -> None:
-        """Test parallel logpdf_vectorized matches sequential."""
-        noise_var = self._setup(bkd)
-        from pyapprox.probability.likelihood.parallel_diagonal_gaussian import (
-            ParallelDiagonalGaussianLogLikelihood,
-        )
-
-        seq_lik = ParallelDiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd, nprocs=1
-        )
-        par_lik = ParallelDiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd, nprocs=2
-        )
-
-        model = bkd.asarray([[1.0, 1.1, 1.2], [2.0, 2.1, 2.2], [3.0, 3.1, 3.2]])
-        obs = bkd.asarray(
-            [[1.0, 1.5, 1.2, 1.3], [2.0, 2.5, 2.2, 2.3], [3.0, 3.5, 3.2, 3.3]]
-        )
-
-        result_seq = seq_lik.logpdf_vectorized(model, obs)
-        result_par = par_lik.logpdf_vectorized(model, obs)
-
-        assert result_seq.shape == result_par.shape
-        assert bkd.allclose(result_seq, result_par, rtol=1e-12)
-
-    def test_logpdf_vectorized_shape(self, bkd) -> None:
-        """Test logpdf_vectorized returns correct shape."""
-        noise_var = self._setup(bkd)
-        from pyapprox.probability.likelihood.parallel_diagonal_gaussian import (
-            ParallelDiagonalGaussianLogLikelihood,
-        )
-
-        lik = ParallelDiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd, nprocs=2
-        )
-
-        n_model = 5
-        n_obs = 8
-        model = bkd.asarray(np.random.randn(3, n_model))
-        obs = bkd.asarray(np.random.randn(3, n_obs))
-
-        result = lik.logpdf_vectorized(model, obs)
-
-        assert result.shape == (n_model, n_obs)
-
-    def test_nprocs(self, bkd) -> None:
-        """Test nprocs accessor."""
-        noise_var = self._setup(bkd)
-        from pyapprox.probability.likelihood.parallel_diagonal_gaussian import (
-            ParallelDiagonalGaussianLogLikelihood,
-        )
-
-        lik = ParallelDiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd, nprocs=4
-        )
-        assert lik.nprocs() == 4
-
-    def test_repr(self, bkd) -> None:
-        """Test string representation."""
-        noise_var = self._setup(bkd)
-        from pyapprox.probability.likelihood.parallel_diagonal_gaussian import (
-            ParallelDiagonalGaussianLogLikelihood,
-        )
-
-        lik = ParallelDiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd, nprocs=4
-        )
-        repr_str = repr(lik)
-        assert "ParallelDiagonalGaussianLogLikelihood" in repr_str
-        assert "nprocs=4" in repr_str
-
-
 class TestMultiExperimentLogLikelihood:
     """Tests for MultiExperimentLogLikelihood."""
 
@@ -469,9 +355,7 @@ class TestMultiExperimentLogLikelihood:
             MultiExperimentLogLikelihood,
         )
 
-        lik = DiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd
-        )
+        lik = DiagonalGaussianLogLikelihood(bkd.asarray(noise_var), bkd)
         obs = bkd.asarray([[1.0, 1.2, 1.1], [2.0, 2.2, 2.1], [3.0, 3.2, 3.1]])
         multi = MultiExperimentLogLikelihood(lik, obs, bkd)
 
@@ -486,9 +370,7 @@ class TestMultiExperimentLogLikelihood:
             MultiExperimentLogLikelihood,
         )
 
-        lik = DiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd
-        )
+        lik = DiagonalGaussianLogLikelihood(bkd.asarray(noise_var), bkd)
         obs = bkd.asarray([[1.0], [2.0], [3.0]])
         multi = MultiExperimentLogLikelihood(lik, obs, bkd)
 
@@ -507,9 +389,7 @@ class TestMultiExperimentLogLikelihood:
             MultiExperimentLogLikelihood,
         )
 
-        lik = DiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd
-        )
+        lik = DiagonalGaussianLogLikelihood(bkd.asarray(noise_var), bkd)
         obs = bkd.asarray([[1.0, 1.2, 1.1], [2.0, 2.2, 2.1], [3.0, 3.2, 3.1]])
         multi = MultiExperimentLogLikelihood(lik, obs, bkd)
 
@@ -531,9 +411,7 @@ class TestMultiExperimentLogLikelihood:
             MultiExperimentLogLikelihood,
         )
 
-        lik = DiagonalGaussianLogLikelihood(
-            bkd.asarray(noise_var), bkd
-        )
+        lik = DiagonalGaussianLogLikelihood(bkd.asarray(noise_var), bkd)
         obs = bkd.asarray([[1.0, 1.2], [2.0, 2.2], [3.0, 3.2]])
         multi = MultiExperimentLogLikelihood(lik, obs, bkd)
 

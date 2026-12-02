@@ -12,22 +12,23 @@ DiagonalGaussianLogLikelihood
     Gaussian likelihood with diagonal (independent) noise.
 MultiExperimentLogLikelihood
     Sum of log-likelihoods across multiple experiments.
-ParallelDiagonalGaussianLogLikelihood
-    Parallel version with support for multi-process evaluation.
+ChunkedVectorizedLogLikelihood
+    Any vectorized likelihood evaluated over chunks of observations
+    through an injected (possibly parallel) mapper.
 """
 
+from .chunked import ChunkedVectorizedLogLikelihood
 from .gaussian import (
     DiagonalGaussianLogLikelihood,
     GaussianLogLikelihood,
     MultiExperimentLogLikelihood,
 )
 from .model_based import ModelBasedLogLikelihood
-from .parallel_diagonal_gaussian import ParallelDiagonalGaussianLogLikelihood
 
 __all__ = [
     "GaussianLogLikelihood",
     "DiagonalGaussianLogLikelihood",
     "MultiExperimentLogLikelihood",
     "ModelBasedLogLikelihood",
-    "ParallelDiagonalGaussianLogLikelihood",
+    "ChunkedVectorizedLogLikelihood",
 ]

@@ -40,8 +40,6 @@ omit = [
     "*/__init__.py",
     "*/expdesign/likelihood/compute_numba.py",
     "*/expdesign/likelihood/compute_torch.py",
-    "*/expdesign/likelihood/parallel_gaussian.py",
-    "*/expdesign/objective/parallel_kl_objective.py",
 ]
 
 [tool.coverage.report]
