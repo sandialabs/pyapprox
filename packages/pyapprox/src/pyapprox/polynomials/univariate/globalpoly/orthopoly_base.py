@@ -44,6 +44,14 @@ class RecurrenceProtocol(Protocol, Generic[Array]):
         """
         ...
 
+    def max_nterms(self) -> Optional[int]:
+        """Return the most terms the measure supports, or None if unbounded.
+
+        A measure on ``m`` points has ``m`` orthonormal polynomials, so
+        ``extend`` cannot return more than ``m`` rows.
+        """
+        ...
+
 
 def extend_recurrence_rows(
     ab: Optional[Array],
@@ -330,35 +338,23 @@ class OrthonormalPolynomial1D(Generic[Array]):
     ``nterms`` exceeds the store, and otherwise changes which leading
     rows are in use. Every reader sees those ``nterms`` rows.
 
-    This class operates in the canonical domain of the polynomial.
-    Transformations to/from physical domain are handled separately.
-
-    Subclasses set the class attribute `_operates_in_physical_domain`
-    to True if they operate directly in the physical domain (e.g., discrete
-    polynomials on actual support points). By default, polynomials operate
-    in canonical domain and require a transform wrapper for physical domain
-    samples.
+    The polynomial lives on the domain of the measure its recurrence
+    describes and maps nothing. A map from a user's domain, an affine one
+    or the identity, is paired with it outside this class (for example
+    ``TransformedBasis1D``).
 
     Parameters
     ----------
     recurrence : RecurrenceProtocol[Array]
         Computes the recursion coefficients. Its backend is the
         polynomial's.
-
-    Attributes
-    ----------
-    _operates_in_physical_domain : bool
-        Class attribute. If True, polynomial expects physical domain samples.
-        If False (default), polynomial expects canonical domain samples.
     """
-
-    # Class attribute: override in subclasses that operate in physical domain
-    _operates_in_physical_domain: bool = False
 
     def __init__(self, recurrence: RecurrenceProtocol[Array]) -> None:
         if not isinstance(recurrence, RecurrenceProtocol):
             raise TypeError(
-                "recurrence must satisfy RecurrenceProtocol (bkd, extend), "
+                "recurrence must satisfy RecurrenceProtocol "
+                "(bkd, extend, max_nterms), "
                 f"got {type(recurrence).__name__}"
             )
         self._recurrence = recurrence
@@ -374,20 +370,9 @@ class OrthonormalPolynomial1D(Generic[Array]):
         """Return the computational backend."""
         return self._bkd
 
-    def operates_in_physical_domain(self) -> bool:
-        """Return True if this polynomial operates in physical domain.
-
-        Polynomials that return True expect samples directly from the
-        marginal distribution's support (physical domain). Polynomials
-        that return False (default) expect samples in canonical domain
-        and require a transform wrapper when used with physical samples.
-
-        Returns
-        -------
-        bool
-            True if polynomial operates in physical domain, False otherwise.
-        """
-        return self._operates_in_physical_domain
+    def max_nterms(self) -> Optional[int]:
+        """Return the most terms the measure supports, or None if unbounded."""
+        return self._recurrence.max_nterms()
 
     def _get_recursion_coefficients(self, ncoefs: int) -> Array:
         """Compute ``ncoefs`` rows from scratch, bypassing the store.
@@ -414,7 +399,18 @@ class OrthonormalPolynomial1D(Generic[Array]):
         ----------
         nterms : int
             Number of polynomial terms.
+
+        Raises
+        ------
+        ValueError
+            If ``nterms`` exceeds :meth:`max_nterms`.
         """
+        limit = self._recurrence.max_nterms()
+        if limit is not None and nterms > limit:
+            raise ValueError(
+                f"nterms={nterms} exceeds max_nterms={limit}, the number of "
+                f"terms the measure of {self._recurrence!r} supports"
+            )
         nstored = 0 if self._store is None else self._store.shape[0]
         if nterms > nstored:
             store = self._recurrence.extend(self._store, nterms)

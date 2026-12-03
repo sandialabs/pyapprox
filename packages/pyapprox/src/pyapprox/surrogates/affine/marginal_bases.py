@@ -44,7 +44,7 @@ Example
 """
 
 from dataclasses import dataclass
-from typing import Generic, List, Optional, Sequence, Union
+from typing import Generic, List, Mapping, Optional, Sequence, Union
 
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
     AffineImageMeasure,
@@ -79,7 +79,7 @@ class MarginalPolynomial(Generic[Array]):
     transform : Univariate1DTransformProtocol[Array] or None
         Maps the marginal's domain onto the polynomial's canonical one;
         ``None`` when the polynomial is defined on the marginal's own
-        domain (discrete marginals).
+        domain (an unshifted or numeric discrete family).
     """
 
     polynomial: OrthonormalPolynomial1D[Array]
@@ -94,12 +94,14 @@ def exact_polynomial_for_marginal(
     Continuous marginals of the Askey scheme get their classical family
     on a canonical domain with an affine map: uniform -> Legendre,
     Gaussian -> probabilists' Hermite, beta -> Jacobi, gamma -> Laguerre.
-    Discrete marginals get a family on their own support. Unshifted SciPy
-    marginals: Poisson -> Charlier, binomial -> Krawtchouk,
-    beta-binomial -> Hahn, and hypergeometric -> Hahn when its support
-    is all of {0, ..., draws}. ``DiscreteChebyshevMarginal`` (discrete
+    Discrete families live on the support {0, 1, ...}. SciPy marginals:
+    Poisson -> Charlier, binomial -> Krawtchouk, beta-binomial -> Hahn,
+    and hypergeometric -> Hahn when its support is all of {0, ..., draws},
+    each with the shift ``x = loc + t`` when SciPy's ``loc`` is nonzero
+    and no map otherwise. ``DiscreteChebyshevMarginal`` (discrete
     uniform) -> discrete Chebyshev. Any other SciPy or custom discrete
-    marginal -> Lanczos on its probability masses.
+    marginal -> the Stieltjes procedure on its probability masses, on
+    the marginal's own support.
 
     Parameters
     ----------
@@ -117,13 +119,10 @@ def exact_polynomial_for_marginal(
     # The marginal classes are imported here because their modules load
     # scipy.stats, which importing this module should not.
     from pyapprox.polynomials.univariate.globalpoly import (
-        CharlierPolynomial1D,
         DiscreteChebyshevPolynomial1D,
         DiscreteNumericOrthonormalPolynomial1D,
-        HahnPolynomial1D,
         HermitePolynomial1D,
         JacobiPolynomial1D,
-        KrawtchoukPolynomial1D,
         LaguerrePolynomial1D,
         LegendrePolynomial1D,
     )
@@ -164,50 +163,14 @@ def exact_polynomial_for_marginal(
             LaguerrePolynomial1D(bkd, rho=marginal.shape() - 1),
             UnboundedAffineTransform1D(bkd, loc=0.0, scale=marginal.scale()),
         )
-    # The closed-form discrete families live on the unshifted support, so
-    # a SciPy marginal with a nonzero loc takes the Lanczos route below.
-    if isinstance(marginal, ScipyDiscreteMarginal) and (
-        bkd.to_float(marginal.scales["loc"][0]) == 0.0
-    ):
-        shapes = marginal.shapes
-        if marginal.name == "poisson":
-            return MarginalPolynomial(
-                CharlierPolynomial1D(bkd, mu=float(shapes["mu"])), None
-            )
-        if marginal.name == "binom":
-            return MarginalPolynomial(
-                KrawtchoukPolynomial1D(bkd, int(shapes["n"]), float(shapes["p"])),
-                None,
-            )
-        if marginal.name == "betabinom":
-            return MarginalPolynomial(
-                HahnPolynomial1D(
-                    bkd,
-                    int(shapes["n"]),
-                    float(shapes["a"]) - 1.0,
-                    float(shapes["b"]) - 1.0,
-                ),
-                None,
-            )
-        if marginal.name == "hypergeom":
-            # SciPy's hypergeom(M, n, N): N draws from M items holding n
-            # successes. Hahn covers it when the support is all of
-            # {0, ..., N}, i.e. n >= N and M - n >= N.
-            total, successes, draws = (
-                int(shapes["M"]),
-                int(shapes["n"]),
-                int(shapes["N"]),
-            )
-            if successes >= draws and total - successes >= draws:
-                return MarginalPolynomial(
-                    HahnPolynomial1D(
-                        bkd,
-                        draws,
-                        -successes - 1.0,
-                        -(total - successes) - 1.0,
-                    ),
-                    None,
-                )
+    if isinstance(marginal, ScipyDiscreteMarginal):
+        family = _closed_form_discrete_family(marginal.name, marginal.shapes, bkd)
+        if family is not None:
+            # The family lives on the unshifted support {0, 1, ...}; a
+            # nonzero loc shifts it, x = loc + t
+            loc = bkd.to_float(marginal.scales["loc"][0])
+            shift = None if loc == 0.0 else UnboundedAffineTransform1D(bkd, loc, 1.0)
+            return MarginalPolynomial(family, shift)
     if isinstance(marginal, DiscreteChebyshevMarginal):
         return MarginalPolynomial(
             DiscreteChebyshevPolynomial1D(bkd, marginal.nmasses()), None
@@ -217,6 +180,52 @@ def exact_polynomial_for_marginal(
         return MarginalPolynomial(
             DiscreteNumericOrthonormalPolynomial1D(bkd, xk, pk), None
         )
+    return None
+
+
+def _closed_form_discrete_family(
+    name: str, shapes: Mapping[str, float], bkd: Backend[Array]
+) -> Optional[OrthonormalPolynomial1D[Array]]:
+    """The closed-form family of a SciPy discrete distribution on {0, 1, ...}.
+
+    Poisson -> Charlier, binomial -> Krawtchouk, beta-binomial -> Hahn,
+    and hypergeometric -> Hahn when its support is all of {0, ..., draws};
+    None for any other. ``name`` and ``shapes`` are the SciPy
+    distribution's name and shape parameters.
+    """
+    from pyapprox.polynomials.univariate.globalpoly import (
+        CharlierPolynomial1D,
+        HahnPolynomial1D,
+        KrawtchoukPolynomial1D,
+    )
+
+    if name == "poisson":
+        return CharlierPolynomial1D(bkd, mu=float(shapes["mu"]))
+    if name == "binom":
+        return KrawtchoukPolynomial1D(bkd, int(shapes["n"]), float(shapes["p"]))
+    if name == "betabinom":
+        return HahnPolynomial1D(
+            bkd,
+            int(shapes["n"]),
+            float(shapes["a"]) - 1.0,
+            float(shapes["b"]) - 1.0,
+        )
+    if name == "hypergeom":
+        # SciPy's hypergeom(M, n, N): N draws from M items holding n
+        # successes. Hahn covers it when the support is all of
+        # {0, ..., N}, i.e. n >= N and M - n >= N.
+        total, successes, draws = (
+            int(shapes["M"]),
+            int(shapes["n"]),
+            int(shapes["N"]),
+        )
+        if successes >= draws and total - successes >= draws:
+            return HahnPolynomial1D(
+                bkd,
+                draws,
+                -successes - 1.0,
+                -(total - successes) - 1.0,
+            )
     return None
 
 
@@ -292,8 +301,7 @@ def transform_for_marginal(
     """Return the map from a marginal's domain onto its polynomial's.
 
     The transform of :func:`polynomial_for_marginal`'s pair, or the
-    identity for a discrete marginal, whose polynomial lives on its own
-    support.
+    identity when the polynomial lives on the marginal's own support.
 
     Raises
     ------

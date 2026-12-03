@@ -142,6 +142,10 @@ class KrawtchoukRecurrence(Generic[Array]):
         """Return ``nterms`` rows, computing only those ``ab`` lacks."""
         return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
 
+    def max_nterms(self) -> int:
+        """Return ``n_trials + 1``, the size of the support."""
+        return self._n_trials + 1
+
     def _rows(self, start: int, nterms: int) -> Array:
         return _krawtchouk_rows(nterms, self._n_trials, self._p, self._bkd, start)
 
@@ -166,9 +170,6 @@ class KrawtchoukPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
     p : float
         Success probability (0 < p < 1).
     """
-
-    # Operates in physical domain (binomial support {0, 1, ..., n_trials})
-    _operates_in_physical_domain = True
 
     def __init__(
         self,
@@ -304,6 +305,10 @@ class HahnRecurrence(Generic[Array]):
         """Return ``nterms`` rows, computing only those ``ab`` lacks."""
         return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
 
+    def max_nterms(self) -> int:
+        """Return ``N + 1``, the size of the support."""
+        return self._N + 1
+
     def _rows(self, start: int, nterms: int) -> Array:
         return hahn_recurrence(
             nterms, self._N, self._alpha, self._beta, self._bkd, start=start
@@ -336,9 +341,6 @@ class HahnPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
     beta : float
         Second shape parameter (beta > -1 or beta < -N).
     """
-
-    # Operates in physical domain (support {0, 1, ..., N})
-    _operates_in_physical_domain = True
 
     def __init__(
         self,
@@ -425,6 +427,10 @@ class CharlierRecurrence(Generic[Array]):
         """Return ``nterms`` rows, computing only those ``ab`` lacks."""
         return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
 
+    def max_nterms(self) -> None:
+        """Return None: the Poisson support is unbounded."""
+        return None
+
     def _rows(self, start: int, nterms: int) -> Array:
         return _charlier_rows(nterms, self._mu, self._bkd, start)
 
@@ -437,8 +443,7 @@ class CharlierPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
 
     Orthogonal with respect to Poisson(mu) distribution.
 
-    This polynomial operates in physical domain - it expects samples
-    directly from the Poisson support {0, 1, 2, ...}.
+    It lives on the Poisson support {0, 1, 2, ...}.
 
     Parameters
     ----------
@@ -447,9 +452,6 @@ class CharlierPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
     mu : float
         Poisson rate parameter (mu > 0).
     """
-
-    # Operates in physical domain (Poisson support {0, 1, 2, ...})
-    _operates_in_physical_domain = True
 
     def __init__(
         self,
@@ -531,6 +533,10 @@ class DiscreteChebyshevRecurrence(Generic[Array]):
         """Return ``nterms`` rows, computing only those ``ab`` lacks."""
         return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
 
+    def max_nterms(self) -> int:
+        """Return ``N``, the size of the support."""
+        return self._N
+
     def _rows(self, start: int, nterms: int) -> Array:
         return discrete_chebyshev_recurrence(nterms, self._N, self._bkd, start=start)
 
@@ -551,9 +557,6 @@ class DiscreteChebyshevPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Arra
     N : int
         Number of discrete points.
     """
-
-    # Operates in physical domain (support {0, 1, ..., N-1})
-    _operates_in_physical_domain = True
 
     def __init__(
         self,

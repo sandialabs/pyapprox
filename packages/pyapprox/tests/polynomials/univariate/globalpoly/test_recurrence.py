@@ -29,6 +29,9 @@ from pyapprox.polynomials.univariate.globalpoly.laguerre import (
     LaguerrePolynomial1D,
     LaguerreRecurrence,
 )
+from pyapprox.polynomials.univariate.globalpoly.numeric import (
+    DiscreteNumericOrthonormalPolynomial1D,
+)
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
     RecurrenceProtocol,
@@ -125,6 +128,9 @@ class _ShortRecurrence(Generic[Array]):
     def extend(self, ab: Optional[Array], nterms: int) -> Array:
         return self._bkd.ones((nterms - 1, 2))
 
+    def max_nterms(self) -> Optional[int]:
+        return None
+
 
 class _CountingRecurrence(Generic[Array]):
     """Records the (rows held, rows asked for) of every ``extend`` call."""
@@ -139,6 +145,9 @@ class _CountingRecurrence(Generic[Array]):
     def extend(self, ab: Optional[Array], nterms: int) -> Array:
         self._calls.append((0 if ab is None else ab.shape[0], nterms))
         return self._inner.extend(ab, nterms)
+
+    def max_nterms(self) -> Optional[int]:
+        return self._inner.max_nterms()
 
     def calls(self) -> List[Tuple[int, int]]:
         return self._calls
@@ -158,6 +167,9 @@ class _ProbabilistsHermiteRecurrence(Generic[Array]):
         return self._bkd.stack(
             [self._bkd.zeros((nterms,)), self._bkd.asarray(b)], axis=1
         )
+
+    def max_nterms(self) -> Optional[int]:
+        return None
 
 
 @pytest.mark.parametrize("index", range(len(_RECURRENCE_NAMES)), ids=_RECURRENCE_NAMES)
@@ -222,6 +234,65 @@ def test_named_class_equals_concrete_polynomial(
         poly.gauss_quadrature_rule(nterms), concrete.gauss_quadrature_rule(nterms)
     ):
         bkd.assert_allclose(got, expected)
+
+
+_MAX_NTERMS = [None, None, None, None, None, 13, 13, None, 13]
+
+
+class TestMaxNterms:
+    """A measure on m points supports exactly m orthonormal polynomials."""
+
+    @pytest.mark.parametrize(
+        "index", range(len(_RECURRENCE_NAMES)), ids=_RECURRENCE_NAMES
+    )
+    def test_max_nterms_is_support_size(
+        self, numpy_bkd: Backend[Array], index: int
+    ) -> None:
+        # Krawtchouk(12, p) and Hahn(N=12) live on {0, ..., 12}; discrete
+        # Chebyshev(13) on {0, ..., 12}; the others on infinitely many points
+        recurrence = _recurrences(numpy_bkd)[index]
+        expected = _MAX_NTERMS[index]
+        assert recurrence.max_nterms() == expected
+        assert OrthonormalPolynomial1D(recurrence).max_nterms() == expected
+
+    def test_stieltjes_max_nterms_is_number_of_masses(
+        self, numpy_bkd: Backend[Array]
+    ) -> None:
+        bkd = numpy_bkd
+        poly = DiscreteNumericOrthonormalPolynomial1D(
+            bkd, bkd.asarray([0.0, 1.0, 2.0, 3.0, 4.0]), bkd.ones((5,))
+        )
+        assert poly.max_nterms() == 5
+
+    @pytest.mark.parametrize(
+        "index", [5, 6, 8], ids=["krawtchouk", "hahn", "discrete_chebyshev"]
+    )
+    def test_set_nterms_up_to_limit_then_past_it_raises(
+        self, bkd: Backend[Array], index: int
+    ) -> None:
+        poly = OrthonormalPolynomial1D(_recurrences(bkd)[index])
+        poly.set_nterms(13)
+        assert poly.nterms() == 13
+        with pytest.raises(ValueError, match="nterms=14 exceeds max_nterms=13"):
+            poly.set_nterms(14)
+        # The failed call leaves the polynomial as it was
+        assert poly.nterms() == 13
+
+    def test_full_gauss_rule_is_the_measure_and_one_more_raises(
+        self, bkd: Backend[Array]
+    ) -> None:
+        # The 6-point Gauss rule of Binomial(5, 0.3) is the distribution:
+        # nodes {0, ..., 5}, weights C(5, k) 0.3^k 0.7^(5 - k)
+        poly = KrawtchoukPolynomial1D(bkd, 5, 0.3)
+        poly.set_nterms(6)
+        points, weights = poly.gauss_quadrature_rule(6)
+        masses = [math.comb(5, k) * 0.3**k * 0.7 ** (5 - k) for k in range(6)]
+        bkd.assert_allclose(
+            points, bkd.asarray([[float(k) for k in range(6)]]), atol=1e-12
+        )
+        bkd.assert_allclose(weights[:, 0], bkd.asarray(masses), rtol=1e-12)
+        with pytest.raises(ValueError, match="nterms=7 exceeds max_nterms=6"):
+            poly.set_nterms(7)
 
 
 class TestCoefficientStore:

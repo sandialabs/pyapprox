@@ -100,9 +100,6 @@ class LejaObjective(Generic[Array]):
         self._bounds = bounds
         self._sequence: Optional[Array] = None
         self._coefficients: Optional[Array] = None
-        self._basis_mat: Optional[Array] = None
-        self._basis_vec: Optional[Array] = None
-        self._weights: Optional[Array] = None
         # Analytic jacobian is unconditional (bound methods late-bind, so
         # subclass overrides are honored).
         self._derivs: Derivatives[Array] = Derivatives.first_order(
@@ -150,7 +147,7 @@ class LejaObjective(Generic[Array]):
         if sequence.ndim != 2 or sequence.shape[0] != 1:
             raise ValueError("sequence must be a 2D row vector with shape (1, n)")
         self._sequence = sequence
-        self._update_cached_data()
+        self._coefficients = None
 
     def _require_sequence(self) -> Array:
         if self._sequence is None:
@@ -158,30 +155,37 @@ class LejaObjective(Generic[Array]):
         return self._sequence
 
     def _require_coefficients(self) -> Array:
-        if self._coefficients is None:
-            raise RuntimeError("coefficients are unavailable; call set_sequence first")
-        return self._coefficients
+        """Size the basis for the next placement and return its fit.
 
-    def _update_cached_data(self) -> None:
-        """Update cached basis matrix and coefficients."""
+        Placing ``nvars()`` new points needs ``nsamples() + nvars()``
+        terms, and only placing one asks for them: a sequence that stops
+        holds no more terms than its points, so it can hold every point
+        of a finite discrete measure, and asking for a point past that
+        raises from the basis's ``set_nterms``. The basis is shared with
+        the sequence's quadrature weights, which change its number of
+        terms, so it is reset here whenever it differs.
+
+        Returns
+        -------
+        Array
+            Weighted least-squares coefficients of the new terms in the
+            old ones at the sequence points, fitted on first use after
+            :meth:`set_sequence`. Shape: (nsamples, nvars)
+        """
         sequence = self._require_sequence()
-        nterms = self.nsamples() + 1
-        self._basis.set_nterms(nterms)
-        basis_vals = self._basis(sequence)
-        basis_mat = basis_vals[:, :-1]
-        basis_vec = basis_vals[:, -1:]
-        self._basis_mat = basis_mat
-        self._basis_vec = basis_vec
-
-        # Compute weights at sequence points
-        self._weights = self._weighting(sequence, basis_mat)
-
-        # Compute interpolation coefficients using weighted least squares
-        sqrt_weights = self._bkd.sqrt(self._weights)
-        self._coefficients = self._bkd.lstsq(
-            sqrt_weights * basis_mat,
-            sqrt_weights * basis_vec,
-        )
+        nnew = self.nvars()
+        nterms = self.nsamples() + nnew
+        if self._basis.nterms() != nterms:
+            self._basis.set_nterms(nterms)
+        if self._coefficients is None:
+            basis_vals = self._basis(sequence)
+            basis_mat = basis_vals[:, :-nnew]
+            sqrt_weights = self._bkd.sqrt(self._weighting(sequence, basis_mat))
+            self._coefficients = self._bkd.lstsq(
+                sqrt_weights * basis_mat,
+                sqrt_weights * basis_vals[:, -nnew:],
+            )
+        return self._coefficients
 
     def __call__(self, samples: Array) -> Array:
         """Evaluate objective at sample points.
@@ -199,12 +203,13 @@ class LejaObjective(Generic[Array]):
         Array
             Objective values. Shape: (1, nsamples)
         """
+        coefficients = self._require_coefficients()
         basis_vals = self._basis(samples)
         basis_mat = basis_vals[:, :-1]
         new_basis = basis_vals[:, -1:]
         weights = self._weighting(samples, basis_mat)
 
-        pvals = basis_mat @ self._require_coefficients()
+        pvals = basis_mat @ coefficients
         residual = new_basis - pvals
         vals = -weights * self._bkd.sum(residual**2, axis=1)[:, None]
         return vals.T
@@ -224,10 +229,10 @@ class LejaObjective(Generic[Array]):
         """
         # Get basis values and derivatives separately
         # Note: derivatives(order=1) returns only derivatives, not values
+        coefficients = self._require_coefficients()
         basis_vals = self._basis(sample)
         basis_jac = self._basis.derivatives(sample, order=1)
 
-        coefficients = self._require_coefficients()
         bvals = basis_vals[:, -1:]
         pvals = basis_vals[:, :-1] @ coefficients
         bderivs = basis_jac[:, -1:]
@@ -329,27 +334,6 @@ class TwoPointLejaObjective(LejaObjective[Array]):
         """Return number of optimization variables (2 for two-point)."""
         return 2
 
-    def _update_cached_data(self) -> None:
-        """Update cached basis matrix and coefficients for two new terms."""
-        sequence = self._require_sequence()
-        nterms = self.nsamples() + 2
-        self._basis.set_nterms(nterms)
-        basis_vals = self._basis(sequence)
-        basis_mat = basis_vals[:, :-2]
-        basis_vec = basis_vals[:, -2:]
-        self._basis_mat = basis_mat
-        self._basis_vec = basis_vec
-
-        # Compute weights at sequence points
-        self._weights = self._weighting(sequence, basis_mat)
-
-        # Compute interpolation coefficients using weighted least squares
-        sqrt_weights = self._bkd.sqrt(self._weights)
-        self._coefficients = self._bkd.lstsq(
-            sqrt_weights * basis_mat,
-            sqrt_weights * basis_vec,
-        )
-
     def __call__(self, samples: Array) -> Array:
         """Evaluate two-point objective at sample pairs.
 
@@ -373,12 +357,13 @@ class TwoPointLejaObjective(LejaObjective[Array]):
 
         # Flatten to (1, 2*nsamples) for basis evaluation
         flat_samples = self._bkd.reshape(samples, (1, nsamples * 2))
+        coefficients = self._require_coefficients()
         basis_vals = self._basis(flat_samples)
         basis_mat = basis_vals[:, :-2]
         new_basis = basis_vals[:, -2:]
 
         sqrt_weights = self._bkd.sqrt(self._weighting(flat_samples, basis_mat))
-        pvals = basis_mat @ self._require_coefficients()
+        pvals = basis_mat @ coefficients
         residuals = sqrt_weights * (new_basis - pvals)
 
         # Compute 2x2 determinant for each pair
@@ -405,10 +390,10 @@ class TwoPointLejaObjective(LejaObjective[Array]):
         flat_sample = self._bkd.reshape(sample, (1, 2))
 
         # Get basis values and derivatives
+        coefficients = self._require_coefficients()
         basis_vals = self._basis(flat_sample)
         basis_jac = self._basis.derivatives(flat_sample, order=1)
 
-        coefficients = self._require_coefficients()
         bvals = basis_vals[:, -2:]
         pvals = basis_vals[:, :-2] @ coefficients
         bderivs = basis_jac[:, -2:]
@@ -519,7 +504,7 @@ class LejaSequence1D(Generic[Array]):
     ...     ScipyTrustConstr,
     ... )
     >>> bkd = NumpyBkd()
-    >>> basis = JacobiPolynomial1D(bkd, alpha=0.0, beta=0.0)
+    >>> basis = JacobiPolynomial1D(0.0, 0.0, bkd)
     >>> weighting = ChristoffelWeighting(bkd)
     >>> optimizer = ScipyTrustConstr(BackendCoordinates(bkd), gtol=1e-8)
     >>> leja = LejaSequence1D(bkd, basis, weighting, (-1.0, 1.0), optimizer)
@@ -699,9 +684,8 @@ class LejaSequence1D(Generic[Array]):
         """
         npoints = sequence.shape[1]
 
-        # Save current nterms (shared basis with objective)
-        saved_nterms = self._basis.nterms()
-
+        # The basis is shared with the objective, which sets its own
+        # number of terms before each use
         self._basis.set_nterms(npoints)
         basis_mat = self._basis(sequence)
 
@@ -715,9 +699,6 @@ class LejaSequence1D(Generic[Array]):
 
         # First row gives quadrature weights (adjusted for preconditioning)
         quad_weights = (basis_mat_inv[0, :] * sqrt_weights[:, 0])[:, None]
-
-        # Restore nterms for objective
-        self._basis.set_nterms(saved_nterms)
 
         return quad_weights
 

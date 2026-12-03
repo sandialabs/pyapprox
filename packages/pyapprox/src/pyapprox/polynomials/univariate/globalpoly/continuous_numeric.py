@@ -504,6 +504,10 @@ class PredictorCorrectorRecurrence(Generic[Array]):
             ab, nterms, self._measure, self._integrator, self._bkd
         )
 
+    def max_nterms(self) -> None:
+        """Return None: a continuous measure has infinitely many support points."""
+        return None
+
     def __repr__(self) -> str:
         return (
             f"PredictorCorrectorRecurrence({self._measure!r}, "

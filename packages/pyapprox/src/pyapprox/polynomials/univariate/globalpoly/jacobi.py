@@ -183,6 +183,10 @@ class JacobiRecurrence(Generic[Array]):
         """Return ``nterms`` rows, computing only those ``ab`` lacks."""
         return extend_recurrence_rows(ab, nterms, self._rows, self._bkd)
 
+    def max_nterms(self) -> None:
+        """Return None: the measure has infinitely many support points."""
+        return None
+
     def _rows(self, start: int, nterms: int) -> Array:
         return jacobi_recurrence(
             nterms,

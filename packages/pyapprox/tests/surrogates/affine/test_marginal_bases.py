@@ -20,6 +20,7 @@ from scipy import stats
 
 from pyapprox._moved import MOVED
 from pyapprox.polynomials.univariate.globalpoly import (
+    CharlierPolynomial1D,
     ContinuousNumericOrthonormalPolynomial1D,
     DiscreteNumericOrthonormalPolynomial1D,
     HahnPolynomial1D,
@@ -30,6 +31,7 @@ from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
     PredictorCorrectorRecurrence,
     UnboundedIntegrator,
 )
+from pyapprox.polynomials.univariate.globalpoly.numeric import stieltjes_recursion
 from pyapprox.polynomials.univariate.transformed import TransformedBasis1D
 from pyapprox.polynomials.univariate.transforms import (
     BoundedAffineTransform1D,
@@ -178,6 +180,80 @@ class TestRecurrenceMatchesNumeric:
         bkd.assert_allclose(numeric_ab[:, 1], canonical[:, 1], rtol=1e-6)
 
 
+class TestShiftedDiscrete:
+    """A SciPy discrete marginal with loc != 0 is its closed-form family
+    on {0, 1, ...} composed with the shift x = loc + t."""
+
+    def test_shifted_marginals_get_family_and_shift(
+        self, numpy_bkd: Backend[Array]
+    ) -> None:
+        bkd = numpy_bkd
+        binom = _exact(ScipyDiscreteMarginal(stats.binom(10, 0.3, loc=2), bkd), bkd)
+        assert isinstance(binom.polynomial, KrawtchoukPolynomial1D)
+        poisson = _exact(ScipyDiscreteMarginal(stats.poisson(4.0, loc=-3), bkd), bkd)
+        assert isinstance(poisson.polynomial, CharlierPolynomial1D)
+        for pairing, loc in ((binom, 2.0), (poisson, -3.0)):
+            assert isinstance(pairing.transform, UnboundedAffineTransform1D)
+            bkd.assert_allclose(
+                pairing.transform.map_to_canonical(bkd.asarray([[loc, loc + 1.0]])),
+                bkd.asarray([[0.0, 1.0]]),
+            )
+
+    @pytest.mark.parametrize(
+        "rv, support",
+        [
+            (stats.binom(10, 0.3, loc=2), range(11)),
+            # 60 points of Poisson(4) leave a tail below 1e-30
+            (stats.poisson(4.0, loc=-3), range(60)),
+        ],
+        ids=["binom(10, 0.3, loc=2)", "poisson(4, loc=-3)"],
+    )
+    def test_rows_after_shift_equal_stieltjes_on_shifted_masses(
+        self, bkd: Backend[Array], rv: Any, support: range
+    ) -> None:
+        """Shifting the measure by loc adds loc to every a_n."""
+        loc = float(rv.kwds["loc"])
+        pairing = _exact(ScipyDiscreteMarginal(rv, bkd), bkd)
+        canonical = pairing.polynomial._get_recursion_coefficients(5)
+        xk = bkd.asarray([loc + k for k in support])
+        pk = bkd.asarray([float(rv.pmf(loc + k)) for k in support])
+        bkd.assert_allclose(
+            stieltjes_recursion(xk, pk, 5, bkd),
+            bkd.stack([canonical[:, 0] + loc, canonical[:, 1]], axis=1),
+            rtol=1e-10,
+            atol=1e-12,
+        )
+
+    def test_full_binomial_rule_is_the_shifted_distribution(
+        self, bkd: Backend[Array]
+    ) -> None:
+        rv = stats.binom(10, 0.3, loc=2)
+        basis = create_basis_1d(ScipyDiscreteMarginal(rv, bkd), bkd)
+        basis.set_nterms(11)
+        points, weights = basis.gauss_quadrature_rule(11)
+        bkd.assert_allclose(
+            points, bkd.asarray([[2.0 + k for k in range(11)]]), atol=1e-10
+        )
+        bkd.assert_allclose(
+            weights[:, 0],
+            bkd.asarray([float(rv.pmf(2 + k)) for k in range(11)]),
+            rtol=1e-8,
+            atol=1e-14,
+        )
+
+    def test_shifted_poisson_rule_matches_moments(self, bkd: Backend[Array]) -> None:
+        """A 3-point Gauss rule is exact to degree 5."""
+        rv = stats.poisson(4.0, loc=-3)
+        basis = create_basis_1d(ScipyDiscreteMarginal(rv, bkd), bkd)
+        basis.set_nterms(3)
+        points, weights = basis.gauss_quadrature_rule(3)
+        bkd.assert_allclose(
+            bkd.stack([bkd.dot(points**k, weights)[0, 0] for k in range(1, 6)]),
+            bkd.asarray([float(rv.moment(k)) for k in range(1, 6)]),
+            rtol=1e-12,
+        )
+
+
 class TestGaussRuleMoments:
     """The basis's Gauss rule reproduces the marginal's mean and variance."""
 
@@ -241,12 +317,10 @@ class TestPairingChoice:
     @pytest.mark.parametrize(
         "factory",
         [
-            # Shifted support: the closed forms live on {0, 1, ...}.
-            lambda bkd: ScipyDiscreteMarginal(stats.binom(10, 0.3, loc=2), bkd),
             # Fewer successes than draws truncates the support.
             lambda bkd: ScipyDiscreteMarginal(stats.hypergeom(20, 3, 6), bkd),
         ],
-        ids=["shifted binom", "truncated hypergeom"],
+        ids=["truncated hypergeom"],
     )
     def test_other_discrete_get_lanczos(
         self, numpy_bkd: Backend[Array], factory: _Factory[Array]

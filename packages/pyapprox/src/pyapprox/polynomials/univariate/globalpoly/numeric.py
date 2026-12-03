@@ -164,6 +164,10 @@ class StieltjesRecurrence(Generic[Array]):
         """Return the normalized weights."""
         return self._weights
 
+    def max_nterms(self) -> int:
+        """Return the number of samples, the size of the support."""
+        return int(self._samples.shape[0])
+
     def extend(self, ab: Optional[Array], nterms: int) -> Array:
         """Return ``nterms`` rows, computing only those ``ab`` lacks."""
         return extend_stieltjes(
@@ -183,8 +187,8 @@ class DiscreteNumericOrthonormalPolynomial1D(
     compute recursion coefficients from arbitrary discrete probability
     measures.
 
-    This polynomial operates in physical domain - it expects samples
-    directly from the discrete support (e.g., {0, 1, 2, ...} for Poisson).
+    It lives on the samples' own domain, e.g. {0, 1, 2, ...} for Poisson
+    masses.
 
     Parameters
     ----------
@@ -208,9 +212,6 @@ class DiscreteNumericOrthonormalPolynomial1D(
     >>> poly = DiscreteNumericOrthonormalPolynomial1D(bkd, samples, weights)
     >>> poly.set_nterms(5)
     """
-
-    # Operates in physical domain (actual discrete support)
-    _operates_in_physical_domain = True
 
     def __init__(
         self,

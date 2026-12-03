@@ -119,8 +119,18 @@ section is renamed to the version number when a release is tagged (see
   callable `rule(npoints) -> (points, weights)`.
 - **Breaking: `OrthonormalPolynomial1D` is one concrete class taking a
   recurrence.** `OrthonormalPolynomial1D(recurrence)` accepts any object
-  satisfying `RecurrenceProtocol` (`bkd()`, `extend(ab, nterms)`), so a
-  new family is a recurrence passed in, not a subclass. New recurrence
+  satisfying `RecurrenceProtocol` (`bkd()`, `extend(ab, nterms)`,
+  `max_nterms()`), so a new family is a recurrence passed in, not a
+  subclass. `max_nterms()` is the number of terms the measure supports,
+  `None` when unbounded (Krawtchouk `n_trials + 1`, Hahn `N + 1`,
+  discrete Chebyshev `N`, Stieltjes the number of masses);
+  `polynomial.max_nterms()` returns it, and `set_nterms` past it raises
+  `ValueError`, as does a Gauss rule or Leja sequence asking for more
+  points. A Leja sequence on a finite discrete measure can now hold
+  every support point. Removed: `operates_in_physical_domain()`; every
+  polynomial lives on its recurrence's domain, and a map from the
+  user's domain is paired with it (`TransformedBasis1D`,
+  `NativeBasis1D` for the identity). New recurrence
   objects in `pyapprox.polynomials.univariate.globalpoly`:
   `JacobiRecurrence`, `HermiteRecurrence`, `LaguerreRecurrence`,
   `KrawtchoukRecurrence`, `HahnRecurrence`, `CharlierRecurrence`,
@@ -199,9 +209,12 @@ section is renamed to the version number when a release is tagged (see
 - Discrete marginals now get closed-form families where they exist:
   SciPy binomial -> Krawtchouk, beta-binomial and hypergeometric (full
   support) -> Hahn, `DiscreteChebyshevMarginal` -> discrete Chebyshev,
-  instead of Lanczos on the masses (equal to rounding). A SciPy Poisson
-  with a nonzero `loc` now gets Lanczos on its masses instead of a
-  Charlier polynomial that ignored the shift. A bounded
+  instead of the Stieltjes procedure on the masses (equal to rounding).
+  A SciPy discrete marginal with a nonzero `loc` gets its family on
+  {0, 1, ...} with the shift `x = loc + t`
+  (`UnboundedAffineTransform1D(bkd, loc, 1.0)`) as the pair's transform;
+  a shifted Poisson previously got a Charlier polynomial that ignored
+  the shift. A bounded
   `ScipyContinuousMarginal` now gets a basis instead of raising
   `AttributeError` (no `bounds()`); its map comes from `interval(1.0)`.
 - **Breaking: fewer package re-exports.** Package `__init__` files now

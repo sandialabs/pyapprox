@@ -1,18 +1,18 @@
 """Physical-domain basis wrappers for univariate polynomials.
 
-This module provides wrapper classes that ensure polynomial bases accept
-samples in the physical domain (user domain), regardless of whether the
-underlying polynomial operates in canonical or physical domain.
+This module provides wrapper classes that make polynomial bases accept
+samples in the physical domain (user domain), whatever domain the
+underlying polynomial lives on.
 
 Classes
 -------
 TransformedBasis1D
-    Wraps a canonical-domain polynomial with a domain transform.
-    Transforms samples from physical to canonical before evaluation.
+    Wraps a polynomial with the transform onto its domain. Maps samples
+    from physical to the polynomial's domain before evaluation.
 
 NativeBasis1D
-    Wraps a physical-domain polynomial (no transform needed).
-    Used for discrete polynomials that operate directly on support points.
+    The identity-map case: wraps a polynomial whose domain is the
+    physical one.
 
 These wrappers implement PhysicalDomainBasis1DProtocol and ensure consistent
 behavior for PCE and sparse grid construction.
@@ -94,23 +94,19 @@ class WrappedPolynomial1DProtocol(Protocol, Generic[Array]):
 
 
 class TransformedBasis1D(Generic[Array]):
-    """Wrapper for canonical-domain polynomials with domain transform.
+    """A polynomial on its own domain, evaluated through a transform.
 
-    This class wraps a polynomial that operates in canonical domain and
-    applies a transform to map physical-domain samples to canonical domain
-    before evaluation. Quadrature points are mapped back to physical domain.
+    Physical-domain samples are mapped onto the polynomial's domain
+    before evaluation, and quadrature points are mapped back. Which
+    domain the polynomial lives on is decided by whoever pairs it with
+    the transform.
 
     Parameters
     ----------
     polynomial : WrappedPolynomial1DProtocol[Array]
-        The underlying polynomial (expects canonical domain samples).
+        The underlying polynomial, evaluated on its own domain.
     transform : Univariate1DTransformProtocol[Array]
-        Transform mapping physical domain to canonical domain.
-
-    Raises
-    ------
-    ValueError
-        If the polynomial already operates in physical domain.
+        Transform mapping physical domain to the polynomial's domain.
 
     Examples
     --------
@@ -136,13 +132,6 @@ class TransformedBasis1D(Generic[Array]):
         polynomial: WrappedPolynomial1DProtocol[Array],
         transform: Univariate1DTransformProtocol[Array],
     ) -> None:
-        if hasattr(polynomial, "operates_in_physical_domain"):
-            if polynomial.operates_in_physical_domain():
-                raise ValueError(
-                    f"TransformedBasis1D requires a canonical-domain polynomial, "
-                    f"but {type(polynomial).__name__} operates in physical domain. "
-                    f"Use NativeBasis1D instead."
-                )
         self._polynomial = polynomial
         self._transform = transform
 
@@ -282,20 +271,17 @@ class TransformedBasis1D(Generic[Array]):
 
 
 class NativeBasis1D(Generic[Array]):
-    """Wrapper for physical-domain polynomials (no transform needed).
+    """A polynomial evaluated on the physical domain itself.
 
-    This class wraps a polynomial that already operates in physical domain
-    (e.g., discrete numeric polynomials). No transformation is applied.
+    The identity-map case of :class:`TransformedBasis1D`: samples and
+    quadrature points are passed through unchanged, for a polynomial
+    paired with no map (e.g. a discrete numeric polynomial on its masses'
+    support).
 
     Parameters
     ----------
     polynomial : WrappedPolynomial1DProtocol[Array]
-        The underlying polynomial (already operates in physical domain).
-
-    Raises
-    ------
-    ValueError
-        If the polynomial does not operate in physical domain.
+        The underlying polynomial, whose domain is the physical one.
 
     Examples
     --------
@@ -315,13 +301,6 @@ class NativeBasis1D(Generic[Array]):
     """
 
     def __init__(self, polynomial: WrappedPolynomial1DProtocol[Array]) -> None:
-        if hasattr(polynomial, "operates_in_physical_domain"):
-            if not polynomial.operates_in_physical_domain():
-                raise ValueError(
-                    f"NativeBasis1D requires a physical-domain polynomial, "
-                    f"but {type(polynomial).__name__} operates in canonical domain. "
-                    f"Use TransformedBasis1D instead."
-                )
         self._polynomial = polynomial
 
     def bkd(self) -> Backend[Array]:

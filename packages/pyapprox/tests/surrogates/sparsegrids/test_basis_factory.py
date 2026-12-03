@@ -7,6 +7,7 @@ from typing import Any, Tuple
 
 import pytest
 from numpy.typing import NDArray
+from scipy import stats
 
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
@@ -32,6 +33,7 @@ from pyapprox.probability.univariate import (
     GaussianMarginal,
     UniformMarginal,
 )
+from pyapprox.probability.univariate.scipy_discrete import ScipyDiscreteMarginal
 from pyapprox.surrogates.affine.marginal_bases import transform_for_marginal
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
@@ -560,6 +562,27 @@ class TestLejaLagrangeFactory:
 
         # Same samples (nested property of Leja)
         bkd.assert_allclose(samples1, samples2, rtol=1e-12)
+
+    def test_finite_discrete_measure_limits_the_points(
+        self, numpy_bkd: NumpyBkd
+    ) -> None:
+        """Binomial(5, 0.3) has 6 support points, so 6 Leja points and
+        no more; the 6-point rule integrates degree 5 exactly."""
+        bkd = numpy_bkd
+        marginal = ScipyDiscreteMarginal(stats.binom(5, 0.3), bkd)
+        basis = LejaLagrangeFactory(marginal, bkd).create_basis()
+        basis.set_nterms(6)
+        samples, weights = basis.quadrature_rule()
+        assert samples.shape == (1, 6)
+        # E[X^5] of Binomial(5, 0.3), summed over its masses
+        moment = sum(stats.binom(5, 0.3).pmf(k) * k**5 for k in range(6))
+        bkd.assert_allclose(
+            bkd.sum(weights[:, 0] * samples[0] ** 5, axis=0),
+            bkd.asarray(moment),
+            rtol=1e-10,
+        )
+        with pytest.raises(ValueError, match="nterms=7 exceeds max_nterms=6"):
+            basis.set_nterms(7)
 
 
 class TestLejaWeightingAndObjectiveInjection:
