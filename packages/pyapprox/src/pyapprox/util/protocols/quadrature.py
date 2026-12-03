@@ -42,7 +42,7 @@ class UnivariateQuadratureRuleProtocol(Protocol, Generic[Array]):
         Returns
         -------
         Tuple[Array, Array]
-            (samples, weights) with shapes (npoints,) and (npoints,)
+            (samples, weights) with shapes (1, npoints) and (npoints, 1)
         """
         ...
 
