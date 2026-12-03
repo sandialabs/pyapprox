@@ -14,6 +14,11 @@ from pyapprox.linalg.rootfinding.newton import (
     NewtonSolver,
 )
 from pyapprox.probability.protocols import UniformQuadratureRule01Protocol
+from pyapprox.probability.univariate._support_ends import (
+    log_slope_limit,
+    power_log,
+    slope_limit,
+)
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
     HyperParameterList,
@@ -402,22 +407,36 @@ class BetaMarginal(Generic[Array]):
         alpha = self._get_alpha()
         beta = self._get_beta()
         # log f(x) = (a-1)*log(x) + (b-1)*log(1-x) - log(B(a,b)) - log(scale)
-        # log(B(a,b)) = gammaln(a) + gammaln(b) - gammaln(a+b)
+        # with the one-sided limits at x = 0 and x = 1
+        result = (
+            power_log(
+                self._bkd, alpha - 1.0, samples_01, self._bkd.equal(samples_01, 0.0)
+            )
+            + power_log(
+                self._bkd,
+                beta - 1.0,
+                1.0 - samples_01,
+                self._bkd.equal(samples_01, 1.0),
+            )
+            + self._log_prefactor()
+        )
+        result = self._outside(below, above, -math.inf, result)
+        return self._bkd.reshape(result, (1, -1))
+
+    def _log_prefactor(self) -> Array:
+        """``-log(B(a, b)) - log(scale)``, the log density's constant."""
+        alpha = self._get_alpha()
+        beta = self._get_beta()
         log_beta_func = (
             self._bkd.gammaln(alpha)
             + self._bkd.gammaln(beta)
             - self._bkd.gammaln(alpha + beta)
         )
-        log_x = self._bkd.log(samples_01)
-        log_1mx = self._bkd.log(1.0 - samples_01)
-        result = (
-            (alpha - 1.0) * log_x
-            + (beta - 1.0) * log_1mx
-            - log_beta_func
-            - math.log(self._scale)  # Jacobian correction
-        )
-        result = self._outside(below, above, -math.inf, result)
-        return self._bkd.reshape(result, (1, -1))
+        return -log_beta_func - math.log(self._scale)
+
+    def _ends(self, samples_01: Array) -> Tuple[Array, Array]:
+        """Masks of the points at t = 0 and at t = 1."""
+        return self._bkd.equal(samples_01, 0.0), self._bkd.equal(samples_01, 1.0)
 
     def _split_support(self, samples_1d: Array) -> Tuple[Array, Array, Array]:
         """Points below and above ``[lb, ub]``, and safe inputs on ``[0, 1]``.
@@ -791,8 +810,17 @@ class BetaMarginal(Generic[Array]):
         below, above, samples_01 = self._split_support(self._validate_input(samples))
         alpha = self._get_alpha()
         beta = self._get_beta()
+        at_lower, at_upper = self._ends(samples_01)
+        interior = self._bkd.where(at_lower | at_upper, 0.5, samples_01)
         # Derivative w.r.t. t on [0, 1]
-        grad_01 = (alpha - 1.0) / samples_01 - (beta - 1.0) / (1.0 - samples_01)
+        grad_01 = (alpha - 1.0) / interior - (beta - 1.0) / (1.0 - interior)
+        # One-sided limits at the ends; t = 1 - d at the upper one
+        grad_01 = self._bkd.where(
+            at_lower, log_slope_limit(self._bkd, alpha - 1.0, -(beta - 1.0)), grad_01
+        )
+        grad_01 = self._bkd.where(
+            at_upper, -log_slope_limit(self._bkd, beta - 1.0, -(alpha - 1.0)), grad_01
+        )
         # Chain rule: d/dx = (1/scale) * d/dt
         grad = grad_01 / self._scale
         # Constant (-inf) outside the support, so its derivative is zero.
@@ -821,7 +849,21 @@ class BetaMarginal(Generic[Array]):
         # Input validation is done by __call__ and logpdf_jacobian
         pdf_vals = self(samples)
         logpdf_jac = self.logpdf_jacobian(samples)
-        return pdf_vals * logpdf_jac
+        # At an end the product is 0 * inf when its exponent exceeds 1:
+        # take the limit of f' there (t = 1 - d at the upper end).
+        at_lower, at_upper = self._ends((samples - self._lb) / self._scale)
+        # Mask both factors before multiplying, so no 0 * inf is formed
+        # (it would reach the gradient through the discarded branch)
+        at_end = at_lower | at_upper
+        product = self._bkd.where(at_end, 0.0, pdf_vals) * self._bkd.where(
+            at_end, 0.0, logpdf_jac
+        )
+        alpha, beta = self._get_alpha(), self._get_beta()
+        prefactor = self._bkd.exp(self._log_prefactor())
+        lower = slope_limit(self._bkd, alpha - 1.0, prefactor, -(beta - 1.0))
+        upper = -slope_limit(self._bkd, beta - 1.0, prefactor, -(alpha - 1.0))
+        product = self._bkd.where(at_lower, lower / self._scale, product)
+        return self._bkd.where(at_upper, upper / self._scale, product)
 
     def logpdf_jacobian_wrt_params(self, samples: Array) -> Array:
         """
@@ -859,8 +901,13 @@ class BetaMarginal(Generic[Array]):
         alpha = self._get_alpha()
         beta = self._get_beta()
 
-        log_x = self._bkd.log(samples_01)
-        log_1mx = self._bkd.log(1.0 - samples_01)
+        # log(0) = -inf at the ends, without evaluating it
+        at_lower, at_upper = self._ends(samples_01)
+        interior = self._bkd.where(at_lower | at_upper, 0.5, samples_01)
+        log_x = self._bkd.where(at_lower, -math.inf, self._bkd.log(interior))
+        log_x = self._bkd.where(at_upper, 0.0, log_x)
+        log_1mx = self._bkd.where(at_upper, -math.inf, self._bkd.log(1.0 - interior))
+        log_1mx = self._bkd.where(at_lower, 0.0, log_1mx)
 
         # Digamma terms
         psi_alpha = self._bkd.digamma(alpha)

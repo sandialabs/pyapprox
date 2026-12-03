@@ -14,6 +14,11 @@ from pyapprox.linalg.rootfinding.newton import (
     NewtonSolver,
 )
 from pyapprox.probability.protocols import UniformQuadratureRule01Protocol
+from pyapprox.probability.univariate._support_ends import (
+    log_slope_limit,
+    power_log,
+    slope_limit,
+)
 from pyapprox.probability.univariate.beta import (
     ScipyGaussLegendreQuadrature01,
     _boundary_split,
@@ -154,6 +159,7 @@ class GammaMarginal(Generic[Array]):
 
         # Store scipy distribution for initial guess and rvs
         from scipy import stats
+
         self._scipy_rv = stats.gamma(shape_val, scale=scale_val)
 
     def _setup_quadrature(
@@ -176,7 +182,7 @@ class GammaMarginal(Generic[Array]):
         self._quadw_01 = self._bkd.flatten(weights)
 
         # Validate: integral of f(x)=x^2 on [0,1] should be 1/3
-        x_squared = self._quadx_01 ** 2
+        x_squared = self._quadx_01**2
         integral = self._bkd.sum(x_squared * self._quadw_01)
         expected = 1.0 / 3.0
         if not self._bkd.allclose(
@@ -304,32 +310,36 @@ class GammaMarginal(Generic[Array]):
         ValueError
             If input is not 2D or has wrong first dimension
         """
-        below, safe = self._split_support(self._validate_input(samples))
+        below, at_zero, safe = self._split_support(self._validate_input(samples))
         shape = self._get_shape()
         rate = self._get_rate()
         # log f(x) = k*log(rate) - gammaln(k) + (k-1)*log(x) - rate*x
-        log_const = (
-            shape * self._bkd.log(rate)
-            - self._bkd.gammaln(shape)
-        )
-        log_x = self._bkd.log(safe)
-        result = log_const + (shape - 1.0) * log_x - rate * safe
+        power = power_log(self._bkd, shape - 1.0, safe, at_zero)
+        result = self._log_const() + power - rate * safe
         result = self._bkd.where(below, -math.inf, result)
         return self._bkd.reshape(result, (1, -1))
 
-    def _split_support(self, samples_1d: Array) -> Tuple[Array, Array]:
-        """Points below the support, and inputs safe to evaluate.
+    def _log_const(self) -> Array:
+        """``k log(rate) - gammaln(k)``, the log of the density's prefactor."""
+        shape = self._get_shape()
+        return shape * self._bkd.log(self._get_rate()) - self._bkd.gammaln(shape)
+
+    def _split_support(self, samples_1d: Array) -> Tuple[Array, Array, Array]:
+        """Points below the support, points at its end, and safe inputs.
 
         The support is ``x >= 0``. Below it every formula here is
         meaningless -- a logarithm of a negative number, an integral
         taken backwards -- so those points are evaluated at ``x = 1``
         instead and their results replaced. Evaluating them as given and
         masking afterwards would still leave the NaN in the autograd graph,
-        where it poisons the gradients of every other point.
+        where it poisons the gradients of every other point. Points at
+        ``x = 0`` stay in the safe inputs; each formula takes its
+        one-sided limit there (:mod:`._support_ends`).
         """
         below = samples_1d < 0.0
+        at_zero = self._bkd.equal(samples_1d, 0.0)
         safe = self._bkd.where(below, 1.0, samples_1d)
-        return below, safe
+        return below, at_zero, safe
 
     def _require_quadrature(self) -> None:
         """Raise RuntimeError if quadrature rule was not provided."""
@@ -441,6 +451,7 @@ class GammaMarginal(Generic[Array]):
         # Get scipy initial guess
         probs_np = self._bkd.to_numpy(probs_1d[jdx])
         from scipy import stats
+
         scipy_rv = stats.gamma(self.shape(), scale=self.scale())
         init_guess = self._bkd.asarray(scipy_rv.ppf(probs_np))
 
@@ -497,9 +508,7 @@ class GammaMarginal(Generic[Array]):
         pdf_vals = self(samples)
         return 1.0 / pdf_vals
 
-    def rvs(
-        self, nsamples: int, *, rng: Optional[np.random.Generator] = None
-    ) -> Array:
+    def rvs(self, nsamples: int, *, rng: Optional[np.random.Generator] = None) -> Array:
         """
         Generate random samples from the distribution.
 
@@ -620,10 +629,15 @@ class GammaMarginal(Generic[Array]):
         ValueError
             If input is not 2D or has wrong first dimension
         """
-        below, safe = self._split_support(self._validate_input(samples))
+        below, at_zero, safe = self._split_support(self._validate_input(samples))
         shape = self._get_shape()
         rate = self._get_rate()
-        grad = (shape - 1.0) / safe - rate
+        interior = self._bkd.where(at_zero, 1.0, safe)
+        grad = (shape - 1.0) / interior - rate
+        # The one-sided limit at x = 0
+        grad = self._bkd.where(
+            at_zero, log_slope_limit(self._bkd, shape - 1.0, -rate), grad
+        )
         # Constant (-inf) below the support, so its derivative is zero.
         grad = self._bkd.where(below, 0.0, grad)
         return self._bkd.reshape(grad, (1, -1))
@@ -650,7 +664,21 @@ class GammaMarginal(Generic[Array]):
         # Validation done by __call__ and logpdf_jacobian
         pdf_vals = self(samples)
         logpdf_jac = self.logpdf_jacobian(samples)
-        return pdf_vals * logpdf_jac
+        # At x = 0 the product is 0 * inf for shape > 1: take the limit of
+        # f' = C x^(k-2) e^(-rate x) (k - 1 - rate x) instead.
+        at_zero = self._bkd.equal(samples, 0.0)
+        # Mask both factors before multiplying, so no 0 * inf is formed
+        # (it would reach the gradient through the discarded branch)
+        interior = self._bkd.where(at_zero, 0.0, pdf_vals) * self._bkd.where(
+            at_zero, 0.0, logpdf_jac
+        )
+        limit = slope_limit(
+            self._bkd,
+            self._get_shape() - 1.0,
+            self._bkd.exp(self._log_const()),
+            -self._get_rate(),
+        )
+        return self._bkd.where(at_zero, limit, interior)
 
     def logpdf_jacobian_wrt_params(self, samples: Array) -> Array:
         """
@@ -676,11 +704,14 @@ class GammaMarginal(Generic[Array]):
             Column 0: d(logpdf)/d(log_shape)
             Column 1: d(logpdf)/d(log_scale)
         """
-        below, samples_1d = self._split_support(self._validate_input(samples))
+        below, at_zero, samples_1d = self._split_support(self._validate_input(samples))
         shape = self._get_shape()
         scale = self._get_scale()
 
-        log_x = self._bkd.log(samples_1d)
+        # log(0) = -inf at x = 0, without evaluating it
+        log_x = self._bkd.where(
+            at_zero, -math.inf, self._bkd.log(self._bkd.where(at_zero, 1.0, samples_1d))
+        )
         log_scale = self._bkd.log(scale)
 
         # Digamma term
@@ -704,6 +735,7 @@ class GammaMarginal(Generic[Array]):
     def base_distribution(self) -> Any:
         """Return the base distribution for reparameterization (Uniform(0,1))."""
         from pyapprox.probability.univariate.uniform import UniformMarginal
+
         return UniformMarginal(0.0, 1.0, self._bkd)
 
     def reparameterize(self, base_samples: Array) -> Array:

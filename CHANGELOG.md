@@ -419,6 +419,13 @@ section is renamed to the version number when a release is tagged (see
 
 ### Fixed
 
+- `GammaMarginal` and `BetaMarginal` at a support end returned NaN
+  where the exponent there is zero (`GammaMarginal(1, 2).pdf(0)`, an
+  exponential, was NaN instead of 0.5; `BetaMarginal(1, 3).pdf(0)` NaN
+  instead of 3), and NaN for `pdf_jacobian` where the exponent exceeds
+  1 (`0 * inf`), with a divide-by-zero warning at every end point.
+  `pdf`, `logpdf`, `logpdf_jacobian`, `pdf_jacobian` and
+  `logpdf_jacobian_wrt_params` now return their one-sided limits there.
 - `ScipyDiscreteMarginal.interval(1.0)` returned SciPy's
   `interval(1)`, whose lower end is one below the support (`[-1, 5]`
   for a binomial with 5 trials); it now returns the support. Leja
