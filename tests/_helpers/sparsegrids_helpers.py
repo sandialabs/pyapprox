@@ -14,7 +14,7 @@ Example usage:
     >>> pce = create_test_pce(joint, level=2, nqoi=1, bkd=bkd)
 """
 
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Callable, Dict, Generic, List, Optional, Tuple
 
 import numpy as np
 
@@ -25,6 +25,7 @@ from pyapprox.multiindex import (
     IndexGrowthRule,
     LinearGrowthRule,
 )
+from pyapprox.polynomials.leja.univariate import LejaSequence1D
 from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseCubic,
     PiecewiseLinear,
@@ -55,6 +56,7 @@ from pyapprox.surrogates.sparsegrids.basis_factory import (
     GaussLagrangeFactory,
     LejaLagrangeFactory,
     PiecewiseFactory,
+    canonical_leja_sequence,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.cartesian import cartesian_product_indices
@@ -136,6 +138,41 @@ def piecewise_cubic_factory(
 ) -> PiecewiseFactory[Array]:
     """Piecewise cubic basis factory."""
     return PiecewiseFactory(marginal, bkd, PiecewiseCubic)
+
+
+class SharedLejaConstructor(Generic[Array]):
+    """Builds Leja factories that all use one canonical sequence.
+
+    The sequence is built from the first marginal it is called with and
+    passed to every factory it builds, so the dimensions of one grid
+    share it explicitly. Use one instance per grid whose marginals have
+    the same canonical measure (same family and shape, any affine map);
+    create it in the test body so that no two tests share a sequence.
+    """
+
+    def __init__(self) -> None:
+        self._sequence: Optional[LejaSequence1D[Array]] = None
+
+    def __call__(
+        self, marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    ) -> LejaLagrangeFactory[Array]:
+        if self._sequence is None:
+            self._sequence = canonical_leja_sequence(marginal, bkd)
+        return LejaLagrangeFactory(marginal, bkd, sequence=self._sequence)
+
+
+def leja_constructor_for(joint_config: str) -> BasisFactoryConstructor[Any]:
+    """Leja constructor for the dimensions of one ``JOINT_CONFIGS`` joint.
+
+    A fresh :class:`SharedLejaConstructor` when every dimension has the
+    same marginal, so the grid computes one sequence; otherwise plain
+    ``LejaLagrangeFactory``, each dimension computing its own. The
+    choice reads the config's marginal names, not the marginals' values.
+    """
+    names = dict(JOINT_CONFIGS)[joint_config]
+    if len(set(names)) == 1:
+        return SharedLejaConstructor()
+    return LejaLagrangeFactory
 
 
 def _get_default_growth_rule(
@@ -790,6 +827,8 @@ __all__ = [
     "piecewise_linear_factory",
     "piecewise_quadratic_factory",
     "piecewise_cubic_factory",
+    "SharedLejaConstructor",
+    "leja_constructor_for",
     "_get_default_growth_rule",
     "BASIS_TYPE_CONFIGS",
     "BOUNDED_BASIS_TYPES",

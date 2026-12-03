@@ -13,6 +13,8 @@ polynomial bases) the two are also compared, since they are independent
 derivations of the same quantity.
 """
 
+from typing import Callable
+
 import numpy as np
 import pytest
 
@@ -25,7 +27,6 @@ from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
-    LejaLagrangeFactory,
 )
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     IsotropicSparseGridFitter,
@@ -39,6 +40,7 @@ from pyapprox.surrogates.sparsegrids.subspace_factory import (
 )
 from tests._helpers.sparsegrids_helpers import (
     BasisFactoryConstructor,
+    SharedLejaConstructor,
     piecewise_linear_factory,
     piecewise_quadratic_factory,
 )
@@ -99,24 +101,34 @@ def _assert_reproduces(bkd, surrogate, target_fn, atol=1e-12):
     bkd.assert_allclose(surrogate(samples), target_fn(samples), atol=atol)
 
 
+# Each test makes its own constructor, so the Leja dimensions share one
+# sequence within the test and never across tests.
+_GAUSS = pytest.param(lambda: GaussLagrangeFactory, id="gauss")
+_LEJA = pytest.param(SharedLejaConstructor, id="leja")
+_CC = pytest.param(lambda: ClenshawCurtisLagrangeFactory, id="cc")
+
+
 class TestAgainstAnalyticMoments:
     """On a target the grid reproduces, the moments are known."""
 
     @pytest.mark.parametrize(
-        "constructor,level",
+        "make_constructor,level",
         [
-            (GaussLagrangeFactory, 2),
-            (LejaLagrangeFactory, 2),
-            (ClenshawCurtisLagrangeFactory, 2),
-            (piecewise_linear_factory, 4),
-            (piecewise_quadratic_factory, 3),
+            pytest.param(lambda: GaussLagrangeFactory, 2, id="gauss"),
+            pytest.param(SharedLejaConstructor, 2, id="leja"),
+            pytest.param(lambda: ClenshawCurtisLagrangeFactory, 2, id="cc"),
+            pytest.param(lambda: piecewise_linear_factory, 4, id="pw-linear"),
+            pytest.param(lambda: piecewise_quadratic_factory, 3, id="pw-quadratic"),
         ],
     )
     def test_linear_target(
-        self, bkd, constructor: BasisFactoryConstructor, level: int
+        self,
+        bkd,
+        make_constructor: Callable[[], BasisFactoryConstructor],
+        level: int,
     ) -> None:
         """Every basis here reproduces a linear function exactly."""
-        surrogate, marginals = _fit(bkd, constructor, level, _linear(bkd))
+        surrogate, marginals = _fit(bkd, make_constructor(), level, _linear(bkd))
         _assert_reproduces(bkd, surrogate, _linear(bkd))
 
         moments = CrossMomentMoments(surrogate, create_bases_1d(marginals, bkd))
@@ -127,13 +139,12 @@ class TestAgainstAnalyticMoments:
             rtol=1e-10,
         )
 
-    @pytest.mark.parametrize(
-        "constructor",
-        [GaussLagrangeFactory, LejaLagrangeFactory, ClenshawCurtisLagrangeFactory],
-    )
-    def test_quadratic_target(self, bkd, constructor: BasisFactoryConstructor) -> None:
+    @pytest.mark.parametrize("make_constructor", [_GAUSS, _LEJA, _CC])
+    def test_quadratic_target(
+        self, bkd, make_constructor: Callable[[], BasisFactoryConstructor]
+    ) -> None:
         """Polynomial bases reproduce x^2 + y^2 at this level."""
-        surrogate, marginals = _fit(bkd, constructor, 3, _sum_of_squares(bkd))
+        surrogate, marginals = _fit(bkd, make_constructor(), 3, _sum_of_squares(bkd))
         _assert_reproduces(bkd, surrogate, _sum_of_squares(bkd))
 
         moments = CrossMomentMoments(surrogate, create_bases_1d(marginals, bkd))
@@ -159,15 +170,18 @@ class TestAgainstAnalyticMoments:
 class TestAgreesWithTheOtherExactRoute:
     """PCEMoments derives the same quantity a different way."""
 
-    @pytest.mark.parametrize("constructor", [GaussLagrangeFactory, LejaLagrangeFactory])
+    @pytest.mark.parametrize("make_constructor", [_GAUSS, _LEJA])
     @pytest.mark.parametrize("level", [2, 3])
     def test_same_moments(
-        self, bkd, constructor: BasisFactoryConstructor, level: int
+        self,
+        bkd,
+        make_constructor: Callable[[], BasisFactoryConstructor],
+        level: int,
     ) -> None:
         """Held on an under-resolved grid too, where I_K f is not f."""
         surrogate, marginals = _fit(
             bkd,
-            constructor,
+            make_constructor(),
             level,
             lambda s: bkd.reshape(bkd.cos(3 * s[0]) * bkd.exp(s[1]), (1, -1)),
         )

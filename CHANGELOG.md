@@ -282,11 +282,14 @@ section is renamed to the version number when a release is tagged (see
   `[GaussLagrangeFactory(m, bkd) for m in marginals]`,
   `LejaLagrangeFactory`, `ClenshawCurtisLagrangeFactory`, or
   `PiecewiseFactory(m, bkd, PiecewiseLinear)`. Leja weightings are passed
-  as objects (`ChristoffelWeighting(bkd)`), not by name. Leja factories
-  share one canonical sequence across marginals related by an affine map
-  (e.g. U[0,1] and U[-5,3], or any two Gaussians) through a process-wide
-  `LejaSequenceCache` by default; pass a new `LejaSequenceCache()` as
-  `cache=` to isolate.
+  as objects (`ChristoffelWeighting(bkd)`), not by name. A Leja factory
+  builds its own canonical sequence unless given one: to compute one
+  sequence for marginals related by an affine map (e.g. U[0,1] and
+  U[-5,3], or any two Gaussians), build it with
+  `canonical_leja_sequence(marginal, bkd, ...)` (in
+  `pyapprox.surrogates.sparsegrids.basis_factory`) and pass it as
+  `sequence=` to each factory; the weighting, objective, optimizer and
+  `eps` then belong to that sequence.
 - **Breaking: `FunctionTrain` input derivatives come from `derivatives()`.**
   `jacobian` and `jacobian_batch` are no longer public methods: read
   `ft.derivatives().jacobian`, `.jacobian_batch` or `.jvp`, which are None

@@ -32,13 +32,14 @@ from pyapprox.probability.univariate import (
     GaussianMarginal,
     UniformMarginal,
 )
+from pyapprox.surrogates.affine.marginal_bases import transform_for_marginal
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
     LejaLagrangeFactory,
-    LejaSequenceCache,
     PrebuiltBasisFactory,
+    canonical_leja_sequence,
     get_bounds_from_marginal,
     get_transform_from_marginal,
 )
@@ -348,7 +349,7 @@ class TestHelperFunctions:
 
 
 # =============================================================================
-# LejaSequenceCache tests
+# Explicit Leja sequence sharing tests
 # =============================================================================
 
 
@@ -375,8 +376,8 @@ def _leja_rule(
     return basis.quadrature_rule()
 
 
-class TestLejaSequenceCache:
-    """Leja factories share one canonical sequence across affine maps."""
+class TestExplicitLejaSharing:
+    """Factories share a canonical sequence only when given the same one."""
 
     @pytest.mark.parametrize(
         "make_marginals",
@@ -402,132 +403,113 @@ class TestLejaSequenceCache:
     ) -> None:
         """The search runs once; each factory maps the shared points."""
         first, second = make_marginals(bkd)
-        cache = LejaSequenceCache()
         _CountingObjective.nsteps = 0
+        sequence = canonical_leja_sequence(
+            first, bkd, objective_class=_CountingObjective
+        )
         factories = [
-            LejaLagrangeFactory(m, bkd, objective_class=_CountingObjective, cache=cache)
-            for m in (first, second)
+            LejaLagrangeFactory(m, bkd, sequence=sequence) for m in (first, second)
         ]
         npoints = 6
         rules = [_leja_rule(f, npoints) for f in factories]
 
-        assert cache.nsequences() == 1
         # One step per point after the seed, for both factories together.
         assert _CountingObjective.nsteps == npoints - 1
 
         # Each factory's points are the shared canonical points mapped
         # through its own transform, and the weights are shared.
-        canonical = get_transform_from_marginal(first, bkd).map_to_canonical(
-            rules[0][0]
-        )
+        canonical = transform_for_marginal(first, bkd).map_to_canonical(rules[0][0])
         for marginal, (points, weights) in zip((first, second), rules):
-            transform = get_transform_from_marginal(marginal, bkd)
+            transform = transform_for_marginal(marginal, bkd)
             bkd.assert_allclose(
                 points, transform.map_from_canonical(canonical), rtol=1e-12
             )
             bkd.assert_allclose(weights, rules[0][1], rtol=1e-12)
 
-    def test_different_shapes_do_not_share(self, numpy_bkd: NumpyBkd) -> None:
-        """Beta(2, 5) and Beta(3, 3) have different canonical measures."""
-        cache = LejaSequenceCache()
-        rules = [
-            _leja_rule(LejaLagrangeFactory(m, numpy_bkd, cache=cache), 4)
-            for m in (
-                BetaMarginal(2.0, 5.0, numpy_bkd),
-                BetaMarginal(3.0, 3.0, numpy_bkd),
-            )
-        ]
-        assert cache.nsequences() == 2
-        differences = numpy_bkd.abs(rules[0][0] - rules[1][0])
-        assert float(numpy_bkd.max(differences)) > 1e-3
-
-    def test_different_objectives_do_not_share(self, numpy_bkd: NumpyBkd) -> None:
-        """The objective class is part of the key."""
-        cache = LejaSequenceCache()
+    def test_factories_without_a_sequence_do_not_share(
+        self, numpy_bkd: NumpyBkd
+    ) -> None:
+        """Two factories for one marginal each run their own search."""
         marginal = UniformMarginal(0.0, 1.0, numpy_bkd)
-        for objective_class in (None, TwoPointLejaObjective):
-            _leja_rule(
-                LejaLagrangeFactory(
-                    marginal,
-                    numpy_bkd,
-                    objective_class=objective_class,
-                    cache=cache,
-                ),
-                3,
-            )
-        assert cache.nsequences() == 2
-
-    def test_fresh_cache_isolates(self, numpy_bkd: NumpyBkd) -> None:
-        """Factories given different caches compute their own sequences."""
-        marginal = UniformMarginal(0.0, 1.0, numpy_bkd)
-        caches = [LejaSequenceCache(), LejaSequenceCache()]
         _CountingObjective.nsteps = 0
         rules = [
             _leja_rule(
                 LejaLagrangeFactory(
-                    marginal,
-                    numpy_bkd,
-                    objective_class=_CountingObjective,
-                    cache=cache,
+                    marginal, numpy_bkd, objective_class=_CountingObjective
                 ),
                 5,
             )
-            for cache in caches
+            for _ in range(2)
         ]
-        assert [c.nsequences() for c in caches] == [1, 1]
         assert _CountingObjective.nsteps == 2 * 4
         numpy_bkd.assert_allclose(rules[0][0], rules[1][0], rtol=1e-12)
 
     def test_shared_sequence_matches_a_private_one(self, numpy_bkd: NumpyBkd) -> None:
         """Sharing changes how often the sequence is computed, not its points."""
-        cache = LejaSequenceCache()
         reference = UniformMarginal(0.0, 1.0, numpy_bkd)
         target = UniformMarginal(-5.0, 3.0, numpy_bkd)
-        # Seed the shared cache from the reference domain, then read the
-        # target domain from it.
-        _leja_rule(LejaLagrangeFactory(reference, numpy_bkd, cache=cache), 6)
-        shared = _leja_rule(LejaLagrangeFactory(target, numpy_bkd, cache=cache), 6)
-        private = _leja_rule(
-            LejaLagrangeFactory(target, numpy_bkd, cache=LejaSequenceCache()), 6
+        # Extend the shared sequence from the reference domain, then read
+        # the target domain from it.
+        sequence = canonical_leja_sequence(reference, numpy_bkd)
+        _leja_rule(LejaLagrangeFactory(reference, numpy_bkd, sequence=sequence), 6)
+        shared = _leja_rule(
+            LejaLagrangeFactory(target, numpy_bkd, sequence=sequence), 6
         )
-        assert cache.nsequences() == 1
+        private = _leja_rule(LejaLagrangeFactory(target, numpy_bkd), 6)
         numpy_bkd.assert_allclose(shared[0], private[0], rtol=1e-12)
         numpy_bkd.assert_allclose(shared[1], private[1], rtol=1e-12)
 
-    def test_unkeyable_configurations_are_not_shared(self, numpy_bkd: NumpyBkd) -> None:
-        """An injected optimizer or another weighting gets a private sequence."""
-        cache = LejaSequenceCache()
+    @pytest.mark.parametrize(
+        "name", ["weighting", "eps", "objective_class", "optimizer"]
+    )
+    def test_sequence_rejects_a_configuration_of_its_own(
+        self, numpy_bkd: NumpyBkd, name: str
+    ) -> None:
+        """The sequence already fixes these, so passing one is a conflict."""
         marginal = UniformMarginal(0.0, 1.0, numpy_bkd)
-        optimizer = ScipyTrustConstr(BackendCoordinates(numpy_bkd))
-        _leja_rule(
-            LejaLagrangeFactory(marginal, numpy_bkd, optimizer=optimizer, cache=cache),
-            3,
-        )
-        _leja_rule(
+        values = {
+            "weighting": ChristoffelWeighting(numpy_bkd),
+            "eps": 1e-6,
+            "objective_class": LejaObjective,
+            "optimizer": ScipyTrustConstr(BackendCoordinates(numpy_bkd)),
+        }
+        sequence = canonical_leja_sequence(marginal, numpy_bkd)
+        with pytest.raises(ValueError, match=f"{name} cannot be passed"):
             LejaLagrangeFactory(
                 marginal,
                 numpy_bkd,
-                weighting=CompositeWeighting(
-                    numpy_bkd, ChristoffelWeighting(numpy_bkd)
-                ),
-                cache=cache,
-            ),
-            3,
-        )
-        assert cache.nsequences() == 0
+                sequence=sequence,
+                **{name: values[name]},  # type: ignore[arg-type]
+            )
 
-    def test_default_cache_shares_between_dimensions(self, numpy_bkd: NumpyBkd) -> None:
-        """Without a cache argument, identical dimensions share a sequence."""
-        marginals = [UniformMarginal(-1.0, 1.0, numpy_bkd) for _ in range(3)]
-        factories = [LejaLagrangeFactory(m, numpy_bkd) for m in marginals]
-        sequences = [f._get_or_create_leja_sequence() for f in factories]
-        assert all(s is sequences[0] for s in sequences[1:])
-
-    def test_rejects_a_cache_that_is_not_one(self, numpy_bkd: NumpyBkd) -> None:
+    def test_rejects_a_sequence_that_is_not_one(self, numpy_bkd: NumpyBkd) -> None:
         """Checked at construction."""
         marginal = UniformMarginal(0.0, 1.0, numpy_bkd)
-        with pytest.raises(TypeError, match="LejaSequenceCache"):
-            LejaLagrangeFactory(marginal, numpy_bkd, cache={})  # type: ignore[arg-type]
+        with pytest.raises(TypeError, match="LejaSequence1DProtocol"):
+            LejaLagrangeFactory(
+                marginal,
+                numpy_bkd,
+                sequence=object(),  # type: ignore[arg-type]
+            )
+
+    def test_composite_weighting_and_injected_optimizer_reach_the_sequence(
+        self, numpy_bkd: NumpyBkd
+    ) -> None:
+        """canonical_leja_sequence passes its configuration through."""
+        marginal = UniformMarginal(0.0, 1.0, numpy_bkd)
+        counting = _CountingOptimizer(ScipyTrustConstr(BackendCoordinates(numpy_bkd)))
+        sequence = canonical_leja_sequence(
+            marginal,
+            numpy_bkd,
+            weighting=CompositeWeighting(numpy_bkd, ChristoffelWeighting(numpy_bkd)),
+            optimizer=counting,
+        )
+        points = _leja_rule(
+            LejaLagrangeFactory(marginal, numpy_bkd, sequence=sequence), 4
+        )[0]
+        assert counting.nruns > 0
+        assert float(numpy_bkd.min(points)) >= 0.0
+        assert float(numpy_bkd.max(points)) <= 1.0
 
 
 # =============================================================================
@@ -703,6 +685,10 @@ class TestLejaDomainHandling:
     # superlinear cost of generating one.
     _NTERMS = 20
 
+    # Equivariance holds point by point, so fewer points test it as
+    # sharply; each of those tests computes several sequences.
+    _NEQUIVARIANCE = 10
+
     @staticmethod
     def _points(bkd, marginal, nterms: int):
         basis = LejaLagrangeFactory(marginal, bkd).create_basis()
@@ -746,13 +732,13 @@ class TestLejaDomainHandling:
         reference = self._points(
             bkd,
             UniformMarginal(lower=-1.0, upper=1.0, bkd=bkd),
-            self._NTERMS,
+            self._NEQUIVARIANCE,
         )
         for lower, upper in [(0.0, 1.0), (2.0, 4.0), (-5.0, -3.0)]:
             mapped = self._points(
                 bkd,
                 UniformMarginal(lower=lower, upper=upper, bkd=bkd),
-                self._NTERMS,
+                self._NEQUIVARIANCE,
             )
             # canonical [-1, 1] -> [lower, upper]
             expected = lower + (reference + 1.0) * (upper - lower) / 2.0
@@ -760,8 +746,10 @@ class TestLejaDomainHandling:
 
     def test_gaussian_points_are_affine_images_of_standard(self, bkd) -> None:
         """The same equivariance where the support is unbounded."""
-        reference = self._points(bkd, GaussianMarginal(0.0, 1.0, bkd), self._NTERMS)
-        mapped = self._points(bkd, GaussianMarginal(5.0, 2.0, bkd), self._NTERMS)
+        reference = self._points(
+            bkd, GaussianMarginal(0.0, 1.0, bkd), self._NEQUIVARIANCE
+        )
+        mapped = self._points(bkd, GaussianMarginal(5.0, 2.0, bkd), self._NEQUIVARIANCE)
         bkd.assert_allclose(mapped, 5.0 + 2.0 * reference, atol=1e-10)
 
     def test_interpolation_is_well_conditioned(self, bkd) -> None:

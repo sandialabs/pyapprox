@@ -6,7 +6,7 @@ being write-once. These tests pin the replacement: each subspace is
 written exactly once, when the values covering its samples arrive.
 """
 
-from typing import List
+from typing import Callable, List
 
 import pytest
 
@@ -15,14 +15,16 @@ from pyapprox.probability import UniformMarginal
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
-    LejaLagrangeFactory,
 )
 from pyapprox.surrogates.sparsegrids.sample_tracker import SampleTracker
 from pyapprox.surrogates.sparsegrids.subspace import TensorProductSubspace
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
 )
-from tests._helpers.sparsegrids_helpers import BasisFactoryConstructor
+from tests._helpers.sparsegrids_helpers import (
+    BasisFactoryConstructor,
+    SharedLejaConstructor,
+)
 
 
 class _CountingSubspace(TensorProductSubspace):
@@ -91,7 +93,7 @@ class TestWritesOnlyNewSubspaces:
 
     def test_each_subspace_written_once(self, bkd) -> None:
         """Growing the grid in stages writes each subspace exactly once."""
-        inner = _make_factory(bkd, 2, LejaLagrangeFactory)
+        inner = _make_factory(bkd, 2, SharedLejaConstructor())
         factory = _CountingFactory(inner)
         tracker = SampleTracker(bkd, factory)
 
@@ -108,7 +110,7 @@ class TestWritesOnlyNewSubspaces:
 
     def test_nested_reuse_still_writes_once(self, bkd) -> None:
         """Leja nesting means new subspaces inherit most values."""
-        inner = _make_factory(bkd, 2, LejaLagrangeFactory)
+        inner = _make_factory(bkd, 2, SharedLejaConstructor())
         factory = _CountingFactory(inner)
         tracker = SampleTracker(bkd, factory)
         _register(tracker, factory, bkd, [(0, 0), (1, 0), (2, 0), (1, 1)])
@@ -136,7 +138,7 @@ class TestPending:
 
     def test_everything_pending_before_any_values(self, bkd) -> None:
         """Distributing with no values leaves every subspace pending."""
-        factory = _make_factory(bkd, 2, LejaLagrangeFactory)
+        factory = _make_factory(bkd, 2, SharedLejaConstructor())
         tracker = SampleTracker(bkd, factory)
         _register(tracker, factory, bkd, [(0, 0), (1, 0)])
         tracker.distribute_values_to_subspaces()
@@ -145,7 +147,7 @@ class TestPending:
             assert subspace.get_values() is None
 
     def test_pending_clears_once_values_arrive(self, bkd) -> None:
-        factory = _make_factory(bkd, 2, LejaLagrangeFactory)
+        factory = _make_factory(bkd, 2, SharedLejaConstructor())
         tracker = SampleTracker(bkd, factory)
         _register(tracker, factory, bkd, [(0, 0), (1, 0)])
         _supply_all(tracker, bkd)
@@ -159,7 +161,7 @@ class TestAppendValidation:
 
     def test_short_batch_raises(self, bkd) -> None:
         """A batch covering only some outstanding samples is rejected."""
-        factory = _make_factory(bkd, 2, LejaLagrangeFactory)
+        factory = _make_factory(bkd, 2, SharedLejaConstructor())
         tracker = SampleTracker(bkd, factory)
         _register(tracker, factory, bkd, [(0, 0), (1, 0), (0, 1)])
         with pytest.raises(ValueError, match="outstanding samples"):
@@ -167,14 +169,14 @@ class TestAppendValidation:
 
     def test_long_batch_raises(self, bkd) -> None:
         """A batch claiming more samples than exist is rejected."""
-        factory = _make_factory(bkd, 2, LejaLagrangeFactory)
+        factory = _make_factory(bkd, 2, SharedLejaConstructor())
         tracker = SampleTracker(bkd, factory)
         _register(tracker, factory, bkd, [(0, 0), (1, 0)])
         with pytest.raises(ValueError, match="outstanding samples"):
             tracker.append_new_values(bkd.zeros((1, 99)))
 
     def test_exact_batch_accepted(self, bkd) -> None:
-        factory = _make_factory(bkd, 2, LejaLagrangeFactory)
+        factory = _make_factory(bkd, 2, SharedLejaConstructor())
         tracker = SampleTracker(bkd, factory)
         _register(tracker, factory, bkd, [(0, 0), (1, 0)])
         nout = tracker.n_unique_samples()
@@ -183,7 +185,7 @@ class TestAppendValidation:
 
     def test_second_append_after_new_registrations(self, bkd) -> None:
         """A later append supplies only the newly registered samples."""
-        factory = _make_factory(bkd, 2, LejaLagrangeFactory)
+        factory = _make_factory(bkd, 2, SharedLejaConstructor())
         tracker = SampleTracker(bkd, factory)
         _register(tracker, factory, bkd, [(0, 0), (1, 0)])
         first = tracker.n_unique_samples()
@@ -202,7 +204,7 @@ class TestWriteOnceSubspaceValues:
     """TensorProductSubspace values cannot be replaced."""
 
     def test_second_set_values_raises(self, bkd) -> None:
-        factory = _make_factory(bkd, 2, LejaLagrangeFactory)
+        factory = _make_factory(bkd, 2, SharedLejaConstructor())
         idx = bkd.asarray([1, 0], dtype=bkd.index_dtype())
         subspace = factory(idx)
         values = bkd.zeros((1, subspace.nsamples()))
@@ -211,7 +213,7 @@ class TestWriteOnceSubspaceValues:
             subspace.set_values(values)
 
     def test_first_set_values_succeeds(self, bkd) -> None:
-        factory = _make_factory(bkd, 2, LejaLagrangeFactory)
+        factory = _make_factory(bkd, 2, SharedLejaConstructor())
         idx = bkd.asarray([1, 0], dtype=bkd.index_dtype())
         subspace = factory(idx)
         values = bkd.zeros((1, subspace.nsamples()))
@@ -222,15 +224,25 @@ class TestWriteOnceSubspaceValues:
 class TestQuadratureWeights:
     """The weights are probability weights, not Lebesgue weights."""
 
+    # Each test makes its own constructor, so Leja dimensions share one
+    # sequence within the test and never across tests.
     @pytest.mark.parametrize(
-        "constructor",
-        [GaussLagrangeFactory, LejaLagrangeFactory, ClenshawCurtisLagrangeFactory],
+        "make_constructor",
+        [
+            pytest.param(lambda: GaussLagrangeFactory, id="gauss"),
+            pytest.param(SharedLejaConstructor, id="leja"),
+            pytest.param(lambda: ClenshawCurtisLagrangeFactory, id="cc"),
+        ],
     )
     @pytest.mark.parametrize("nvars", [1, 2, 3])
     def test_weights_sum_to_one(
-        self, bkd, constructor: BasisFactoryConstructor, nvars: int
+        self,
+        bkd,
+        make_constructor: Callable[[], BasisFactoryConstructor],
+        nvars: int,
     ) -> None:
         """Sum is 1 in every dimension, not 2**nvars."""
+        constructor = make_constructor()
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
         factories = [constructor(m, bkd) for m in marginals]
         from pyapprox.multiindex import (

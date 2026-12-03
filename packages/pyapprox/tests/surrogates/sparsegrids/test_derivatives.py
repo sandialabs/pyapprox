@@ -3,7 +3,7 @@
 Tests run on both NumPy and PyTorch backends using the base class pattern.
 """
 
-from typing import List
+from typing import Callable, List
 
 import pytest
 
@@ -16,7 +16,6 @@ from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
-    LejaLagrangeFactory,
 )
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     IsotropicSparseGridFitter,
@@ -26,6 +25,7 @@ from pyapprox.surrogates.sparsegrids.subspace_factory import (
 )
 from tests._helpers.sparsegrids_helpers import (
     BasisFactoryConstructor,
+    SharedLejaConstructor,
     piecewise_linear_factory,
 )
 
@@ -179,12 +179,18 @@ class TestSparseGridDerivatives:
         hessian_error = float(checker.error_ratio(errors[1]).item())
         assert hessian_error < 1e-6
 
+    # Each test makes its own constructor, so the Leja dimensions share
+    # one sequence within the test and never across tests.
     @pytest.mark.parametrize(
-        "constructor",
-        [GaussLagrangeFactory, LejaLagrangeFactory, ClenshawCurtisLagrangeFactory],
+        "make_constructor",
+        [
+            pytest.param(lambda: GaussLagrangeFactory, id="gauss"),
+            pytest.param(SharedLejaConstructor, id="leja"),
+            pytest.param(lambda: ClenshawCurtisLagrangeFactory, id="cc"),
+        ],
     )
     def test_subspace_bundle_declares_what_it_can_do(
-        self, bkd, constructor: BasisFactoryConstructor
+        self, bkd, make_constructor: Callable[[], BasisFactoryConstructor]
     ) -> None:
         """A declared field must work; the combination relies on this.
 
@@ -196,6 +202,7 @@ class TestSparseGridDerivatives:
             ClenshawCurtisGrowthRule,
         )
 
+        constructor = make_constructor()
         marginals = [UniformMarginal(-1.0, 1.0, bkd) for _ in range(2)]
         growth = (
             ClenshawCurtisGrowthRule()

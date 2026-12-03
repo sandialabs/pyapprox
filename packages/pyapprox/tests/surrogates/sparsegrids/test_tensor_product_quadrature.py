@@ -29,6 +29,7 @@ from tests._helpers.sparsegrids_helpers import (
     create_test_joint,
     create_test_tensor_product_subspace,
     create_test_tensor_product_subspace_mixed,
+    leja_constructor_for,
     piecewise_linear_factory,
 )
 
@@ -176,7 +177,7 @@ class TestTensorProductLeja:
         joint = create_test_joint(joint_config, bkd)
         pce = create_tensor_product_pce(joint, npts_1d, nqoi=1, bkd=bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, LejaLagrangeFactory
+            joint, npts_1d, bkd, leja_constructor_for(joint_config)
         )
 
         # Interpolate PCE values
@@ -199,7 +200,7 @@ class TestTensorProductLeja:
         joint = create_test_joint(joint_config, bkd)
         pce = create_tensor_product_pce(joint, npts_1d, nqoi=1, bkd=bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, LejaLagrangeFactory
+            joint, npts_1d, bkd, leja_constructor_for(joint_config)
         )
 
         # Interpolate PCE values
@@ -220,7 +221,7 @@ class TestTensorProductLeja:
         """Tensor product Leja weights sum to 1 for probability measure."""
         joint = create_test_joint(joint_config, bkd)
         subspace = create_test_tensor_product_subspace(
-            joint, npts_1d, bkd, LejaLagrangeFactory
+            joint, npts_1d, bkd, leja_constructor_for(joint_config)
         )
 
         # Integrate constant function f(x) = 1

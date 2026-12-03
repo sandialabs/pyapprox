@@ -39,6 +39,7 @@ from pyapprox.surrogates.sparsegrids.basis_factory import (
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
     LejaLagrangeFactory,
+    canonical_leja_sequence,
 )
 from pyapprox.surrogates.sparsegrids.cost_model import (
     ExponentialConfigCostModel,
@@ -133,7 +134,12 @@ def _build_sf_fitter(
 ):
     """Build a single-fidelity fitter and its Genz oscillatory target."""
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
-    factories = [constructor(m, bkd) for m in marginals]
+    if constructor is LejaLagrangeFactory:
+        # The dimensions are identical, so they share one sequence.
+        sequence = canonical_leja_sequence(marginals[0], bkd)
+        factories = [LejaLagrangeFactory(m, bkd, sequence=sequence) for m in marginals]
+    else:
+        factories = [constructor(m, bkd) for m in marginals]
     # Clenshaw-Curtis points are only nested under its own doubling rule;
     # pairing it with a linear rule asks the factory for point counts its
     # nested sequence cannot supply.

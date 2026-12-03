@@ -229,6 +229,16 @@ basis_from_factory.set_nterms(5)
 nodes_fac, weights_fac = basis_from_factory.quadrature_rule()
 ```
 
+The sequence lives on the marginal's canonical domain, so marginals that differ only by an affine map, such as $U[-1, 1]$ and $U[0, 3]$, have the same canonical sequence. Computing it runs one optimization per point, so a grid whose dimensions are identically distributed should compute it once. Sharing is explicit: build the sequence with `canonical_leja_sequence` and pass it to each factory. Each factory maps the shared points into its own domain.
+
+```{python}
+from pyapprox.surrogates.sparsegrids.basis_factory import canonical_leja_sequence
+
+marginals = [UniformMarginal(-1.0, 1.0, bkd), UniformMarginal(0.0, 3.0, bkd)]
+sequence = canonical_leja_sequence(marginals[0], bkd)
+factories = [LejaLagrangeFactory(m, bkd, sequence=sequence) for m in marginals]
+```
+
 
 ## Convergence Comparison
 
@@ -433,7 +443,7 @@ The Beta-matched sequence places more nodes in the region where the Beta(3,5) di
 - The next Leja point maximizes a weighted distance product $v(z) \prod_n |z - z^{(n)}|$; the Christoffel function weighting makes this near-optimal for polynomial interpolation.
 - **Two-point optimized Leja** (`TwoPointLejaObjective`) adds points in pairs by maximizing a 2D determinant, producing more accurate quadrature weights than sequential one-point optimization.
 - For analytic functions and a uniform distribution, Leja sequences match Clenshaw-Curtis in convergence rate while being more flexible (one point at a time, any growth pattern).
-- `LejaLagrangeFactory` packages the Leja construction for direct use in sparse grid algorithms by constructing one factory per dimension, `[LejaLagrangeFactory(m, bkd) for m in marginals]`. Factories whose marginals differ only by an affine map share one cached canonical sequence, so each sequence is computed once.
+- `LejaLagrangeFactory` packages the Leja construction for direct use in sparse grid algorithms by constructing one factory per dimension. Factories whose marginals differ only by an affine map can share one canonical sequence, computed once, by passing the same `canonical_leja_sequence(...)` as `sequence=` to each; a factory without one computes its own.
 - Non-uniform distributions are handled by choosing `JacobiPolynomial1D` with parameters matched to the distribution, concentrating nodes in high-probability regions.
 
 

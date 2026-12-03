@@ -25,6 +25,7 @@ from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     GaussLagrangeFactory,
     LejaLagrangeFactory,
+    canonical_leja_sequence,
 )
 from pyapprox.surrogates.sparsegrids.smolyak import (
     compute_smolyak_coefficients,
@@ -44,7 +45,8 @@ def _expected(keys: List[Tuple[int, ...]], bkd) -> List[int]:
 
 def _make_sf(bkd, nvars: int, max_level: int = 20):
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
-    factories = [LejaLagrangeFactory(m, bkd) for m in marginals]
+    sequence = canonical_leja_sequence(marginals[0], bkd)
+    factories = [LejaLagrangeFactory(m, bkd, sequence=sequence) for m in marginals]
     tp_factory = TensorProductSubspaceFactory(
         bkd, factories, LinearGrowthRule(scale=1, shift=1)
     )

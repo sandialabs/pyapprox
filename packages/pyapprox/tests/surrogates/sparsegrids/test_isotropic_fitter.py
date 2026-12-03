@@ -54,6 +54,7 @@ from tests._helpers.sparsegrids_helpers import (
     create_smooth_test_function,
     create_test_joint,
     create_test_pce,
+    leja_constructor_for,
     piecewise_cubic_factory,
     piecewise_linear_factory,
     piecewise_quadratic_factory,
@@ -488,7 +489,7 @@ class TestFitterInterpolation:
         """Test Leja quadrature fitter exactly interpolates PCE."""
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, level, nqoi=1, bkd=bkd)
-        fitter = _create_fitter(joint, level, bkd, LejaLagrangeFactory)
+        fitter = _create_fitter(joint, level, bkd, leja_constructor_for(joint_config))
 
         samples = fitter.get_samples()
         values = pce(samples)
@@ -568,7 +569,7 @@ class TestFitterIntegration:
         """Test Leja quadrature mean equals PCE constant coefficient."""
         joint = create_test_joint(joint_config, bkd)
         pce = create_test_pce(joint, level, nqoi=1, bkd=bkd)
-        fitter = _create_fitter(joint, level, bkd, LejaLagrangeFactory)
+        fitter = _create_fitter(joint, level, bkd, leja_constructor_for(joint_config))
 
         samples = fitter.get_samples()
         values = pce(samples)

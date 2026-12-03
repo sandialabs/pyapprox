@@ -7,8 +7,9 @@ bases that operate in user domain (not canonical domain).
 Key classes:
 - BasisFactoryProtocol: Protocol for basis factories
 - GaussLagrangeFactory: Creates Lagrange basis with Gauss quadrature
-- LejaLagrangeFactory: Creates Lagrange basis with Leja quadrature (cached)
-- LejaSequenceCache: Shares canonical Leja sequences between Leja factories
+- LejaLagrangeFactory: Creates Lagrange basis with Leja quadrature
+- canonical_leja_sequence: A canonical Leja sequence to share between
+  Leja factories explicitly
 - ClenshawCurtisLagrangeFactory: Creates Lagrange basis with CC quadrature (nested)
 - PiecewiseFactory: Creates piecewise polynomial basis of an injected class,
   with probability weights under the marginal
@@ -29,11 +30,8 @@ Design notes:
   so weights integrate correctly as-is
 """
 
-from collections.abc import Hashable
 from typing import (
-    Any,
     Callable,
-    Dict,
     Generic,
     Optional,
     Protocol,
@@ -67,10 +65,10 @@ from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewiseQuadratic,
 )
 from pyapprox.polynomials.univariate.registry import (
-    _lookup_analytical,
     get_transform_from_marginal,
 )
 from pyapprox.polynomials.univariate.transforms import (
+    IdentityTransform1D,
     Univariate1DTransformProtocol,
 )
 from pyapprox.probability.protocols.distribution import MarginalProtocol
@@ -185,92 +183,129 @@ class GaussLagrangeFactory(Generic[Array]):
         return f"GaussLagrangeFactory(marginal={self._marginal!r})"
 
 
-class LejaSequenceCache:
-    """Memo of canonical-domain Leja sequences shared between factories.
+def canonical_leja_sequence(
+    marginal: MarginalProtocol[Array],
+    bkd: Backend[Array],
+    weighting: Optional[LejaWeightingProtocol[Array]] = None,
+    eps: float = 1e-6,
+    objective_class: Optional[Type[LejaObjective[Array]]] = None,
+    optimizer: Optional[LejaOptimizerProtocol[Array]] = None,
+) -> LejaSequence1D[Array]:
+    """Return a Leja sequence on a marginal's canonical domain.
 
-    Computing a Leja sequence runs one optimization per point, so
-    ``LejaLagrangeFactory`` builds it on the canonical domain of the
-    marginal and looks it up here first. Marginals related by an affine
-    map, such as ``Uniform[0, 1]`` and ``Uniform[-5, 3]`` or any two
-    Gaussians, have the same canonical measure, orthonormal polynomials
-    and Christoffel weighting, and so the same canonical sequence; each
-    factory maps the shared points into its own domain. A stored
-    sequence extends itself when a factory asks for more points.
+    The sequence uses the polynomial ``polynomial_for_marginal`` pairs
+    with the marginal and searches the image, under the pair's transform,
+    of the marginal's support (or of its central ``1 - eps`` interval
+    when unbounded). It keeps the points it has computed and extends on
+    request, so passing it to several ``LejaLagrangeFactory`` instances
+    shares one computation: marginals with the same canonical measure,
+    such as ``Uniform[0, 1]`` and ``Uniform[-5, 3]`` or any two
+    Gaussians, have the same canonical sequence, and each factory maps
+    its points through its own transform.
 
-    Keys are built by ``LejaLagrangeFactory`` from everything that
-    changes the sequence, the backend included, so a key also fixes the
-    array type of the sequence stored under it. Entries are never
-    evicted; call ``clear`` to release them.
+    Parameters
+    ----------
+    marginal : MarginalProtocol[Array]
+        Defines the canonical measure, its polynomial and bounds.
+    bkd : Backend[Array]
+        Computational backend.
+    weighting : LejaWeightingProtocol[Array], optional
+        Default: ``ChristoffelWeighting(bkd)``.
+    eps : float
+        Probability mass outside the bounds of an unbounded marginal.
+        Default: 1e-6.
+    objective_class : Type[LejaObjective[Array]], optional
+        Default: ``LejaObjective`` (one point at a time).
+    optimizer : LejaOptimizerProtocol[Array], optional
+        Default: SciPy's trust-constr
+        (``ScipyTrustConstr(BackendCoordinates(bkd))``).
+
+    Returns
+    -------
+    LejaSequence1D[Array]
+        The canonical-domain sequence.
     """
-
-    def __init__(self) -> None:
-        # Values hold sequences of every backend; the backend is part of
-        # each key, so a lookup returns the array type its caller uses.
-        self._sequences: Dict[Hashable, LejaSequence1DProtocol[Any]] = {}
-
-    def get_or_create(
-        self,
-        key: Hashable,
-        create: Callable[[], LejaSequence1DProtocol[Array]],
-    ) -> LejaSequence1DProtocol[Array]:
-        """Return the sequence stored under ``key``, creating it if absent.
-
-        Parameters
-        ----------
-        key : Hashable
-            Identifies the canonical sequence.
-        create : Callable[[], LejaSequence1DProtocol[Array]]
-            Builds the sequence when no entry exists for ``key``.
-
-        Returns
-        -------
-        LejaSequence1DProtocol[Array]
-            The shared canonical-domain sequence.
-        """
-        sequence = self._sequences.get(key)
-        if sequence is None:
-            sequence = create()
-            self._sequences[key] = sequence
-        return sequence
-
-    def nsequences(self) -> int:
-        """Return the number of stored sequences."""
-        return len(self._sequences)
-
-    def clear(self) -> None:
-        """Remove every stored sequence."""
-        self._sequences.clear()
-
-    def __repr__(self) -> str:
-        return f"LejaSequenceCache(nsequences={self.nsequences()})"
+    polynomial, transform = _paired_polynomial(marginal, bkd)
+    return _canonical_sequence(
+        polynomial, transform, marginal, bkd, weighting, eps, objective_class, optimizer
+    )
 
 
-# Shared by every LejaLagrangeFactory constructed without a cache, so
-# affinely related marginals reuse one sequence by default.
-_DEFAULT_LEJA_SEQUENCE_CACHE = LejaSequenceCache()
+def _paired_polynomial(
+    marginal: MarginalProtocol[Array], bkd: Backend[Array]
+) -> Tuple[OrthonormalPolynomial1D[Array], Univariate1DTransformProtocol[Array]]:
+    """The marginal's paired polynomial and the map onto its domain.
 
-# Number of recursion-coefficient rows that identify a canonical
-# polynomial family and its shape parameters in a cache key.
-_NKEY_RECURSION_COEFFICIENTS = 16
+    One pairing gives both, so a sequence's bounds and the points mapped
+    out of it use the transform the polynomial was paired with; a
+    polynomial on the marginal's own support gets the identity.
+    """
+    pair = polynomial_for_marginal(marginal, bkd)
+    if pair.transform is None:
+        return pair.polynomial, IdentityTransform1D(bkd)
+    return pair.polynomial, pair.transform
+
+
+def _canonical_sequence(
+    polynomial: OrthonormalPolynomial1D[Array],
+    transform: Univariate1DTransformProtocol[Array],
+    marginal: MarginalProtocol[Array],
+    bkd: Backend[Array],
+    weighting: Optional[LejaWeightingProtocol[Array]],
+    eps: float,
+    objective_class: Optional[Type[LejaObjective[Array]]],
+    optimizer: Optional[LejaOptimizerProtocol[Array]],
+) -> LejaSequence1D[Array]:
+    """Build the Leja sequence of ``polynomial`` over the mapped bounds."""
+    if weighting is None:
+        weighting = ChristoffelWeighting(bkd)
+    elif not isinstance(weighting, LejaWeightingProtocol):
+        raise TypeError(
+            "weighting must satisfy LejaWeightingProtocol, got "
+            f"{type(weighting).__name__}"
+        )
+    if optimizer is None:
+        from pyapprox.optimization.scipy.coordinates import BackendCoordinates
+        from pyapprox.optimization.scipy.scipy_trust_constr import (
+            ScipyTrustConstr,
+        )
+
+        optimizer = ScipyTrustConstr(BackendCoordinates(bkd))
+    user_bounds = get_bounds_from_marginal(marginal, eps)
+    # The orthonormal polynomial, and so the Christoffel weight built
+    # from it, lives on the canonical domain, so the search runs over the
+    # canonical bounds: searching user bounds and then mapping applies
+    # the transform twice, which squeezes the points into part of the
+    # domain (U[0,1] -> [0.5, 1]) or off it entirely (U[2,4] -> [5, 7]).
+    canonical = transform.map_to_canonical(
+        bkd.asarray([[user_bounds[0], user_bounds[1]]])
+    )
+    bounds = (bkd.to_float(canonical[0, 0]), bkd.to_float(canonical[0, 1]))
+    return LejaSequence1D(
+        bkd,
+        polynomial,
+        weighting,
+        bounds,
+        optimizer,
+        objective_class=objective_class,
+    )
 
 
 class LejaLagrangeFactory(Generic[Array]):
     """Factory that creates Lagrange basis with Leja quadrature from marginal.
 
-    Uses a cached Leja sequence so that points are nested and reused
-    across different basis instances and subspace levels. The sequence
-    is computed on the marginal's canonical domain and stored in a
-    ``LejaSequenceCache``, so factories whose marginals differ only by an
-    affine map share one sequence, each mapping its points through its
-    own transform.
+    The Leja sequence lives on the marginal's canonical domain and keeps
+    the points it has computed, so every basis the factory creates, at
+    every subspace level, reuses them (the points are nested). Each
+    factory maps the canonical points through its marginal's transform.
 
-    A sequence is shared only when its key is exact: the marginal has an
-    analytical canonical polynomial, the weighting is
-    ``ChristoffelWeighting`` and the optimizer is the default one. A
-    custom marginal (numeric polynomial), any other weighting or an
-    injected optimizer gives the factory a private sequence, because the
-    cache cannot tell whether two such configurations produce the same
-    points.
+    Without ``sequence`` the factory builds a private sequence on first
+    use. Sharing is explicit: build one with
+    :func:`canonical_leja_sequence` and pass it to every factory that
+    should use it, e.g. one per dimension of identically distributed
+    variables. Passing one sequence to several factories states that
+    their marginals have the same canonical measure (same family and
+    shape, any affine map); this is not checked.
 
     Parameters
     ----------
@@ -297,11 +332,19 @@ class LejaLagrangeFactory(Generic[Array]):
         The run that places each Leja point. Defaults to SciPy's
         trust-constr with its default options
         (``ScipyTrustConstr(BackendCoordinates(bkd))``).
-    cache : LejaSequenceCache, optional
-        Where shareable canonical sequences are stored. Defaults to one
-        process-wide cache, so sharing happens without configuration;
-        pass a new ``LejaSequenceCache()`` to isolate a group of
-        factories.
+    sequence : LejaSequence1DProtocol[Array], optional
+        A canonical-domain sequence to use, typically shared with other
+        factories (see :func:`canonical_leja_sequence`). It already fixes
+        the weighting, bounds, objective and optimizer, so none of
+        ``weighting``, ``eps``, ``objective_class`` or ``optimizer`` may
+        be passed with it.
+
+    Raises
+    ------
+    TypeError
+        If ``weighting`` or ``sequence`` does not satisfy its protocol.
+    ValueError
+        If ``sequence`` is passed with a configuration of its own.
 
     Examples
     --------
@@ -313,6 +356,15 @@ class LejaLagrangeFactory(Generic[Array]):
     >>> basis = factory.create_basis()
     >>> basis.set_nterms(5)
     >>> samples, weights = basis.quadrature_rule()
+
+    Two identically distributed dimensions sharing one sequence:
+
+    >>> other = UniformMarginal(lower=-5.0, upper=3.0, bkd=bkd)
+    >>> sequence = canonical_leja_sequence(marginal, bkd)
+    >>> factories = [
+    ...     LejaLagrangeFactory(m, bkd, sequence=sequence)
+    ...     for m in (marginal, other)
+    ... ]
     """
 
     def __init__(
@@ -320,155 +372,71 @@ class LejaLagrangeFactory(Generic[Array]):
         marginal: MarginalProtocol[Array],
         bkd: Backend[Array],
         weighting: Optional[LejaWeightingProtocol[Array]] = None,
-        eps: float = 1e-6,
+        eps: Optional[float] = None,
         objective_class: Optional[Type[LejaObjective[Array]]] = None,
         optimizer: Optional[LejaOptimizerProtocol[Array]] = None,
-        cache: Optional[LejaSequenceCache] = None,
+        sequence: Optional[LejaSequence1DProtocol[Array]] = None,
     ) -> None:
-        if weighting is None:
-            weighting = ChristoffelWeighting(bkd)
-        elif not isinstance(weighting, LejaWeightingProtocol):
+        if weighting is not None and not isinstance(weighting, LejaWeightingProtocol):
             raise TypeError(
                 "weighting must satisfy LejaWeightingProtocol, got "
                 f"{type(weighting).__name__}"
             )
-        if cache is None:
-            cache = _DEFAULT_LEJA_SEQUENCE_CACHE
-        elif not isinstance(cache, LejaSequenceCache):
-            raise TypeError(
-                f"cache must be a LejaSequenceCache, got {type(cache).__name__}"
-            )
-        # Only the default optimizer has a known configuration, so only
-        # its sequences can be keyed and shared.
-        self._default_optimizer = optimizer is None
-        if optimizer is None:
-            from pyapprox.optimization.scipy.coordinates import (
-                BackendCoordinates,
-            )
-            from pyapprox.optimization.scipy.scipy_trust_constr import (
-                ScipyTrustConstr,
-            )
-
-            optimizer = ScipyTrustConstr(BackendCoordinates(bkd))
+        if sequence is not None:
+            if not isinstance(sequence, LejaSequence1DProtocol):
+                raise TypeError(
+                    "sequence must satisfy LejaSequence1DProtocol, got "
+                    f"{type(sequence).__name__}"
+                )
+            given = [
+                name
+                for name, value in (
+                    ("weighting", weighting),
+                    ("eps", eps),
+                    ("objective_class", objective_class),
+                    ("optimizer", optimizer),
+                )
+                if value is not None
+            ]
+            if given:
+                raise ValueError(
+                    f"{', '.join(given)} cannot be passed with sequence, which "
+                    "already fixes them; pass them to canonical_leja_sequence"
+                )
         self._marginal = marginal
         self._bkd = bkd
         self._weighting = weighting
         self._objective_class = objective_class
         self._optimizer = optimizer
-        self._eps = eps
-        self._cache = cache
-        self._leja_seq: Optional[LejaSequence1DProtocol[Array]] = None
+        self._eps = 1e-6 if eps is None else eps
+        self._leja_seq: Optional[LejaSequence1DProtocol[Array]] = sequence
         self._transform: Optional[Univariate1DTransformProtocol[Array]] = None
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
         return self._bkd
 
-    def _sequence_key(
-        self,
-        poly: Optional[OrthonormalPolynomial1D[Array]],
-        bounds: Tuple[float, float],
-    ) -> Optional[Hashable]:
-        """Return the cache key of the canonical sequence, or None.
-
-        The key holds everything that changes the canonical sequence:
-        the polynomial family and the leading recursion coefficients
-        (which fix its shape parameters), the canonical bounds (which
-        also fix the initial point), the weighting kind, the objective
-        class, ``eps`` and the backend. None means the configuration
-        cannot be keyed exactly and the sequence is not shared.
-        """
-        if not self._default_optimizer:
-            return None
-        # Exactly ChristoffelWeighting: a subclass may weight differently.
-        weighting_class: type = type(self._weighting)
-        if weighting_class is not ChristoffelWeighting:
-            return None
-        if poly is None or poly.operates_in_physical_domain():
-            return None
-        poly.set_nterms(_NKEY_RECURSION_COEFFICIENTS)
-        rcoefs = tuple(
-            self._bkd.to_float(coef)
-            for coef in self._bkd.flatten(poly.recursion_coefficients())
-        )
-        # Rounding absorbs last-bit differences between canonical bounds
-        # mapped from different user domains (for example two Gaussians).
-        canonical_bounds = (round(bounds[0], 12), round(bounds[1], 12))
-        objective_class = (
-            LejaObjective if self._objective_class is None else self._objective_class
-        )
-        return (
-            type(poly),
-            rcoefs,
-            canonical_bounds,
-            ChristoffelWeighting,
-            objective_class,
-            self._eps,
-            self._bkd,
-        )
-
     def _get_or_create_leja_sequence(self) -> LejaSequence1DProtocol[Array]:
-        """Get or create the cached Leja sequence."""
-        if self._leja_seq is not None:
-            return self._leja_seq
+        """Return the sequence, building a private one on first use.
 
-        # Get polynomial using registry
-        entry = _lookup_analytical(self._marginal)
-        key_poly: Optional[OrthonormalPolynomial1D[Array]] = None
-        if entry is not None:
-            poly = entry.polynomial_factory(self._marginal, self._bkd)
-            # A separate instance, so computing the key leaves the
-            # sequence's polynomial untouched.
-            candidate = entry.polynomial_factory(self._marginal, self._bkd)
-            if isinstance(candidate, OrthonormalPolynomial1D):
-                key_poly = candidate
-            self._transform = get_transform_from_marginal(self._marginal, self._bkd)
-        else:
-            # Fallback for custom marginals: the numeric polynomial of the
-            # marginal's canonical image, with the transform that image
-            # was built with (one object for density and samples); its
-            # sequence is not shared.
-            pair = polynomial_for_marginal(self._marginal, self._bkd)
-            poly = pair.polynomial
-            if pair.transform is None:
-                raise ValueError(
-                    f"{type(self._marginal).__name__} has no canonical "
-                    "transform for a Leja sequence"
+        The transform that maps the canonical points out comes from the
+        same pairing as a private sequence's polynomial and bounds.
+        """
+        if self._transform is None:
+            polynomial, self._transform = _paired_polynomial(self._marginal, self._bkd)
+            if self._leja_seq is None:
+                self._leja_seq = _canonical_sequence(
+                    polynomial,
+                    self._transform,
+                    self._marginal,
+                    self._bkd,
+                    self._weighting,
+                    self._eps,
+                    self._objective_class,
+                    self._optimizer,
                 )
-            self._transform = pair.transform
-
-        user_bounds = get_bounds_from_marginal(self._marginal, self._eps)
-        # The orthonormal polynomial, and so the Christoffel weight built
-        # from it, lives on the canonical domain, and
-        # _user_domain_quad_rule maps the sequence out of it. The search
-        # must therefore run over canonical bounds: searching user bounds
-        # and then mapping applies the transform twice, which squeezes
-        # the points into part of the domain (U[0,1] -> [0.5, 1]) or off
-        # it entirely (U[2,4] -> [5, 7]).
-        bounds_array = self._transform.map_to_canonical(
-            self._bkd.asarray([[user_bounds[0], user_bounds[1]]])
-        )
-        bounds = (
-            float(bounds_array[0, 0]),
-            float(bounds_array[0, 1]),
-        )
-
-        def create() -> LejaSequence1DProtocol[Array]:
-            # Leja sequence in the canonical domain
-            return LejaSequence1D(
-                self._bkd,
-                poly,
-                self._weighting,
-                bounds,
-                self._optimizer,
-                objective_class=self._objective_class,
-            )
-
-        key = self._sequence_key(key_poly, bounds)
-        if key is None:
-            self._leja_seq = create()
-        else:
-            self._leja_seq = self._cache.get_or_create(key, create)
+        if self._leja_seq is None:
+            raise RuntimeError("the Leja sequence was not built")
         return self._leja_seq
 
     def _user_domain_quad_rule(self, npoints: int) -> Tuple[Array, Array]:
@@ -503,7 +471,7 @@ class LejaLagrangeFactory(Generic[Array]):
     def __repr__(self) -> str:
         return (
             f"LejaLagrangeFactory(marginal={self._marginal!r}, "
-            f"weighting={type(self._weighting).__name__})"
+            f"sequence={self._leja_seq!r})"
         )
 
 
@@ -782,7 +750,7 @@ __all__ = [
     "BasisFactoryProtocol",
     "GaussLagrangeFactory",
     "LejaLagrangeFactory",
-    "LejaSequenceCache",
+    "canonical_leja_sequence",
     "ClenshawCurtisLagrangeFactory",
     "PiecewiseFactory",
     "PrebuiltBasisFactory",

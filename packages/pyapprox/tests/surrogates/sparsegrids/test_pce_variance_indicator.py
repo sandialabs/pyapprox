@@ -23,7 +23,10 @@ from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
     SingleFidelityAdaptiveSparseGridFitter,
 )
-from pyapprox.surrogates.sparsegrids.basis_factory import LejaLagrangeFactory
+from pyapprox.surrogates.sparsegrids.basis_factory import (
+    LejaLagrangeFactory,
+    canonical_leja_sequence,
+)
 from pyapprox.surrogates.sparsegrids.candidate_info import (
     Candidate,
     SmolyakSelection,
@@ -46,7 +49,10 @@ from pyapprox.surrogates.sparsegrids.statistics.moments import PCEMoments
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
 )
-from tests._helpers.sparsegrids_helpers import piecewise_linear_factory
+from tests._helpers.sparsegrids_helpers import (
+    SharedLejaConstructor,
+    piecewise_linear_factory,
+)
 
 
 def _level_set(nvars: int, level: int) -> List[Tuple[int, ...]]:
@@ -82,10 +88,16 @@ def _build(
     selected_level,
     candidate_key,
     target_fn,
-    constructor=LejaLagrangeFactory,
+    constructor=None,
     cost=1.0,
 ):
-    """Build a candidate, a grid view, the two surrogates, and marginals."""
+    """Build a candidate, a grid view, the two surrogates, and marginals.
+
+    By default the identical U[0, 1] dimensions use Leja factories that
+    share one sequence.
+    """
+    if constructor is None:
+        constructor = SharedLejaConstructor()
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
     factories = [constructor(m, bkd) for m in marginals]
     tp_factory = TensorProductSubspaceFactory(
@@ -362,7 +374,8 @@ class TestProtocolAndIntegration:
     def test_end_to_end_convergence(self, bkd) -> None:
         """Refinement driven by this indicator converges."""
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
-        factories = [LejaLagrangeFactory(m, bkd) for m in marginals]
+        sequence = canonical_leja_sequence(marginals[0], bkd)
+        factories = [LejaLagrangeFactory(m, bkd, sequence=sequence) for m in marginals]
         tp_factory = TensorProductSubspaceFactory(
             bkd, factories, LinearGrowthRule(scale=1, shift=1)
         )

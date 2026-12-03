@@ -10,7 +10,7 @@ than any particular way of computing it, so it holds whatever
 contraction order the implementation uses.
 """
 
-from typing import List
+from typing import Callable, List
 
 import pytest
 
@@ -24,7 +24,6 @@ from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
-    LejaLagrangeFactory,
 )
 from pyapprox.surrogates.sparsegrids.converters.pce import (
     TensorProductSubspaceToPCEConverter,
@@ -35,6 +34,7 @@ from pyapprox.surrogates.sparsegrids.subspace_factory import (
 from pyapprox.util.cartesian import cartesian_product_indices
 from tests._helpers.sparsegrids_helpers import (
     BasisFactoryConstructor,
+    SharedLejaConstructor,
     piecewise_linear_factory,
     piecewise_quadratic_factory,
 )
@@ -83,6 +83,13 @@ def _test_points(bkd, nvars, lower=0.0, upper=1.0, npoints=40):
     return bkd.asarray(lower + (upper - lower) * unit)
 
 
+# Each test makes its own constructor, so the Leja dimensions share one
+# sequence within the test and never across tests.
+_GAUSS = pytest.param(lambda: GaussLagrangeFactory, id="gauss")
+_LEJA = pytest.param(SharedLejaConstructor, id="leja")
+_CC = pytest.param(lambda: ClenshawCurtisLagrangeFactory, id="cc")
+
+
 class TestConversionReproducesTheInterpolant:
     """The expansion and the subspace are the same function."""
 
@@ -90,12 +97,16 @@ class TestConversionReproducesTheInterpolant:
         "npts_1d",
         [[3], [3, 4], [4, 2], [2, 3, 4], [3, 3, 3]],
     )
-    @pytest.mark.parametrize("constructor", [GaussLagrangeFactory, LejaLagrangeFactory])
+    @pytest.mark.parametrize("make_constructor", [_GAUSS, _LEJA])
     @pytest.mark.parametrize("nqoi", [1, 2])
     def test_agrees_away_from_the_nodes(
-        self, bkd, npts_1d: List[int], constructor: BasisFactoryConstructor, nqoi: int
+        self,
+        bkd,
+        npts_1d: List[int],
+        make_constructor: Callable[[], BasisFactoryConstructor],
+        nqoi: int,
     ) -> None:
-        converter, subspace, marginals = _build(bkd, npts_1d, constructor, nqoi)
+        converter, subspace, marginals = _build(bkd, npts_1d, make_constructor(), nqoi)
         indices, coefficients = converter.convert_subspace(subspace)
         pce = _as_pce(bkd, marginals, indices, coefficients)
 
@@ -123,9 +134,12 @@ class TestConversionReproducesTheInterpolant:
         bkd.assert_allclose(pce(nodes), subspace(nodes), rtol=1e-10, atol=1e-12)
 
     @pytest.mark.parametrize("npts_1d", [[3, 4], [4, 2], [2, 3, 4], [3, 3, 3]])
-    @pytest.mark.parametrize("constructor", [GaussLagrangeFactory, LejaLagrangeFactory])
+    @pytest.mark.parametrize("make_constructor", [_GAUSS, _LEJA])
     def test_l2_error_is_at_machine_precision(
-        self, bkd, npts_1d: List[int], constructor: BasisFactoryConstructor
+        self,
+        bkd,
+        npts_1d: List[int],
+        make_constructor: Callable[[], BasisFactoryConstructor],
     ) -> None:
         """The relative L2 difference over the domain is ~eps.
 
@@ -134,7 +148,7 @@ class TestConversionReproducesTheInterpolant:
         over the whole domain must be at rounding level, which a
         systematically wrong coefficient would not be.
         """
-        converter, subspace, marginals = _build(bkd, npts_1d, constructor, 1)
+        converter, subspace, marginals = _build(bkd, npts_1d, make_constructor(), 1)
         indices, coefficients = converter.convert_subspace(subspace)
         pce = _as_pce(bkd, marginals, indices, coefficients)
 
@@ -224,17 +238,15 @@ class TestBasisValidation:
         with pytest.raises(ValueError, match="globally polynomial"):
             converter.convert_subspace(subspace)
 
-    @pytest.mark.parametrize(
-        "constructor",
-        [GaussLagrangeFactory, LejaLagrangeFactory, ClenshawCurtisLagrangeFactory],
-    )
+    @pytest.mark.parametrize("make_constructor", [_GAUSS, _LEJA, _CC])
     def test_accepts_polynomial_bases(
-        self, bkd, constructor: BasisFactoryConstructor
+        self, bkd, make_constructor: Callable[[], BasisFactoryConstructor]
     ) -> None:
         from pyapprox.multiindex import (
             ClenshawCurtisGrowthRule,
         )
 
+        constructor = make_constructor()
         growth = (
             ClenshawCurtisGrowthRule()
             if constructor == ClenshawCurtisLagrangeFactory

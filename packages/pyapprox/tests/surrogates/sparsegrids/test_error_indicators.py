@@ -20,10 +20,7 @@ import pytest
 
 from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids.basis_factory import (
-    GaussLagrangeFactory,
-    LejaLagrangeFactory,
-)
+from pyapprox.surrogates.sparsegrids.basis_factory import GaussLagrangeFactory
 from pyapprox.surrogates.sparsegrids.candidate_info import (
     AdaptiveGridViewProtocol,
     Candidate,
@@ -56,7 +53,10 @@ from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from tests._helpers.sparsegrids_helpers import BasisFactoryConstructor
+from tests._helpers.sparsegrids_helpers import (
+    BasisFactoryConstructor,
+    SharedLejaConstructor,
+)
 from tests._helpers.stalled_refinement import IgnoreZeroWeight
 
 
@@ -377,7 +377,8 @@ def _stall_candidate(
 ) -> Tuple[Candidate[Array], _SelectionGrid[Array]]:
     """Build a 2D candidate on U[0,1] grown one point per level.
 
-    The selected set is {k : sum(k) <= 1}. With ``basis=LejaLagrangeFactory``
+    The selected set is {k : sum(k) <= 1}. With a Leja ``basis`` (both
+    dimensions sharing one sequence through ``SharedLejaConstructor``)
     the level-1 rule in each dimension is {0.5, 1} with weights [1, 0], so
     candidate (1, 1) adds only weightless points.
     """
@@ -451,7 +452,7 @@ class TestStalledRefinementDetection:
         make_indicator: Callable[[Backend[Array]], ErrorIndicatorProtocol[Array]],
     ) -> None:
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (1, 1), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (1, 1), _sum_of_squares(bkd)
         )
         with pytest.raises(QuadratureRefinementStalledError, match="zero error"):
             make_indicator(bkd)(candidate, grid)
@@ -464,7 +465,7 @@ class TestStalledRefinementDetection:
     ) -> None:
         """No reported-once state: a handler sees every stalled candidate."""
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (1, 1), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (1, 1), _sum_of_squares(bkd)
         )
         indicator = make_indicator(bkd)
         for _ in range(3):
@@ -474,7 +475,7 @@ class TestStalledRefinementDetection:
     def test_error_carries_candidate_and_weight(self, bkd: Backend[Array]) -> None:
         """A handler can identify the candidate and how little it weighs."""
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (1, 1), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (1, 1), _sum_of_squares(bkd)
         )
         with pytest.raises(QuadratureRefinementStalledError) as info:
             SummedSubspaceVarianceIndicator(bkd)(candidate, grid)
@@ -483,7 +484,7 @@ class TestStalledRefinementDetection:
 
     def test_message_says_how_to_continue(self, bkd: Backend[Array]) -> None:
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (1, 1), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (1, 1), _sum_of_squares(bkd)
         )
         with pytest.raises(QuadratureRefinementStalledError) as info:
             QuadratureVarianceIndicator(bkd)(candidate, grid)
@@ -553,7 +554,7 @@ class TestStalledRefinementDetection:
     ) -> None:
         """The level-2 Leja candidate scores, so there is no stall to report."""
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (2, 0), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (2, 0), _sum_of_squares(bkd)
         )
         assert make_indicator(bkd)(candidate, grid) > 0.0
 
@@ -594,7 +595,7 @@ class TestZeroWeightFallback:
         make_indicator: Callable[[Backend[Array]], ErrorIndicatorProtocol[Array]],
     ) -> None:
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (1, 1), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (1, 1), _sum_of_squares(bkd)
         )
         fallback: _FixedScore[Array] = _FixedScore(0.125)
         wrapper = ZeroWeightFallback(make_indicator(bkd), fallback)
@@ -610,7 +611,7 @@ class TestZeroWeightFallback:
     ) -> None:
         """The fallback is not consulted unless inner stalls."""
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (2, 0), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (2, 0), _sum_of_squares(bkd)
         )
         fallback: _FixedScore[Array] = _FixedScore(0.125)
         wrapper = ZeroWeightFallback(make_indicator(bkd), fallback)
@@ -630,7 +631,9 @@ class TestZeroWeightFallback:
         def product(samples: Array) -> Array:
             return bkd.reshape(samples[0] * samples[1], (1, -1))
 
-        candidate, grid = _stall_candidate(bkd, LejaLagrangeFactory, (1, 1), product)
+        candidate, grid = _stall_candidate(
+            bkd, SharedLejaConstructor(), (1, 1), product
+        )
         wrapper = ZeroWeightFallback(
             SummedSubspaceVarianceIndicator(bkd), L2SurplusIndicator(bkd)
         )
@@ -645,7 +648,7 @@ class TestZeroWeightFallback:
 
     def test_warns_once_per_wrapper(self, bkd: Backend[Array]) -> None:
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (1, 1), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (1, 1), _sum_of_squares(bkd)
         )
         first = ZeroWeightFallback(
             SummedSubspaceVarianceIndicator(bkd), _FixedScore(0.125)
@@ -662,7 +665,7 @@ class TestZeroWeightFallback:
     def test_fallback_that_stalls_propagates(self, bkd: Backend[Array]) -> None:
         """A quadrature-scored fallback cannot rescue the candidate."""
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (1, 1), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (1, 1), _sum_of_squares(bkd)
         )
         wrapper = ZeroWeightFallback(
             SummedSubspaceVarianceIndicator(bkd), QuadratureVarianceIndicator(bkd)
@@ -673,7 +676,7 @@ class TestZeroWeightFallback:
 
     def test_other_errors_propagate(self, bkd: Backend[Array]) -> None:
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (2, 0), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (2, 0), _sum_of_squares(bkd)
         )
         inner: _RaisesValueError[Array] = _RaisesValueError()
         wrapper = ZeroWeightFallback(inner, _FixedScore(0.125))
@@ -706,7 +709,7 @@ class TestIgnoreZeroWeight:
         make_indicator: Callable[[Backend[Array]], ErrorIndicatorProtocol[Array]],
     ) -> None:
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (1, 1), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (1, 1), _sum_of_squares(bkd)
         )
         wrapper = IgnoreZeroWeight(make_indicator(bkd))
         with pytest.warns(QuadratureRefinementStalled, match="zero"):
@@ -719,7 +722,7 @@ class TestIgnoreZeroWeight:
         make_indicator: Callable[[Backend[Array]], ErrorIndicatorProtocol[Array]],
     ) -> None:
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (2, 0), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (2, 0), _sum_of_squares(bkd)
         )
         wrapper = IgnoreZeroWeight(make_indicator(bkd))
         with warnings.catch_warnings():
@@ -728,7 +731,7 @@ class TestIgnoreZeroWeight:
 
     def test_warns_once(self, bkd: Backend[Array]) -> None:
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (1, 1), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (1, 1), _sum_of_squares(bkd)
         )
         wrapper = IgnoreZeroWeight(SummedSubspaceVarianceIndicator(bkd))
         with pytest.warns(QuadratureRefinementStalled) as record:
@@ -738,7 +741,7 @@ class TestIgnoreZeroWeight:
 
     def test_other_errors_propagate(self, bkd: Backend[Array]) -> None:
         candidate, grid = _stall_candidate(
-            bkd, LejaLagrangeFactory, (2, 0), _sum_of_squares(bkd)
+            bkd, SharedLejaConstructor(), (2, 0), _sum_of_squares(bkd)
         )
         with pytest.raises(ValueError, match="unrelated"):
             inner: _RaisesValueError[Array] = _RaisesValueError()

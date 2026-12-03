@@ -7,7 +7,7 @@ handles additive functions and variance-based refinement.
 Tests run on both NumPy and PyTorch backends.
 """
 
-from typing import List
+from typing import Callable, List
 
 import numpy as np
 import pytest
@@ -29,7 +29,6 @@ from pyapprox.surrogates.sparsegrids.adaptive_fitter import (
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
-    LejaLagrangeFactory,
     PiecewiseFactory,
 )
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
@@ -59,6 +58,7 @@ from tests._helpers.sparsegrids_helpers import (
     create_test_joint,
     create_test_pce,
     get_required_sg_levels,
+    leja_constructor_for,
 )
 
 # =============================================================================
@@ -255,6 +255,14 @@ class TestAdaptiveMoments:
 # Anisotropic index set recovery
 # =============================================================================
 
+
+def _clenshaw_curtis_for(joint_config: str) -> BasisFactoryConstructor:
+    """Clenshaw-Curtis factories hold no shared state; any config."""
+    return ClenshawCurtisLagrangeFactory
+
+
+# The last element makes each test's constructor from its joint config,
+# so Leja dimensions share a sequence only within one test.
 ANISOTROPIC_CONFIGS = [
     (
         "2d_aniso_31_leja",
@@ -262,7 +270,7 @@ ANISOTROPIC_CONFIGS = [
         [3, 1],
         None,
         "linear_1_1",
-        LejaLagrangeFactory,
+        leja_constructor_for,
     ),
     (
         "3d_aniso_312_leja",
@@ -270,7 +278,7 @@ ANISOTROPIC_CONFIGS = [
         [3, 1, 2],
         None,
         "linear_1_1",
-        LejaLagrangeFactory,
+        leja_constructor_for,
     ),
     (
         "2d_aniso_31_cc",
@@ -278,7 +286,7 @@ ANISOTROPIC_CONFIGS = [
         [3, 1],
         None,
         "clenshaw_curtis",
-        ClenshawCurtisLagrangeFactory,
+        _clenshaw_curtis_for,
     ),
     (
         "3d_aniso_312_cc",
@@ -286,7 +294,7 @@ ANISOTROPIC_CONFIGS = [
         [3, 1, 2],
         None,
         "clenshaw_curtis",
-        ClenshawCurtisLagrangeFactory,
+        _clenshaw_curtis_for,
     ),
 ]
 
@@ -299,7 +307,7 @@ class TestAdaptiveAnisotropicRecovery:
     """
 
     @pytest.mark.parametrize(
-        "name,joint_config,max_levels_1d,total_degree,growth_type,constructor",
+        "name,joint_config,max_levels_1d,total_degree,growth_type,make_constructor",
         ANISOTROPIC_CONFIGS,
     )
     @slow_test
@@ -310,7 +318,7 @@ class TestAdaptiveAnisotropicRecovery:
         max_levels_1d: List[int],
         total_degree,
         growth_type: str,
-        constructor: BasisFactoryConstructor,
+        make_constructor: Callable[[str], BasisFactoryConstructor],
         bkd,
     ) -> None:
         """Adaptive SG recovers required subspaces without over-refinement."""
@@ -327,6 +335,7 @@ class TestAdaptiveAnisotropicRecovery:
         max_level = max_total_degree + 2
 
         growth = GROWTH_RULES[growth_type]
+        constructor = make_constructor(joint_config)
         factories = [constructor(m, bkd) for m in joint.marginals()]
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=max_level, pnorm=1.0, bkd=bkd)
@@ -396,14 +405,14 @@ class TestAdaptiveAnisotropicRecovery:
 # =============================================================================
 
 ADDITIVE_CONFIGS = [
-    ("2d_add_32_leja", "2d_uniform", [3, 2], "linear_1_1", LejaLagrangeFactory),
-    ("3d_add_324_leja", "3d_uniform", [3, 2, 4], "linear_1_1", LejaLagrangeFactory),
+    ("2d_add_32_leja", "2d_uniform", [3, 2], "linear_1_1", leja_constructor_for),
+    ("3d_add_324_leja", "3d_uniform", [3, 2, 4], "linear_1_1", leja_constructor_for),
     (
         "2d_add_32_cc",
         "2d_uniform",
         [3, 2],
         "clenshaw_curtis",
-        ClenshawCurtisLagrangeFactory,
+        _clenshaw_curtis_for,
     ),
 ]
 
@@ -416,7 +425,7 @@ class TestAdaptiveAdditiveRecovery:
     """
 
     @pytest.mark.parametrize(
-        "name,joint_config,max_levels_1d,growth_type,constructor",
+        "name,joint_config,max_levels_1d,growth_type,make_constructor",
         ADDITIVE_CONFIGS,
     )
     def test_additive_function_no_cross_terms(
@@ -425,7 +434,7 @@ class TestAdaptiveAdditiveRecovery:
         joint_config: str,
         max_levels_1d: List[int],
         growth_type: str,
-        constructor: BasisFactoryConstructor,
+        make_constructor: Callable[[str], BasisFactoryConstructor],
         bkd,
     ) -> None:
         """Additive function recovers 1D subspaces only."""
@@ -436,6 +445,7 @@ class TestAdaptiveAdditiveRecovery:
         required_levels = get_required_sg_levels(max_levels_1d, growth)
         max_level = max(required_levels) + 2
 
+        constructor = make_constructor(joint_config)
         factories = [constructor(m, bkd) for m in joint.marginals()]
         tp_factory = TensorProductSubspaceFactory(bkd, factories, growth)
         admis = MaxLevelCriteria(max_level=max_level, pnorm=1.0, bkd=bkd)

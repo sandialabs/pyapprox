@@ -7,13 +7,12 @@ and differencing them would give.
 """
 
 import gc
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import pytest
 
 from pyapprox.multiindex import LinearGrowthRule
 from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.sparsegrids.basis_factory import LejaLagrangeFactory
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
     CombinationSurrogate,
 )
@@ -36,12 +35,18 @@ from pyapprox.surrogates.sparsegrids.statistics.subspace_moments import (
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
 )
-from tests._helpers.sparsegrids_helpers import BasisFactoryConstructor
+from tests._helpers.sparsegrids_helpers import (
+    BasisFactoryConstructor,
+    SharedLejaConstructor,
+)
 
 
 def _make_factory(
-    bkd, nvars: int = 2, constructor: BasisFactoryConstructor = LejaLagrangeFactory
+    bkd, nvars: int = 2, constructor: Optional[BasisFactoryConstructor] = None
 ):
+    """Identical U[0, 1] dimensions; by default Leja sharing one sequence."""
+    if constructor is None:
+        constructor = SharedLejaConstructor()
     marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(nvars)]
     factories = [constructor(m, bkd) for m in marginals]
     return TensorProductSubspaceFactory(

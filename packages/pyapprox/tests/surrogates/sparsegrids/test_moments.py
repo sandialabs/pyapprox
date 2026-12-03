@@ -15,7 +15,7 @@ such test would assert an accident of the chosen case. The means are
 compared, since the mean is definition-independent.
 """
 
-from typing import List, Tuple
+from typing import Callable, List, Tuple
 
 import pytest
 
@@ -29,7 +29,6 @@ from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     ClenshawCurtisLagrangeFactory,
     GaussLagrangeFactory,
-    LejaLagrangeFactory,
 )
 from pyapprox.surrogates.sparsegrids.combination_surrogate import (
     CombinationSurrogate,
@@ -54,7 +53,10 @@ from pyapprox.surrogates.sparsegrids.statistics.subspace_moments import (
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
 )
-from tests._helpers.sparsegrids_helpers import BasisFactoryConstructor
+from tests._helpers.sparsegrids_helpers import (
+    BasisFactoryConstructor,
+    SharedLejaConstructor,
+)
 
 # f = x^2 + y^2 on [0,1]^2 with Gauss rules over this index set is the
 # case the plan records: the rule's variance is 7.375/45 while the true
@@ -122,16 +124,32 @@ def _combine(bkd, surrogate, statistic):
     return total
 
 
+# Each test makes its own constructor, so the Leja dimensions share one
+# sequence within the test and never across tests.
+_GAUSS_AND_LEJA = [
+    pytest.param(lambda: GaussLagrangeFactory, id="gauss"),
+    pytest.param(SharedLejaConstructor, id="leja"),
+]
+_GAUSS_LEJA_AND_CC = _GAUSS_AND_LEJA + [
+    pytest.param(lambda: ClenshawCurtisLagrangeFactory, id="cc"),
+]
+
+
 class TestQuadratureMoments:
     """mean = sum c_k Q_k f; variance = Q_K[f^2] - (Q_K f)^2."""
 
-    @pytest.mark.parametrize("constructor", [GaussLagrangeFactory, LejaLagrangeFactory])
+    @pytest.mark.parametrize("make_constructor", _GAUSS_AND_LEJA)
     @pytest.mark.parametrize("level", [1, 2, 3])
     def test_matches_its_definition(
-        self, bkd, constructor: BasisFactoryConstructor, level: int
+        self,
+        bkd,
+        make_constructor: Callable[[], BasisFactoryConstructor],
+        level: int,
     ) -> None:
         """Against the signed combination of raw moments."""
-        surrogate, _ = _isotropic(bkd, 2, level, constructor, _sum_of_squares(bkd))
+        surrogate, _ = _isotropic(
+            bkd, 2, level, make_constructor(), _sum_of_squares(bkd)
+        )
         moments = QuadratureMoments(surrogate)
         expected_mean = _combine(bkd, surrogate, subspace_mean)
         expected_second = _combine(bkd, surrogate, lambda s: subspace_raw_moment(s, 2))
@@ -190,14 +208,17 @@ class TestQuadratureMoments:
 class TestPCEMoments:
     """Exact moments of I_K f."""
 
-    @pytest.mark.parametrize("constructor", [GaussLagrangeFactory, LejaLagrangeFactory])
+    @pytest.mark.parametrize("make_constructor", _GAUSS_AND_LEJA)
     @pytest.mark.parametrize("level", [2, 3])
     def test_matches_its_definition(
-        self, bkd, constructor: BasisFactoryConstructor, level: int
+        self,
+        bkd,
+        make_constructor: Callable[[], BasisFactoryConstructor],
+        level: int,
     ) -> None:
         """Against the orthonormal PCE coefficients of the same grid."""
         surrogate, marginals = _isotropic(
-            bkd, 2, level, constructor, _sum_of_squares(bkd)
+            bkd, 2, level, make_constructor(), _sum_of_squares(bkd)
         )
         pce = SparseGridToPCEConverter(bkd, create_bases_1d(marginals, bkd)).convert(
             surrogate
@@ -244,12 +265,13 @@ class TestPCEMoments:
 class TestMeansAgree:
     """The mean is definition-independent, unlike the variance."""
 
-    @pytest.mark.parametrize(
-        "constructor",
-        [GaussLagrangeFactory, LejaLagrangeFactory, ClenshawCurtisLagrangeFactory],
-    )
-    def test_both_means_agree(self, bkd, constructor: BasisFactoryConstructor) -> None:
-        surrogate, marginals = _isotropic(bkd, 2, 2, constructor, _sum_of_squares(bkd))
+    @pytest.mark.parametrize("make_constructor", _GAUSS_LEJA_AND_CC)
+    def test_both_means_agree(
+        self, bkd, make_constructor: Callable[[], BasisFactoryConstructor]
+    ) -> None:
+        surrogate, marginals = _isotropic(
+            bkd, 2, 2, make_constructor(), _sum_of_squares(bkd)
+        )
         quadrature = QuadratureMoments(surrogate).mean()
         exact = PCEMoments(surrogate, create_bases_1d(marginals, bkd)).mean()
         bkd.assert_allclose(quadrature, exact, rtol=1e-12)
