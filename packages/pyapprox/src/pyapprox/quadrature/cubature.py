@@ -15,8 +15,9 @@ Reference:
 """
 
 import math
-from typing import Callable, Generic, Tuple
+from typing import Callable, Generic, List, Tuple
 
+from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -69,11 +70,14 @@ class StroudCdD2(Generic[Array]):
         # r = sqrt(d/3) for [-1,1]^d
         r = math.sqrt(d / 3.0)
 
-        # Build samples: +/- r along each axis
-        samples = self._bkd.zeros((d, nsamples))
+        # Build samples: +/- r along each axis, as columns
+        columns: List[List[float]] = []
         for dim in range(d):
-            samples[dim, 2 * dim] = r
-            samples[dim, 2 * dim + 1] = -r
+            for sign in (1.0, -1.0):
+                point = [0.0] * d
+                point[dim] = sign * r
+                columns.append(point)
+        samples = self._bkd.transpose(self._bkd.asarray(columns))
 
         # Equal weights summing to volume of [-1,1]^d = 2^d
         volume = 2.0**d
@@ -86,9 +90,8 @@ class StroudCdD2(Generic[Array]):
         return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
 
     def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate a function using this cubature rule."""
-        values = func(self._samples)
-        return self._bkd.sum(self._weights[:, None] * values, axis=0)
+        """Integrate func, which returns (nqoi, nsamples); shape (nqoi, 1)."""
+        return quadrature_sum(func(self._samples), self._weights, self._bkd)
 
     def __repr__(self) -> str:
         return f"StroudCdD2(nvars={self._nvars}, nsamples={self.nsamples()})"
@@ -133,15 +136,12 @@ class StroudCdD3(Generic[Array]):
         # r = 1/sqrt(3) for [-1,1]^d
         r = 1.0 / math.sqrt(3.0)
 
-        # Build samples at vertices of scaled hypercube
-        samples = self._bkd.zeros((d, nsamples))
+        # Build samples at vertices of scaled hypercube, as columns
+        columns: List[List[float]] = []
         for idx in range(nsamples):
-            for dim in range(d):
-                # Use bit representation to determine +/- r
-                if (idx >> dim) & 1:
-                    samples[dim, idx] = r
-                else:
-                    samples[dim, idx] = -r
+            # Use bit representation to determine +/- r
+            columns.append([r if (idx >> dim) & 1 else -r for dim in range(d)])
+        samples = self._bkd.transpose(self._bkd.asarray(columns))
 
         # Equal weights summing to volume of [-1,1]^d = 2^d
         volume = 2.0**d
@@ -154,9 +154,8 @@ class StroudCdD3(Generic[Array]):
         return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
 
     def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate a function using this cubature rule."""
-        values = func(self._samples)
-        return self._bkd.sum(self._weights[:, None] * values, axis=0)
+        """Integrate func, which returns (nqoi, nsamples); shape (nqoi, 1)."""
+        return quadrature_sum(func(self._samples), self._weights, self._bkd)
 
     def __repr__(self) -> str:
         return f"StroudCdD3(nvars={self._nvars}, nsamples={self.nsamples()})"
@@ -211,38 +210,40 @@ class StroudCdD5(Generic[Array]):
         w1 = (70.0 - 25.0 * d) / 162.0
         w2 = 25.0 / 324.0
 
-        samples = self._bkd.zeros((d, nsamples))
-        weights = self._bkd.zeros((nsamples,))
-
-        idx = 0
+        # Points as columns, collected with their weights
+        columns: List[List[float]] = []
+        point_weights: List[float] = []
 
         # Center point
-        weights[idx] = w0
-        idx += 1
+        columns.append([0.0] * d)
+        point_weights.append(w0)
 
         # Points along axes: (+/- r, 0, ..., 0), etc.
         for dim in range(d):
-            samples[dim, idx] = r
-            weights[idx] = w1
-            idx += 1
-
-            samples[dim, idx] = -r
-            weights[idx] = w1
-            idx += 1
+            for value in (r, -r):
+                point = [0.0] * d
+                point[dim] = value
+                columns.append(point)
+                point_weights.append(w1)
 
         # Points along diagonals: (+/- r, +/- r, 0, ..., 0), etc.
         for i in range(d):
             for j in range(i + 1, d):
                 for ri in [-r, r]:
                     for rj in [-r, r]:
-                        samples[i, idx] = ri
-                        samples[j, idx] = rj
-                        weights[idx] = w2
-                        idx += 1
+                        point = [0.0] * d
+                        point[i] = ri
+                        point[j] = rj
+                        columns.append(point)
+                        point_weights.append(w2)
+
+        if len(columns) != nsamples:
+            raise RuntimeError(f"built {len(columns)} points, expected {nsamples}")
+        samples = self._bkd.transpose(self._bkd.asarray(columns))
 
         # Scale weights by volume to integrate over [-1, 1]^d
         volume = 2.0**d
-        weights = weights * volume
+        weights = self._bkd.asarray(point_weights) * volume
 
         return samples, weights
 
@@ -251,9 +252,8 @@ class StroudCdD5(Generic[Array]):
         return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
 
     def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate a function using this cubature rule."""
-        values = func(self._samples)
-        return self._bkd.sum(self._weights[:, None] * values, axis=0)
+        """Integrate func, which returns (nqoi, nsamples); shape (nqoi, 1)."""
+        return quadrature_sum(func(self._samples), self._weights, self._bkd)
 
     def __repr__(self) -> str:
         return f"StroudCdD5(nvars={self._nvars}, nsamples={self.nsamples()})"

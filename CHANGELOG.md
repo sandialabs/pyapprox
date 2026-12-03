@@ -90,6 +90,18 @@ section is renamed to the version number when a release is tagged (see
 
 ### Changed
 
+- **Breaking: quadrature rules' `integrate(func)` follows the sample
+  convention.** `func` returns values of shape `(nqoi, nsamples)`, as
+  every `FunctionProtocol` does, and `integrate` returns `(nqoi, 1)`.
+  It used to expect `(nsamples, nqoi)` and return `(nqoi,)`; a
+  `(nqoi, nsamples)` function then broadcast against the weights into a
+  wrong result without an error. A value array of the wrong shape now
+  raises `ValueError`. Applies to `StroudCdD2/3/5`,
+  `TensorProductQuadratureRule` and its parameterized form, the affine
+  `TensorProductQuadratureRule` and `FixedTensorProductQuadratureRule`,
+  `ParameterizedIsotropicSparseGridQuadratureRule`, and the rules from
+  `TensorProductQuadratureFactory`. Transpose the values your function
+  returns. Rule weights keep their shape.
 - **Breaking: `InducedSampler(basis, bkd, nquad)` no longer takes `rho`.**
   The basis already carries the reference measure through its univariate
   Gauss rules, and the argument was never read; drop it from calls. The

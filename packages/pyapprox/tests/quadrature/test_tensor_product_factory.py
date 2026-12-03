@@ -82,12 +82,12 @@ class TestTensorProductQuadratureFactory:
         quad = factory([0, 1])
 
         def func(samples):
-            # f(x,y) = x*y, returns (nsamples, 1)
-            return bkd.reshape(samples[0] * samples[1], (-1, 1))
+            # f(x,y) = x*y, returns (1, nsamples)
+            return bkd.reshape(samples[0] * samples[1], (1, -1))
 
         result = quad.integrate(func)
         # int_0^2 int_0^3 x*y dy dx = (2^2/2) * (3^2/2) = 2 * 4.5 = 9
-        bkd.assert_allclose(result, bkd.asarray([9.0]), rtol=1e-12)
+        bkd.assert_allclose(result, bkd.asarray([[9.0]]), rtol=1e-12)
 
 
 class TestTensorProductQuadratureFactoryPickles:

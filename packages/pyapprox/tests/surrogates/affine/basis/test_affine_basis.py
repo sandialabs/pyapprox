@@ -219,11 +219,11 @@ class TestTensorProductQuadratureRule:
         # E[x^2] = 1/3, E[y^2] = 1/3, so E[x^2 * y^2] = 1/9
         def func(samples):
             x, y = samples[0, :], samples[1, :]
-            return bkd.reshape(x**2 * y**2, (-1, 1))
+            return bkd.reshape(x**2 * y**2, (1, -1))
 
         integral = quad.integrate(func)
         expected = 1.0 / 9.0  # Expected value, not Lebesgue integral
-        bkd.assert_allclose(integral, bkd.asarray([expected]), atol=1e-12)
+        bkd.assert_allclose(integral, bkd.asarray([[expected]]), atol=1e-12)
 
     def test_integrate_constant(self, bkd):
         """Test integration of constant function.
@@ -239,10 +239,10 @@ class TestTensorProductQuadratureRule:
 
         # Integral of constant 1 with probability weights = 1
         def func(samples):
-            return bkd.ones((samples.shape[1], 1))
+            return bkd.ones((1, samples.shape[1]))
 
         integral = quad.integrate(func)
-        bkd.assert_allclose(integral, bkd.asarray([1.0]), atol=1e-12)
+        bkd.assert_allclose(integral, bkd.asarray([[1.0]]), atol=1e-12)
 
 
 class TestFixedTensorProductQuadratureRule:

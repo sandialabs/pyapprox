@@ -7,6 +7,7 @@ multivariate functions using tensor products of univariate rules.
 from abc import ABC, abstractmethod
 from typing import Callable, Generic, List, Tuple
 
+from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.surrogates.affine.protocols import (
     OrthonormalPolynomial1DProtocol,
 )
@@ -122,16 +123,20 @@ class TensorProductQuadratureRule(QuadratureRule[Array], Generic[Array]):
         ----------
         func : Callable[[Array], Array]
             Function to integrate. Takes samples (nvars, nsamples) and
-            returns values (nsamples, nqoi).
+            returns values (nqoi, nsamples).
 
         Returns
         -------
         Array
-            Integral values. Shape: (nqoi,)
+            Integral values. Shape: (nqoi, 1)
+
+        Raises
+        ------
+        ValueError
+            If the values are not (nqoi, nsamples).
         """
         points, weights = self()
-        values = func(points)  # (npoints, nqoi)
-        return self._bkd.dot(weights, values)
+        return quadrature_sum(func(points), weights, self._bkd)
 
     def __repr__(self) -> str:
         return (
@@ -183,9 +188,8 @@ class FixedTensorProductQuadratureRule(QuadratureRule[Array], Generic[Array]):
         return self._points, self._weights
 
     def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate a function using this quadrature rule."""
-        values = func(self._points)
-        return self._bkd.dot(self._weights, values)
+        """Integrate func, which returns (nqoi, npoints); shape (nqoi, 1)."""
+        return quadrature_sum(func(self._points), self._weights, self._bkd)
 
     def __repr__(self) -> str:
         return (

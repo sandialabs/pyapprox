@@ -19,6 +19,7 @@ from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.quadrature.tensor_product import (
     TensorProductQuadratureRule,
 )
+from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -80,15 +81,19 @@ class _LebesgueMappedQuadratureRule(Generic[Array]):
         Parameters
         ----------
         func : Callable[[Array], Array]
-            Function mapping (nvars, nsamples) -> (nsamples, nqoi).
+            Function mapping (nvars, nsamples) -> (nqoi, nsamples).
 
         Returns
         -------
         Array
-            Integral estimate of shape (nqoi,).
+            Integral estimate of shape (nqoi, 1).
+
+        Raises
+        ------
+        ValueError
+            If the values are not (nqoi, nsamples).
         """
-        values = func(self._samples)
-        return self._bkd.sum(self._weights[:, None] * values, axis=0)
+        return quadrature_sum(func(self._samples), self._weights, self._bkd)
 
 
 class TensorProductQuadratureFactory(Generic[Array]):

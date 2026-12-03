@@ -14,6 +14,7 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.cartesian import (
     cartesian_product_samples,
@@ -135,16 +136,19 @@ class TensorProductQuadratureRule(Generic[Array]):
         ----------
         func : Callable[[Array], Array]
             Function to integrate. Takes samples (nvars, nsamples) and
-            returns values (nsamples, nqoi).
+            returns values (nqoi, nsamples).
 
         Returns
         -------
         Array
-            Integral estimate of shape (nqoi,)
+            Integral estimate of shape (nqoi, 1)
+
+        Raises
+        ------
+        ValueError
+            If the values are not (nqoi, nsamples).
         """
-        values = func(self._samples)
-        # values: (nsamples, nqoi), weights: (nsamples,)
-        return self._bkd.sum(self._weights[:, None] * values, axis=0)
+        return quadrature_sum(func(self._samples), self._weights, self._bkd)
 
     def __repr__(self) -> str:
         return (
@@ -222,10 +226,9 @@ class ParameterizedTensorProductQuadratureRule(Generic[Array]):
         func: Callable[[Array], Array],
         level: int,
     ) -> Array:
-        """Integrate a function at given quadrature level."""
+        """Integrate func, which returns (nqoi, nsamples); shape (nqoi, 1)."""
         samples, weights = self(level)
-        values = func(samples)
-        return self._bkd.sum(weights[:, None] * values, axis=0)
+        return quadrature_sum(func(samples), weights, self._bkd)
 
     def __repr__(self) -> str:
         return f"ParameterizedTensorProductQuadratureRule(nvars={self._nvars})"

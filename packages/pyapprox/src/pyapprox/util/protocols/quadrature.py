@@ -84,12 +84,17 @@ class MultivariateQuadratureRuleProtocol(Protocol, Generic[Array]):
         ----------
         func : Callable[[Array], Array]
             Function to integrate. Takes samples (nvars, nsamples) and
-            returns values (nsamples, nqoi).
+            returns values (nqoi, nsamples).
 
         Returns
         -------
         Array
-            Integral estimate of shape (nqoi,)
+            Integral estimate of shape (nqoi, 1)
+
+        Raises
+        ------
+        ValueError
+            If the values are not (nqoi, nsamples).
         """
         ...
 
@@ -135,14 +140,20 @@ class ParameterizedQuadratureRuleProtocol(Protocol, Generic[Array]):
         Parameters
         ----------
         func : Callable[[Array], Array]
-            Function to integrate.
+            Function to integrate. Takes samples (nvars, nsamples) and
+            returns values (nqoi, nsamples).
         level : int
             Quadrature level.
 
         Returns
         -------
         Array
-            Integral estimate of shape (nqoi,)
+            Integral estimate of shape (nqoi, 1)
+
+        Raises
+        ------
+        ValueError
+            If the values are not (nqoi, nsamples).
         """
         ...
 
@@ -179,7 +190,7 @@ class AdaptiveQuadratureRuleProtocol(Protocol, Generic[Array]):
         Parameters
         ----------
         values : Array
-            Values of shape (nnew, nqoi)
+            Values of shape (nqoi, nnew)
         """
         ...
 
@@ -199,7 +210,7 @@ class AdaptiveQuadratureRuleProtocol(Protocol, Generic[Array]):
         Returns
         -------
         Array
-            Current integral estimate of shape (nqoi,)
+            Current integral estimate of shape (nqoi, 1)
         """
         ...
 

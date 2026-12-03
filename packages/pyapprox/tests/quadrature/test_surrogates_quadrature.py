@@ -98,12 +98,12 @@ class TestTensorProductQuadrature:
         # where weights integrate P_0^2 = 1, so we get 2 * E[X^2] = 2 * (1/3) = 2/3
         def func(samples):
             x, y = samples[0, :], samples[1, :]
-            return (x**2 + y**2)[:, None]
+            return (x**2 + y**2)[None, :]
 
         result = rule.integrate(func)
         expected = 2.0 / 3.0
         bkd.assert_allclose(
-            bkd.asarray([float(result[0])]),
+            bkd.asarray([float(result[0, 0])]),
             bkd.asarray([expected]),
             atol=1e-10,
         )
@@ -147,12 +147,12 @@ class TestStroudCubature:
         rule = StroudCdD2(bkd, nvars=3)
 
         def const(samples):
-            return bkd.ones((samples.shape[1], 1))
+            return bkd.ones((1, samples.shape[1]))
 
         result = rule.integrate(const)
         expected = 8.0  # Volume of [-1, 1]^3
         bkd.assert_allclose(
-            bkd.asarray([float(result[0])]),
+            bkd.asarray([float(result[0, 0])]),
             bkd.asarray([expected]),
             atol=1e-10,
         )
@@ -166,11 +166,11 @@ class TestStroudCubature:
 
         # Integral of x + y + z over [-1, 1]^3 = 0
         def linear(samples):
-            return bkd.sum(samples, axis=0)[:, None]
+            return bkd.sum(samples, axis=0)[None, :]
 
         result = rule.integrate(linear)
         bkd.assert_allclose(
-            bkd.asarray([float(result[0])]),
+            bkd.asarray([float(result[0, 0])]),
             bkd.asarray([0.0]),
             atol=1e-10,
         )
@@ -184,12 +184,12 @@ class TestStroudCubature:
 
         # Integral of x^2 + y^2 over [-1, 1]^2 = 2 * (2/3) * 2 = 8/3
         def quadratic(samples):
-            return (samples[0, :] ** 2 + samples[1, :] ** 2)[:, None]
+            return (samples[0, :] ** 2 + samples[1, :] ** 2)[None, :]
 
         result = rule.integrate(quadratic)
         expected = 8.0 / 3.0
         bkd.assert_allclose(
-            bkd.asarray([float(result[0])]),
+            bkd.asarray([float(result[0, 0])]),
             bkd.asarray([expected]),
             atol=1e-10,
         )
@@ -205,12 +205,12 @@ class TestStroudCubature:
         # = 2 * (integral of x^4 from -1 to 1) * (integral of 1 from -1 to 1)
         # = 2 * (2/5) * 2 = 8/5
         def quartic(samples):
-            return (samples[0, :] ** 4 + samples[1, :] ** 4)[:, None]
+            return (samples[0, :] ** 4 + samples[1, :] ** 4)[None, :]
 
         result = rule.integrate(quartic)
         expected = 8.0 / 5.0
         bkd.assert_allclose(
-            bkd.asarray([float(result[0])]),
+            bkd.asarray([float(result[0, 0])]),
             bkd.asarray([expected]),
             atol=1e-10,
         )

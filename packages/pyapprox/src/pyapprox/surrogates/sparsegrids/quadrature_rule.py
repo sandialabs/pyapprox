@@ -6,6 +6,7 @@ rule that returns combined samples and weights at unique positions.
 
 from typing import Callable, Generic, Tuple, cast
 
+from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     IsotropicSparseGridFitter,
 )
@@ -66,7 +67,10 @@ class ParameterizedIsotropicSparseGridQuadratureRule(Generic[Array]):
             ``(nvars, n_unique)`` and ``(n_unique,)``.
         """
         fitter = IsotropicSparseGridFitter(
-            self._bkd, self._factory, level, self._pnorm,
+            self._bkd,
+            self._factory,
+            level,
+            self._pnorm,
         )
         # nconfig_vars=0 (default), so get_samples() returns Array
         samples = cast(Array, fitter.get_samples())
@@ -83,18 +87,22 @@ class ParameterizedIsotropicSparseGridQuadratureRule(Generic[Array]):
         ----------
         func : Callable[[Array], Array]
             Function to integrate. Takes samples ``(nvars, nsamples)``
-            and returns values ``(nsamples, nqoi)``.
+            and returns values ``(nqoi, nsamples)``.
         level : int
             Quadrature level.
 
         Returns
         -------
         Array
-            Integral estimate of shape ``(nqoi,)``.
+            Integral estimate of shape ``(nqoi, 1)``.
+
+        Raises
+        ------
+        ValueError
+            If the values are not ``(nqoi, nsamples)``.
         """
         samples, weights = self(level)
-        values = func(samples)
-        return self._bkd.sum(weights[:, None] * values, axis=0)
+        return quadrature_sum(func(samples), weights, self._bkd)
 
     def __repr__(self) -> str:
         return (
