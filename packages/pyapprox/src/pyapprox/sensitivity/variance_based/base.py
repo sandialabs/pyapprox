@@ -64,7 +64,9 @@ class VarianceBasedSensitivityAnalysis(ABC, Generic[Array]):
         gen = HyperbolicIndexGenerator(self.nvars(), order, 1.0, bkd=self._bkd)
         interaction_terms = gen.get_indices()
         # Keep only terms where max degree is 1 (binary indicators)
-        mask = self._bkd.where(self._bkd.max(interaction_terms, axis=0) == 1)[0]
+        mask = self._bkd.where(
+            self._bkd.equal(self._bkd.max(interaction_terms, axis=0), 1)
+        )[0]
         interaction_terms = interaction_terms[:, mask]
         return interaction_terms
 
@@ -89,7 +91,7 @@ class VarianceBasedSensitivityAnalysis(ABC, Generic[Array]):
         """
         # Check that all main effects are included
         main_effect_indices = interaction_terms[
-            :, self._bkd.sum(interaction_terms, axis=0) == 1
+            :, self._bkd.equal(self._bkd.sum(interaction_terms, axis=0), 1)
         ]
         if main_effect_indices.shape[1] != self.nvars():
             raise ValueError("interaction_terms must contain all main effect indices")
@@ -128,17 +130,23 @@ class VarianceBasedSensitivityAnalysis(ABC, Generic[Array]):
             Shape (nterms, nqoi) - corrected Sobol indices.
         """
         idx = argsort_indices_lexiographically(self._interaction_terms, self._bkd)
-        sobol_indices = self._bkd.copy(interaction_variances)
-        sobol_indices_dict: dict[str, int] = {}
+        # One row per term, corrected in lexicographic order so every
+        # subset is corrected before the terms containing it; stacked once
+        # at the end instead of writing into an array.
+        rows = [
+            interaction_variances[jj] for jj in range(interaction_variances.shape[0])
+        ]
+        sobol_indices_dict: dict[int, int] = {}
 
         for ii in range(idx.shape[0]):
-            index = self._interaction_terms[:, idx[ii]]
+            term = self._bkd.to_int(idx[ii])
+            index = self._interaction_terms[:, term]
             active_vars = self._bkd.where(index > 0)[0]
             nactive_vars = self._bkd.to_int(self._bkd.sum(index))
 
             # Store mapping from active variables to index
             key = hash_index(active_vars, self._bkd)
-            sobol_indices_dict[key] = self._bkd.to_int(idx[ii])
+            sobol_indices_dict[key] = term
 
             # Subtract lower-order contributions
             if nactive_vars > 1:
@@ -148,11 +156,9 @@ class VarianceBasedSensitivityAnalysis(ABC, Generic[Array]):
                             self._bkd.asarray(subset, dtype=self._bkd.index_dtype()),
                             self._bkd,
                         )
-                        sobol_indices[idx[ii]] -= sobol_indices[
-                            sobol_indices_dict[subset_key]
-                        ]
+                        rows[term] = rows[term] - rows[sobol_indices_dict[subset_key]]
 
-        return sobol_indices
+        return self._bkd.stack(rows, axis=0)
 
     @abstractmethod
     def main_effects(self) -> Array:

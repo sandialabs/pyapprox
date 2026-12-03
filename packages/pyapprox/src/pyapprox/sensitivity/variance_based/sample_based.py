@@ -122,13 +122,11 @@ class SampleBasedSensitivityAnalysis(
         Array
             Shape (nvars, nsamples) - mixed sample matrix.
         """
-        assert self._samplesA is not None and self._samplesB is not None
-        # Start with copy of A, replace rows where sobol_index==1 with B
-        samples = self._bkd.copy(self._samplesA)
-        for ii in range(self._nvars):
-            if sobol_index[ii] > 0:
-                samples[ii, :] = self._samplesB[ii, :]
-        return samples
+        if self._samplesA is None or self._samplesB is None:
+            raise RuntimeError("Must generate samples A and B first")
+        # Rows of B where sobol_index==1, rows of A elsewhere
+        from_b = self._bkd.reshape(sobol_index > 0, (self._nvars, 1))
+        return self._bkd.where(from_b, self._samplesB, self._samplesA)
 
     def generate_samples(self, nsamples: int) -> Array:
         """Generate all samples needed for sensitivity analysis.
@@ -174,9 +172,8 @@ class SampleBasedSensitivityAnalysis(
         valuesAB : List[Array]
             List of values at each mixed sample set A_B^I.
         """
-        assert self._samplesA is not None
-        assert self._samplesB is not None
-        assert self._samplesAB is not None
+        if self._samplesA is None or self._samplesB is None or self._samplesAB is None:
+            raise RuntimeError("Must call generate_samples() first")
 
         cnt = 0
         valuesA = values[:, cnt : cnt + self._samplesA.shape[1]]
@@ -214,31 +211,44 @@ class SampleBasedSensitivityAnalysis(
         self._variance = self._bkd.var(valuesA, axis=1)
         nterms = self._interaction_terms.shape[1]
         nqoi = valuesA.shape[0]
-        interaction_values = self._bkd.zeros((nterms, nqoi))
-        self._total_effects_ = self._bkd.zeros((self._nvars, nqoi))
+        interaction_rows: List[Array] = []
+        total_effect_rows: dict[int, Array] = {}
 
         for ii in range(nterms):
             sobol_index = self._interaction_terms[:, ii]
             # Saltelli estimator for first-order/interaction indices
-            interaction_values[ii, :] = (
+            interaction_rows.append(
                 self._bkd.mean(valuesB * (valuesAB[ii] - valuesA), axis=1)
                 / self._variance
             )
             if self._bkd.to_int(self._bkd.sum(sobol_index)) == 1:
-                idx = self._bkd.to_int(self._bkd.where(sobol_index == 1)[0][0])
+                idx = self._bkd.to_int(
+                    self._bkd.where(self._bkd.equal(sobol_index, 1))[0][0]
+                )
                 # Jansen estimator (entry f in Table 2 of Saltelli, Annoni et al.)
-                self._total_effects_[idx] = (
+                total_effect_rows[idx] = (
                     0.5
                     * self._bkd.mean((valuesA - valuesAB[ii]) ** 2, axis=1)
                     / self._variance
                 )
+        interaction_values = self._bkd.stack(interaction_rows, axis=0)
+        # Variables without a main-effect term keep a zero total effect
+        self._total_effects_ = self._bkd.stack(
+            [
+                total_effect_rows.get(ii, self._bkd.zeros((nqoi,)))
+                for ii in range(self._nvars)
+            ],
+            axis=0,
+        )
 
         # Correct interaction values to get true Sobol indices
         self._sobol_indices_ = self._correct_interaction_variance_ratios(
             interaction_values
         )
         # Extract main effects (terms where only one variable is active)
-        main_effect_mask = self._bkd.sum(self._interaction_terms, axis=0) == 1
+        main_effect_mask = self._bkd.equal(
+            self._bkd.sum(self._interaction_terms, axis=0), 1
+        )
         self._main_effects_ = self._sobol_indices_[main_effect_mask, :]
 
     def mean(self) -> Array:
