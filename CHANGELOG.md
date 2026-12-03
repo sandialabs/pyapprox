@@ -11,6 +11,17 @@ section is renamed to the version number when a release is tagged (see
 
 ### Added
 
+- `pyapprox.quadrature.pushforward.Cubature(rule, transform)`: a
+  reference rule (points and probability weights for a declared
+  reference measure, `ReferenceRuleProtocol`) whose points a transform
+  (`CubatureTransformProtocol`) maps to the physical domain. The weights
+  are unchanged, so the rule integrates against the pushforward measure,
+  returned by `measure()`. The reference measure is a type parameter:
+  pairing a rule with a transform that cannot map its measure fails
+  mypy and raises `TypeError`. Reference measures are in
+  `pyapprox.quadrature.measures`; `pyapprox.quadrature.box_transform.
+  BoxTransform` maps [-1, 1]^d onto a box. Integrate against another
+  measure by multiplying the integrand by the density ratio.
 - Backend methods `ndtri` (standard normal quantile, accurate in the
   tails), `xlogy` (`x log y` with `0 log 0 = 0`) and `stop_gradient`
   (the value with no derivative: `v + (s - stop_gradient(s))` attaches
@@ -90,6 +101,13 @@ section is renamed to the version number when a release is tagged (see
 
 ### Changed
 
+- **Breaking: `StroudCdD2/3/5` integrate against the uniform probability
+  measure on [-1, 1]^d.** Their weights sum to 1, so `integrate` returns
+  the mean of the integrand over the cube; it used to return the
+  Lebesgue integral, with weights summing to 2^d. Multiply by `2**nvars`
+  for the old value. Each rule now declares its measure through
+  `reference_measure()` and can be mapped onto any box with
+  `Cubature(rule, BoxTransform(domain, bkd))`.
 - **Breaking: quadrature rules' `integrate(func)` follows the sample
   convention.** `func` returns values of shape `(nqoi, nsamples)`, as
   every `FunctionProtocol` does, and `integrate` returns `(nqoi, 1)`.

@@ -8,7 +8,10 @@ whose point sets are built without in-place writes.
 
 import pytest
 
+from pyapprox.quadrature.box_transform import BoxTransform
 from pyapprox.quadrature.cubature import StroudCdD2, StroudCdD3, StroudCdD5
+from pyapprox.quadrature.measures import UniformSymmetricCube
+from pyapprox.quadrature.pushforward import Cubature
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -34,7 +37,7 @@ class TestQuadratureSum:
 
 
 class TestStroudRules:
-    """Integrals over [-1, 1]^d of functions each rule integrates exactly."""
+    """Means over [-1, 1]^d of functions each rule integrates exactly."""
 
     @pytest.mark.parametrize("nvars", [1, 2, 3])
     def test_degree_two(self, bkd: Backend[Array], nvars: int) -> None:
@@ -46,11 +49,10 @@ class TestStroudRules:
                 [ones, bkd.sum(samples**2, axis=0, keepdims=True)], axis=0
             )
 
-        volume = 2.0**nvars
         # E[x^2] = 1/3 per variable under the uniform measure
         bkd.assert_allclose(
             rule.integrate(fun),
-            bkd.asarray([[volume], [volume * nvars / 3.0]]),
+            bkd.asarray([[1.0], [nvars / 3.0]]),
             rtol=1e-13,
         )
 
@@ -61,10 +63,9 @@ class TestStroudRules:
         def fun(samples: Array) -> Array:
             return bkd.sum(samples**2 + samples**3, axis=0, keepdims=True)
 
-        volume = 2.0**nvars
         bkd.assert_allclose(
             rule.integrate(fun),
-            bkd.asarray([[volume * nvars / 3.0]]),
+            bkd.asarray([[nvars / 3.0]]),
             rtol=1e-13,
         )
 
@@ -77,10 +78,9 @@ class TestStroudRules:
             quartic = bkd.sum(samples**4, axis=0, keepdims=True)
             return quartic + samples[0:1] ** 2 * samples[1:2] ** 2
 
-        volume = 2.0**nvars
         bkd.assert_allclose(
             rule.integrate(fun),
-            bkd.asarray([[volume * (nvars / 5.0 + 1.0 / 9.0)]]),
+            bkd.asarray([[nvars / 5.0 + 1.0 / 9.0]]),
             rtol=1e-13,
         )
 
@@ -88,3 +88,24 @@ class TestStroudRules:
         samples, weights = StroudCdD5(bkd, 3)()
         assert samples.shape == (3, 19)
         assert weights.shape == (19,)
+
+    @pytest.mark.parametrize("rule_class", [StroudCdD2, StroudCdD3, StroudCdD5])
+    def test_probability_weights_on_symmetric_cube(
+        self, bkd: Backend[Array], rule_class: type[StroudCdD2[Array]]
+    ) -> None:
+        rule = rule_class(bkd, 3)
+        _, weights = rule()
+        bkd.assert_allclose(bkd.sum(weights, keepdims=True), bkd.ones((1,)))
+        assert rule.reference_measure() == UniformSymmetricCube(3)
+
+    def test_pushed_forward_onto_box(self, bkd: Backend[Array]) -> None:
+        # Mean of x^2 y^2 under U[0, 2] x U[1, 4]: (4/3) * 7
+        cubature = Cubature(
+            StroudCdD5(bkd, 2),
+            BoxTransform(bkd.asarray([[0.0, 2.0], [1.0, 4.0]]), bkd),
+        )
+        bkd.assert_allclose(
+            cubature.integrate(lambda x: x[0:1] ** 2 * x[1:2] ** 2),
+            bkd.asarray([[28.0 / 3.0]]),
+            rtol=1e-13,
+        )

@@ -1,8 +1,11 @@
 """Stroud cubature rules for hypercubes.
 
-This module provides Stroud's cubature rules for integration over
-hypercubes [-1, 1]^d. These rules are exact for polynomials up to
-a specified degree.
+This module provides Stroud's cubature rules for the uniform probability
+measure on [-1, 1]^d: the weights sum to 1, so a rule returns the mean of
+the integrand over the cube. Multiply by the volume 2^d for the Lebesgue
+integral; map the points with a transform (``Cubature`` in
+:mod:`pyapprox.quadrature.pushforward`) for another box. These rules are
+exact for polynomials up to a specified degree.
 
 Available rules:
 - CdD2: Degree 2 rule (2*d points)
@@ -17,6 +20,7 @@ Reference:
 import math
 from typing import Callable, Generic, List, Tuple
 
+from pyapprox.quadrature.measures import UniformSymmetricCube
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -79,18 +83,24 @@ class StroudCdD2(Generic[Array]):
                 columns.append(point)
         samples = self._bkd.transpose(self._bkd.asarray(columns))
 
-        # Equal weights summing to volume of [-1,1]^d = 2^d
-        volume = 2.0**d
-        weights = self._bkd.full((nsamples,), volume / nsamples)
+        # Equal probability weights
+        weights = self._bkd.full((nsamples,), 1.0 / nsamples)
 
         return samples, weights
 
+    def reference_measure(self) -> UniformSymmetricCube:
+        """Return the uniform probability measure on [-1, 1]^nvars."""
+        return UniformSymmetricCube(self._nvars)
+
     def __call__(self) -> Tuple[Array, Array]:
-        """Return cubature samples and weights."""
+        """Return cubature samples and weights summing to 1."""
         return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
 
     def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate func, which returns (nqoi, nsamples); shape (nqoi, 1)."""
+        """Mean of func over [-1, 1]^d; func returns (nqoi, nsamples).
+
+        Returns shape (nqoi, 1).
+        """
         return quadrature_sum(func(self._samples), self._weights, self._bkd)
 
     def __repr__(self) -> str:
@@ -143,18 +153,24 @@ class StroudCdD3(Generic[Array]):
             columns.append([r if (idx >> dim) & 1 else -r for dim in range(d)])
         samples = self._bkd.transpose(self._bkd.asarray(columns))
 
-        # Equal weights summing to volume of [-1,1]^d = 2^d
-        volume = 2.0**d
-        weights = self._bkd.full((nsamples,), volume / nsamples)
+        # Equal probability weights
+        weights = self._bkd.full((nsamples,), 1.0 / nsamples)
 
         return samples, weights
 
+    def reference_measure(self) -> UniformSymmetricCube:
+        """Return the uniform probability measure on [-1, 1]^nvars."""
+        return UniformSymmetricCube(self._nvars)
+
     def __call__(self) -> Tuple[Array, Array]:
-        """Return cubature samples and weights."""
+        """Return cubature samples and weights summing to 1."""
         return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
 
     def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate func, which returns (nqoi, nsamples); shape (nqoi, 1)."""
+        """Mean of func over [-1, 1]^d; func returns (nqoi, nsamples).
+
+        Returns shape (nqoi, 1).
+        """
         return quadrature_sum(func(self._samples), self._weights, self._bkd)
 
     def __repr__(self) -> str:
@@ -196,8 +212,7 @@ class StroudCdD5(Generic[Array]):
     def _build_rule(self) -> Tuple[Array, Array]:
         """Build cubature points and weights.
 
-        Uses Hammer-Stroud formula with uniform weights (sum to 1).
-        Multiply by 2^d to get weights summing to volume.
+        Uses the Hammer-Stroud formula with probability weights (sum to 1).
         """
         d = self._nvars
         nsamples = 2 * d * d + 1
@@ -241,18 +256,23 @@ class StroudCdD5(Generic[Array]):
             raise RuntimeError(f"built {len(columns)} points, expected {nsamples}")
         samples = self._bkd.transpose(self._bkd.asarray(columns))
 
-        # Scale weights by volume to integrate over [-1, 1]^d
-        volume = 2.0**d
-        weights = self._bkd.asarray(point_weights) * volume
+        weights = self._bkd.asarray(point_weights)
 
         return samples, weights
 
+    def reference_measure(self) -> UniformSymmetricCube:
+        """Return the uniform probability measure on [-1, 1]^nvars."""
+        return UniformSymmetricCube(self._nvars)
+
     def __call__(self) -> Tuple[Array, Array]:
-        """Return cubature samples and weights."""
+        """Return cubature samples and weights summing to 1."""
         return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
 
     def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate func, which returns (nqoi, nsamples); shape (nqoi, 1)."""
+        """Mean of func over [-1, 1]^d; func returns (nqoi, nsamples).
+
+        Returns shape (nqoi, 1).
+        """
         return quadrature_sum(func(self._samples), self._weights, self._bkd)
 
     def __repr__(self) -> str:
