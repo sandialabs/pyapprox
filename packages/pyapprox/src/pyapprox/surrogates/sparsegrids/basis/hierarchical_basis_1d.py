@@ -26,7 +26,7 @@ class HierarchicalBasis1D(Generic[Array]):
     bounds : tuple of float
         Physical domain (a, b). Default (0.0, 1.0).
     p_max : int
-        Maximum polynomial degree. Only p_max=1 is implemented.
+        Maximum polynomial degree: 1 (hats) or 2 (quadratics).
     boundary_mode : str
         "include" adds boundary points at level 1;
         "exclude" omits them (open domain).
@@ -41,8 +41,7 @@ class HierarchicalBasis1D(Generic[Array]):
     ) -> None:
         if boundary_mode not in ("include", "exclude"):
             raise ValueError(
-                f"boundary_mode must be 'include' or 'exclude', "
-                f"got '{boundary_mode}'"
+                f"boundary_mode must be 'include' or 'exclude', got '{boundary_mode}'"
             )
         self._bkd = bkd
         self._a = float(bounds[0])
@@ -170,10 +169,8 @@ class HierarchicalBasis1D(Generic[Array]):
             # exclude mode skipping level 1). Walk up one more level
             # using the midpoint candidate.
             lv = parent_level
-            jj = p1 if p1 <= 2 ** parent_level else p2
-        raise RuntimeError(
-            f"No valid parent found for ({level}, {index})"
-        )
+            jj = p1 if p1 <= 2**parent_level else p2
+        raise RuntimeError(f"No valid parent found for ({level}, {index})")
 
     def ancestors(self, level: int, index: int) -> List[Tuple[int, int]]:
         """Ancestor chain walking up the dyadic tree.
@@ -193,19 +190,11 @@ class HierarchicalBasis1D(Generic[Array]):
 
     def _is_left_boundary(self, level: int, index: int) -> bool:
         """Whether this is a left-boundary hat (node at domain left edge)."""
-        return (
-            self._boundary_mode == "include"
-            and level == 1
-            and index == 0
-        )
+        return self._boundary_mode == "include" and level == 1 and index == 0
 
     def _is_right_boundary(self, level: int, index: int) -> bool:
         """Whether this is a right-boundary hat (node at domain right edge)."""
-        return (
-            self._boundary_mode == "include"
-            and level == 1
-            and index == 2
-        )
+        return self._boundary_mode == "include" and level == 1 and index == 2
 
     def unique_nonzero_index(self, x_phys: float, level: int) -> int:
         """Find the unique index at this level whose basis function is nonzero at x.
@@ -235,12 +224,8 @@ class HierarchicalBasis1D(Generic[Array]):
         node_x = self._a + self._width * (index / max(2**level, 2))
         h = self._width * 0.5 if level == 0 else self._width / 2**level
 
-        is_left_bnd = (
-            self._boundary_mode == "include" and level == 1 and index == 0
-        )
-        is_right_bnd = (
-            self._boundary_mode == "include" and level == 1 and index == 2
-        )
+        is_left_bnd = self._boundary_mode == "include" and level == 1 and index == 0
+        is_right_bnd = self._boundary_mode == "include" and level == 1 and index == 2
 
         if self._p_max == 1:
             if is_left_bnd:
@@ -505,9 +490,7 @@ class HierarchicalBasis1D(Generic[Array]):
                 bkd.asarray(is_lev0, dtype=bkd.real_dtype()),
                 (n_basis, 1),
             )
-            ones = bkd.ones(
-                (n_basis, npts), dtype=bkd.real_dtype()
-            )
+            ones = bkd.ones((n_basis, npts), dtype=bkd.real_dtype())
             result = bkd.where(is_lev0_col > 0.5, ones, result)
 
         return result
@@ -532,14 +515,19 @@ class HierarchicalBasis1D(Generic[Array]):
         return 4.0 * h / 3.0
 
     def quadrature_weight(self, level: int, index: int) -> float:
-        """Quadrature weight (integral of the basis function over the domain).
+        """Quadrature weight under the uniform probability measure on bounds.
 
-        For p_max=1 (hat): weight = h (half the support width 2h).
-        For p_max=2 (quadratic): weight = 4h/3 for interior nodes,
-        linear weight for boundary nodes.
+        The integral of the basis function over the domain divided by the
+        domain width (b - a), so the weights give expectations, not
+        integrals, on any interval.
+
+        Before the division, for p_max=1 (hat): h (half the support width
+        2h); for p_max=2 (quadratic): 4h/3 for interior nodes, the linear
+        weight for boundary nodes; for the level-0 constant with boundary
+        points included: the width.
         """
         if level == 0 and self._boundary_mode == "include":
-            return self._width
+            return 1.0
         if self._p_max <= 1:
-            return self._weight_hat(level, index)
-        return self._weight_quadratic(level, index)
+            return self._weight_hat(level, index) / self._width
+        return self._weight_quadratic(level, index) / self._width

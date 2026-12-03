@@ -17,10 +17,13 @@ from pyapprox.util.backends.protocols import Array
 
 
 class HierarchicalMoments(Generic[Array]):
-    """Mean of a hierarchical surrogate under its own quadrature rule.
+    """Mean of a hierarchical surrogate under the uniform distribution on
+    its bases' bounds.
 
     mean = sum_{l,j} v_{l,j} w_{l,j}, over the surpluses and the
-    hierarchical weights the surrogate already holds.
+    hierarchical weights the surrogate already holds; each weight is the
+    basis function's integral divided by the domain volume, so this is an
+    expectation on any box.
 
     No variance is offered. The hierarchical basis is not orthonormal,
     so a variance would need either the second moment of the expansion
@@ -51,7 +54,7 @@ class HierarchicalMoments(Generic[Array]):
         return self._surrogate
 
     def mean(self) -> Array:
-        """Return the hierarchical quadrature mean, shape (nqoi,)."""
+        """Return the expectation under the uniform distribution, shape (nqoi,)."""
         if self._mean is None:
             bkd = self._surrogate.bkd()
             # surpluses: (nqoi, npoints), quad_weights: (npoints,)

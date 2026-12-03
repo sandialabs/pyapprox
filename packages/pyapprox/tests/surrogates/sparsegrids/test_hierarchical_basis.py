@@ -234,13 +234,14 @@ class TestHierarchicalBasis1DInclude:
         assert b.node(1, 2) == pytest.approx(3.0)
         assert b.node(2, 1) == pytest.approx(0.0)
 
-        # Quadrature of f(x)=1 over [-1, 3] should give 4.0
+        # The weights are under the uniform probability measure on the
+        # bounds: E[f] of f(x)=1 on [-1, 3] is 1.0 (the integral is 4.0)
         _, surpluses = _hierarchical_surpluses_1d(b, lambda x: 1.0, 2, bkd)
-        integral = sum(
+        expectation = sum(
             v * b.quadrature_weight(lv, j) for (lv, j), v in surpluses.items()
         )
         bkd.assert_allclose(
-            bkd.asarray([integral]), bkd.asarray([4.0]), rtol=0, atol=1e-14
+            bkd.asarray([expectation]), bkd.asarray([1.0]), rtol=0, atol=1e-14
         )
 
 
