@@ -99,9 +99,11 @@ def exact_polynomial_for_marginal(
     and hypergeometric -> Hahn when its support is all of {0, ..., draws},
     each with the shift ``x = loc + t`` when SciPy's ``loc`` is nonzero
     and no map otherwise. ``DiscreteChebyshevMarginal`` (discrete
-    uniform) -> discrete Chebyshev. Any other SciPy or custom discrete
-    marginal -> the Stieltjes procedure on its probability masses, on
-    the marginal's own support.
+    uniform) -> discrete Chebyshev. Any other discrete marginal -> the
+    Stieltjes procedure on the marginal's own support: on its masses
+    when the support is finite, and for a SciPy marginal with infinite
+    support on a truncation grown until the rows requested settle
+    (``LatticeStieltjesRecurrence``).
 
     Parameters
     ----------
@@ -125,6 +127,9 @@ def exact_polynomial_for_marginal(
         JacobiPolynomial1D,
         LaguerrePolynomial1D,
         LegendrePolynomial1D,
+    )
+    from pyapprox.polynomials.univariate.globalpoly.numeric import (
+        LatticeStieltjesRecurrence,
     )
     from pyapprox.polynomials.univariate.transforms import (
         UnboundedAffineTransform1D,
@@ -174,6 +179,10 @@ def exact_polynomial_for_marginal(
     if isinstance(marginal, DiscreteChebyshevMarginal):
         return MarginalPolynomial(
             DiscreteChebyshevPolynomial1D(bkd, marginal.nmasses()), None
+        )
+    if isinstance(marginal, ScipyDiscreteMarginal) and not marginal.is_bounded():
+        return MarginalPolynomial(
+            OrthonormalPolynomial1D(LatticeStieltjesRecurrence(marginal, bkd)), None
         )
     if isinstance(marginal, (ScipyDiscreteMarginal, CustomDiscreteMarginal)):
         xk, pk = marginal.probability_masses()

@@ -2,11 +2,14 @@
 Tests for SASNormalMarginal distribution.
 """
 
+import math
+
 import numpy as np
 import pytest
 
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.sas_normal import SASNormalMarginal
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class TestSASNormalMarginal:
@@ -44,8 +47,7 @@ class TestSASNormalMarginal:
         gauss = GaussianMarginal(xi, eta, bkd)
 
         samples = bkd.asarray([[0.0, 1.0, 2.0, 3.0, 4.0]])
-        bkd.assert_allclose(sas.logpdf(samples), gauss.logpdf(samples),
-                            rtol=1e-12)
+        bkd.assert_allclose(sas.logpdf(samples), gauss.logpdf(samples), rtol=1e-12)
 
     def test_gaussian_reduction_cdf(self) -> None:
         """At epsilon=0, delta=1 SAS CDF matches Gaussian CDF."""
@@ -65,8 +67,7 @@ class TestSASNormalMarginal:
         gauss = GaussianMarginal(xi, eta, bkd)
 
         probs = bkd.asarray([[0.1, 0.25, 0.5, 0.75, 0.9]])
-        bkd.assert_allclose(sas.invcdf(probs), gauss.invcdf(probs),
-                            rtol=1e-12)
+        bkd.assert_allclose(sas.invcdf(probs), gauss.invcdf(probs), rtol=1e-12)
 
     def test_gaussian_reduction_reparameterize(self) -> None:
         """At epsilon=0, delta=1 reparameterize matches Gaussian."""
@@ -76,8 +77,9 @@ class TestSASNormalMarginal:
         gauss = GaussianMarginal(xi, eta, bkd)
 
         base = bkd.asarray([[-2.0, -1.0, 0.0, 1.0, 2.0]])
-        bkd.assert_allclose(sas.reparameterize(base),
-                            gauss.reparameterize(base), rtol=1e-12)
+        bkd.assert_allclose(
+            sas.reparameterize(base), gauss.reparameterize(base), rtol=1e-12
+        )
 
     def test_cdf_invcdf_roundtrip(self) -> None:
         """Test cdf(invcdf(p)) = p."""
@@ -130,9 +132,7 @@ class TestSASNormalMarginal:
         x_np = bkd.to_numpy(samples[0])
         f_np = bkd.to_numpy(pdf_vals[0])
         integral = float(np.trapezoid(f_np, x_np))
-        bkd.assert_allclose(
-            bkd.asarray([integral]), bkd.asarray([1.0]), atol=5e-4
-        )
+        bkd.assert_allclose(bkd.asarray([integral]), bkd.asarray([1.0]), atol=5e-4)
 
     def test_rvs_shape(self) -> None:
         """Test rvs returns correct shape."""
@@ -164,9 +164,7 @@ class TestSASNormalMarginal:
     def test_equality(self) -> None:
         """Test equality comparison."""
         bkd = self._bkd
-        dist2 = SASNormalMarginal(
-            self._xi, self._eta, self._epsilon, self._delta, bkd
-        )
+        dist2 = SASNormalMarginal(self._xi, self._eta, self._epsilon, self._delta, bkd)
         dist3 = SASNormalMarginal(0.0, 1.0, 0.0, 1.0, bkd)
         assert self._dist == dist2
         assert self._dist != dist3
@@ -175,9 +173,7 @@ class TestSASNormalMarginal:
         """Test ppf is alias for invcdf."""
         bkd = self._bkd
         probs = bkd.asarray([[0.25, 0.5, 0.75]])
-        bkd.assert_allclose(
-            self._dist.ppf(probs), self._dist.invcdf(probs), rtol=1e-12
-        )
+        bkd.assert_allclose(self._dist.ppf(probs), self._dist.invcdf(probs), rtol=1e-12)
 
     def test_skewness_shifts_median(self) -> None:
         """Positive epsilon shifts the median above the location."""
@@ -201,3 +197,30 @@ class TestSASNormalMarginal:
         q_light = float(bkd.to_numpy(sas_light.invcdf(p99)[0, 0]))
         q_heavy = float(bkd.to_numpy(sas_heavy.invcdf(p99)[0, 0]))
         assert q_heavy > q_light
+
+
+class TestSASNormalInterval:
+    """``interval(alpha)`` holds probability ``alpha``, centrally."""
+
+    @pytest.mark.parametrize("alpha", [0.5, 0.6827, 0.99])
+    def test_interval_holds_alpha_centrally(
+        self, bkd: Backend[Array], alpha: float
+    ) -> None:
+        dist = SASNormalMarginal(1.0, 2.0, 0.5, 1.5, bkd)
+        interval = dist.interval(alpha)
+        assert interval.shape == (1, 2)
+        bkd.assert_allclose(
+            dist.cdf(interval),
+            bkd.asarray([[(1.0 - alpha) / 2.0, (1.0 + alpha) / 2.0]]),
+            rtol=1e-12,
+        )
+
+    def test_full_interval_is_the_real_line(self, bkd: Backend[Array]) -> None:
+        interval = SASNormalMarginal(1.0, 2.0, 0.5, 1.5, bkd).interval(1.0)
+        bkd.assert_allclose(interval, bkd.asarray([[-math.inf, math.inf]]))
+
+    def test_gaussian_reduction(self, bkd: Backend[Array]) -> None:
+        """At epsilon = 0, delta = 1 it is the N(xi, eta^2) interval."""
+        sas = SASNormalMarginal(2.0, 1.5, 0.0, 1.0, bkd)
+        gauss = GaussianMarginal(2.0, 1.5, bkd)
+        bkd.assert_allclose(sas.interval(0.9), gauss.interval(0.9), rtol=1e-12)

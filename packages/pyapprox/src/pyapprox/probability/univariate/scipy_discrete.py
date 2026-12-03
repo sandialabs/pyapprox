@@ -244,13 +244,18 @@ class ScipyDiscreteMarginal(Generic[Array]):
         Parameters
         ----------
         alpha : float
-            Probability content of the interval.
+            Probability content of the interval. ``alpha = 1`` gives the
+            support, with infinite ends where it is unbounded.
 
         Returns
         -------
         Array
             Interval [lower, upper]. Shape: (1, 2)
         """
+        if alpha >= 1.0:
+            # SciPy's interval(1) starts at ppf(0), one below the support
+            result = self._bkd.asarray([float(end) for end in self._scipy_rv.support()])
+            return self._bkd.reshape(result, (1, -1))
         result = self._bkd.asarray(self._scipy_rv.interval(alpha))
         return self._bkd.reshape(result, (1, -1))
 
@@ -326,22 +331,22 @@ class ScipyDiscreteMarginal(Generic[Array]):
             Support points. Shape: (npoints,)
         pk : Array
             Probability masses. Shape: (npoints,)
+
+        Raises
+        ------
+        ValueError
+            If the support is infinite: any finite list of its masses is
+            a truncation. ``LatticeStieltjesRecurrence`` computes its
+            orthonormal polynomials, choosing the truncation for the
+            number of terms requested.
         """
-        # Get support bounds
         a, b = self._scipy_rv.support()
-
-        # For unbounded distributions, use a probability threshold
-        if not np.isfinite(a) or not np.isfinite(b):
-            # Find bounds that capture most of the probability mass
-            eps = 1e-12
-            a_bounded = int(self._scipy_rv.ppf(eps)) if not np.isfinite(a) else int(a)
-            b_bounded = (
-                int(self._scipy_rv.ppf(1 - eps)) if not np.isfinite(b) else int(b)
+        if not (np.isfinite(a) and np.isfinite(b)):
+            raise ValueError(
+                f"{self._name} has the infinite support [{a}, {b}], so it has "
+                "no finite list of masses"
             )
-            xk = np.arange(a_bounded, b_bounded + 1)
-        else:
-            xk = np.arange(int(a), int(b) + 1)
-
+        xk = np.arange(int(a), int(b) + 1)
         pk = self._scipy_rv.pmf(xk)
 
         # Filter to points with non-zero probability

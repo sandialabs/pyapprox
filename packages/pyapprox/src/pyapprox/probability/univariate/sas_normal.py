@@ -148,9 +148,7 @@ class SASNormalMarginal(Generic[Array]):
         eta = self._get_eta()
         eps = self._get_epsilon()
         delta = self._get_delta()
-        return xi + eta * self._bkd.sinh(
-            (self._bkd.arcsinh(n) + eps) / delta
-        )
+        return xi + eta * self._bkd.sinh((self._bkd.arcsinh(n) + eps) / delta)
 
     def _sas_inverse(self, s_1d: Array) -> Array:
         """Apply inverse SAS: s -> x = sinh(delta * arcsinh((s - xi) / eta) - eps).
@@ -296,9 +294,27 @@ class SASNormalMarginal(Generic[Array]):
         """SAS distribution has unbounded support."""
         return False
 
-    def rvs(
-        self, nsamples: int, *, rng: Optional[np.random.Generator] = None
-    ) -> Array:
+    def interval(self, alpha: float) -> Array:
+        """
+        Return the central interval holding probability ``alpha``.
+
+        The quantiles at ``(1 - alpha) / 2`` and ``(1 + alpha) / 2``;
+        ``alpha = 1`` gives the support, (-inf, inf).
+
+        Parameters
+        ----------
+        alpha : float
+            Probability content of the interval (0 < alpha <= 1).
+
+        Returns
+        -------
+        Array
+            Interval [lower, upper]. Shape: (1, 2)
+        """
+        tail = (1.0 - alpha) / 2.0
+        return self.invcdf(self._bkd.asarray([[tail, 1.0 - tail]]))
+
+    def rvs(self, nsamples: int, *, rng: Optional[np.random.Generator] = None) -> Array:
         """
         Generate random samples from the distribution.
 
@@ -341,7 +357,4 @@ class SASNormalMarginal(Generic[Array]):
         eta = self._bkd.to_float(self._eta_hyp.exp_values()[0])
         eps = self._bkd.to_float(self._epsilon_hyp.get_values()[0])
         delta = self._bkd.to_float(self._delta_hyp.exp_values()[0])
-        return (
-            f"SASNormalMarginal(xi={xi}, eta={eta}, "
-            f"epsilon={eps}, delta={delta})"
-        )
+        return f"SASNormalMarginal(xi={xi}, eta={eta}, epsilon={eps}, delta={delta})"

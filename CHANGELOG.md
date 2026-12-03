@@ -217,6 +217,20 @@ section is renamed to the version number when a release is tagged (see
   the shift. A bounded
   `ScipyContinuousMarginal` now gets a basis instead of raising
   `AttributeError` (no `bounds()`); its map comes from `interval(1.0)`.
+  A SciPy discrete marginal with infinite support and no closed form
+  (negative binomial, geometric, logser, ...) gets
+  `LatticeStieltjesRecurrence` (new, in
+  `pyapprox.polynomials.univariate.globalpoly.numeric`, with
+  `DiscreteLatticeMeasureProtocol` and `NonConvergentRecurrenceError`):
+  the Stieltjes procedure on a window of the support grown until the
+  rows requested stop changing, instead of one fixed cut at the 1e-12
+  quantiles, which left rows off by about 1e-6. A tail that decays
+  only algebraically (Zipf) raises `NonConvergentRecurrenceError`.
+- **Breaking: `ScipyDiscreteMarginal.probability_masses()` raises
+  `ValueError` on an infinite support** instead of returning a list
+  truncated at the 1e-12 quantiles.
+- `SASNormalMarginal.interval(alpha)` is new, so a SAS-normal marginal
+  gets a numeric polynomial basis (it raised `ValueError` before).
 - **Breaking: fewer package re-exports.** Package `__init__` files now
   re-export only their own light names, so importing them no longer
   loads SciPy, local OED or the analytical benchmarks. Import the
@@ -387,6 +401,10 @@ section is renamed to the version number when a release is tagged (see
 
 ### Fixed
 
+- `ScipyDiscreteMarginal.interval(1.0)` returned SciPy's
+  `interval(1)`, whose lower end is one below the support (`[-1, 5]`
+  for a binomial with 5 trials); it now returns the support. Leja
+  sequences of SciPy discrete marginals searched that wider interval.
 - `hahn_recurrence` (and so `HahnPolynomial1D`) returned wrong
   recursion coefficients: the polynomials were not orthonormal under
   the beta-binomial or hypergeometric weight they document, and their

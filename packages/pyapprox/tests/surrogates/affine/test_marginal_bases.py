@@ -13,6 +13,7 @@ Every pairing is checked two independent ways:
 """
 
 import importlib
+import math
 from typing import Any, Callable, List, Optional, Tuple
 
 import pytest
@@ -31,7 +32,10 @@ from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
     PredictorCorrectorRecurrence,
     UnboundedIntegrator,
 )
-from pyapprox.polynomials.univariate.globalpoly.numeric import stieltjes_recursion
+from pyapprox.polynomials.univariate.globalpoly.numeric import (
+    LatticeStieltjesRecurrence,
+    stieltjes_recursion,
+)
 from pyapprox.polynomials.univariate.transformed import TransformedBasis1D
 from pyapprox.polynomials.univariate.transforms import (
     BoundedAffineTransform1D,
@@ -46,6 +50,7 @@ from pyapprox.probability.univariate.discrete import (
 )
 from pyapprox.probability.univariate.gamma import GammaMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
+from pyapprox.probability.univariate.sas_normal import SASNormalMarginal
 from pyapprox.probability.univariate.scipy_continuous import (
     ScipyContinuousMarginal,
 )
@@ -254,6 +259,41 @@ class TestShiftedDiscrete:
         )
 
 
+class TestInfiniteDiscreteSupport:
+    """An infinite-support SciPy marginal with no closed form gets the
+    lattice recurrence, truncated where the rows requested settle."""
+
+    def test_negative_binomial_gets_lattice_recurrence(
+        self, bkd: Backend[Array]
+    ) -> None:
+        rv = stats.nbinom(3.0, 0.4)
+        pairing = _exact(ScipyDiscreteMarginal(rv, bkd), bkd)
+        assert pairing.transform is None
+        assert isinstance(pairing.polynomial.recurrence(), LatticeStieltjesRecurrence)
+        # A 4-point Gauss rule is exact to degree 7
+        basis = create_basis_1d(ScipyDiscreteMarginal(rv, bkd), bkd)
+        basis.set_nterms(4)
+        points, weights = basis.gauss_quadrature_rule(4)
+        bkd.assert_allclose(
+            bkd.stack([bkd.dot(points**k, weights)[0, 0] for k in range(1, 8)]),
+            bkd.asarray([float(rv.moment(k)) for k in range(1, 8)]),
+            rtol=1e-10,
+        )
+
+    def test_masses_of_infinite_support_raise(self, numpy_bkd: Backend[Array]) -> None:
+        marginal = ScipyDiscreteMarginal(stats.poisson(4.0), numpy_bkd)
+        with pytest.raises(ValueError, match="infinite support"):
+            marginal.probability_masses()
+
+    def test_full_interval_is_the_support(self, numpy_bkd: Backend[Array]) -> None:
+        """SciPy's own interval(1) starts one below the support."""
+        bkd = numpy_bkd
+        binom = ScipyDiscreteMarginal(stats.binom(5, 0.3), bkd)
+        bkd.assert_allclose(binom.interval(1.0), bkd.asarray([[0.0, 5.0]]))
+        geom = ScipyDiscreteMarginal(stats.geom(0.3), bkd)
+        bkd.assert_allclose(geom.interval(1.0), bkd.asarray([[1.0, math.inf]]))
+
+
 class TestGaussRuleMoments:
     """The basis's Gauss rule reproduces the marginal's mean and variance."""
 
@@ -343,6 +383,34 @@ class TestPairingChoice:
         values = basis(points)[:, :5]
         gram = bkd.dot(values.T, weights * values)
         bkd.assert_allclose(gram, bkd.eye(5), atol=1e-8)
+
+    def test_sas_normal_gets_numeric_fallback(self, bkd: Backend[Array]) -> None:
+        """The Gauss rule of its basis has the mean and variance that
+        integrating its pdf gives."""
+        from scipy import integrate
+
+        marginal = SASNormalMarginal(1.0, 2.0, 0.5, 1.5, bkd)
+        pairing = polynomial_for_marginal(marginal, bkd)
+        assert isinstance(pairing.transform, UnboundedAffineTransform1D)
+        basis = create_basis_1d(marginal, bkd)
+        basis.set_nterms(8)
+        points, weights = basis.gauss_quadrature_rule(8)
+
+        def moment(power: int) -> float:
+            def integrand(x: float) -> float:
+                pdf = marginal.pdf(bkd.asarray([[x]]))
+                return float(x**power * bkd.to_float(pdf[0, 0]))
+
+            value, _ = integrate.quad(integrand, -math.inf, math.inf, epsabs=1e-13)
+            return float(value)
+
+        mean, second = moment(1), moment(2)
+        first = bkd.dot(points, weights)[0, 0]
+        bkd.assert_allclose(
+            bkd.stack([first, bkd.dot(points**2, weights)[0, 0] - first**2]),
+            bkd.asarray([mean, second - mean**2]),
+            rtol=1e-8,
+        )
 
     def test_unbounded_custom_marginal_is_canonical(self, bkd: Backend[Array]) -> None:
         """An unbounded custom marginal is standardized like a bounded one

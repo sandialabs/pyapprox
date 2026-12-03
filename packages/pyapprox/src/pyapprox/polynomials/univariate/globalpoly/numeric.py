@@ -3,11 +3,14 @@
 The recursion coefficients of a discrete measure (weighted samples) are
 computed by the Stieltjes procedure, which extends rows already held:
 - extend_stieltjes / StieltjesRecurrence: the procedure and its recurrence
+- LatticeStieltjesRecurrence: the procedure on an infinite integer
+  support, truncated where the rows requested settle
 - stieltjes_recursion: all rows from scratch
 - DiscreteNumericOrthonormalPolynomial1D: the polynomial of weighted samples
 """
 
-from typing import Generic, List, Optional
+import math
+from typing import Generic, List, Optional, Protocol, Tuple, runtime_checkable
 
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
@@ -176,6 +179,167 @@ class StieltjesRecurrence(Generic[Array]):
 
     def __repr__(self) -> str:
         return f"StieltjesRecurrence(nsamples={self._samples.shape[0]})"
+
+
+class NonConvergentRecurrenceError(ValueError):
+    """Recursion coefficients did not settle as the support grew."""
+
+
+@runtime_checkable
+class DiscreteLatticeMeasureProtocol(Protocol, Generic[Array]):
+    """A discrete measure on a run of consecutive integers.
+
+    What :class:`LatticeStieltjesRecurrence` reads; every SciPy discrete
+    distribution satisfies it structurally.
+    """
+
+    def pmf(self, samples: Array) -> Array:
+        """Evaluate the masses at integer ``samples`` (1, nsamples).
+
+        Returns an array of shape (1, nsamples).
+        """
+        ...
+
+    def interval(self, alpha: float) -> Array:
+        """Return the central interval holding probability ``alpha``.
+
+        Returns an array of shape (1, 2): [lower, upper]. ``alpha = 1``
+        gives the support, with infinite ends where it is unbounded.
+        """
+        ...
+
+
+class LatticeStieltjesRecurrence(Generic[Array]):
+    """Recurrence of an integer measure with infinite support (Stieltjes).
+
+    The rows are computed by :func:`extend_stieltjes` on a window of the
+    support. Row ``n`` reads moments up to degree about ``2 n``, which
+    the tail dominates, so no fixed cut serves every number of rows:
+    the window's infinite ends grow, doubling each time, until two
+    consecutive growths change the new rows by at most
+    ``rtol * |row| + atol``. Rows already held are kept and only the new
+    ones are checked.
+
+    The masses come from ``measure.pmf`` as given, so the rows are not
+    differentiable in the measure's parameters.
+
+    Parameters
+    ----------
+    measure : DiscreteLatticeMeasureProtocol[Array]
+        Masses on a run of consecutive integers with at least one
+        infinite end.
+    bkd : Backend[Array]
+        Computational backend.
+    rtol, atol : float
+        Tolerances on the change of the new rows. Default 1e-12, 1e-14.
+    maxiters : int
+        Most window growths before giving up. Default 20.
+
+    Raises
+    ------
+    ValueError
+        If the measure's support is finite; use
+        :class:`StieltjesRecurrence` on its masses.
+    """
+
+    def __init__(
+        self,
+        measure: DiscreteLatticeMeasureProtocol[Array],
+        bkd: Backend[Array],
+        rtol: float = 1e-12,
+        atol: float = 1e-14,
+        maxiters: int = 20,
+    ) -> None:
+        if not isinstance(measure, DiscreteLatticeMeasureProtocol):
+            raise TypeError(
+                "measure must satisfy DiscreteLatticeMeasureProtocol (pmf, "
+                f"interval), got {type(measure).__name__}"
+            )
+        support = measure.interval(1.0)
+        lower, upper = bkd.to_float(support[0, 0]), bkd.to_float(support[0, 1])
+        if math.isfinite(lower) and math.isfinite(upper):
+            raise ValueError(
+                f"support [{lower}, {upper}] is finite; use StieltjesRecurrence "
+                "on the measure's masses"
+            )
+        core = measure.interval(0.99)
+        self._measure = measure
+        self._bkd = bkd
+        self._rtol = rtol
+        self._atol = atol
+        self._maxiters = maxiters
+        self._lower = lower
+        self._upper = upper
+        self._core = (
+            math.floor(bkd.to_float(core[0, 0])),
+            math.ceil(bkd.to_float(core[0, 1])),
+        )
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def max_nterms(self) -> None:
+        """Return None: the support has infinitely many points."""
+        return None
+
+    def _masses(self, left: float, right: float) -> Tuple[Array, Array]:
+        """The support points in [left, right] with nonzero mass."""
+        bkd = self._bkd
+        points = bkd.arange(left, right + 1.0, dtype=bkd.real_dtype())
+        masses = self._measure.pmf(points[None, :])[0]
+        keep = bkd.where(masses > 0.0)[0]
+        return points[keep], masses[keep]
+
+    def _settled(self, rows: Array, previous: Array) -> bool:
+        bkd = self._bkd
+        bound = self._rtol * bkd.abs(rows) + self._atol
+        return bkd.to_bool(bkd.all(bkd.abs(rows - previous) <= bound))
+
+    def extend(self, ab: Optional[Array], nterms: int) -> Array:
+        """Return ``nterms`` rows, computing only those ``ab`` lacks.
+
+        Raises
+        ------
+        NonConvergentRecurrenceError
+            If the new rows have not settled after ``maxiters`` growths:
+            the moments they need do not exist, or the tail decays only
+            algebraically, so the change shrinks like a power of the
+            window and does not reach the tolerances in reach (Zipf).
+        """
+        nheld = 0 if ab is None else ab.shape[0]
+        if ab is not None and nterms <= nheld:
+            return ab[:nterms]
+        left = self._lower if math.isfinite(self._lower) else self._core[0]
+        right = self._upper if math.isfinite(self._upper) else self._core[1]
+        # Enough points for nterms rows however the window sits
+        width = float(max(right - left, nterms, 1))
+        previous: Optional[Array] = None
+        nsettled = 0
+        for _ in range(self._maxiters):
+            points, masses = self._masses(left, right)
+            if points.shape[0] >= nterms:
+                rows = extend_stieltjes(ab, nterms, points, masses, self._bkd)
+                new = rows[nheld:]
+                if previous is not None and self._settled(new, previous):
+                    nsettled += 1
+                    if nsettled == 2:
+                        return rows
+                else:
+                    nsettled = 0
+                previous = new
+            if not math.isfinite(self._lower):
+                left -= width
+            if not math.isfinite(self._upper):
+                right += width
+            width *= 2.0
+        raise NonConvergentRecurrenceError(
+            f"rows {nheld} to {nterms - 1} did not settle as the support grew "
+            f"to [{left}, {right}]; the measure may lack the moments they need"
+        )
+
+    def __repr__(self) -> str:
+        return f"LatticeStieltjesRecurrence({self._measure!r})"
 
 
 class DiscreteNumericOrthonormalPolynomial1D(
