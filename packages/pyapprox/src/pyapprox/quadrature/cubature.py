@@ -2,10 +2,12 @@
 
 This module provides Stroud's cubature rules for the uniform probability
 measure on [-1, 1]^d: the weights sum to 1, so a rule returns the mean of
-the integrand over the cube. Multiply by the volume 2^d for the Lebesgue
-integral; map the points with a transform (``Cubature`` in
-:mod:`pyapprox.quadrature.pushforward`) for another box. These rules are
-exact for polynomials up to a specified degree.
+the integrand over the cube. To integrate over another box, map the
+points with a transform (``Cubature`` with ``BoxTransform`` in
+:mod:`pyapprox.quadrature.pushforward`); the result is then the mean over
+that box. The Lebesgue integral is the mean times the volume of the box
+the points lie in: 2^d for [-1, 1]^d, prod(b_i - a_i) for a mapped box.
+These rules are exact for polynomials up to a specified degree.
 
 Available rules:
 - CdD2: Degree 2 rule (2*d points)
