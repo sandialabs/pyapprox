@@ -72,9 +72,7 @@ class HyperbolicIndexSequence(Generic[Array]):
         Array
             Multi-indices. Shape: (nvars, nterms)
         """
-        return compute_hyperbolic_indices(
-            self._nvars, level, self._pnorm, self._bkd
-        )
+        return compute_hyperbolic_indices(self._nvars, level, self._pnorm, self._bkd)
 
     def nvars(self) -> int:
         """Return the number of variables."""
@@ -111,9 +109,7 @@ class SparseGridIndexSequence(Generic[Array]):
         self,
         nvars: int,
         bkd: Backend[Array],
-        growth_rules: Optional[
-            Union[IndexGrowthRule, List[IndexGrowthRule]]
-        ] = None,
+        growth_rules: Optional[Union[IndexGrowthRule, List[IndexGrowthRule]]] = None,
     ):
         self._nvars = nvars
         self._bkd = bkd
@@ -160,9 +156,7 @@ class IndexGenerator(ABC, Generic[Array]):
     def __init__(self, nvars: int, bkd: Backend[Array]):
         self._bkd = bkd
         self._nvars = nvars
-        self._indices = self._bkd.zeros(
-            (nvars, 0), dtype=self._bkd.index_dtype()
-        )
+        self._indices = self._bkd.zeros((nvars, 0), dtype=self._bkd.index_dtype())
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
@@ -237,15 +231,11 @@ class IterativeIndexGenerator(IndexGenerator[Array], Generic[Array]):
 
     def _get_forward_neighbor(self, index: Array, dim_id: int) -> Array:
         """Get forward neighbor in specified dimension."""
-        neighbor = self._bkd.copy(index)
-        neighbor[dim_id] += 1
-        return neighbor
+        return self._bkd.index_update(index, dim_id, index[dim_id] + 1)
 
     def _get_backward_neighbor(self, index: Array, dim_id: int) -> Array:
         """Get backward neighbor in specified dimension."""
-        neighbor = self._bkd.copy(index)
-        neighbor[dim_id] -= 1
-        return neighbor
+        return self._bkd.index_update(index, dim_id, index[dim_id] - 1)
 
     def _index_on_margin(self, index: Array) -> bool:
         """Check if index is on the margin (no forward neighbors selected)."""
@@ -271,13 +261,17 @@ class IterativeIndexGenerator(IndexGenerator[Array], Generic[Array]):
         key = self._hash_index(index)
         if key in self._sel_indices_dict:
             if self._verbosity > 1:
-                print(f"Index {self._bkd.to_numpy(index)} is not admissible: "
-                      "already in selected set")
+                print(
+                    f"Index {self._bkd.to_numpy(index)} is not admissible: "
+                    "already in selected set"
+                )
             return False
         if key in self._cand_indices_dict:
             if self._verbosity > 1:
-                print(f"Index {self._bkd.to_numpy(index)} is not admissible: "
-                      "already in candidate set")
+                print(
+                    f"Index {self._bkd.to_numpy(index)} is not admissible: "
+                    "already in candidate set"
+                )
             return False
 
         # Check downward closure
@@ -286,16 +280,20 @@ class IterativeIndexGenerator(IndexGenerator[Array], Generic[Array]):
                 neighbor = self._get_backward_neighbor(index, dim_id)
                 if self._hash_index(neighbor) not in self._sel_indices_dict:
                     if self._verbosity > 1:
-                        print(f"Index {self._bkd.to_numpy(index)} is not "
-                              "admissible: not downward closed")
+                        print(
+                            f"Index {self._bkd.to_numpy(index)} is not "
+                            "admissible: not downward closed"
+                        )
                     return False
 
         # Check admissibility criteria
         if self._admis_criteria is not None:
             is_admissible = self._admis_criteria(index)
             if not is_admissible and self._verbosity > 1:
-                print(f"Index {self._bkd.to_numpy(index)} is not admissible: "
-                      f"{self._admis_criteria.failure_message()}")
+                print(
+                    f"Index {self._bkd.to_numpy(index)} is not admissible: "
+                    f"{self._admis_criteria.failure_message()}"
+                )
             return is_admissible
 
         return True
@@ -315,9 +313,7 @@ class IterativeIndexGenerator(IndexGenerator[Array], Generic[Array]):
 
         if len(new_candidates) > 0:
             return self._bkd.stack(new_candidates, axis=1)
-        return self._bkd.zeros(
-            (self.nvars(), 0), dtype=self._bkd.index_dtype()
-        )
+        return self._bkd.zeros((self.nvars(), 0), dtype=self._bkd.index_dtype())
 
     def _find_candidate_indices(self) -> Array:
         """Find all candidate indices from current selected set."""
@@ -337,9 +333,7 @@ class IterativeIndexGenerator(IndexGenerator[Array], Generic[Array]):
 
         if len(candidates) > 0:
             return self._bkd.stack(candidates, axis=1)
-        return self._bkd.zeros(
-            (self.nvars(), 0), dtype=self._bkd.index_dtype()
-        )
+        return self._bkd.zeros((self.nvars(), 0), dtype=self._bkd.index_dtype())
 
     def set_selected_indices(self, selected_indices: Array) -> None:
         """Set the initial selected indices.
@@ -555,6 +549,7 @@ class HyperbolicIndexGenerator(IterativeIndexGenerator[Array], Generic[Array]):
 
         # Build composite criteria
         level_criteria = MaxLevelCriteria(max_level, pnorm, bkd)
+        criteria: AdmissibilityCriteria[Array]
         if max_1d_levels is not None:
             criteria = CompositeCriteria(
                 level_criteria,
@@ -573,9 +568,7 @@ class HyperbolicIndexGenerator(IterativeIndexGenerator[Array], Generic[Array]):
             raise ValueError("Can only initialize if nindices == 0")
 
         # Start with zero index
-        zero_index = self._bkd.zeros(
-            (self.nvars(), 1), dtype=self._bkd.index_dtype()
-        )
+        zero_index = self._bkd.zeros((self.nvars(), 1), dtype=self._bkd.index_dtype())
         self.set_selected_indices(zero_index)
 
         # Compute all indices up to max_level
@@ -584,9 +577,9 @@ class HyperbolicIndexGenerator(IterativeIndexGenerator[Array], Generic[Array]):
     def _next_index_to_refine(self) -> int:
         """Find the candidate index with smallest norm to refine next."""
         candidates = self.get_candidate_indices()
-        norms = indices_pnorm(
-            candidates, self._level_criteria._pnorm, self._bkd
-        )
+        if candidates is None:
+            raise RuntimeError("No candidate indices left to refine")
+        norms = indices_pnorm(candidates, self._level_criteria._pnorm, self._bkd)
         return self._bkd.to_int(self._bkd.argmin(norms))
 
     def _compute_indices(self) -> None:
@@ -607,9 +600,7 @@ class HyperbolicIndexGenerator(IterativeIndexGenerator[Array], Generic[Array]):
         return self._indices
 
 
-class IsotropicSparseGridBasisIndexGenerator(
-    IndexGenerator[Array], Generic[Array]
-):
+class IsotropicSparseGridBasisIndexGenerator(IndexGenerator[Array], Generic[Array]):
     """Generator for sparse-grid-style polynomial index sets.
 
     Computes isotropic sparse grid subspace indices {k : ||k||_1 <= max_level},
@@ -641,9 +632,7 @@ class IsotropicSparseGridBasisIndexGenerator(
         nvars: int,
         max_level: int,
         bkd: Backend[Array],
-        growth_rules: Optional[
-            Union[IndexGrowthRule, List[IndexGrowthRule]]
-        ] = None,
+        growth_rules: Optional[Union[IndexGrowthRule, List[IndexGrowthRule]]] = None,
     ):
         super().__init__(nvars, bkd)
         self._max_level = max_level
@@ -669,18 +658,13 @@ class IsotropicSparseGridBasisIndexGenerator(
         bkd = self._bkd
 
         # Isotropic subspace indices: {k : ||k||_1 <= max_level}
-        subspace_indices = compute_hyperbolic_indices(
-            nvars, self._max_level, 1.0, bkd
-        )
+        subspace_indices = compute_hyperbolic_indices(nvars, self._max_level, 1.0, bkd)
 
         # Union of tensor products for each subspace
         index_set: set[tuple[int, ...]] = set()
         for j in range(subspace_indices.shape[1]):
             k = subspace_indices[:, j]
-            dims = [
-                self._growth_rules[i](bkd.to_int(k[i]))
-                for i in range(nvars)
-            ]
+            dims = [self._growth_rules[i](bkd.to_int(k[i])) for i in range(nvars)]
             if all(d > 0 for d in dims):
                 if nvars == 1:
                     for deg in range(dims[0]):
@@ -689,10 +673,7 @@ class IsotropicSparseGridBasisIndexGenerator(
                     tp = cartesian_product_indices(dims, bkd)
                     for col_idx in range(tp.shape[1]):
                         index_set.add(
-                            tuple(
-                                int(x)
-                                for x in bkd.to_numpy(tp[:, col_idx])
-                            )
+                            tuple(int(x) for x in bkd.to_numpy(tp[:, col_idx]))
                         )
 
         # Convert to sorted array (nvars, nterms)
@@ -700,10 +681,9 @@ class IsotropicSparseGridBasisIndexGenerator(
         if nclosure == 0:
             return bkd.zeros((nvars, 0), dtype=bkd.index_dtype())
 
-        result = bkd.zeros((nvars, nclosure), dtype=bkd.index_dtype())
-        for j, idx in enumerate(index_set):
-            for i in range(nvars):
-                result[i, j] = idx[i]
+        result = bkd.asarray(
+            [list(idx) for idx in index_set], dtype=bkd.index_dtype()
+        ).T
 
         return sort_indices_lexiographically(result, bkd)
 

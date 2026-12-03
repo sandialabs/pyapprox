@@ -136,11 +136,16 @@ class AdaptiveIndexRefinement(Generic[Array]):
     def step_samples(self) -> Optional[Array]:
         """Get sample locations for the next refinement step.
 
+        The sample is a placeholder: the highest-priority candidate
+        multi-index itself, as one column in the backend's real dtype.
+        Quadrature or interpolation points of the subspace are not
+        computed.
+
         Returns
         -------
         Array or None
-            Sample locations. Shape: (nvars, nsamples)
-            Returns None if no more candidates or max iterations reached.
+            The candidate index as a sample. Shape: (nvars, 1)
+            Returns None if no candidates remain.
         """
         if self._queue.empty():
             return None
@@ -154,7 +159,7 @@ class AdaptiveIndexRefinement(Generic[Array]):
             return None
 
         # Find the index by ID - search through all indices
-        all_indices = self._index_generator._get_indices()
+        all_indices = self._index_generator.get_indices()
         if index_id >= all_indices.shape[1]:
             return None
 
@@ -166,10 +171,10 @@ class AdaptiveIndexRefinement(Generic[Array]):
 
         # For now, just return the index as sample (actual implementation
         # would compute quadrature/interpolation points)
-        self._pending_samples = self._bkd.asarray(
-            [[float(index[d]) for d in range(len(index))]],
-            dtype=self._bkd.float64_dtype(),
-        ).T
+        self._pending_samples = self._bkd.reshape(
+            self._bkd.asarray(index, dtype=self._bkd.real_dtype()),
+            (index.shape[0], 1),
+        )
 
         return self._pending_samples
 
@@ -180,7 +185,7 @@ class AdaptiveIndexRefinement(Generic[Array]):
         ----------
         values : Array
             Function values at samples from step_samples().
-            Shape: (nsamples, nqoi)
+            Shape: (nqoi, nsamples)
         """
         if self._pending_index is None:
             raise RuntimeError("Must call step_samples() first")
@@ -213,7 +218,7 @@ class AdaptiveIndexRefinement(Generic[Array]):
         ----------
         func : callable
             Function to evaluate. Takes samples (nvars, nsamples) and
-            returns values (nsamples, nqoi).
+            returns values (nqoi, nsamples).
         tolerance : float
             Target error tolerance.
         max_iterations : int
