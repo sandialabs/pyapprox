@@ -585,6 +585,20 @@ class NumpyBkd(Backend[NDArray[Any]]):  # Specify NDArray type
         return result
 
     @staticmethod
+    def ndtri(array: NDArray[Any]) -> NDArray[Any]:
+        result: NDArray[Any] = scipy.special.ndtri(array)
+        return result
+
+    @staticmethod
+    def xlogy(x: NDArray[Any], y: NDArray[Any]) -> NDArray[Any]:
+        result: NDArray[Any] = scipy.special.xlogy(x, y)
+        return result
+
+    @staticmethod
+    def stop_gradient(array: NDArray[Any]) -> NDArray[Any]:
+        return array
+
+    @staticmethod
     def equal(a: NDArray[Any], b: "float | int | NDArray[Any]") -> NDArray[Any]:
         result: NDArray[Any] = np.equal(a, b)
         return result

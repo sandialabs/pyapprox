@@ -657,6 +657,32 @@ class Backend(Protocol, Generic[Array]):
         ...
 
     @staticmethod
+    def ndtri(array: Array) -> Array:
+        """Standard normal quantile (inverse of ``ndtr``), accurate in the
+        tails. Equivalent to scipy.special.ndtri."""
+        ...
+
+    @staticmethod
+    def xlogy(x: Array, y: Array) -> Array:
+        """``x * log(y)``, with ``0 * log(0) = 0``.
+
+        Equivalent to scipy.special.xlogy. The limit the density of a
+        measure takes at a support end where its exponent is zero.
+        """
+        ...
+
+    @staticmethod
+    def stop_gradient(array: Array) -> Array:
+        """The value of ``array`` with no derivative.
+
+        Autodiff backends treat the result as a constant; elsewhere it is
+        the array itself. ``v + (s - stop_gradient(s))`` has the value of
+        ``v`` and the derivatives of ``s``, which attaches exact
+        derivatives to a value computed outside the backend.
+        """
+        ...
+
+    @staticmethod
     def equal(a: Array, b: "float | int | Array") -> Array: ...
 
     @staticmethod

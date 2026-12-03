@@ -757,6 +757,18 @@ class TorchBkd(Backend[torch.Tensor]):  # Specify torch.Tensor type
         return cast(torch.Tensor, torch.special.log_ndtr(array))
 
     @staticmethod
+    def ndtri(array: torch.Tensor) -> torch.Tensor:
+        return cast(torch.Tensor, torch.special.ndtri(array))
+
+    @staticmethod
+    def xlogy(x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        return cast(torch.Tensor, torch.special.xlogy(x, y))
+
+    @staticmethod
+    def stop_gradient(array: torch.Tensor) -> torch.Tensor:
+        return array.detach()
+
+    @staticmethod
     def gammaln(array: torch.Tensor) -> torch.Tensor:
         return torch.lgamma(array)
 

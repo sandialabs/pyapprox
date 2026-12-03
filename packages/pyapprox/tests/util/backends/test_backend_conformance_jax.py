@@ -47,6 +47,17 @@ def test_conforms_on_jax(jax_bkd: JaxBkd, case: Case) -> None:
     run_case(jax_bkd, case)
 
 
+def test_stop_gradient_drops_the_derivative(jax_bkd: JaxBkd) -> None:
+    """x + stop_gradient(x)^2 has Jacobian I (JaxBkd has no jacobian
+    yet, so jax's own is used)."""
+    point = jnp.asarray([0.5, -1.5, 2.0])
+
+    def function(x: jax.Array) -> jax.Array:
+        return x + jax_bkd.stop_gradient(x) ** 2
+
+    jax_bkd.assert_allclose(jax.jacfwd(function)(point), jnp.eye(3))
+
+
 def _ones_sum(scale: jax.Array, *, bkd: JaxBkd, size: int) -> jax.Array:
     # size sets a shape, so it must be static under jax.jit.
     return bkd.sum(bkd.ones((size,)) * scale)

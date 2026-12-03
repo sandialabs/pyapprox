@@ -562,6 +562,21 @@ class JaxBkd:
         return result
 
     @staticmethod
+    def ndtri(array: jax.Array) -> jax.Array:
+        result: jax.Array = jax.scipy.special.ndtri(array)
+        return result
+
+    @staticmethod
+    def xlogy(x: jax.Array, y: jax.Array) -> jax.Array:
+        result: jax.Array = jax.scipy.special.xlogy(x, y)
+        return result
+
+    @staticmethod
+    def stop_gradient(array: jax.Array) -> jax.Array:
+        result: jax.Array = jax.lax.stop_gradient(array)
+        return result
+
+    @staticmethod
     def gammaln(array: jax.Array) -> jax.Array:
         result: jax.Array = jax.scipy.special.gammaln(array)
         return result

@@ -531,6 +531,24 @@ def _log_ndtr(array: NDArray[Any]) -> NDArray[Any]:
     return np.asarray(scipy.special.log_ndtr(array))
 
 
+def _ndtri(array: NDArray[Any]) -> NDArray[Any]:
+    return np.asarray(scipy.special.ndtri(array))
+
+
+def _xlogy(x: NDArray[Any], y: NDArray[Any]) -> NDArray[Any]:
+    return np.asarray(scipy.special.xlogy(x, y))
+
+
+def _identity(array: NDArray[Any]) -> NDArray[Any]:
+    return array
+
+
+_PROB = 0.5 * (_UNIT + 1.0)
+_TAIL_PROBS = np.asarray([1e-15, 1e-8, 0.5, 1.0 - 1e-8])
+_XLOGY_X = np.asarray([0.0, 0.0, 2.0, 1.5])
+_XLOGY_Y = np.asarray([0.0, 1.0, 0.0, 3.0])
+
+
 def _gammaln(array: NDArray[Any]) -> NDArray[Any]:
     return np.asarray(scipy.special.gammaln(array))
 
@@ -858,6 +876,14 @@ CASES: List[Case] = [
     *_unary("erfinv", _UNIT, reference=_erfinv),
     *_unary("ndtr", _A, reference=_ndtr),
     *_unary("log_ndtr", _A, reference=_log_ndtr),
+    *_unary("ndtri", _PROB, reference=_ndtri),
+    Case("ndtri", "tails", (_TAIL_PROBS,), reference=_ndtri),
+    Case("xlogy", "float", (_A, _POS), reference=_xlogy, differentiable=True),
+    # 0 log 0 = 0 and 0 log 1 = 0; 2 log 0 = -inf
+    Case("xlogy", "zeros", (_XLOGY_X, _XLOGY_Y), reference=_xlogy),
+    # The value is the input's; that its derivative is zero is checked
+    # on each autodiff backend in test_stop_gradient.py
+    Case("stop_gradient", "float", (_A,), reference=_identity),
     *_unary("gammaln", _POS, reference=_gammaln),
     *_unary("digamma", _POS, reference=_digamma),
     *_unary("abs", _A),
@@ -1179,7 +1205,7 @@ MPS_DECLINES: frozenset[str] = frozenset({
     "cholesky_solve-matrix-rhs", "cholesky_solve-vector-rhs",
     "cond-2-norm", "norm-nuc",  # SVD
     "eigh-spd", "eigvalsh-hermitian", "eigvalsh-spd",
-    "log_ndtr-float", "logspace-default",
+    "log_ndtr-float", "logspace-default", "ndtri-float", "ndtri-tails",
     "lstsq-matrix-rhs", "lstsq-rank-deficient", "lstsq-vector-rhs",
     "lu-general", "lu_solve-matrix-rhs", "lu_solve-transpose",
     "lu_solve-vector-rhs",

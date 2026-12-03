@@ -11,6 +11,12 @@ section is renamed to the version number when a release is tagged (see
 
 ### Added
 
+- Backend methods `ndtri` (standard normal quantile, accurate in the
+  tails), `xlogy` (`x log y` with `0 log 0 = 0`) and `stop_gradient`
+  (the value with no derivative: `v + (s - stop_gradient(s))` attaches
+  the derivatives of `s` to a value `v` computed elsewhere), on the
+  NumPy, torch and JAX backends. torch does not implement `ndtri` on
+  MPS.
 - 3D linear elasticity and hyperelasticity in the Galerkin module
   (hex/tet, degree 1–2): Newton solves via a new analytical neo-Hookean
   tangent, 3D manufactured solutions, component-wise Dirichlet BCs
