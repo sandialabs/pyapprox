@@ -4,14 +4,23 @@ This module provides plotting functions for visualizing sensitivity
 analysis results including main effects, total effects, and Sobol indices.
 """
 
-from typing import Any, List, Optional, Sequence, Tuple
+from typing import Any, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.container import BarContainer
 from matplotlib.figure import Figure
+from matplotlib.patches import Wedge
+from matplotlib.text import Text
 from numpy.typing import NDArray
 
 from pyapprox.util.backends.protocols import Array, Backend
+
+# What Axes.pie returns: wedges and labels, plus percentage labels when
+# autopct is given.
+PieArtists = Union[
+    Tuple[List[Wedge], List[Text]], Tuple[List[Wedge], List[Text], List[Text]]
+]
 
 
 def plot_main_effects(
@@ -22,7 +31,7 @@ def plot_main_effects(
     max_slices: int = 5,
     rv: str = "z",
     qoi: int = 0,
-) -> list[Any]:
+) -> PieArtists:
     """Plot main effects as a pie chart.
 
     Shows the relative contribution of each variable to output variance.
@@ -46,15 +55,15 @@ def plot_main_effects(
 
     Returns
     -------
-    list
-        Matplotlib pie chart elements.
+    PieArtists
+        The wedges and labels returned by ``Axes.pie``.
     """
     main_effects_np = bkd.to_numpy(main_effects)
     if main_effects_np.ndim == 1:
         main_effects_np = main_effects_np[:, None]
     main_effects_np = main_effects_np[:, qoi].copy()
 
-    if main_effects_np.sum() > 1.0 + np.finfo(float).eps:
+    if main_effects_np.sum() > 1.0 + np.finfo(main_effects_np.dtype).eps:
         raise ValueError("main_effects sum was greater than 1")
     main_effects_sum = float(main_effects_np.sum())
 
@@ -79,8 +88,7 @@ def plot_main_effects(
         main_effects_np[-1] = main_effects_sum - partial_sum
         explode[-1] = 0.1
     else:
-        main_effects_np = main_effects_np[:i]
-        labels = labels[:i]
+        main_effects_np = main_effects_np[: len(labels)]
         explode = np.zeros(main_effects_np.shape[0])
 
     p = ax.pie(
@@ -99,7 +107,7 @@ def plot_total_effects(
     bkd: Backend[Array],
     rv: str = "z",
     qoi: int = 0,
-) -> list[Any]:
+) -> BarContainer:
     """Plot total effects as a bar chart.
 
     Shows the total sensitivity index for each variable.
@@ -119,8 +127,8 @@ def plot_total_effects(
 
     Returns
     -------
-    list
-        Matplotlib bar chart elements.
+    BarContainer
+        The bars returned by ``Axes.bar``.
     """
     total_effects_np = bkd.to_numpy(total_effects)
     if total_effects_np.ndim == 1:
@@ -145,7 +153,7 @@ def plot_interaction_values(
     max_slices: int = 5,
     rv: str = "z",
     qoi: int = 0,
-) -> list[Any]:
+) -> PieArtists:
     """Plot Sobol indices (including interactions) as a pie chart.
 
     Parameters
@@ -169,8 +177,8 @@ def plot_interaction_values(
 
     Returns
     -------
-    list
-        Matplotlib pie chart elements.
+    PieArtists
+        The wedges and labels returned by ``Axes.pie``.
     """
     values_np = bkd.to_numpy(interaction_values)
     terms_np = bkd.to_numpy(interaction_terms)
@@ -178,7 +186,7 @@ def plot_interaction_values(
         values_np = values_np[:, None]
     values_np = values_np[:, qoi].copy()
 
-    if values_np.sum() > 1.0 + np.finfo(float).eps:
+    if values_np.sum() > 1.0 + np.finfo(values_np.dtype).eps:
         raise ValueError("interaction_values sum was greater than 1")
     values_sum = float(values_np.sum())
 
@@ -210,8 +218,7 @@ def plot_interaction_values(
         values_np[-1] = values_sum - partial_sum
         explode[-1] = 0.1
     else:
-        values_np = values_np[:i]
-        labels = labels[:i]
+        values_np = values_np[: len(labels)]
         explode = np.zeros(values_np.shape[0])
 
     p = ax.pie(

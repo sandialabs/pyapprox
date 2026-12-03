@@ -3,8 +3,9 @@ from typing import Any, Generic, Tuple
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
-from matplotlib.tri import Triangulation
+from matplotlib.tri import Triangulation, TriContourSet
 from mpl_toolkits.mplot3d import Axes3D
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from pyapprox.functions.protocols.function import (
     FunctionProtocol,
@@ -45,7 +46,7 @@ class Plotter2DGeneralDomain(Generic[Array]):
         points: Array,
         qoi: int = 0,
         **kwargs: Any,
-    ) -> Any:
+    ) -> Poly3DCollection:
         """
         Plot a 2D surface on a non-rectangular domain using trisurf.
 
@@ -62,8 +63,8 @@ class Plotter2DGeneralDomain(Generic[Array]):
 
         Returns
         -------
-        Any
-            The result of the trisurf plotting operation.
+        Poly3DCollection
+            The surface returned by ``Axes3D.plot_trisurf``.
         """
         if not isinstance(ax, Axes3D):
             raise ValueError("ax must use 3d projection.")
@@ -72,16 +73,16 @@ class Plotter2DGeneralDomain(Generic[Array]):
             raise ValueError("points must have shape (2, npoints).")
 
         # Evaluate the function at the scattered points
-        vals = self._function(points)
-        Z = vals[qoi]
+        points_np = self._bkd.to_numpy(points)
+        Z = self._bkd.to_numpy(self._function(points))[qoi]
 
         # Create a triangulation object
-        triangulation = Triangulation(points[0, :], points[1, :])
+        triangulation = Triangulation(points_np[0, :], points_np[1, :])
 
         # Plot the trisurf
         return ax.plot_trisurf(
-            points[0, :],
-            points[1, :],
+            points_np[0, :],
+            points_np[1, :],
             Z,
             triangles=triangulation.triangles,
             **kwargs,
@@ -93,7 +94,7 @@ class Plotter2DGeneralDomain(Generic[Array]):
         points: Array,
         qoi: int = 0,
         **kwargs: Any,
-    ) -> Any:
+    ) -> TriContourSet:
         """
         Plot contours on a non-rectangular domain using tricontour.
 
@@ -110,23 +111,20 @@ class Plotter2DGeneralDomain(Generic[Array]):
 
         Returns
         -------
-        Any
-            The result of the tricontour plotting operation.
+        TriContourSet
+            The filled contours returned by ``Axes.tricontourf``.
         """
         if points.shape[0] != 2:
             raise ValueError("points must have shape (2, npoints).")
 
         # Evaluate the function at the scattered points
-        vals = self._function(points)
-        Z = vals[qoi]
-
-        # Create a triangulation object
-        Triangulation(points[0, :], points[1, :])
+        points_np = self._bkd.to_numpy(points)
+        Z = self._bkd.to_numpy(self._function(points))[qoi]
 
         # Plot the tricontour
         return ax.tricontourf(
-            points[0, :],
-            points[1, :],
+            points_np[0, :],
+            points_np[1, :],
             Z,
             **kwargs,
         )

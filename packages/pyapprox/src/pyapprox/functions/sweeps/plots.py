@@ -3,7 +3,9 @@
 Provides visualization utilities for parameter sweep results.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Optional
+
+from matplotlib.axes import Axes
 
 from pyapprox.functions.sweeps.protocols import (
     ParameterSweeperProtocol,
@@ -15,9 +17,9 @@ def plot_single_qoi_sweep(
     sweeper: ParameterSweeperProtocol[Array],
     sweep_values: Array,
     sweep_id: int,
-    ax: Any,
+    ax: Axes,
     bkd: Backend[Array],
-    **plot_kwargs: Dict[str, Any],
+    **plot_kwargs: Any,
 ) -> None:
     """Plot a single QoI sweep.
 
@@ -71,10 +73,10 @@ def plot_single_qoi_sweep(
 def plot_all_sweeps(
     sweeper: ParameterSweeperProtocol[Array],
     sweep_values: Array,
-    ax: Any,
+    ax: Axes,
     bkd: Backend[Array],
     labels: Optional[list[str]] = None,
-    **plot_kwargs: Dict[str, Any],
+    **plot_kwargs: Any,
 ) -> None:
     """Plot all sweeps on the same axes.
 

@@ -7,7 +7,9 @@ import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.tri import Triangulation
+from matplotlib.tri import TriContourSet
 from mpl_toolkits.mplot3d import Axes3D
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.functions.protocols.validation import validate_function
 from pyapprox.util.backends.protocols import Array
