@@ -598,6 +598,9 @@ section is renamed to the version number when a release is tagged (see
   derivatives in the shape functions' parameters. Its `logpdf` takes the
   one-sided limits at `lb` and `ub` (`xlogy`) and forms `log B` without
   cancellation, as `BetaMarginal` does.
+- `ConditionalGamma.logpdf` was NaN at `y = 0` where the shape is 1
+  (`0 * log 0`); it now takes the one-sided limit there (`xlogy`),
+  `-log(scale)`.
 - `BetaMarginal.cdf` was wrong for shapes below 1 (off by up to 1.8e-2
   for Beta(0.4, 0.6)), from the same quadrature. It is now the
   regularized incomplete beta function computed in backend operations
