@@ -16,7 +16,6 @@ Key classes:
 - PrebuiltBasisFactory: Wraps existing basis for migration
 
 Key functions:
-- get_transform_from_marginal: Get appropriate domain transform
 - get_bounds_from_marginal: Get integration bounds from marginal
 
 Callers choose a basis by constructing its factory, one per dimension,
@@ -64,15 +63,15 @@ from pyapprox.polynomials.univariate.piecewisepoly import (
     PiecewisePolynomialProtocol,
     PiecewiseQuadratic,
 )
-from pyapprox.polynomials.univariate.registry import (
-    get_transform_from_marginal,
-)
 from pyapprox.polynomials.univariate.transforms import (
     IdentityTransform1D,
     Univariate1DTransformProtocol,
 )
 from pyapprox.probability.protocols.distribution import MarginalProtocol
-from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal
+from pyapprox.surrogates.affine.marginal_bases import (
+    polynomial_for_marginal,
+    transform_for_marginal,
+)
 from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 from pyapprox.surrogates.affine.protocols import (
     Basis1DProtocol,
@@ -522,7 +521,7 @@ class ClenshawCurtisLagrangeFactory(Generic[Array]):
             self._cc_rule = ClenshawCurtisQuadratureRule(
                 self._bkd, store=True, prob_measure=True
             )
-            self._transform = get_transform_from_marginal(self._marginal, self._bkd)
+            self._transform = transform_for_marginal(self._marginal, self._bkd)
 
     def _user_domain_quad_rule(self, npoints: int) -> Tuple[Array, Array]:
         """Quadrature rule that returns user-domain CC points."""
@@ -755,5 +754,4 @@ __all__ = [
     "PiecewiseFactory",
     "PrebuiltBasisFactory",
     "get_bounds_from_marginal",
-    "get_transform_from_marginal",  # Re-exported from transforms module
 ]

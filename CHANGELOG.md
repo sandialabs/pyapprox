@@ -197,6 +197,10 @@ section is renamed to the version number when a release is tagged (see
   `MarginalPolynomial` pair (polynomial, affine map or None). Callers
   who know the family can instead build the basis directly, e.g.
   `TransformedBasis1D(LegendrePolynomial1D(bkd), transform)`.
+  `get_transform_from_marginal` is no longer re-exported from
+  `pyapprox.surrogates.sparsegrids` or its `basis_factory` either, and
+  `pyapprox.surrogates.affine.expansions.pce.get_basis_from_marginal`,
+  a wrapper of `create_basis_1d`, is removed: call `create_basis_1d`.
 - **Breaking: `pyapprox.quadrature` no longer takes marginals.**
   `gauss_quadrature_rule(marginal, npoints, bkd)` is now
   `gauss_rule_for_marginal` and, with `ProbabilityMeasureQuadratureFactory`,

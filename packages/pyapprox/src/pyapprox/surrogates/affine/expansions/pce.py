@@ -6,7 +6,7 @@ orthonormal with respect to the input probability measure.
 """
 
 import copy
-from typing import Any, Generic, List, Union
+from typing import Generic, Sequence, Union
 
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
@@ -473,7 +473,7 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
 
 
 def create_pce(
-    bases_1d: List[PhysicalDomainBasis1DProtocol[Array]],
+    bases_1d: Sequence[PhysicalDomainBasis1DProtocol[Array]],
     max_level: int,
     bkd: Backend[Array],
     pnorm: float = 1.0,
@@ -483,7 +483,7 @@ def create_pce(
 
     Parameters
     ----------
-    bases_1d : List[PhysicalDomainBasis1DProtocol[Array]]
+    bases_1d : Sequence[PhysicalDomainBasis1DProtocol[Array]]
         Physical-domain univariate bases (TransformedBasis1D or NativeBasis1D).
         Use create_basis_1d(marginal, bkd) to create these.
     max_level : int
@@ -506,45 +506,8 @@ def create_pce(
     return PolynomialChaosExpansion(basis, bkd, nqoi)
 
 
-def get_basis_from_marginal(
-    marginal: MarginalProtocol[Array],
-    bkd: Backend[Array],
-) -> PhysicalDomainBasis1DProtocol[Array]:
-    """Get physical-domain basis for a marginal distribution.
-
-    Uses the marginal registry to select the optimal polynomial family
-    and wraps it with the appropriate transform for physical-domain samples.
-
-    This is the primary API for creating 1D bases from marginals.
-
-    Parameters
-    ----------
-    marginal : MarginalProtocol
-        Univariate marginal distribution.
-    bkd : Backend[Array]
-        Computational backend.
-
-    Returns
-    -------
-    PhysicalDomainBasis1DProtocol
-        Physical-domain basis that accepts samples from marginal's support.
-
-    Examples
-    --------
-    >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.probability import UniformMarginal, BetaMarginal
-    >>> bkd = NumpyBkd()
-    >>> # Uniform on [0, 2]
-    >>> basis = get_basis_from_marginal(UniformMarginal(0.0, 2.0, bkd), bkd)
-    >>> # Beta(2, 5) on [0.5, 1.5]
-    >>> basis = get_basis_from_marginal(BetaMarginal(2.0, 5.0, bkd, lb=0.5, ub=1.5),
-    bkd)
-    """
-    return create_basis_1d(marginal, bkd)
-
-
 def create_pce_from_marginals(
-    marginals: List[Any],
+    marginals: Sequence[MarginalProtocol[Array]],
     max_level: int,
     bkd: Backend[Array],
     pnorm: float = 1.0,
@@ -574,5 +537,5 @@ def create_pce_from_marginals(
     PolynomialChaosExpansion[Array]
         PCE with physical-domain polynomial bases.
     """
-    bases_1d = [get_basis_from_marginal(m, bkd) for m in marginals]
+    bases_1d = [create_basis_1d(m, bkd) for m in marginals]
     return create_pce(bases_1d, max_level, bkd, pnorm, nqoi)

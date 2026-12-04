@@ -22,7 +22,6 @@ from .basis_factory import (
     PiecewiseFactory,
     PrebuiltBasisFactory,
     get_bounds_from_marginal,
-    get_transform_from_marginal,
 )
 from .candidate_info import (
     AdaptiveGridViewProtocol,
@@ -180,7 +179,6 @@ __all__ = [
     "PiecewiseFactory",
     "PrebuiltBasisFactory",
     "get_bounds_from_marginal",
-    "get_transform_from_marginal",
     # Hierarchical sparse grids
     "HierarchicalBasis1D",
     "HierarchicalBasisND",

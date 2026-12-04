@@ -3,7 +3,7 @@
 Tests run on both NumPy and PyTorch backends using the base class pattern.
 """
 
-from typing import Any, Tuple
+from typing import Any, Optional, Tuple, Type
 
 import pytest
 from numpy.typing import NDArray
@@ -14,6 +14,7 @@ from pyapprox.optimization.iterate import Iterate
 from pyapprox.optimization.result import OptimizerResult
 from pyapprox.optimization.scipy.coordinates import BackendCoordinates
 from pyapprox.optimization.scipy.scipy_trust_constr import ScipyTrustConstr
+from pyapprox.polynomials.leja.protocols import LejaWeightingProtocol
 from pyapprox.polynomials.leja.univariate import (
     LejaObjective,
     LejaSequence1D,
@@ -25,16 +26,17 @@ from pyapprox.polynomials.leja.weighting import (
 )
 from pyapprox.polynomials.univariate import LegendrePolynomial1D
 from pyapprox.polynomials.univariate.lagrange import LagrangeBasis1D
-from pyapprox.polynomials.univariate.registry import (
-    _lookup_analytical,
-)
+from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.probability.univariate import (
     BetaMarginal,
     GaussianMarginal,
     UniformMarginal,
 )
 from pyapprox.probability.univariate.scipy_discrete import ScipyDiscreteMarginal
-from pyapprox.surrogates.affine.marginal_bases import transform_for_marginal
+from pyapprox.surrogates.affine.marginal_bases import (
+    exact_polynomial_for_marginal,
+    transform_for_marginal,
+)
 from pyapprox.surrogates.sparsegrids.basis_factory import (
     BasisFactoryProtocol,
     ClenshawCurtisLagrangeFactory,
@@ -43,7 +45,6 @@ from pyapprox.surrogates.sparsegrids.basis_factory import (
     PrebuiltBasisFactory,
     canonical_leja_sequence,
     get_bounds_from_marginal,
-    get_transform_from_marginal,
 )
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
@@ -73,7 +74,9 @@ class _CountingOptimizer:
 class TestGaussLagrangeFactory:
     """Tests for GaussLagrangeFactory."""
 
-    def test_uniform_marginal_quadrature_in_user_domain(self, bkd) -> None:
+    def test_uniform_marginal_quadrature_in_user_domain(
+        self, bkd: Backend[Array]
+    ) -> None:
         """Test that Uniform[0,1] returns quadrature points in [0,1]."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = GaussLagrangeFactory(marginal, bkd)
@@ -94,7 +97,7 @@ class TestGaussLagrangeFactory:
         assert min_val > 0.0
         assert max_val < 1.0
 
-    def test_uniform_marginal_integration_exact(self, bkd) -> None:
+    def test_uniform_marginal_integration_exact(self, bkd: Backend[Array]) -> None:
         """Test that integration of x over [0,1] gives mean=0.5."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = GaussLagrangeFactory(marginal, bkd)
@@ -114,7 +117,7 @@ class TestGaussLagrangeFactory:
             rtol=1e-12,
         )
 
-    def test_uniform_marginal_variance_exact(self, bkd) -> None:
+    def test_uniform_marginal_variance_exact(self, bkd: Backend[Array]) -> None:
         """Test that integration of (x-0.5)^2 over [0,1] gives variance=1/12."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = GaussLagrangeFactory(marginal, bkd)
@@ -134,7 +137,9 @@ class TestGaussLagrangeFactory:
             rtol=1e-12,
         )
 
-    def test_gaussian_marginal_quadrature_in_user_domain(self, bkd) -> None:
+    def test_gaussian_marginal_quadrature_in_user_domain(
+        self, bkd: Backend[Array]
+    ) -> None:
         """Test that N(5, 2^2) returns quadrature points centered at 5."""
         marginal = GaussianMarginal(mean=5.0, stdev=2.0, bkd=bkd)
         factory = GaussLagrangeFactory(marginal, bkd)
@@ -148,7 +153,7 @@ class TestGaussLagrangeFactory:
         assert sample_mean > 3.0  # Not centered at 0
         assert sample_mean < 7.0
 
-    def test_gaussian_marginal_integration_mean(self, bkd) -> None:
+    def test_gaussian_marginal_integration_mean(self, bkd: Backend[Array]) -> None:
         """Test that integration of x gives mean=5 for N(5, 2^2)."""
         marginal = GaussianMarginal(mean=5.0, stdev=2.0, bkd=bkd)
         factory = GaussLagrangeFactory(marginal, bkd)
@@ -168,7 +173,7 @@ class TestGaussLagrangeFactory:
             rtol=1e-10,
         )
 
-    def test_gaussian_marginal_integration_variance(self, bkd) -> None:
+    def test_gaussian_marginal_integration_variance(self, bkd: Backend[Array]) -> None:
         """Test that integration of (x-5)^2 gives variance=4 for N(5, 2^2)."""
         marginal = GaussianMarginal(mean=5.0, stdev=2.0, bkd=bkd)
         factory = GaussLagrangeFactory(marginal, bkd)
@@ -188,7 +193,7 @@ class TestGaussLagrangeFactory:
             rtol=1e-10,
         )
 
-    def test_beta_marginal_quadrature_in_user_domain(self, bkd) -> None:
+    def test_beta_marginal_quadrature_in_user_domain(self, bkd: Backend[Array]) -> None:
         """Test that Beta(2, 5) returns quadrature points in [0, 1]."""
         marginal = BetaMarginal(alpha=2.0, beta=5.0, bkd=bkd)
         factory = GaussLagrangeFactory(marginal, bkd)
@@ -204,7 +209,7 @@ class TestGaussLagrangeFactory:
         assert min_val >= 0.0
         assert max_val <= 1.0
 
-    def test_beta_marginal_integration_mean(self, bkd) -> None:
+    def test_beta_marginal_integration_mean(self, bkd: Backend[Array]) -> None:
         """Test that integration of x gives correct mean for Beta(2, 5)."""
         alpha, beta = 2.0, 5.0
         marginal = BetaMarginal(alpha=alpha, beta=beta, bkd=bkd)
@@ -225,7 +230,7 @@ class TestGaussLagrangeFactory:
             rtol=1e-10,
         )
 
-    def test_factory_creates_independent_bases(self, bkd) -> None:
+    def test_factory_creates_independent_bases(self, bkd: Backend[Array]) -> None:
         """Test that each create_basis() call returns independent bases."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = GaussLagrangeFactory(marginal, bkd)
@@ -244,7 +249,7 @@ class TestGaussLagrangeFactory:
         assert samples1.shape[1] == 3
         assert samples2.shape[1] == 7
 
-    def test_factory_implements_protocol(self, bkd) -> None:
+    def test_factory_implements_protocol(self, bkd: Backend[Array]) -> None:
         """Test that factory implements BasisFactoryProtocol."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = GaussLagrangeFactory(marginal, bkd)
@@ -260,7 +265,7 @@ class TestGaussLagrangeFactory:
 class TestPrebuiltBasisFactory:
     """Tests for PrebuiltBasisFactory."""
 
-    def test_wraps_existing_basis(self, bkd) -> None:
+    def test_wraps_existing_basis(self, bkd: Backend[Array]) -> None:
         """Test that PrebuiltBasisFactory creates LagrangeBasis1D from basis quadrature.
 
         PrebuiltBasisFactory extracts the quadrature rule from the wrapped basis
@@ -284,14 +289,14 @@ class TestPrebuiltBasisFactory:
         assert created.nterms() == 3
         assert created2.nterms() == 5
 
-    def test_factory_implements_protocol(self, bkd) -> None:
+    def test_factory_implements_protocol(self, bkd: Backend[Array]) -> None:
         """Test that factory implements BasisFactoryProtocol."""
         basis = LegendrePolynomial1D(bkd)
         factory = PrebuiltBasisFactory(basis)
 
         assert isinstance(factory, BasisFactoryProtocol)
 
-    def test_returns_same_backend(self, bkd) -> None:
+    def test_returns_same_backend(self, bkd: Backend[Array]) -> None:
         """Test that factory returns same backend as wrapped basis."""
         basis = LegendrePolynomial1D(bkd)
         factory = PrebuiltBasisFactory(basis)
@@ -307,7 +312,7 @@ class TestPrebuiltBasisFactory:
 class TestHelperFunctions:
     """Tests for helper functions."""
 
-    def test_get_bounds_uniform(self, bkd) -> None:
+    def test_get_bounds_uniform(self, bkd: Backend[Array]) -> None:
         """Test get_bounds_from_marginal for UniformMarginal."""
         marginal = UniformMarginal(lower=2.0, upper=5.0, bkd=bkd)
         lb, ub = get_bounds_from_marginal(marginal)
@@ -315,7 +320,7 @@ class TestHelperFunctions:
         assert lb == 2.0
         assert ub == 5.0
 
-    def test_get_bounds_gaussian(self, bkd) -> None:
+    def test_get_bounds_gaussian(self, bkd: Backend[Array]) -> None:
         """Test get_bounds_from_marginal for GaussianMarginal."""
         marginal = GaussianMarginal(mean=0.0, stdev=1.0, bkd=bkd)
         lb, ub = get_bounds_from_marginal(marginal, eps=1e-6)
@@ -324,10 +329,10 @@ class TestHelperFunctions:
         assert lb < -4.0
         assert ub > 4.0
 
-    def test_get_transform_uniform(self, bkd) -> None:
-        """Test get_transform_from_marginal for UniformMarginal."""
+    def test_get_transform_uniform(self, bkd: Backend[Array]) -> None:
+        """Test transform_for_marginal for UniformMarginal."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
-        transform = get_transform_from_marginal(marginal, bkd)
+        transform = transform_for_marginal(marginal, bkd)
 
         # Map canonical [-1, 1] to user [0, 1]
         canonical = bkd.asarray([[-1.0, 0.0, 1.0]])
@@ -336,10 +341,10 @@ class TestHelperFunctions:
         expected = bkd.asarray([[0.0, 0.5, 1.0]])
         bkd.assert_allclose(user, expected, rtol=1e-12)
 
-    def test_get_transform_gaussian(self, bkd) -> None:
-        """Test get_transform_from_marginal for GaussianMarginal."""
+    def test_get_transform_gaussian(self, bkd: Backend[Array]) -> None:
+        """Test transform_for_marginal for GaussianMarginal."""
         marginal = GaussianMarginal(mean=5.0, stdev=2.0, bkd=bkd)
-        transform = get_transform_from_marginal(marginal, bkd)
+        transform = transform_for_marginal(marginal, bkd)
 
         # Map canonical N(0,1) points to user N(5, 4)
         # z = -1, 0, 1 -> x = 5 + 2*z = 3, 5, 7
@@ -522,14 +527,14 @@ class TestExplicitLejaSharing:
 class TestLejaLagrangeFactory:
     """Basic tests for LejaLagrangeFactory."""
 
-    def test_factory_implements_protocol(self, bkd) -> None:
+    def test_factory_implements_protocol(self, bkd: Backend[Array]) -> None:
         """Test that factory implements BasisFactoryProtocol."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = LejaLagrangeFactory(marginal, bkd)
 
         assert isinstance(factory, BasisFactoryProtocol)
 
-    def test_uniform_marginal_basic(self, bkd) -> None:
+    def test_uniform_marginal_basic(self, bkd: Backend[Array]) -> None:
         """Test basic Leja factory creation for Uniform marginal."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = LejaLagrangeFactory(marginal, bkd)
@@ -545,7 +550,7 @@ class TestLejaLagrangeFactory:
         assert min_val >= 0.0
         assert max_val <= 1.0
 
-    def test_leja_caching(self, bkd) -> None:
+    def test_leja_caching(self, bkd: Backend[Array]) -> None:
         """Test that Leja sequence is cached across create_basis calls."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = LejaLagrangeFactory(marginal, bkd)
@@ -594,7 +599,7 @@ class TestLejaWeightingAndObjectiveInjection:
     change to this factory.
     """
 
-    def test_default_weighting_is_christoffel(self, numpy_bkd) -> None:
+    def test_default_weighting_is_christoffel(self, numpy_bkd: NumpyBkd) -> None:
         """Passing nothing matches passing the default explicitly."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)
         default = LejaLagrangeFactory(marginal, numpy_bkd).create_basis()
@@ -609,7 +614,7 @@ class TestLejaWeightingAndObjectiveInjection:
             atol=1e-12,
         )
 
-    def test_injected_weighting_drives_the_placement(self, numpy_bkd) -> None:
+    def test_injected_weighting_drives_the_placement(self, numpy_bkd: NumpyBkd) -> None:
         """The points must come from the weighting that was passed.
 
         Asserting only that the object was called would pass for a
@@ -623,19 +628,26 @@ class TestLejaWeightingAndObjectiveInjection:
         class _ConstantWeighting:
             """Weights every candidate equally."""
 
-            def __init__(self, bkd) -> None:
+            def __init__(self, bkd: NumpyBkd) -> None:
                 self._bkd = bkd
 
-            def bkd(self):
+            def bkd(self) -> NumpyBkd:
                 return self._bkd
 
-            def __call__(self, samples, basis_values):
+            def __call__(
+                self, samples: NDArray[Any], basis_values: NDArray[Any]
+            ) -> NDArray[Any]:
                 return self._bkd.ones((samples.shape[1], 1))
 
-            def jacobian(self, samples, basis_values, basis_jacobians):
+            def jacobian(
+                self,
+                samples: NDArray[Any],
+                basis_values: NDArray[Any],
+                basis_jacobians: NDArray[Any],
+            ) -> NDArray[Any]:
                 return self._bkd.zeros((samples.shape[1], 1))
 
-        def points(weighting):
+        def points(weighting: LejaWeightingProtocol[NDArray[Any]]) -> NDArray[Any]:
             basis = LejaLagrangeFactory(
                 marginal, numpy_bkd, weighting=weighting
             ).create_basis()
@@ -652,13 +664,15 @@ class TestLejaWeightingAndObjectiveInjection:
         ]
         assert max(differences) > 1e-6
 
-    def test_rejects_a_weighting_that_is_not_one(self, numpy_bkd) -> None:
+    def test_rejects_a_weighting_that_is_not_one(self, numpy_bkd: NumpyBkd) -> None:
         """Checked at construction, not at first use."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)
         with pytest.raises(TypeError, match="LejaWeightingProtocol"):
-            LejaLagrangeFactory(marginal, numpy_bkd, weighting="christoffel")
+            LejaLagrangeFactory(marginal, numpy_bkd, weighting="christoffel")  # type: ignore[arg-type]
 
-    def test_two_point_objective_places_different_points(self, numpy_bkd) -> None:
+    def test_two_point_objective_places_different_points(
+        self, numpy_bkd: NumpyBkd
+    ) -> None:
         """The objective must be the one that was passed.
 
         Both objectives return the requested number of points inside
@@ -670,7 +684,9 @@ class TestLejaWeightingAndObjectiveInjection:
         """
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)
 
-        def points(objective_class):
+        def points(
+            objective_class: Optional[Type[LejaObjective[NDArray[Any]]]],
+        ) -> NDArray[Any]:
             basis = LejaLagrangeFactory(
                 marginal, numpy_bkd, objective_class=objective_class
             ).create_basis()
@@ -713,14 +729,16 @@ class TestLejaDomainHandling:
     _NEQUIVARIANCE = 10
 
     @staticmethod
-    def _points(bkd, marginal, nterms: int):
+    def _points(
+        bkd: Backend[Array], marginal: MarginalProtocol[Array], nterms: int
+    ) -> Array:
         basis = LejaLagrangeFactory(marginal, bkd).create_basis()
         basis.set_nterms(nterms)
         return bkd.flatten(basis.quadrature_rule()[0])
 
     @pytest.mark.parametrize("lower,upper", [(0.0, 1.0), (2.0, 4.0), (-5.0, -3.0)])
     def test_bounded_points_span_their_support(
-        self, bkd, lower: float, upper: float
+        self, bkd: Backend[Array], lower: float, upper: float
     ) -> None:
         """Inside the support, and reaching out towards both ends.
 
@@ -743,7 +761,9 @@ class TestLejaDomainHandling:
         assert low < lower + 0.05 * width
         assert high > upper - 0.05 * width
 
-    def test_uniform_points_are_affine_images_of_each_other(self, bkd) -> None:
+    def test_uniform_points_are_affine_images_of_each_other(
+        self, bkd: Backend[Array]
+    ) -> None:
         """The sharpest available check on where the points go.
 
         Leja selection commutes with an affine reparameterization, so
@@ -767,7 +787,9 @@ class TestLejaDomainHandling:
             expected = lower + (reference + 1.0) * (upper - lower) / 2.0
             bkd.assert_allclose(mapped, expected, atol=1e-12)
 
-    def test_gaussian_points_are_affine_images_of_standard(self, bkd) -> None:
+    def test_gaussian_points_are_affine_images_of_standard(
+        self, bkd: Backend[Array]
+    ) -> None:
         """The same equivariance where the support is unbounded."""
         reference = self._points(
             bkd, GaussianMarginal(0.0, 1.0, bkd), self._NEQUIVARIANCE
@@ -775,7 +797,7 @@ class TestLejaDomainHandling:
         mapped = self._points(bkd, GaussianMarginal(5.0, 2.0, bkd), self._NEQUIVARIANCE)
         bkd.assert_allclose(mapped, 5.0 + 2.0 * reference, atol=1e-10)
 
-    def test_interpolation_is_well_conditioned(self, bkd) -> None:
+    def test_interpolation_is_well_conditioned(self, bkd: Backend[Array]) -> None:
         """The property Christoffel weighting is chosen to provide.
 
         The Lebesgue constant, max over x of sum_i |L_i(x)|, bounds how
@@ -795,14 +817,16 @@ class TestLejaDomainHandling:
         constant = float(bkd.max(bkd.sum(bkd.abs(values), axis=1)))
         assert constant < 50.0
 
-    def test_semibounded_points_respect_their_lower_bound(self, bkd) -> None:
+    def test_semibounded_points_respect_their_lower_bound(
+        self, bkd: Backend[Array]
+    ) -> None:
         """A Gamma marginal is bounded below and unbounded above."""
         from pyapprox.probability.univariate import GammaMarginal
 
         points = self._points(bkd, GammaMarginal(2.0, bkd=bkd), self._NTERMS)
         assert float(bkd.min(points)) >= 0.0
 
-    def test_beta_points_lie_in_support(self, bkd) -> None:
+    def test_beta_points_lie_in_support(self, bkd: Backend[Array]) -> None:
         """A skewed bounded marginal, whose transform is not affine."""
         points = self._points(bkd, BetaMarginal(2.0, 5.0, bkd), self._NTERMS)
         assert float(bkd.min(points)) >= 0.0
@@ -810,7 +834,9 @@ class TestLejaDomainHandling:
 
     @pytest.mark.parametrize("objective_class", [None, TwoPointLejaObjective])
     def test_every_objective_searches_the_canonical_domain(
-        self, numpy_bkd, objective_class
+        self,
+        numpy_bkd: NumpyBkd,
+        objective_class: Optional[Type[LejaObjective[NDArray[Any]]]],
     ) -> None:
         """Bounds reach the objective and the initial point together.
 
@@ -827,11 +853,11 @@ class TestLejaDomainHandling:
         searched, which no backend affects.
         """
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)
-        entry = _lookup_analytical(marginal)
-        assert entry is not None
+        pairing = exact_polynomial_for_marginal(marginal, numpy_bkd)
+        assert pairing is not None
         sequence = LejaSequence1D(
             numpy_bkd,
-            entry.polynomial_factory(marginal, numpy_bkd),
+            pairing.polynomial,
             ChristoffelWeighting(numpy_bkd),
             bounds=(-1.0, 1.0),
             optimizer=ScipyTrustConstr(BackendCoordinates(numpy_bkd)),
@@ -872,14 +898,16 @@ class TestLejaDomainHandling:
 class TestClenshawCurtisLagrangeFactory:
     """Tests for ClenshawCurtisLagrangeFactory."""
 
-    def test_factory_implements_protocol(self, bkd) -> None:
+    def test_factory_implements_protocol(self, bkd: Backend[Array]) -> None:
         """Test that factory implements BasisFactoryProtocol."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
 
         assert isinstance(factory, BasisFactoryProtocol)
 
-    def test_uniform_marginal_quadrature_in_user_domain(self, bkd) -> None:
+    def test_uniform_marginal_quadrature_in_user_domain(
+        self, bkd: Backend[Array]
+    ) -> None:
         """Test that Uniform[0,1] returns quadrature points in [0,1]."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
@@ -895,7 +923,7 @@ class TestClenshawCurtisLagrangeFactory:
         assert min_val >= 0.0
         assert max_val <= 1.0
 
-    def test_uniform_marginal_integration_mean(self, bkd) -> None:
+    def test_uniform_marginal_integration_mean(self, bkd: Backend[Array]) -> None:
         """Test that integration of x over [0,1] gives mean=0.5."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
@@ -915,7 +943,7 @@ class TestClenshawCurtisLagrangeFactory:
             rtol=1e-12,
         )
 
-    def test_uniform_marginal_integration_variance(self, bkd) -> None:
+    def test_uniform_marginal_integration_variance(self, bkd: Backend[Array]) -> None:
         """Test that integration of (x-0.5)^2 over [0,1] gives variance=1/12."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
@@ -935,7 +963,7 @@ class TestClenshawCurtisLagrangeFactory:
             rtol=1e-12,
         )
 
-    def test_points_are_nested(self, bkd) -> None:
+    def test_points_are_nested(self, bkd: Backend[Array]) -> None:
         """Test that CC points at level l are subset of points at level l+1."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
@@ -960,7 +988,7 @@ class TestClenshawCurtisLagrangeFactory:
                     f"not found at level with {npoints_next} pts"
                 )
 
-    def test_weights_sum_to_one(self, bkd) -> None:
+    def test_weights_sum_to_one(self, bkd: Backend[Array]) -> None:
         """Test that weights sum to 1 (probability measure)."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
@@ -976,7 +1004,7 @@ class TestClenshawCurtisLagrangeFactory:
                 rtol=1e-12,
             )
 
-    def test_gaussian_marginal_user_domain(self, bkd) -> None:
+    def test_gaussian_marginal_user_domain(self, bkd: Backend[Array]) -> None:
         """Test that N(5, 2^2) returns points centered around mean."""
         marginal = GaussianMarginal(mean=5.0, stdev=2.0, bkd=bkd)
         factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
@@ -993,7 +1021,7 @@ class TestClenshawCurtisLagrangeFactory:
         assert min_val > 2.0  # At least 3.0 minus some margin
         assert max_val < 8.0  # At most 7.0 plus some margin
 
-    def test_factory_creates_independent_bases(self, bkd) -> None:
+    def test_factory_creates_independent_bases(self, bkd: Backend[Array]) -> None:
         """Test that each create_basis() call returns independent bases."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
@@ -1012,7 +1040,7 @@ class TestClenshawCurtisLagrangeFactory:
         assert samples1.shape[1] == 3
         assert samples2.shape[1] == 9
 
-    def test_quadrature_caching(self, bkd) -> None:
+    def test_quadrature_caching(self, bkd: Backend[Array]) -> None:
         """Test that CC quadrature rule is cached for efficiency."""
         marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
         factory = ClenshawCurtisLagrangeFactory(marginal, bkd)

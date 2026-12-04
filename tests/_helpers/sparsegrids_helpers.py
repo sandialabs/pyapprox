@@ -43,8 +43,8 @@ from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions.pce import (
     PolynomialChaosExpansion,
     create_pce_from_marginals,
-    get_basis_from_marginal,
 )
+from pyapprox.surrogates.affine.marginal_bases import create_basis_1d
 from pyapprox.surrogates.affine.protocols import (
     IndexGrowthRuleProtocol,
     PhysicalDomainBasis1DProtocol,
@@ -340,7 +340,7 @@ def create_tensor_product_pce(
 
     # Create physical-domain polynomial bases for each marginal
     bases_1d: List[PhysicalDomainBasis1DProtocol[Any]] = [
-        get_basis_from_marginal(m, bkd) for m in marginals
+        create_basis_1d(m, bkd) for m in marginals
     ]
 
     # Create basis with explicit tensor product indices
@@ -524,7 +524,7 @@ def create_anisotropic_pce(
 
     # Create bases and PCE
     bases_1d: List[PhysicalDomainBasis1DProtocol[Any]] = [
-        get_basis_from_marginal(m, bkd) for m in joint.marginals()
+        create_basis_1d(m, bkd) for m in joint.marginals()
     ]
     basis = OrthonormalPolynomialBasis(bases_1d, bkd, indices)
     pce = PolynomialChaosExpansion(basis, bkd, nqoi=nqoi)
@@ -613,7 +613,7 @@ def create_additive_pce(
     indices = create_additive_indices(max_level_per_dim, bkd)
 
     bases_1d: List[PhysicalDomainBasis1DProtocol[Any]] = [
-        get_basis_from_marginal(m, bkd) for m in joint.marginals()
+        create_basis_1d(m, bkd) for m in joint.marginals()
     ]
     basis = OrthonormalPolynomialBasis(bases_1d, bkd, indices)
     pce = PolynomialChaosExpansion(basis, bkd, nqoi=nqoi)
