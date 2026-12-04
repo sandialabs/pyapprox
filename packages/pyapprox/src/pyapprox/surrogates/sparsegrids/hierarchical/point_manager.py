@@ -62,9 +62,7 @@ class PointManager(Generic[Array]):
 
     # -- Point registration --
 
-    def register_point(
-        self, key: PointKey, config_idx: ConfigIdx = ()
-    ) -> int:
+    def register_point(self, key: PointKey, config_idx: ConfigIdx = ()) -> int:
         """Register a point. Idempotent: returns existing ID if known."""
         if key in self._key_to_id:
             return self._key_to_id[key]
@@ -103,9 +101,7 @@ class PointManager(Generic[Array]):
         if not ids:
             return ([], None)
         bkd = self._bkd
-        coords = bkd.hstack(
-            [self._basis_nd.node(*self._id_to_key[pid]) for pid in ids]
-        )
+        coords = bkd.hstack([self._basis_nd.node(*self._id_to_key[pid]) for pid in ids])
         return (ids, coords)
 
     # -- Values and surpluses --
@@ -114,9 +110,13 @@ class PointManager(Generic[Array]):
         self,
         point_ids: List[int],
         values: Array,
-        surrogate_predictions: Array,
+        surpluses: Array,
     ) -> None:
-        """Store function values and compute surpluses.
+        """Store function values and the surpluses computed for them.
+
+        The surpluses are stored as given, so a surrogate rebuilt from
+        this manager holds exactly the surpluses of the one the caller
+        grew.
 
         Parameters
         ----------
@@ -124,14 +124,12 @@ class PointManager(Generic[Array]):
             IDs of points being evaluated (must be pending).
         values : Array
             Function values, shape (nqoi, npts).
-        surrogate_predictions : Array
-            Current surrogate predictions at these points, shape (nqoi, npts).
+        surpluses : Array
+            Hierarchical surpluses at these points, shape (nqoi, npts).
         """
         for i, pid in enumerate(point_ids):
-            val = values[:, i]
-            pred = surrogate_predictions[:, i]
-            self._values[pid] = val
-            self._surpluses[pid] = val - pred
+            self._values[pid] = values[:, i]
+            self._surpluses[pid] = surpluses[:, i]
             self._evaluated.add(pid)
             self._pending.discard(pid)
 
@@ -161,19 +159,13 @@ class PointManager(Generic[Array]):
     def is_redundant(self, point_id: int) -> bool:
         return point_id in self._redundant
 
-    def get_subspace_active_ids(
-        self, subspace: Tuple[int, ...]
-    ) -> Set[int]:
+    def get_subspace_active_ids(self, subspace: Tuple[int, ...]) -> Set[int]:
         return self._subspace_to_ids.get(subspace, set()) & self._active
 
-    def get_subspace_redundant_ids(
-        self, subspace: Tuple[int, ...]
-    ) -> Set[int]:
+    def get_subspace_redundant_ids(self, subspace: Tuple[int, ...]) -> Set[int]:
         return self._subspace_to_ids.get(subspace, set()) & self._redundant
 
-    def get_subspace_point_ids(
-        self, subspace: Tuple[int, ...]
-    ) -> Set[int]:
+    def get_subspace_point_ids(self, subspace: Tuple[int, ...]) -> Set[int]:
         return set(self._subspace_to_ids.get(subspace, set()))
 
     # -- Refinement ledger --
@@ -189,17 +181,12 @@ class PointManager(Generic[Array]):
         if point_id in self._redundant:
             return True
         if point_id in self._active:
-            return all(
-                d in self._refined.get(point_id, set())
-                for d in range(nvars)
-            )
+            return all(d in self._refined.get(point_id, set()) for d in range(nvars))
         return False
 
     # -- Subspace completion --
 
-    def is_subspace_complete(
-        self, subspace: Tuple[int, ...], nvars: int
-    ) -> bool:
+    def is_subspace_complete(self, subspace: Tuple[int, ...], nvars: int) -> bool:
         """Check all backward-neighbor points are resolved."""
         for d in range(nvars):
             if subspace[d] > 0:
@@ -211,9 +198,7 @@ class PointManager(Generic[Array]):
                         return False
         return True
 
-    def subspaces_affected_by(
-        self, point_id: int, nvars: int
-    ) -> Set[Tuple[int, ...]]:
+    def subspaces_affected_by(self, point_id: int, nvars: int) -> Set[Tuple[int, ...]]:
         """Forward-neighbor subspaces whose completion status may change."""
         key = self._id_to_key[point_id]
         subspace = key[0]

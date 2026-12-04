@@ -97,8 +97,7 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
         self._bypass_downward_closure = not downward_closed
 
         self._error_indicator: HierarchicalErrorIndicator[Array] = (
-            error_indicator if error_indicator is not None
-            else GammaIndicator(bkd)
+            error_indicator if error_indicator is not None else GammaIndicator(bkd)
         )
         self._cost_model: CostModelProtocol = (
             cost_model if cost_model is not None else ConstantCostModel()
@@ -181,21 +180,19 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
             ii = jj
 
             keys = [self._point_mgr.get_key(pid) for pid, _ in group]
-            f_vals = bkd.stack(
-                [values_by_pid[pid] for pid, _ in group], axis=1
-            ) if len(group) > 1 else bkd.reshape(values_by_pid[group[0][0]], (-1, 1))
+            f_vals = (
+                bkd.stack([values_by_pid[pid] for pid, _ in group], axis=1)
+                if len(group) > 1
+                else bkd.reshape(values_by_pid[group[0][0]], (-1, 1))
+            )
 
             if surrogate.n_points() > 0:
                 if self._use_ancestor_surplus:
-                    group_surplus_matrix = (
-                        surrogate.compute_surpluses_at_grid_points(
-                            keys, f_vals
-                        )
+                    group_surplus_matrix = surrogate.compute_surpluses_at_grid_points(
+                        keys, f_vals
                     )
                 else:
-                    nodes = bkd.hstack(
-                        [self._basis_nd.node(*k) for k in keys]
-                    )
+                    nodes = bkd.hstack([self._basis_nd.node(*k) for k in keys])
                     group_surplus_matrix = f_vals - surrogate(nodes)
             else:
                 group_surplus_matrix = bkd.copy(f_vals)
@@ -206,24 +203,21 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
                 key = keys[idx_in_group]
                 val = values_by_pid[pid]
                 surplus = group_surplus_matrix[:, idx_in_group]
-                pred = val - surplus
                 self._point_mgr.set_values_and_surpluses(
-                    [pid], bkd.reshape(val, (-1, 1)), bkd.reshape(pred, (-1, 1))
+                    [pid],
+                    bkd.reshape(val, (-1, 1)),
+                    bkd.reshape(surplus, (-1, 1)),
                 )
                 self._newly_evaluated_ids.append(pid)
                 group_surpluses.append(surplus)
-                group_weights.append(
-                    self._basis_nd.quadrature_weight(*key)
-                )
+                group_weights.append(self._basis_nd.quadrature_weight(*key))
             surrogate.add_points(keys, group_surpluses, group_weights)
 
         self._cached_surrogate = surrogate
 
         for pid in self._newly_evaluated_ids:
             surplus = self._point_mgr.get_surplus(pid)
-            weight = self._basis_nd.quadrature_weight(
-                *self._point_mgr.get_key(pid)
-            )
+            weight = self._basis_nd.quadrature_weight(*self._point_mgr.get_key(pid))
             config_idx = self._point_mgr.get_config_idx(pid)
             cost = self._cost_model(config_idx)
             priority, error = self._error_indicator(surplus, weight, cost)
@@ -236,9 +230,7 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
             total += error
         return total
 
-    def result(
-        self, converged: bool = False
-    ) -> HierarchicalSparseGridFitResult[Array]:
+    def result(self, converged: bool = False) -> HierarchicalSparseGridFitResult[Array]:
         if self._cached_surrogate is not None:
             surrogate = self._cached_surrogate
         else:
@@ -248,9 +240,7 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
             sel_indices = sel_indices_or_none
         else:
             nvars_idx = self._nvars_physical + self._nconfig_vars
-            sel_indices = self._bkd.zeros(
-                (nvars_idx, 0), dtype=self._bkd.index_dtype()
-            )
+            sel_indices = self._bkd.zeros((nvars_idx, 0), dtype=self._bkd.index_dtype())
         return HierarchicalSparseGridFitResult(
             surrogate=surrogate,
             indices=sel_indices,
@@ -280,9 +270,7 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
                 return self.result(converged=True)
         return self.result(converged=False)
 
-    def get_samples(
-        self, subset: str = "all"
-    ) -> Dict[ConfigIdx, Array]:
+    def get_samples(self, subset: str = "all") -> Dict[ConfigIdx, Array]:
         result: Dict[ConfigIdx, Array] = {}
         by_config = self._point_mgr.points_by_config()
         for cfg, ids in by_config.items():
@@ -290,18 +278,14 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
             if filtered:
                 coords = self._bkd.hstack(
                     [
-                        self._basis_nd.node(
-                            *self._point_mgr.get_key(pid)
-                        )
+                        self._basis_nd.node(*self._point_mgr.get_key(pid))
                         for pid in filtered
                     ]
                 )
                 result[cfg] = coords
         return result
 
-    def get_values(
-        self, subset: str = "all"
-    ) -> Dict[ConfigIdx, Optional[Array]]:
+    def get_values(self, subset: str = "all") -> Dict[ConfigIdx, Optional[Array]]:
         result: Dict[ConfigIdx, Optional[Array]] = {}
         by_config = self._point_mgr.points_by_config()
         for cfg, ids in by_config.items():
@@ -309,10 +293,7 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
             if not filtered:
                 result[cfg] = None
                 continue
-            eval_ids = [
-                pid for pid in filtered
-                if self._point_mgr.is_evaluated(pid)
-            ]
+            eval_ids = [pid for pid in filtered if self._point_mgr.is_evaluated(pid)]
             if not eval_ids:
                 result[cfg] = None
             else:
@@ -328,9 +309,7 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
     def get_candidate_indices(self) -> Optional[Array]:
         return None
 
-    def cumulative_cost(
-        self, cost_model: Optional[CostModelProtocol] = None
-    ) -> float:
+    def cumulative_cost(self, cost_model: Optional[CostModelProtocol] = None) -> float:
         cm = cost_model if cost_model is not None else self._cost_model
         total = 0.0
         for pid in range(self._point_mgr.n_points()):
@@ -376,19 +355,14 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
                     self._notify_promotion(point_sub)
 
                 new_pending = [
-                    pid for pid in spawned
-                    if pid in self._point_mgr._pending
+                    pid for pid in spawned if pid in self._point_mgr._pending
                 ]
                 if new_pending:
                     n_productive += 1
 
             pending = self._collect_pending_by_config()
 
-            if (
-                not pending
-                and self._queue.empty()
-                and self._deferred.empty()
-            ):
+            if not pending and self._queue.empty() and self._deferred.empty():
                 return None
 
             if not pending:
@@ -417,16 +391,12 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
                 continue
             target_sub_t = children[0][0]
             if not self._admissibility(
-                self._bkd.asarray(
-                    target_sub_t, dtype=self._bkd.index_dtype()
-                )
+                self._bkd.asarray(target_sub_t, dtype=self._bkd.index_dtype())
             ):
                 continue
             for child_sub, child_idx in children:
                 new_point_ids.extend(
-                    self._register_with_ancestors(
-                        child_sub, child_idx, config_idx
-                    )
+                    self._register_with_ancestors(child_sub, child_idx, config_idx)
                 )
 
         return new_point_ids
@@ -451,9 +421,7 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
             if self._is_target_admissible(target_sub_t):
                 for child_sub, child_idx in children:
                     new_point_ids.extend(
-                        self._register_with_ancestors(
-                            child_sub, child_idx, config_idx
-                        )
+                        self._register_with_ancestors(child_sub, child_idx, config_idx)
                     )
             else:
                 blockers: set[Tuple[int, ...]] = set()
@@ -465,18 +433,12 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
                         if backward_sub not in self._promoted_subspaces:
                             blockers.add(backward_sub)
                 if blockers:
-                    self._deferred.defer(
-                        point_id, direction, target_sub_t, blockers
-                    )
+                    self._deferred.defer(point_id, direction, target_sub_t, blockers)
 
         return new_point_ids
 
-    def _is_target_admissible(
-        self, target_sub: Tuple[int, ...]
-    ) -> bool:
-        index_arr = self._bkd.asarray(
-            target_sub, dtype=self._bkd.index_dtype()
-        )
+    def _is_target_admissible(self, target_sub: Tuple[int, ...]) -> bool:
+        index_arr = self._bkd.asarray(target_sub, dtype=self._bkd.index_dtype())
         if not self._admissibility(index_arr):
             return False
         for d in range(self._nvars_physical):
@@ -519,9 +481,7 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
                     task_key[0], task_key[1], task.direction
                 )
                 for child_sub, child_idx in children:
-                    self._register_with_ancestors(
-                        child_sub, child_idx, cfg
-                    )
+                    self._register_with_ancestors(child_sub, child_idx, cfg)
 
     def _register_with_ancestors(
         self,
@@ -534,18 +494,12 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
         Returns list of newly registered point IDs (child + ancestors).
         """
         new_ids: List[int] = []
-        pid = self._point_mgr.register_point(
-            (child_sub, child_idx), config_idx
-        )
+        pid = self._point_mgr.register_point((child_sub, child_idx), config_idx)
         new_ids.append(pid)
 
-        for anc_sub, anc_idx in self._basis_nd.ancestors_of_point(
-            child_sub, child_idx
-        ):
+        for anc_sub, anc_idx in self._basis_nd.ancestors_of_point(child_sub, child_idx):
             if (anc_sub, anc_idx) not in self._point_mgr._key_to_id:
-                anc_pid = self._point_mgr.register_point(
-                    (anc_sub, anc_idx), config_idx
-                )
+                anc_pid = self._point_mgr.register_point((anc_sub, anc_idx), config_idx)
                 new_ids.append(anc_pid)
 
         return new_ids
@@ -575,14 +529,10 @@ class MultiFidelityHierarchicalFitter(Generic[Array]):
         for pid, key, surplus, _ in self._point_mgr.iter_evaluated():
             point_keys.append(key)
             surplus_list.append(surplus)
-            weight_list.append(
-                self._basis_nd.quadrature_weight(*key)
-            )
+            weight_list.append(self._basis_nd.quadrature_weight(*key))
         if not point_keys:
             nqoi = max(self._nqoi, 1)
-            empty_surpluses = bkd.zeros(
-                (nqoi, 0), dtype=bkd.real_dtype()
-            )
+            empty_surpluses = bkd.zeros((nqoi, 0), dtype=bkd.real_dtype())
             empty_weights = bkd.zeros((0,), dtype=bkd.real_dtype())
             return HierarchicalSurrogate(
                 bkd, self._basis_nd, [], empty_surpluses, empty_weights
@@ -678,9 +628,7 @@ class SingleFidelityHierarchicalFitter(Generic[Array]):
     def current_error(self) -> float:
         return self._fitter.current_error()
 
-    def result(
-        self, converged: bool = False
-    ) -> HierarchicalSparseGridFitResult[Array]:
+    def result(self, converged: bool = False) -> HierarchicalSparseGridFitResult[Array]:
         return self._fitter.result(converged)
 
     def refine_to_tolerance(
@@ -694,9 +642,7 @@ class SingleFidelityHierarchicalFitter(Generic[Array]):
                 "target_fn must satisfy FunctionProtocol, "
                 f"got {type(target_fn).__name__}"
             )
-        factory: DictModelFactory[Array] = DictModelFactory(
-            {_SF_KEY: target_fn}
-        )
+        factory: DictModelFactory[Array] = DictModelFactory({_SF_KEY: target_fn})
         return self._fitter.refine_to_tolerance(factory, tol, max_steps)
 
     def get_samples(self, subset: str = "all") -> Array:

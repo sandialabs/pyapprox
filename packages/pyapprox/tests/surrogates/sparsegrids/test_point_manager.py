@@ -1,6 +1,5 @@
 """Tests for PointManager."""
 
-
 from pyapprox.surrogates.sparsegrids.basis.hierarchical_basis_1d import (
     HierarchicalBasis1D,
 )
@@ -54,13 +53,25 @@ class TestPointManager:
         pm.register_point(key)
 
         values = bkd.asarray([[3.0]])
-        preds = bkd.asarray([[1.0]])
-        pm.set_values_and_surpluses([0], values, preds)
+        surpluses = bkd.asarray([[2.0]])
+        pm.set_values_and_surpluses([0], values, surpluses)
 
         assert pm.is_evaluated(0)
         assert pm.n_pending() == 0
         bkd.assert_allclose(pm.get_value(0), bkd.asarray([3.0]))
         bkd.assert_allclose(pm.get_surplus(0), bkd.asarray([2.0]))
+
+    def test_stores_given_surplus_exactly(self, bkd):
+        """The surplus stored is the one given, bit for bit.
+
+        Storing ``value - (value - surplus)`` instead loses a surplus far
+        below the value's rounding: 1 - (1 - 1e-17) is 0.
+        """
+        basis = _make_basis_2d(bkd)
+        pm = PointManager(bkd, basis)
+        pm.register_point(((0, 0), (1, 1)))
+        pm.set_values_and_surpluses([0], bkd.asarray([[1.0]]), bkd.asarray([[1e-17]]))
+        bkd.assert_allclose(pm.get_surplus(0), bkd.asarray([1e-17]), rtol=0.0, atol=0.0)
 
     def test_active_redundant_disjoint(self, bkd):
         basis = _make_basis_2d(bkd)
@@ -176,8 +187,7 @@ class TestPointManager:
         pm.register_point(((1, 0), (0, 1)))
 
         vals = bkd.asarray([[1.0, 2.0]])
-        preds = bkd.asarray([[0.0, 0.0]])
-        pm.set_values_and_surpluses([0, 1], vals, preds)
+        pm.set_values_and_surpluses([0, 1], vals, vals)
 
         items = list(pm.iter_evaluated())
         assert len(items) == 2
@@ -215,8 +225,7 @@ class TestPointManager:
         assert pm.n_pending() == 1
 
         vals = bkd.asarray([[5.0]])
-        preds = bkd.asarray([[0.0]])
-        pm.set_values_and_surpluses([0], vals, preds)
+        pm.set_values_and_surpluses([0], vals, vals)
         assert pm.n_evaluated() == 1
         assert pm.n_pending() == 0
 

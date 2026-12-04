@@ -30,9 +30,7 @@ class TestSingleFidelityHierarchicalFitter:
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_zero_function(self, bkd, p_max):
         """All surpluses zero except root for f=0."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")]
         admis = MaxLevelCriteria(max_level=2, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis)
 
@@ -41,7 +39,8 @@ class TestSingleFidelityHierarchicalFitter:
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 1, f_zero, bkd),
-            tol=1e-15, max_steps=50,
+            tol=1e-15,
+            max_steps=50,
         )
         surrogate = result.surrogate
         x_test = bkd.asarray(
@@ -55,9 +54,7 @@ class TestSingleFidelityHierarchicalFitter:
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_1d_linear_exact(self, bkd, p_max):
         """f(x) = 3x + 1 is reproduced exactly."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")]
         admis = MaxLevelCriteria(max_level=3, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis)
 
@@ -66,7 +63,8 @@ class TestSingleFidelityHierarchicalFitter:
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 1, f_linear, bkd),
-            tol=1e-15, max_steps=50,
+            tol=1e-15,
+            max_steps=50,
         )
         x_test = bkd.asarray(
             np.linspace(0, 1, 51).reshape(1, -1), dtype=bkd.real_dtype()
@@ -78,9 +76,7 @@ class TestSingleFidelityHierarchicalFitter:
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_step_by_step(self, bkd, p_max):
         """Manual step_samples/step_values loop."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")]
         admis = MaxLevelCriteria(max_level=2, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis)
 
@@ -104,13 +100,9 @@ class TestSingleFidelityHierarchicalFitter:
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_1d_adaptive_cubic(self, bkd, p_max):
         """Piecewise function: linear left of 0.75, cubic right."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")]
         admis = MaxLevelCriteria(max_level=10, pnorm=1.0, bkd=bkd)
-        fitter = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=1
-        )
+        fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis, batch_size=1)
 
         def f(x):
             x_np = bkd.to_numpy(x)
@@ -143,9 +135,7 @@ class TestSingleFidelityHierarchicalFitter:
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_mean_of_linear(self, bkd, p_max):
         """Mean of f(x)=x over [0,1] should be 0.5."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")]
         admis = MaxLevelCriteria(max_level=2, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis)
 
@@ -154,31 +144,31 @@ class TestSingleFidelityHierarchicalFitter:
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 1, f, bkd),
-            tol=1e-15, max_steps=50,
+            tol=1e-15,
+            max_steps=50,
         )
         mean = HierarchicalMoments(result.surrogate).mean()
         bkd.assert_allclose(mean, bkd.asarray([0.5]), atol=1e-14)
 
     def test_1d_quadratic_exact(self, bkd):
         """p_max=2 reproduces x^2 exactly; mean = 1/3."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=2, boundary_mode="include")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=2, boundary_mode="include")]
         admis = MaxLevelCriteria(max_level=3, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis)
 
         def f(x):
-            return x ** 2
+            return x**2
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 1, f, bkd),
-            tol=1e-15, max_steps=50,
+            tol=1e-15,
+            max_steps=50,
         )
         x_test = bkd.asarray(
             np.linspace(0, 1, 51).reshape(1, -1), dtype=bkd.real_dtype()
         )
         vals = result.surrogate(x_test)
-        bkd.assert_allclose(vals, x_test ** 2, atol=1e-13)
+        bkd.assert_allclose(vals, x_test**2, atol=1e-13)
 
         mean = HierarchicalMoments(result.surrogate).mean()
         bkd.assert_allclose(mean, bkd.asarray([1.0 / 3.0]), atol=1e-13)
@@ -191,7 +181,10 @@ class TestSingleFidelityHierarchicalFitter:
         ]
         admis = AlwaysAdmissible(bkd)
         fitter = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=1,
+            bkd,
+            bases_1d,
+            admis,
+            batch_size=1,
             downward_closed=False,
         )
 
@@ -210,9 +203,7 @@ class TestSingleFidelityHierarchicalFitter:
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_batch_size(self, bkd, p_max):
         """batch_size > 1 should still produce a correct result."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include")]
         admis = MaxLevelCriteria(max_level=5, pnorm=1.0, bkd=bkd)
 
         def f(x):
@@ -221,15 +212,11 @@ class TestSingleFidelityHierarchicalFitter:
         f_wrapped = FunctionFromCallable(1, 1, f, bkd)
 
         # batch_size=1
-        fitter1 = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=1
-        )
+        fitter1 = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis, batch_size=1)
         r1 = fitter1.refine_to_tolerance(f_wrapped, tol=1e-15, max_steps=100)
 
         # batch_size=3
-        fitter3 = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=3
-        )
+        fitter3 = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis, batch_size=3)
         r3 = fitter3.refine_to_tolerance(f_wrapped, tol=1e-15, max_steps=100)
 
         # Both should interpolate correctly
@@ -257,7 +244,10 @@ def _run_2d_adaptive(
     ]
     basis_nd = HierarchicalBasisND(bkd, bases_1d)
     fitter = SingleFidelityHierarchicalFitter(
-        bkd, bases_1d, admissibility, batch_size=1,
+        bkd,
+        bases_1d,
+        admissibility,
+        batch_size=1,
         downward_closed=downward_closed,
     )
 
@@ -330,27 +320,72 @@ class TestHierarchicalFitterConvergence:
             dc = False
 
         fitter, basis_nd, _ = _run_2d_adaptive(
-            bkd, admis, max_pts=100, p_max=p_max,
+            bkd,
+            admis,
+            max_pts=100,
+            p_max=p_max,
             downward_closed=dc,
         )
         _check_interpolation_property(bkd, fitter, basis_nd)
+
+    @pytest.mark.parametrize("p_max", [1, 2])
+    def test_snapshot_equals_cached_surrogate_bitwise(self, bkd, p_max):
+        """A surrogate rebuilt from the stored surpluses is the cached one.
+
+        The fitter keeps the surrogate it grows step by step and can
+        rebuild one from the point manager; both must hold the same
+        surplus for every point, exactly, or the result depends on
+        whether the cache was used. A large constant beside small
+        variation makes the surpluses far smaller than the values, where
+        recomputing a surplus as value - (value - surplus) rounds.
+        """
+        bases_1d = [
+            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include"),
+            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="include"),
+        ]
+        admis = MaxLevelCriteria(max_level=10, pnorm=1.0, bkd=bkd)
+        fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis)
+
+        def f(x):
+            return 1e3 + 1e-3 * bkd.sin(3.0 * x[:1] + x[1:])
+
+        nsteps = 0
+        samples = fitter.step_samples()
+        while samples is not None and nsteps < 30:
+            fitter.step_values(f(samples))
+            samples = fitter.step_samples()
+            nsteps += 1
+        mf = fitter._fitter
+        cached = mf._cached_surrogate
+        snapshot = mf._build_surrogate_snapshot()
+
+        def by_key(surrogate):
+            surpluses = bkd.to_numpy(surrogate.surpluses())
+            return {
+                key: surpluses[:, ii] for ii, key in enumerate(surrogate.point_keys())
+            }
+
+        cached_by_key = by_key(cached)
+        snapshot_by_key = by_key(snapshot)
+        assert cached_by_key.keys() == snapshot_by_key.keys()
+        keys = sorted(cached_by_key)
+        bkd.assert_allclose(
+            bkd.asarray(np.stack([snapshot_by_key[k] for k in keys])),
+            bkd.asarray(np.stack([cached_by_key[k] for k in keys])),
+            rtol=0.0,
+            atol=0.0,
+        )
 
     @pytest.mark.parametrize(
         "p_max, l2_expected, linf_expected",
         [(1, 0.004855, 0.023934), (2, 0.000067, 0.001117)],
     )
-    def test_downward_closed_convergence(
-        self, bkd, p_max, l2_expected, linf_expected
-    ):
+    def test_downward_closed_convergence(self, bkd, p_max, l2_expected, linf_expected):
         admis = MaxLevelCriteria(max_level=10, pnorm=1.0, bkd=bkd)
-        fitter, basis_nd, _ = _run_2d_adaptive(
-            bkd, admis, max_pts=200, p_max=p_max
-        )
+        fitter, basis_nd, _ = _run_2d_adaptive(bkd, admis, max_pts=200, p_max=p_max)
 
         surr = fitter.result(converged=False).surrogate
-        xx, yy = np.meshgrid(
-            np.linspace(0, 1, 201), np.linspace(0, 1, 201)
-        )
+        xx, yy = np.meshgrid(np.linspace(0, 1, 201), np.linspace(0, 1, 201))
         test_pts = bkd.asarray(
             np.vstack([xx.ravel(), yy.ravel()]),
             dtype=bkd.real_dtype(),
@@ -382,14 +417,15 @@ class TestHierarchicalFitterConvergence:
     ):
         admis = AlwaysAdmissible(bkd)
         fitter, basis_nd, _ = _run_2d_adaptive(
-            bkd, admis, max_pts=200, p_max=p_max,
+            bkd,
+            admis,
+            max_pts=200,
+            p_max=p_max,
             downward_closed=False,
         )
 
         surr = fitter.result(converged=False).surrogate
-        xx, yy = np.meshgrid(
-            np.linspace(0, 1, 201), np.linspace(0, 1, 201)
-        )
+        xx, yy = np.meshgrid(np.linspace(0, 1, 201), np.linspace(0, 1, 201))
         test_pts = bkd.asarray(
             np.vstack([xx.ravel(), yy.ravel()]),
             dtype=bkd.real_dtype(),
@@ -411,7 +447,6 @@ class TestHierarchicalFitterConvergence:
         assert linf < linf_expected * 2
 
         _check_interpolation_property(bkd, fitter, basis_nd)
-
 
     def test_downward_closed_3d_anisotropy(self, bkd):
         """DC refinement respects anisotropy: linear dim 3 stays at level ≤ 2.
@@ -440,7 +475,10 @@ class TestHierarchicalFitterConvergence:
         ]
         admis = MaxLevelCriteria(max_level=10, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=1,
+            bkd,
+            bases_1d,
+            admis,
+            batch_size=1,
         )
         mf = fitter._fitter
 
@@ -488,20 +526,18 @@ class TestHierarchicalFitterConvergence:
             )
             return bkd.asarray(v.reshape(1, -1), dtype=bkd.real_dtype())
 
-        bases_1d = [
-            HierarchicalBasis1D(bkd, boundary_mode="include")
-            for _ in range(4)
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, boundary_mode="include") for _ in range(4)]
         admis = MaxLevelCriteria(max_level=10, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=1,
+            bkd,
+            bases_1d,
+            admis,
+            batch_size=1,
         )
         mf = fitter._fitter
 
         np.random.seed(42)
-        test_pts = bkd.asarray(
-            np.random.rand(4, 10000), dtype=bkd.real_dtype()
-        )
+        test_pts = bkd.asarray(np.random.rand(4, 10000), dtype=bkd.real_dtype())
         exact = f_const_4d(test_pts)
 
         total_pts = 0
@@ -556,20 +592,18 @@ class TestHierarchicalFitterConvergence:
             )
             return bkd.asarray(v.reshape(1, -1), dtype=bkd.real_dtype())
 
-        bases_1d = [
-            HierarchicalBasis1D(bkd, boundary_mode="include")
-            for _ in range(4)
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, boundary_mode="include") for _ in range(4)]
         admis = MaxLevelCriteria(max_level=10, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=1,
+            bkd,
+            bases_1d,
+            admis,
+            batch_size=1,
         )
         mf = fitter._fitter
 
         np.random.seed(42)
-        test_pts = bkd.asarray(
-            np.random.rand(4, 10000), dtype=bkd.real_dtype()
-        )
+        test_pts = bkd.asarray(np.random.rand(4, 10000), dtype=bkd.real_dtype())
         exact = f_quad_4d(test_pts)
 
         total_pts = 0
@@ -611,9 +645,7 @@ class TestExcludeMode:
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_1d_sine_exact(self, bkd, p_max):
         """f(x) = sin(pi*x) vanishes at 0 and 1."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="exclude")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="exclude")]
         admis = MaxLevelCriteria(max_level=5, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis)
 
@@ -622,7 +654,8 @@ class TestExcludeMode:
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 1, f, bkd),
-            tol=1e-15, max_steps=100,
+            tol=1e-15,
+            max_steps=100,
         )
         # Test on interior points only
         x_test = bkd.asarray(
@@ -636,9 +669,7 @@ class TestExcludeMode:
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_1d_zero_at_boundaries(self, bkd, p_max):
         """Surrogate evaluates to zero at domain boundaries."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="exclude")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="exclude")]
         admis = MaxLevelCriteria(max_level=4, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis)
 
@@ -647,20 +678,17 @@ class TestExcludeMode:
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 1, f, bkd),
-            tol=1e-15, max_steps=100,
+            tol=1e-15,
+            max_steps=100,
         )
         x_bnd = bkd.asarray([[0.0, 1.0]], dtype=bkd.real_dtype())
         vals = result.surrogate(x_bnd)
-        bkd.assert_allclose(
-            vals, bkd.zeros((1, 2), dtype=bkd.real_dtype()), atol=1e-14
-        )
+        bkd.assert_allclose(vals, bkd.zeros((1, 2), dtype=bkd.real_dtype()), atol=1e-14)
 
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_1d_mean(self, bkd, p_max):
         """Mean of sin(pi*x) over [0,1] is 2/pi."""
-        bases_1d = [
-            HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="exclude")
-        ]
+        bases_1d = [HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="exclude")]
         admis = MaxLevelCriteria(max_level=5, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis)
 
@@ -669,12 +697,11 @@ class TestExcludeMode:
 
         result = fitter.refine_to_tolerance(
             FunctionFromCallable(1, 1, f, bkd),
-            tol=1e-15, max_steps=100,
+            tol=1e-15,
+            max_steps=100,
         )
         mean = HierarchicalMoments(result.surrogate).mean()
-        bkd.assert_allclose(
-            mean, bkd.asarray([2.0 / np.pi]), atol=0.01
-        )
+        bkd.assert_allclose(mean, bkd.asarray([2.0 / np.pi]), atol=0.01)
 
     @pytest.mark.parametrize("p_max", [1, 2])
     def test_2d_interpolation_property(self, bkd, p_max):
@@ -685,9 +712,7 @@ class TestExcludeMode:
         ]
         basis_nd = HierarchicalBasisND(bkd, bases_1d)
         admis = MaxLevelCriteria(max_level=6, pnorm=1.0, bkd=bkd)
-        fitter = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=1
-        )
+        fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis, batch_size=1)
 
         def f(x):
             return bkd.sin(x[0:1, :] * np.pi) * bkd.sin(x[1:2, :] * np.pi)
@@ -719,9 +744,7 @@ class TestExcludeMode:
             HierarchicalBasis1D(bkd, p_max=p_max, boundary_mode="exclude"),
         ]
         admis = MaxLevelCriteria(max_level=8, pnorm=1.0, bkd=bkd)
-        fitter = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=1
-        )
+        fitter = SingleFidelityHierarchicalFitter(bkd, bases_1d, admis, batch_size=1)
 
         def f(x):
             return bkd.sin(x[0:1, :] * np.pi) * bkd.sin(x[1:2, :] * np.pi)
@@ -766,26 +789,29 @@ class TestAncestorRegistration:
         """
         bases_1d = [
             HierarchicalBasis1D(
-                bkd, bounds=(-1.0, 1.0), p_max=1,
+                bkd,
+                bounds=(-1.0, 1.0),
+                p_max=1,
                 boundary_mode="include",
             ),
             HierarchicalBasis1D(
-                bkd, bounds=(-1.0, 1.0), p_max=1,
+                bkd,
+                bounds=(-1.0, 1.0),
+                p_max=1,
                 boundary_mode="include",
             ),
         ]
-        admis = MaxLevelCriteria(
-            max_level=max_level, pnorm=1.0, bkd=bkd
-        )
+        admis = MaxLevelCriteria(max_level=max_level, pnorm=1.0, bkd=bkd)
         fitter = SingleFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, batch_size=1,
+            bkd,
+            bases_1d,
+            admis,
+            batch_size=1,
         )
 
         def disc_fn(samples):
             z1, z2 = samples[0], samples[1]
-            return bkd.reshape(
-                bkd.sign(z1 - 0.2) + 0.3 * z2, (1, -1)
-            )
+            return bkd.reshape(bkd.sign(z1 - 0.2) + 0.3 * z2, (1, -1))
 
         total = 0
         while total < 600:
@@ -805,12 +831,10 @@ class TestMultiFidelityHierarchicalFitter:
         bases_1d = [HierarchicalBasis1D(bkd, boundary_mode="include")]
         admis = MaxLevelCriteria(max_level=2, pnorm=1.0, bkd=bkd)
 
-        fitter = MultiFidelityHierarchicalFitter(
-            bkd, bases_1d, admis, nconfig_vars=1
-        )
+        fitter = MultiFidelityHierarchicalFitter(bkd, bases_1d, admis, nconfig_vars=1)
 
         model_0 = FunctionFromCallable(1, 1, lambda x: x, bkd)
-        model_1 = FunctionFromCallable(1, 1, lambda x: x ** 2, bkd)
+        model_1 = FunctionFromCallable(1, 1, lambda x: x**2, bkd)
 
         factory = DictModelFactory({(0,): model_0, (1,): model_1})
         result = fitter.refine_to_tolerance(factory, tol=1e-15, max_steps=50)
