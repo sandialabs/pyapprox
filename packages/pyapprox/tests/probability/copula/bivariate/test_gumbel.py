@@ -10,11 +10,13 @@ from pyapprox.probability.copula.bivariate.gumbel import (
 from pyapprox.probability.copula.bivariate.protocols import (
     BivariateCopulaProtocol,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 # TODO: Fix typing issues
 # TODO: Do not use np.testing.assert_allclose use bkd.assert_allclose
 # TODO: do not use astype, this will break if we want to use float32
 # let backend do correct conversion
+
 
 def _gumbel_cdf_reference(u1: np.ndarray, u2: np.ndarray, theta: float) -> np.ndarray:
     """Reference Gumbel CDF (test helper only)."""
@@ -23,7 +25,6 @@ def _gumbel_cdf_reference(u1: np.ndarray, u2: np.ndarray, theta: float) -> np.nd
 
 
 class TestGumbelCopula:
-
     def _make_copula(self, bkd, theta=2.0):
         return GumbelCopula(theta, bkd)
 
@@ -88,12 +89,8 @@ class TestGumbelCopula:
         """h_inverse(h(u1, u2), u2) = u1."""
         copula = self._make_copula(bkd)
         np.random.seed(42)
-        u1 = bkd.asarray(
-            np.random.uniform(0.05, 0.95, (1, 30)).astype(np.float64)
-        )
-        u2 = bkd.asarray(
-            np.random.uniform(0.05, 0.95, (1, 30)).astype(np.float64)
-        )
+        u1 = bkd.asarray(np.random.uniform(0.05, 0.95, (1, 30)).astype(np.float64))
+        u2 = bkd.asarray(np.random.uniform(0.05, 0.95, (1, 30)).astype(np.float64))
 
         v = copula.h_function(u1, u2)
         u1_recovered = copula.h_inverse(v, u2)
@@ -143,6 +140,21 @@ class TestGumbelCopula:
         u = bkd.asarray(np.random.uniform(0.01, 0.99, (3, 10)).astype(np.float64))
         with pytest.raises(ValueError):
             copula.logpdf(u)
+
+    def test_theta_one_is_finite_and_independent_inside(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """GumbelCopula(1.0): the log density is finite at the ends u = 1
+        (logpdf clips u to 1 - 1e-10) and 0, independence, away from the
+        corner. theta is stored as 1 + exp(stored) with stored floored at
+        -30, so theta - 1 = 9e-14, not 0: at the corner u = (1, 1) the
+        term log(1 + (theta - 1) A^(-1/theta)), A -> 0, leaves 4.7e-4."""
+        copula = GumbelCopula(1.0, bkd)
+        u = bkd.asarray([[0.3, 1.0, 1.0, 0.7], [0.6, 0.4, 1.0, 1e-3]])
+        values = copula.logpdf(u)
+        assert bkd.to_bool(bkd.all(bkd.isfinite(values)))
+        inside = bkd.asarray([0, 1, 3])
+        bkd.assert_allclose(values[0, inside], bkd.zeros((3,)), atol=1e-8)
 
     def test_strong_dependence(self, bkd) -> None:
         """Large theta produces high dependence."""

@@ -110,21 +110,19 @@ class ConditionalGamma(Generic[Array]):
 
         self._log_shape_jac: Optional[JacobianFn[Array]] = None
         self._log_scale_jac: Optional[JacobianFn[Array]] = None
-        if isinstance(f1, ObjectiveProtocol) and isinstance(
-            f2, ObjectiveProtocol
-        ):
+        if isinstance(f1, ObjectiveProtocol) and isinstance(f2, ObjectiveProtocol):
             jac1 = f1.derivatives().jacobian
             jac2 = f2.derivatives().jacobian
             if jac1 is not None and jac2 is not None:
                 self._log_shape_jac = jac1
                 self._log_scale_jac = jac2
 
-        self._log_shape_params: Optional[
-            ComponentWithParamJacobianProtocol[Array]
-        ] = None
-        self._log_scale_params: Optional[
-            ComponentWithParamJacobianProtocol[Array]
-        ] = None
+        self._log_shape_params: Optional[ComponentWithParamJacobianProtocol[Array]] = (
+            None
+        )
+        self._log_scale_params: Optional[ComponentWithParamJacobianProtocol[Array]] = (
+            None
+        )
         if isinstance(f1, ComponentWithParamJacobianProtocol) and isinstance(
             f2, ComponentWithParamJacobianProtocol
         ):
@@ -166,6 +164,7 @@ class ConditionalGamma(Generic[Array]):
             If not both component functions expose hyp_list().
         """
         return int(self.hyp_list().nparams())
+
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
         return self._bkd
@@ -207,7 +206,8 @@ class ConditionalGamma(Generic[Array]):
         x : Array
             Conditioning variable values. Shape: (nvars, nsamples)
         y : Array
-            Output variable values. Shape: (1, nsamples). Must be > 0.
+            Output variable values. Shape: (1, nsamples). Must be >= 0;
+            at y = 0 the one-sided limit.
 
         Returns
         -------
@@ -221,10 +221,11 @@ class ConditionalGamma(Generic[Array]):
         shape = self._bkd.exp(log_shape)
         scale = self._bkd.exp(log_scale)
 
-        log_y = self._bkd.log(y)
-
+        # xlogy takes the one-sided limit at y = 0: finite where the
+        # exponent shape - 1 is zero (an exponential), -inf or +inf
+        # otherwise; (shape - 1) * log(y) would be 0 * -inf = NaN there.
         return (
-            (shape - 1.0) * log_y
+            self._bkd.xlogy(shape - 1.0, y)
             - y / scale
             - shape * log_scale
             - self._bkd.gammaln(shape)

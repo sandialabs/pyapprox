@@ -25,7 +25,7 @@ from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.util.backends.autodiff import AutodiffBackend
-from pyapprox.util.backends.protocols import Array
+from pyapprox.util.backends.protocols import Array, Backend
 
 # TODO: Fix typing issues
 
@@ -111,6 +111,23 @@ class TestConditionalGamma:
         )
 
         bkd.assert_allclose(log_probs[0, :], bkd.asarray(scipy_log_probs), rtol=1e-10)
+
+    def test_logpdf_at_zero_matches_scipy(self, bkd: Backend[Array]) -> None:
+        """At y = 0 the one-sided limit: -log(scale) for shape 1 (an
+        exponential; 0 * log 0 was NaN), -inf for shape 2, +inf for shape
+        0.5, checked against SciPy's logpdf."""
+        scale_val = 1.5
+        for shape_val in (1.0, 2.0, 0.5):
+            log_shape_func = _create_basis_expansion(bkd, nvars=1, max_level=0)
+            log_scale_func = _create_basis_expansion(bkd, nvars=1, max_level=0)
+            log_shape_func.set_coefficients(bkd.asarray([[np.log(shape_val)]]))
+            log_scale_func.set_coefficients(bkd.asarray([[np.log(scale_val)]]))
+            cond = ConditionalGamma(log_shape_func, log_scale_func, bkd)
+            bkd.assert_allclose(
+                cond.logpdf(bkd.zeros((1, 1)), bkd.zeros((1, 1))),
+                bkd.asarray([[stats.gamma(shape_val, scale=scale_val).logpdf(0.0)]]),
+                rtol=1e-14,
+            )
 
     def test_rvs_shape(self, bkd):
         """Test rvs output shape."""
