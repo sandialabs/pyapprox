@@ -621,6 +621,14 @@ section is renamed to the version number when a release is tagged (see
   and, at a corner, where the density has no limit, the limit along
   the ray on which the infinite normal scores grow at equal rates. No
   NaN enters a gradient from a point at an end.
+- `ClaytonCopula` clipped `u` (and its h-function outputs) to
+  `[1e-10, 1 - 1e-10]` and floored `u1^-theta + u2^-theta - 1` at 1e-30;
+  `u^-theta` overflowed for small `u` at large `theta`. It now works in
+  `a = -theta log u` with `log1p`/`expm1` forms that neither overflow nor
+  cancel, nothing clipped: `logpdf`, `h_function` and `h_inverse` agree
+  with mpmath to 1e-11 for `theta` in {0.1, 2, 20} down to u = 1e-300.
+  At u = 0 the methods return their one-sided limits (the density's
+  corner (0, 0) takes the limit along the diagonal, `+inf`).
 - `BetaMarginal.cdf` was wrong for shapes below 1 (off by up to 1.8e-2
   for Beta(0.4, 0.6)), from the same quadrature. It is now the
   regularized incomplete beta function computed in backend operations
