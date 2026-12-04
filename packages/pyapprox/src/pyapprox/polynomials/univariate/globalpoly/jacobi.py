@@ -10,7 +10,7 @@ Special cases:
 """
 
 import math
-from typing import Generic, Optional, Tuple
+from typing import Generic, Optional, Tuple, Union
 
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
@@ -212,15 +212,22 @@ class JacobiPolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
 
     Parameters
     ----------
-    alpha : float
+    alpha : float or Array
         First Jacobi parameter. For Beta(a,b) distribution, use alpha=b-1.
-    beta : float
+        A 0-d array keeps the autograd graph to it.
+    beta : float or Array
         Second Jacobi parameter. For Beta(a,b) distribution, use beta=a-1.
+        A 0-d array keeps the autograd graph to it.
     bkd : Backend[Array]
         Computational backend.
     """
 
-    def __init__(self, alpha: float, beta: float, bkd: Backend[Array]) -> None:
+    def __init__(
+        self,
+        alpha: Union[float, Array],
+        beta: Union[float, Array],
+        bkd: Backend[Array],
+    ) -> None:
         super().__init__(JacobiRecurrence(bkd.asarray(alpha), bkd.asarray(beta), bkd))
 
     def gauss_lobatto_quadrature_rule(self, npoints: int) -> Tuple[Array, Array]:

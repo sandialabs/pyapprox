@@ -4,7 +4,7 @@ Laguerre polynomials are orthogonal with respect to the weight function
 x^rho * exp(-x) on [0, infinity), which corresponds to the Gamma distribution.
 """
 
-from typing import Generic, Optional
+from typing import Generic, Optional, Union
 
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
@@ -137,8 +137,9 @@ class LaguerrePolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
     ----------
     bkd : Backend[Array]
         Computational backend.
-    rho : float
-        Shape parameter (rho > -1). Default: 0.0.
+    rho : float or Array
+        Shape parameter (rho > -1). Default: 0.0. A 0-d array keeps the
+        autograd graph to it.
 
     Examples
     --------
@@ -153,6 +154,6 @@ class LaguerrePolynomial1D(OrthonormalPolynomial1D[Array], Generic[Array]):
     def __init__(
         self,
         bkd: Backend[Array],
-        rho: float = 0.0,
+        rho: Union[float, Array] = 0.0,
     ) -> None:
         super().__init__(LaguerreRecurrence(bkd, bkd.asarray(rho)))

@@ -8,12 +8,15 @@ default one, chose the polynomial.
 """
 
 import pickle
+from typing import Callable, Union
 
 import pytest
 
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
 from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.probability.protocols.distribution import MarginalProtocol
+from pyapprox.probability.univariate.beta import BetaMarginal
+from pyapprox.probability.univariate.gamma import GammaMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.surrogates.affine.expansions.pce import create_pce_from_marginals
 from pyapprox.surrogates.affine.marginal_bases import (
@@ -21,6 +24,7 @@ from pyapprox.surrogates.affine.marginal_bases import (
     MarginalPolynomial,
     create_bases_1d,
     create_basis_1d,
+    exact_polynomial_for_marginal,
     transform_for_marginal,
 )
 from pyapprox.surrogates.affine.marginal_quadrature import (
@@ -28,6 +32,7 @@ from pyapprox.surrogates.affine.marginal_quadrature import (
     gauss_rule_for_marginal,
     marginal_subset_rules,
 )
+from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -114,3 +119,70 @@ class TestRejectsNonPairing:
         marginal = UniformMarginal(0.0, 1.0, bkd)
         with pytest.raises(TypeError, match="MarginalPairingProtocol"):
             create_basis_1d(marginal, bkd, object())  # type: ignore[arg-type]
+
+
+def _paired_rows(
+    marginal: Union[BetaMarginal[Array], GammaMarginal[Array]],
+    params: Array,
+    bkd: Backend[Array],
+) -> Array:
+    """The first 8 recurrence rows of the marginal's paired polynomial,
+    flattened, with its active hyperparameters set to ``params``."""
+    marginal.hyp_list().set_active_values(params)
+    pair = exact_polynomial_for_marginal(marginal, bkd)
+    assert pair is not None
+    pair.polynomial.set_nterms(8)
+    return bkd.flatten(pair.polynomial.recursion_coefficients())
+
+
+def _central_differences(
+    fun: Callable[[Array], Array], params: Array, bkd: Backend[Array]
+) -> Array:
+    """Central finite-difference Jacobian of ``fun`` at 1-D ``params``."""
+    step = 1e-6
+    columns = []
+    for ii in range(params.shape[0]):
+        unit = bkd.asarray([1.0 if jj == ii else 0.0 for jj in range(params.shape[0])])
+        columns.append(
+            (fun(params + step * unit) - fun(params - step * unit)) / (2.0 * step)
+        )
+    return bkd.stack(columns, axis=1)
+
+
+class TestShapeParameterGradients:
+    """Gradients reach a marginal's shape parameters through the pairing.
+
+    The pairing passes Beta's (alpha, beta) to Jacobi(beta - 1, alpha - 1)
+    and Gamma's shape to Laguerre(shape - 1) as arrays, so the recurrence
+    rows differentiate in the marginal's (log) hyperparameters; autodiff
+    must match central differences. Gamma's scale only maps points, so its
+    column is zero.
+    """
+
+    @pytest.mark.parametrize(
+        "make",
+        [
+            lambda bkd: BetaMarginal(2.0, 5.0, bkd),
+            lambda bkd: GammaMarginal(3.0, 2.0, bkd),
+        ],
+        ids=["beta", "gamma"],
+    )
+    def test_rows_match_finite_differences(
+        self,
+        autodiff_bkd: AutodiffBackend[Array],
+        make: Callable[
+            [Backend[Array]], Union[BetaMarginal[Array], GammaMarginal[Array]]
+        ],
+    ) -> None:
+        bkd = autodiff_bkd
+        marginal = make(bkd)
+        params = marginal.hyp_list().get_active_values()
+
+        def rows(values: Array) -> Array:
+            return _paired_rows(marginal, values, bkd)
+
+        jacobian = bkd.jacobian(rows, params)
+        expected = _central_differences(rows, params, bkd)
+        marginal.hyp_list().set_active_values(params)
+        bkd.assert_allclose(jacobian, expected, rtol=1e-6, atol=1e-8)
+        assert float(bkd.max(bkd.abs(jacobian))) > 0.1
