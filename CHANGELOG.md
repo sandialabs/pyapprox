@@ -629,6 +629,12 @@ section is renamed to the version number when a release is tagged (see
   with mpmath to 1e-11 for `theta` in {0.1, 2, 20} down to u = 1e-300.
   At u = 0 the methods return their one-sided limits (the density's
   corner (0, 0) takes the limit along the diagonal, `+inf`).
+- `GaussianMarginal.cdf` was `0.5 (1 + erf(z / sqrt 2))`, which loses
+  relative accuracy in the lower tail (2e-8 near z = -6) and is exactly
+  0 below about z = -8.3; `invcdf` was `sqrt 2 erfinv(2p - 1)`, -inf
+  for p below about 1e-16. They now use `bkd.ndtr` and `bkd.ndtri`:
+  `Phi(-20)` to 1e-13 relative, and a copula distribution built on
+  Gaussian marginals no longer sees `u = 0` in the lower tail.
 - `BetaMarginal.cdf` was wrong for shapes below 1 (off by up to 1.8e-2
   for Beta(0.4, 0.6)), from the same quadrature. It is now the
   regularized incomplete beta function computed in backend operations

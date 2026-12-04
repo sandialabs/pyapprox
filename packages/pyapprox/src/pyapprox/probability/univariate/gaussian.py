@@ -186,8 +186,7 @@ class GaussianMarginal(Generic[Array]):
         samples_1d = self._validate_input(samples)
         mean = self._get_mean()
         stdev = self._get_stdev()
-        z = (samples_1d - mean) / (stdev * math.sqrt(2.0))
-        result = 0.5 * (1.0 + self._bkd.erf(z))
+        result = self._bkd.ndtr((samples_1d - mean) / stdev)
         return self._bkd.reshape(result, (1, -1))
 
     def invcdf(self, probs: Array) -> Array:
@@ -212,9 +211,7 @@ class GaussianMarginal(Generic[Array]):
         probs_1d = self._validate_input(probs)
         mean = self._get_mean()
         stdev = self._get_stdev()
-        result = (
-            math.sqrt(2.0) * self._bkd.erfinv(2.0 * probs_1d - 1.0)
-        ) * stdev + mean
+        result = self._bkd.ndtri(probs_1d) * stdev + mean
         return self._bkd.reshape(result, (1, -1))
 
     # Alias for compatibility
@@ -247,9 +244,7 @@ class GaussianMarginal(Generic[Array]):
         pdf_vals = self(samples)
         return 1.0 / pdf_vals
 
-    def rvs(
-        self, nsamples: int, *, rng: Optional[np.random.Generator] = None
-    ) -> Array:
+    def rvs(self, nsamples: int, *, rng: Optional[np.random.Generator] = None) -> Array:
         """
         Generate random samples from the distribution.
 
