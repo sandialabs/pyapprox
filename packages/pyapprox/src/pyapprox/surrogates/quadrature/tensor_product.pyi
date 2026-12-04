@@ -7,6 +7,7 @@ from typing import Protocol
 from typing import Sequence
 from typing import Tuple
 from typing import runtime_checkable
+from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.util.cartesian import cartesian_product_samples

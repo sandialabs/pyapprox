@@ -115,17 +115,15 @@ class TestGPMeanDimensionReducer:
     def test_equivalence_with_quadrature(self, bkd) -> None:
         """Reducer matches quadrature-based marginalization."""
         from pyapprox.surrogates.affine.marginal_quadrature import (
-            ProbabilityMeasureQuadratureFactory,
+            marginal_subset_rules,
         )
 
         self._setup(bkd)
         gp = self._gp
 
         # Build quadrature-based marginalizer using GP __call__
-        quad_factory = ProbabilityMeasureQuadratureFactory(
-            self._marginals, [15, 15, 15], bkd
-        )
-        marginalizer = FunctionMarginalizer(gp, quad_factory, bkd)
+        quad_factory = marginal_subset_rules(self._marginals, [15, 15, 15], bkd)
+        marginalizer = FunctionMarginalizer(gp, quad_factory)
 
         np.random.seed(55)
         test_pts = bkd.asarray(np.random.uniform(-1, 1, (1, 5)))

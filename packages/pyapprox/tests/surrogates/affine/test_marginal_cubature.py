@@ -14,13 +14,16 @@ from pyapprox.probability.univariate.beta import BetaMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.quadrature.pushforward import PushforwardMeasure
+from pyapprox.quadrature.subset_rules import ProductMeasure
+from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule
 from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal
 from pyapprox.surrogates.affine.marginal_quadrature import (
     CanonicalMarginalsReference,
     MarginalCanonicalRule,
     MarginalCanonicalTransform,
-    ProbabilityMeasureQuadratureFactory,
     cubature_for_marginals,
+    marginal_gauss_rule,
+    marginal_subset_rules,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -48,8 +51,9 @@ class TestCubatureForMarginals:
     def test_matches_marginal_gauss_rules(self, bkd: Backend[Array]) -> None:
         marginals = _marginals(bkd)
         samples, weights = cubature_for_marginals(marginals, [3, 4, 2], bkd)()
-        factory = ProbabilityMeasureQuadratureFactory(marginals, [3, 4, 2], bkd)
-        expected_samples, expected_weights = factory([0, 1, 2])()
+        expected_samples, expected_weights = TensorProductQuadratureRule(
+            bkd, [marginal_gauss_rule(m, bkd) for m in marginals], [3, 4, 2]
+        )()
         bkd.assert_allclose(samples, expected_samples, rtol=1e-14, atol=1e-14)
         bkd.assert_allclose(weights, expected_weights, rtol=1e-14)
 
@@ -64,6 +68,27 @@ class TestCubatureForMarginals:
     def test_rejects_length_mismatch(self, bkd: Backend[Array]) -> None:
         with pytest.raises(ValueError, match="same length"):
             cubature_for_marginals(_marginals(bkd), [3, 3], bkd)
+
+
+class TestMarginalSubsetRules:
+    def test_subset_measure_is_product_of_chosen_marginals(
+        self, bkd: Backend[Array]
+    ) -> None:
+        provider = marginal_subset_rules(_marginals(bkd), [5, 5, 5], bkd)
+        rule = provider([2, 0])
+        measure = rule.measure()
+        assert isinstance(measure, ProductMeasure)
+        assert len(measure.factors) == 2
+        # E[x2 * x0] = E[x2] E[x0] = 0.5 * (0.5 + 2/7)
+        bkd.assert_allclose(
+            rule.integrate(lambda s: s[0:1] * s[1:2]),
+            bkd.asarray([[0.5 * (0.5 + 2.0 / 7.0)]]),
+            rtol=1e-13,
+        )
+
+    def test_rejects_length_mismatch(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(ValueError, match="same length"):
+            marginal_subset_rules(_marginals(bkd), [3, 3], bkd)
 
 
 class TestMarginalCanonicalTransform:

@@ -272,13 +272,11 @@ where the expectation and standard deviation are over the random variables $(X, 
 We compute the expectation using Gauss quadrature over the random variables. The `SampleAverageConstraint` class combines the model, quadrature rule, and statistical measure into a single constraint object.
 
 ```{python}
-from pyapprox.surrogates.affine.marginal_quadrature import ProbabilityMeasureQuadratureFactory
+from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals
 
-# Build quadrature rule for random variables (indices 0-3)
-quad_factory = ProbabilityMeasureQuadratureFactory(
-    marginals, [10, 10, 10, 10], bkd
-)
-quad_rule = quad_factory([0, 1, 2, 3])
+# Tensor Gauss cubature for the random variables (indices 0-3); its
+# weights integrate against the product of the marginals
+quad_rule = cubature_for_marginals(marginals, [10, 10, 10, 10], bkd)
 quad_samples, quad_weights = quad_rule()
 
 n_quad = quad_samples.shape[1]

@@ -6,8 +6,9 @@ nominal values).  Works with any FunctionProtocol.
 
 Two concrete reducers are provided:
 
-* ``FunctionMarginalizer`` – integrates out variables using a
-  user-supplied quadrature strategy (``QuadratureFactoryProtocol``).
+* ``FunctionMarginalizer`` – integrates out variables with rules from a
+  user-supplied provider (``SubsetRuleProviderProtocol``); each rule
+  states the measure it integrates against.
 * ``CrossSectionReducer`` – fixes non-kept variables at user-defined
   nominal values (no quadrature required).
 
@@ -20,12 +21,14 @@ Both satisfy ``DimensionReducerProtocol``, so higher-level tools such as
 from __future__ import annotations
 
 from typing import (
-    TYPE_CHECKING,
     Callable,
     Generic,
     List,
+    Mapping,
     Optional,
     Protocol,
+    Sequence,
+    TypeVar,
     runtime_checkable,
 )
 
@@ -41,12 +44,10 @@ from pyapprox.functions.protocols.objective import (
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
-if TYPE_CHECKING:
-    from pyapprox.util.protocols.quadrature import (
-        MultivariateQuadratureRuleProtocol,
-    )
-
 # TODO: This file is quite log. Consider spliting it up
+
+M = TypeVar("M")
+M_co = TypeVar("M_co", covariant=True)
 
 # ------------------------------------------------------------------ #
 # Protocols                                                          #
@@ -54,17 +55,34 @@ if TYPE_CHECKING:
 
 
 @runtime_checkable
-class QuadratureFactoryProtocol(Protocol, Generic[Array]):
-    """Factory that builds quadrature rules for integrating out variables.
+class MeasuredIntegratorProtocol(Protocol, Generic[Array, M_co]):
+    """Integrates a batched integrand against a measure it states.
 
-    Given a list of variable indices to integrate out, returns a
-    MultivariateQuadratureRuleProtocol with samples on the correct
-    domain and appropriate weights. The measure (Lebesgue, probability,
-    etc.) depends on the factory implementation.
+    A fixed rule (``Cubature``, ``ChangeOfMeasure``, ``TensorProductRule``)
+    evaluates the integrand once at its points; an adaptive integrator
+    may refine until each row meets its tolerance. Either is passed in
+    configured; the marginalizer does not distinguish them.
+    """
 
-    This protocol enables extensibility: users can implement factories
-    for tensor product quadrature, Monte Carlo, Sobol sequences, sparse
-    grids, or any other integration strategy.
+    def measure(self) -> M_co:
+        """Return the measure integrated against."""
+        ...
+
+    def integrate(self, func: Callable[[Array], Array]) -> Array:
+        """Integrate ``func``, mapping (nvars, n) to (nrows, n); shape (nrows, 1)."""
+        ...
+
+
+@runtime_checkable
+class SubsetRuleProviderProtocol(Protocol, Generic[Array, M_co]):
+    """Provides a rule for integrating out any subset of the variables.
+
+    The rule for ``integrate_indices`` integrates against a measure ν on
+    those variables, which the rule reports through ``measure()``. For a
+    product measure ν = ⊗ νᵢ,
+    :class:`~pyapprox.quadrature.subset_rules.TensorProductSubsetRules`
+    builds the rule from one 1-D rule per variable; for a single subset
+    of any measure, :class:`FixedSubsetRules` returns one given rule.
     """
 
     def bkd(self) -> Backend[Array]:
@@ -72,22 +90,77 @@ class QuadratureFactoryProtocol(Protocol, Generic[Array]):
         ...
 
     def __call__(
-        self, integrate_indices: List[int]
-    ) -> MultivariateQuadratureRuleProtocol[Array]:
-        """Build a quadrature rule for the specified variables.
+        self, integrate_indices: Sequence[int]
+    ) -> MeasuredIntegratorProtocol[Array, M_co]:
+        """Return the integrator over the variables ``integrate_indices``.
 
-        Parameters
-        ----------
-        integrate_indices : List[int]
-            Indices of variables to integrate out.
-
-        Returns
-        -------
-        MultivariateQuadratureRuleProtocol[Array]
-            Quadrature rule with samples on the domain of the
-            specified variables.
+        It evaluates integrands at points with one row per index, in the
+        order given.
         """
         ...
+
+
+class FixedSubsetRules(Generic[Array, M]):
+    """A provider holding one rule for one subset of the variables.
+
+    The rule may integrate against any measure on that subset, a
+    dependent one included.
+
+    Parameters
+    ----------
+    integrate_indices : Sequence[int]
+        The variables the rule covers, in the order of its sample rows.
+    rule : MeasuredIntegratorProtocol[Array, M]
+        The rule.
+    bkd : Backend[Array]
+        Computational backend.
+
+    Raises
+    ------
+    TypeError
+        If ``rule`` does not satisfy ``MeasuredIntegratorProtocol``.
+    """
+
+    def __init__(
+        self,
+        integrate_indices: Sequence[int],
+        rule: MeasuredIntegratorProtocol[Array, M],
+        bkd: Backend[Array],
+    ) -> None:
+        if not isinstance(rule, MeasuredIntegratorProtocol):
+            raise TypeError(
+                "rule must satisfy MeasuredIntegratorProtocol, "
+                f"got {type(rule).__name__}"
+            )
+        self._indices = list(integrate_indices)
+        self._rule = rule
+        self._bkd = bkd
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def __call__(
+        self, integrate_indices: Sequence[int]
+    ) -> MeasuredIntegratorProtocol[Array, M]:
+        """Return the rule if ``integrate_indices`` is its subset.
+
+        Raises
+        ------
+        ValueError
+            For any other subset.
+        """
+        if list(integrate_indices) != self._indices:
+            raise ValueError(
+                f"this provider covers variables {self._indices}, "
+                f"got {list(integrate_indices)}"
+            )
+        return self._rule
+
+
+def _stack_rows(rows: Mapping[int, Array], nvars: int, bkd: Backend[Array]) -> Array:
+    """Stack ``rows[0], ..., rows[nvars - 1]`` along a new first axis."""
+    return bkd.stack([rows[index] for index in range(nvars)], axis=0)
 
 
 @runtime_checkable
@@ -199,35 +272,44 @@ MarginalizedFunction = ReducedFunction
 # ------------------------------------------------------------------ #
 
 
-class FunctionMarginalizer(Generic[Array]):
-    """Integrates out variables from any function using quadrature.
+class FunctionMarginalizer(Generic[Array, M]):
+    """Integrates out variables from any function against a declared measure.
 
-    Given a d-dimensional function and a quadrature factory, produces
-    lower-dimensional ReducedFunction objects by integrating out
-    specified variables.
+    ``marginalize(keep_indices)`` returns g(x_keep) = ∫ f(x_keep, x_int)
+    dν(x_int), where ν is the measure of the rule the provider returns
+    for the integrated variables (see :meth:`integrated_measure`). For a
+    dependent ν this integrates against the marginal of the integrated
+    block, not the conditional given x_keep.
 
     Satisfies ``DimensionReducerProtocol``.
 
     Parameters
     ----------
-    function : object
-        A d-dimensional function satisfying FunctionProtocol
-        (must have ``bkd()``, ``nvars()``, ``nqoi()``, ``__call__()``).
-    quad_factory : QuadratureFactoryProtocol[Array]
-        Factory that builds quadrature rules for any subset of variables.
-    bkd : Backend[Array]
-        Computational backend.
+    function : FunctionProtocol[Array]
+        A d-dimensional function; its backend is used.
+    rule_provider : SubsetRuleProviderProtocol[Array, M]
+        Returns a rule for any subset of variables to integrate out.
+
+    Raises
+    ------
+    TypeError
+        If ``rule_provider`` does not satisfy
+        ``SubsetRuleProviderProtocol``.
     """
 
     def __init__(
         self,
         function: FunctionProtocol[Array],
-        quad_factory: QuadratureFactoryProtocol[Array],
-        bkd: Backend[Array],
-    ):
+        rule_provider: SubsetRuleProviderProtocol[Array, M],
+    ) -> None:
+        if not isinstance(rule_provider, SubsetRuleProviderProtocol):
+            raise TypeError(
+                "rule_provider must satisfy SubsetRuleProviderProtocol, "
+                f"got {type(rule_provider).__name__}"
+            )
         self._function = function
-        self._quad_factory = quad_factory
-        self._bkd = bkd
+        self._rule_provider = rule_provider
+        self._bkd = function.bkd()
         self._nvars = function.nvars()
         self._nqoi = function.nqoi()
 
@@ -249,6 +331,20 @@ class FunctionMarginalizer(Generic[Array]):
         Alias for :meth:`marginalize`.
         """
         return self.marginalize(keep_indices)
+
+    def integrated_measure(self, keep_indices: List[int]) -> M:
+        """Return the measure the variables outside *keep_indices* are
+        integrated against.
+
+        Raises
+        ------
+        ValueError
+            If no variable is integrated out.
+        """
+        integrate_indices = sorted(set(range(self._nvars)) - set(keep_indices))
+        if not integrate_indices:
+            raise ValueError("keep_indices keeps every variable; nothing integrated")
+        return self._rule_provider(integrate_indices).measure()
 
     def marginalize(self, keep_indices: List[int]) -> ReducedFunction[Array]:
         """Integrate out all variables except keep_indices.
@@ -272,41 +368,104 @@ class FunctionMarginalizer(Generic[Array]):
                 self._nvars, self._nqoi, self._function.__call__, self._bkd
             )
 
-        quad_rule = self._quad_factory(integrate_indices)
-        quad_samples, quad_weights = quad_rule()
-        # quad_samples: (n_integrate, nquad), quad_weights: (nquad,)
+        evaluator = _MarginalizedEvaluator(
+            self._function,
+            self._rule_provider(integrate_indices),
+            list(keep_indices),
+            integrate_indices,
+        )
+        return ReducedFunction(len(keep_indices), self._nqoi, evaluator, self._bkd)
 
-        bkd = self._bkd
-        function = self._function
-        nvars = self._nvars
-        nqoi = self._nqoi
 
-        def eval_fn(samples_keep: Array) -> Array:
-            # samples_keep: (n_keep, nsamples)
-            nsamples = samples_keep.shape[1]
-            nquad = quad_samples.shape[1]
+class _BatchedIntegrand(Generic[Array]):
+    """f(x_keep, ·) for a batch of kept points, one row per (qoi, point).
 
-            # Repeat each keep-sample nquad times contiguously
-            samples_rep = bkd.repeat(samples_keep, nquad, axis=1)
-            # Tile quad points nsamples times
-            quad_tiled = bkd.tile(quad_samples, (1, nsamples))
+    Maps integration points (n_integrate, nquad) to values
+    (nqoi * nsamples, nquad), ordered qoi-major. A module-level class,
+    not a closure, so a reduced function pickles.
+    """
 
-            # Assemble full d-dimensional sample array
-            full = bkd.zeros((nvars, nsamples * nquad))
-            for kk, idx in enumerate(keep_indices):
-                full[idx] = samples_rep[kk]
-            for kk, idx in enumerate(integrate_indices):
-                full[idx] = quad_tiled[kk]
+    def __init__(
+        self,
+        function: FunctionProtocol[Array],
+        samples_keep: Array,
+        keep_indices: List[int],
+        integrate_indices: List[int],
+    ) -> None:
+        self._function = function
+        self._samples_keep = samples_keep
+        self._keep_indices = keep_indices
+        self._integrate_indices = integrate_indices
 
-            # Evaluate function: (nqoi, nsamples * nquad)
-            vals = function(full)
+    def __call__(self, quad_samples: Array) -> Array:
+        bkd = self._function.bkd()
+        nsamples = self._samples_keep.shape[1]
+        nquad = quad_samples.shape[1]
+        # Repeat each keep-sample nquad times contiguously
+        samples_rep = bkd.repeat(self._samples_keep, nquad, axis=1)
+        # Tile quad points nsamples times
+        quad_tiled = bkd.tile(quad_samples, (1, nsamples))
+        # Assemble full d-dimensional sample array
+        rows = {idx: samples_rep[kk] for kk, idx in enumerate(self._keep_indices)}
+        rows.update(
+            {idx: quad_tiled[kk] for kk, idx in enumerate(self._integrate_indices)}
+        )
+        # Evaluate function: (nqoi, nsamples * nquad)
+        vals = self._function(_stack_rows(rows, self._function.nvars(), bkd))
+        return bkd.reshape(vals, (self._function.nqoi() * nsamples, nquad))
 
-            # Reshape to (nqoi, nsamples, nquad), apply weights, sum
-            vals_3d = bkd.reshape(vals, (nqoi, nsamples, nquad))
-            result = bkd.sum(vals_3d * quad_weights[None, None, :], axis=2)
-            return result  # (nqoi, nsamples)
 
-        return ReducedFunction(len(keep_indices), nqoi, eval_fn, bkd)
+class _MarginalizedEvaluator(Generic[Array, M]):
+    """Evaluates g(x_keep) = ∫ f(x_keep, x_int) dν(x_int) with an integrator."""
+
+    def __init__(
+        self,
+        function: FunctionProtocol[Array],
+        integrator: MeasuredIntegratorProtocol[Array, M],
+        keep_indices: List[int],
+        integrate_indices: List[int],
+    ) -> None:
+        self._function = function
+        self._integrator = integrator
+        self._keep_indices = keep_indices
+        self._integrate_indices = integrate_indices
+
+    def __call__(self, samples_keep: Array) -> Array:
+        """Return g at kept points (n_keep, nsamples); shape (nqoi, nsamples)."""
+        integrand = _BatchedIntegrand(
+            self._function, samples_keep, self._keep_indices, self._integrate_indices
+        )
+        # (nqoi * nsamples, 1) -> (nqoi, nsamples)
+        return self._function.bkd().reshape(
+            self._integrator.integrate(integrand),
+            (self._function.nqoi(), samples_keep.shape[1]),
+        )
+
+
+class _CrossSectionEvaluator(Generic[Array]):
+    """Evaluates f with the non-kept variables fixed at nominal values."""
+
+    def __init__(
+        self,
+        function: FunctionProtocol[Array],
+        nominal_values: Array,
+        keep_indices: List[int],
+        fix_indices: List[int],
+    ) -> None:
+        self._function = function
+        self._nominal_values = nominal_values
+        self._keep_indices = keep_indices
+        self._fix_indices = fix_indices
+
+    def __call__(self, samples_keep: Array) -> Array:
+        """Return f at kept points (n_keep, nsamples); shape (nqoi, nsamples)."""
+        bkd = self._function.bkd()
+        ones = bkd.ones((samples_keep.shape[1],))
+        rows = {idx: samples_keep[kk] for kk, idx in enumerate(self._keep_indices)}
+        rows.update(
+            {idx: self._nominal_values[idx] * ones for idx in self._fix_indices}
+        )
+        return self._function(_stack_rows(rows, self._function.nvars(), bkd))
 
 
 class CrossSectionReducer(Generic[Array]):
@@ -372,23 +531,10 @@ class CrossSectionReducer(Generic[Array]):
                 self._nvars, self._nqoi, self._function.__call__, self._bkd
             )
 
-        bkd = self._bkd
-        function = self._function
-        nvars = self._nvars
-        nqoi = self._nqoi
-        nominal = self._nominal_values
-
-        def eval_fn(samples_keep: Array) -> Array:
-            # samples_keep: (n_keep, nsamples)
-            nsamples = samples_keep.shape[1]
-            full = bkd.zeros((nvars, nsamples))
-            for kk, idx in enumerate(keep_indices):
-                full[idx] = samples_keep[kk]
-            for idx in fix_indices:
-                full[idx] = nominal[idx]
-            return function(full)
-
-        return ReducedFunction(len(keep_indices), nqoi, eval_fn, bkd)
+        evaluator = _CrossSectionEvaluator(
+            self._function, self._nominal_values, list(keep_indices), fix_indices
+        )
+        return ReducedFunction(len(keep_indices), self._nqoi, evaluator, self._bkd)
 
 
 class ActiveSetFunction(Generic[Array]):
@@ -478,10 +624,20 @@ class ActiveSetFunction(Generic[Array]):
         """
         bkd = self._bkd
         nsamples = samples.shape[1]
-        full = bkd.repeat(self._nominal_values[:, None], nsamples, axis=1)
-        for kk, idx in enumerate(self._keep_indices):
-            full[idx] = samples[kk]
-        return full
+        ones = bkd.ones((nsamples,))
+        rows = {
+            idx: self._nominal_values[idx] * ones for idx in range(self._nvars_full)
+        }
+        rows.update({idx: samples[kk] for kk, idx in enumerate(self._keep_indices)})
+        return _stack_rows(rows, self._nvars_full, bkd)
+
+    def _expand_vec(self, vec: Array) -> Array:
+        """Embed a kept-variable vector (n_keep, 1) as (nvars_full, 1), zero
+        in the fixed variables."""
+        zero = self._bkd.zeros_like(vec[0])
+        rows = {idx: zero for idx in range(self._nvars_full)}
+        rows.update({idx: vec[kk] for kk, idx in enumerate(self._keep_indices)})
+        return _stack_rows(rows, self._nvars_full, self._bkd)
 
     def __call__(self, samples: Array) -> Array:
         """Evaluate the function at kept variables with fixed nominal values.
@@ -538,15 +694,9 @@ class ActiveSetFunction(Generic[Array]):
         """
         function_hvp = self._function_hvp
         if function_hvp is None:
-            raise RuntimeError(
-                "hvp is unavailable; check derivatives() before calling"
-            )
-        bkd = self._bkd
+            raise RuntimeError("hvp is unavailable; check derivatives() before calling")
         full_sample = self._assemble(sample)
-        full_vec = bkd.zeros((self._nvars_full, 1))
-        for kk, idx in enumerate(self._keep_indices):
-            full_vec[idx] = vec[kk]
-        result_full = function_hvp(full_sample, full_vec)
+        result_full = function_hvp(full_sample, self._expand_vec(vec))
         return result_full[self._keep_indices, :]
 
     def _whvp(self, sample: Array, vec: Array, weights: Array) -> Array:
@@ -571,10 +721,6 @@ class ActiveSetFunction(Generic[Array]):
             raise RuntimeError(
                 "whvp is unavailable; check derivatives() before calling"
             )
-        bkd = self._bkd
         full_sample = self._assemble(sample)
-        full_vec = bkd.zeros((self._nvars_full, 1))
-        for kk, idx in enumerate(self._keep_indices):
-            full_vec[idx] = vec[kk]
-        result_full = function_whvp(full_sample, full_vec, weights)
+        result_full = function_whvp(full_sample, self._expand_vec(vec), weights)
         return result_full[self._keep_indices, :]

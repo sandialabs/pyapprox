@@ -18,9 +18,7 @@ from pyapprox.probability.copula.distribution import (
 from pyapprox.probability.copula.gaussian import GaussianCopula
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.beta import BetaMarginal
-from pyapprox.quadrature.tensor_product_factory import (
-    TensorProductQuadratureFactory,
-)
+from pyapprox.quadrature.subset_rules import lebesgue_box_subset_rules
 from tests._helpers.markers import slow_test
 
 # TODO: the module is empty and only contains a test file. Should
@@ -50,13 +48,12 @@ def _make_3d_copula_distribution(bkd):
 
 
 def _make_quadrature_factory(domain, bkd, npoints=20):
-    """Create a Gauss-Legendre factory for the given domain."""
+    """Create Lebesgue Gauss-Legendre subset rules for the given domain."""
     nvars = domain.shape[0]
-    return TensorProductQuadratureFactory([npoints] * nvars, domain, bkd)
+    return lebesgue_box_subset_rules(domain, [npoints] * nvars, bkd)
 
 
 class TestMarginalizeDistributions:
-
     @slow_test
     def test_copula_1d_marginal_recovery(self, bkd) -> None:
         """1D marginal of copula distribution = original marginal PDF.
@@ -68,7 +65,7 @@ class TestMarginalizeDistributions:
         """
         dist, marginals, _ = _make_3d_copula_distribution(bkd)
         factory = _make_quadrature_factory(dist.domain(), bkd, npoints=40)
-        marginalizer = FunctionMarginalizer(dist, factory, bkd)
+        marginalizer = FunctionMarginalizer(dist, factory)
 
         test_pts = bkd.asarray(np.linspace(0.1, 0.9, 10).reshape(1, -1))
 
@@ -87,7 +84,7 @@ class TestMarginalizeDistributions:
         """
         dist, marginals, Sigma = _make_3d_copula_distribution(bkd)
         factory = _make_quadrature_factory(dist.domain(), bkd, npoints=40)
-        marginalizer = FunctionMarginalizer(dist, factory, bkd)
+        marginalizer = FunctionMarginalizer(dist, factory)
 
         # Keep variables 0 and 1
         marg_2d = marginalizer.marginalize([0, 1])
@@ -118,7 +115,7 @@ class TestMarginalizeDistributions:
         joint = IndependentJoint([beta_0, beta_1, beta_2], bkd)
 
         factory = _make_quadrature_factory(joint.domain(), bkd, npoints=10)
-        marginalizer = FunctionMarginalizer(joint, factory, bkd)
+        marginalizer = FunctionMarginalizer(joint, factory)
 
         # 1D marginal
         test_1d = bkd.asarray(np.linspace(0.05, 0.95, 10).reshape(1, -1))
@@ -147,7 +144,7 @@ class TestMarginalizeDistributions:
         errors = []
         for npts in [10, 20, 40]:
             factory = _make_quadrature_factory(dist.domain(), bkd, npoints=npts)
-            marginalizer = FunctionMarginalizer(dist, factory, bkd)
+            marginalizer = FunctionMarginalizer(dist, factory)
             marg_0 = marginalizer.marginalize([0])
             result = marg_0(test_pts)
             diff = bkd.to_numpy(result - expected)

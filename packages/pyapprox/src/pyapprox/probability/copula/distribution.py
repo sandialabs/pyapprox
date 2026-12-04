@@ -7,18 +7,20 @@ Composes a copula with marginal distributions to form a joint distribution:
 where u_i = F_i(x_i) is the probability integral transform.
 """
 
-from typing import Generic, List, Optional
+from typing import Generic, List, Optional, TypeVar
 
 import numpy as np
 
 from pyapprox.functions.marginalize import (
     DimensionReducerProtocol,
-    QuadratureFactoryProtocol,
+    SubsetRuleProviderProtocol,
 )
 from pyapprox.probability.copula.protocols import CopulaProtocol
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
+
+M = TypeVar("M")
 
 
 class CopulaDistribution(Generic[Array]):
@@ -252,7 +254,7 @@ class CopulaDistribution(Generic[Array]):
         self,
         plot_limits: Optional[Array] = None,
         reducer: Optional[DimensionReducerProtocol[Array]] = None,
-        quad_factory: Optional[QuadratureFactoryProtocol[Array]] = None,
+        rule_provider: Optional[SubsetRuleProviderProtocol[Array, M]] = None,
         variable_names: Optional[List[str]] = None,
     ) -> object:
         """
@@ -262,9 +264,12 @@ class CopulaDistribution(Generic[Array]):
         ``Plotter2DRectangularDomain``.  For ``nvars > 2``, returns a
         ``PairPlotter``.
 
-        Either *reducer* or *quad_factory* must be provided for
-        ``nvars > 2``.  If *quad_factory* is given, a
-        ``FunctionMarginalizer`` is built from it.  If *reducer* is
+        Either *reducer* or *rule_provider* must be provided for
+        ``nvars > 2``.  If *rule_provider* is given, a
+        ``FunctionMarginalizer`` is built from it; its rules must
+        integrate against the Lebesgue measure for the panels to be
+        marginal densities (e.g. ``lebesgue_box_subset_rules`` of
+        :mod:`pyapprox.quadrature.subset_rules`).  If *reducer* is
         given it is used directly (e.g. a ``CrossSectionReducer``).
 
         Parameters
@@ -276,9 +281,9 @@ class CopulaDistribution(Generic[Array]):
             Required if the distribution is unbounded.
         reducer : Optional[DimensionReducerProtocol[Array]]
             Dimension reducer for pair-plot panels.  Takes priority
-            over *quad_factory*.
-        quad_factory : Optional[QuadratureFactoryProtocol[Array]]
-            Quadrature factory for marginalizing the joint PDF.
+            over *rule_provider*.
+        rule_provider : Optional[SubsetRuleProviderProtocol[Array, M]]
+            Rules for integrating out variables of the joint PDF.
             Ignored if *reducer* is provided.
         variable_names : Optional[List[str]]
             Axis labels for the pair plot.
@@ -291,7 +296,7 @@ class CopulaDistribution(Generic[Array]):
         Raises
         ------
         ValueError
-            If ``nvars > 2`` and neither *reducer* nor *quad_factory*
+            If ``nvars > 2`` and neither *reducer* nor *rule_provider*
             is provided, or if the distribution is unbounded and
             *plot_limits* is not given.
         """
@@ -325,10 +330,10 @@ class CopulaDistribution(Generic[Array]):
             plot_limits = self.domain()
         if reducer is not None:
             return PairPlotter(reducer, plot_limits, self._bkd, variable_names)
-        if quad_factory is not None:
-            marginalizer = FunctionMarginalizer(self, quad_factory, self._bkd)
+        if rule_provider is not None:
+            marginalizer = FunctionMarginalizer(self, rule_provider)
             return PairPlotter(marginalizer, plot_limits, self._bkd, variable_names)
-        raise ValueError("For nvars > 2, provide either 'reducer' or 'quad_factory'")
+        raise ValueError("For nvars > 2, provide either 'reducer' or 'rule_provider'")
 
     def __repr__(self) -> str:
         """Return string representation."""

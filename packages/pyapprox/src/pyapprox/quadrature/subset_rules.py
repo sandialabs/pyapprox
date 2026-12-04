@@ -26,6 +26,16 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
+from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
+from pyapprox.quadrature.box_transform import BoxTransform
+from pyapprox.quadrature.change_of_measure import (
+    ChangeOfMeasure,
+    Lebesgue,
+    TargetDensityProtocol,
+)
+from pyapprox.quadrature.measures import UniformSymmetricCube
+from pyapprox.quadrature.univariate_reference import ReferenceRule1D
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.cartesian import cartesian_product_samples, outer_product_weights
@@ -181,3 +191,46 @@ class TensorProductSubsetRules(Generic[Array, M]):
 
     def __repr__(self) -> str:
         return f"TensorProductSubsetRules(nvars={self.nvars()})"
+
+
+def lebesgue_box_subset_rules(
+    domain: Array, npoints_1d: Sequence[int], bkd: Backend[Array]
+) -> TensorProductSubsetRules[Array, TargetDensityProtocol[Array]]:
+    """Return subset rules for the Lebesgue measure on a box.
+
+    Factor i is the ``npoints_1d[i]``-point Gauss-Legendre rule mapped
+    onto ``[domain[i, 0], domain[i, 1]]`` and reweighted to the Lebesgue
+    measure, so a subset rule's weights sum to the subset's volume.
+    Use it to marginalize a density: integrating a pdf over some
+    variables of a box leaves the marginal density of the others.
+
+    Parameters
+    ----------
+    domain : Array
+        Bounds [lb, ub] per variable. Shape: (nvars, 2)
+    npoints_1d : Sequence[int]
+        Number of Gauss points per variable.
+    bkd : Backend[Array]
+        Computational backend.
+
+    Raises
+    ------
+    ValueError
+        If ``domain`` and ``npoints_1d`` differ in length.
+    """
+    if domain.shape[0] != len(npoints_1d):
+        raise ValueError(
+            f"domain has {domain.shape[0]} variables, "
+            f"npoints_1d has {len(npoints_1d)} entries"
+        )
+    factors: List[MeasuredRule1DProtocol[Array, TargetDensityProtocol[Array]]] = []
+    for ii, npoints in enumerate(npoints_1d):
+        reference = ReferenceRule1D(
+            AffineGaussRule(LegendrePolynomial1D(bkd)),
+            npoints,
+            UniformSymmetricCube(1),
+            bkd,
+        )
+        interval = BoxTransform(domain[ii : ii + 1], bkd)
+        factors.append(ChangeOfMeasure(reference, interval, Lebesgue(bkd)))
+    return TensorProductSubsetRules(factors)

@@ -140,15 +140,15 @@ class TestPCEDimensionReducer:
     def test_equivalence_with_quadrature(self, bkd) -> None:
         """PCE analytical marginalization matches quadrature-based."""
         from pyapprox.surrogates.affine.marginal_quadrature import (
-            ProbabilityMeasureQuadratureFactory,
+            marginal_subset_rules,
         )
 
         pce, marginals = self._build_3d_pce(bkd)
         reducer = PCEDimensionReducer(pce, bkd)
 
         # Build quadrature-based marginalizer
-        quad_factory = ProbabilityMeasureQuadratureFactory(marginals, [10, 10, 10], bkd)
-        marginalizer = FunctionMarginalizer(pce, quad_factory, bkd)
+        quad_factory = marginal_subset_rules(marginals, [10, 10, 10], bkd)
+        marginalizer = FunctionMarginalizer(pce, quad_factory)
 
         np.random.seed(123)
         test_pts_1d = bkd.asarray(np.random.uniform(-1, 1, (1, 7)))

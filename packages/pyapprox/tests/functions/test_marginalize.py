@@ -5,12 +5,15 @@ CrossSectionReducer (fixing variables at nominal values).
 Pure function tests only (no probability imports).
 """
 
-from typing import Generic, List, Tuple
+import pickle
+from typing import Callable, Generic, List, Sequence, Tuple
 
 import numpy as np
+import pytest
 
 from pyapprox.functions.marginalize import (
     CrossSectionReducer,
+    FixedSubsetRules,
     FunctionMarginalizer,
 )
 from pyapprox.polynomials.univariate.globalpoly.jacobi import (
@@ -23,15 +26,13 @@ from pyapprox.quadrature.tensor_product import (
     TensorProductQuadratureRule,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.protocols.quadrature import (
-    MultivariateQuadratureRuleProtocol,
-)
 
 
 class _AffineRule(Generic[Array]):
     """Wraps a [-1,1] tensor product rule with affine mapping to [lb, ub].
 
-    Used only for testing. Satisfies MultivariateQuadratureRuleProtocol.
+    Used only for testing. Satisfies MeasuredRuleProtocol (Lebesgue on
+    the box).
     """
 
     def __init__(
@@ -68,9 +69,12 @@ class _AffineRule(Generic[Array]):
     def __call__(self) -> Tuple[Array, Array]:
         return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
 
-    def integrate(self, func):
+    def measure(self) -> str:
+        return "lebesgue on box"
+
+    def integrate(self, func: Callable[[Array], Array]) -> Array:
         values = func(self._samples)
-        return self._bkd.sum(self._weights[:, None] * values, axis=0)
+        return self._bkd.dot(values, self._weights)[:, None]
 
 
 class _TestQuadratureFactory(Generic[Array]):
@@ -91,9 +95,7 @@ class _TestQuadratureFactory(Generic[Array]):
     def bkd(self) -> Backend[Array]:
         return self._bkd
 
-    def __call__(
-        self, integrate_indices: List[int]
-    ) -> MultivariateQuadratureRuleProtocol[Array]:
+    def __call__(self, integrate_indices: Sequence[int]) -> _AffineRule[Array]:
         rules = [self._quad_rule] * len(integrate_indices)
         npts = [self._npoints_1d[i] for i in integrate_indices]
         tp = TensorProductQuadratureRule(self._bkd, rules, npts)
@@ -148,7 +150,7 @@ class TestFunctionMarginalizer:
         func = _PolynomialFunction3D(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
         factory = _TestQuadratureFactory([5, 5, 5], domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
 
         marg_2d = marginalizer.marginalize([0, 1])
         assert marg_2d.nvars() == 2
@@ -164,7 +166,7 @@ class TestFunctionMarginalizer:
         func = _PolynomialFunction3D(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
         factory = _TestQuadratureFactory([5, 5, 5], domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
 
         marg_1d = marginalizer.marginalize([0])
         assert marg_1d.nvars() == 1
@@ -180,7 +182,7 @@ class TestFunctionMarginalizer:
         func = _PolynomialFunction3D(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
         factory = _TestQuadratureFactory([5, 5, 5], domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
 
         marg_xz = marginalizer.marginalize([0, 2])
         assert marg_xz.nvars() == 2
@@ -196,7 +198,7 @@ class TestFunctionMarginalizer:
         func = _MultiQoIFunction2D(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0]])
         factory = _TestQuadratureFactory([5, 5], domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
 
         marg_1d = marginalizer.marginalize([0])
         assert marg_1d.nvars() == 1
@@ -215,7 +217,7 @@ class TestFunctionMarginalizer:
         func = _PolynomialFunction3D(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
         factory = _TestQuadratureFactory([5, 5, 5], domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
 
         marg_all = marginalizer.marginalize([0, 1, 2])
         assert marg_all.nvars() == 3
@@ -230,7 +232,7 @@ class TestFunctionMarginalizer:
         func = _PolynomialFunction3D(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
         factory = _TestQuadratureFactory([3, 3, 3], domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
 
         for nsamples in [1, 5, 10]:
             marg_1d = marginalizer.marginalize([1])
@@ -243,7 +245,7 @@ class TestFunctionMarginalizer:
         func = _PolynomialFunction3D(bkd)
         domain = bkd.asarray([[1.0, 3.0], [2.0, 4.0], [0.0, 1.0]])
         factory = _TestQuadratureFactory([5, 5, 5], domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
 
         marg_1d = marginalizer.marginalize([0])
         # int_{2}^{4} int_{0}^{1} x*y*z dz dy = x * (4^2-2^2)/2 * 0.5 = x * 3.0
@@ -252,8 +254,64 @@ class TestFunctionMarginalizer:
         expected = 3.0 * test_pts
         bkd.assert_allclose(result, expected, rtol=1e-12)
 
+    def test_integrated_measure_comes_from_the_rule(self, bkd: Backend[Array]) -> None:
+        domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
+        marginalizer = FunctionMarginalizer(
+            _PolynomialFunction3D(bkd), _TestQuadratureFactory([3, 3, 3], domain, bkd)
+        )
+        assert marginalizer.integrated_measure([0]) == "lebesgue on box"
+        with pytest.raises(ValueError, match="nothing integrated"):
+            marginalizer.integrated_measure([0, 1, 2])
+
+    def test_fixed_subset_rules(self, bkd: Backend[Array]) -> None:
+        domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [2.0, 4.0]])
+        rule = _TestQuadratureFactory([5, 5, 5], domain, bkd)([2])
+        marginalizer = FunctionMarginalizer(
+            _PolynomialFunction3D(bkd), FixedSubsetRules([2], rule, bkd)
+        )
+        # int_2^4 z dz = 6, so the reduced function is 6 x y
+        test_pts = bkd.asarray([[0.2, 0.5], [0.3, 0.7]])
+        bkd.assert_allclose(
+            marginalizer.marginalize([0, 1])(test_pts),
+            6.0 * test_pts[0:1] * test_pts[1:2],
+            rtol=1e-12,
+        )
+        with pytest.raises(ValueError, match=r"covers variables \[2\]"):
+            marginalizer.marginalize([2])
+
+    def test_reduced_function_pickles(self, numpy_bkd: Backend[Array]) -> None:
+        bkd = numpy_bkd
+        domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
+        reduced = FunctionMarginalizer(
+            _PolynomialFunction3D(bkd), _TestQuadratureFactory([4, 4, 4], domain, bkd)
+        ).marginalize([0, 2])
+        restored = pickle.loads(pickle.dumps(reduced))
+        pts = bkd.asarray([[0.2, 0.6], [0.3, 0.9]])
+        bkd.assert_allclose(restored(pts), reduced(pts), rtol=0.0)
+
+    def test_rejects_non_provider(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="SubsetRuleProviderProtocol"):
+            FunctionMarginalizer(
+                _PolynomialFunction3D(bkd),
+                object(),  # type: ignore[arg-type]
+            )
+
+    def test_fixed_subset_rules_rejects_non_rule(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="MeasuredIntegratorProtocol"):
+            FixedSubsetRules([0], object(), bkd)  # type: ignore[arg-type]
+
 
 class TestCrossSectionReducer:
+    def test_reduced_function_pickles(self, numpy_bkd: Backend[Array]) -> None:
+        bkd = numpy_bkd
+        reducer = CrossSectionReducer(
+            _PolynomialFunction3D(bkd), bkd.asarray([0.5, 0.4, 0.6]), bkd
+        )
+        reduced = reducer.reduce([0])
+        restored = pickle.loads(pickle.dumps(reduced))
+        pts = bkd.asarray([[0.2, 0.7]])
+        bkd.assert_allclose(restored(pts), reduced(pts), rtol=0.0)
+
     def test_cross_section_3d_to_1d(self, bkd) -> None:
         """f(x,y,z)=x*y*z, fix y=0.4 z=0.6 -> f(x)=0.24*x."""
         func = _PolynomialFunction3D(bkd)

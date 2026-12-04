@@ -7,17 +7,19 @@ polynomial's Gauss rule onto the marginal's domain. Weights sum to 1
 
 :mod:`pyapprox.quadrature` takes 1-D rules and never a marginal; these
 helpers build those rules for the marginals the library provides, for
-computing expectations E[f(X)], e.g. for marginalizing functions over
-input distributions in sensitivity analysis.
+computing expectations E[f(X)] (:func:`cubature_for_marginals`) and for
+integrating out input variables of a function
+(:func:`marginal_subset_rules`, for ``FunctionMarginalizer``).
 """
 
 from dataclasses import dataclass
-from typing import Generic, List, Sequence, Tuple
+from typing import Generic, Sequence, Tuple
 
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.quadrature.measures import ReferenceMeasure
-from pyapprox.quadrature.pushforward import Cubature
+from pyapprox.quadrature.pushforward import Cubature, PushforwardMeasure
+from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
 from pyapprox.quadrature.tensor_product import (
     TensorProductQuadratureRule,
 )
@@ -70,73 +72,6 @@ def gauss_rule_for_marginal(
         Probability-measure weights summing to 1. Shape: (npoints, 1)
     """
     return marginal_gauss_rule(marginal, bkd)(npoints)
-
-
-class ProbabilityMeasureQuadratureFactory(Generic[Array]):
-    """Factory building probability-measure quadrature rules for variable subsets.
-
-    Given ``integrate_indices``, builds a
-    :class:`TensorProductQuadratureRule` using
-    :func:`gauss_rule_for_marginal` with the actual marginal distributions.
-    Weights sum to 1 (probability measure).
-
-    This factory is intended for **probability-measure integration**,
-    where one integrates out a subset of variables with respect to
-    the probability distribution defined by the marginals. For
-    Lebesgue-measure integration, use
-    :class:`TensorProductQuadratureFactory` instead.
-
-    Parameters
-    ----------
-    marginals : Sequence[MarginalProtocol[Array]]
-        Marginal distributions for ALL variables.
-    npoints_1d : List[int]
-        Number of quadrature points per variable (for ALL variables).
-    bkd : Backend[Array]
-        Computational backend.
-    """
-
-    def __init__(
-        self,
-        marginals: Sequence[MarginalProtocol[Array]],
-        npoints_1d: List[int],
-        bkd: Backend[Array],
-    ):
-        if len(marginals) != len(npoints_1d):
-            raise ValueError(
-                f"marginals and npoints_1d must have the same length, "
-                f"got {len(marginals)} and {len(npoints_1d)}"
-            )
-        self._marginals = marginals
-        self._npoints_1d = npoints_1d
-        self._bkd = bkd
-
-    def bkd(self) -> Backend[Array]:
-        """Return the computational backend."""
-        return self._bkd
-
-    def __call__(
-        self, integrate_indices: List[int]
-    ) -> TensorProductQuadratureRule[Array]:
-        """Build a quadrature rule for the specified variable indices.
-
-        Parameters
-        ----------
-        integrate_indices : List[int]
-            Indices of variables to integrate out.
-
-        Returns
-        -------
-        TensorProductQuadratureRule[Array]
-            Quadrature rule with probability-measure weights (summing to 1)
-            on the domain of the specified variables.
-        """
-        npts = [self._npoints_1d[i] for i in integrate_indices]
-        rules = [
-            marginal_gauss_rule(self._marginals[i], self._bkd)
-            for i in integrate_indices
-        ]
-        return TensorProductQuadratureRule(self._bkd, rules, npts)
 
 
 @dataclass(frozen=True)
@@ -328,4 +263,38 @@ def cubature_for_marginals(
     return Cubature(
         MarginalCanonicalRule(pairings, npoints_1d, bkd),
         MarginalCanonicalTransform(pairings, bkd),
+    )
+
+
+def marginal_subset_rules(
+    marginals: Sequence[MarginalProtocol[Array]],
+    npoints_1d: Sequence[int],
+    bkd: Backend[Array],
+) -> TensorProductSubsetRules[
+    Array, PushforwardMeasure[Array, CanonicalMarginalsReference[Array]]
+]:
+    """Return subset rules for the product of independent marginals.
+
+    Factor i is the 1-D :func:`cubature_for_marginals` of ``marginals[i]``
+    with ``npoints_1d[i]`` Gauss points, so the rule for any subset
+    integrates against the product of those marginals (weights sum to 1)
+    and reports it through ``measure()``. Use it to integrate out input
+    variables of a function, e.g. for main effects in sensitivity
+    analysis.
+
+    Raises
+    ------
+    ValueError
+        If ``marginals`` and ``npoints_1d`` differ in length.
+    """
+    if len(marginals) != len(npoints_1d):
+        raise ValueError(
+            f"marginals and npoints_1d must have the same length, "
+            f"got {len(marginals)} and {len(npoints_1d)}"
+        )
+    return TensorProductSubsetRules(
+        [
+            cubature_for_marginals([marginal], [npoints], bkd)
+            for marginal, npoints in zip(marginals, npoints_1d)
+        ]
     )

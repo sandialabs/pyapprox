@@ -10,9 +10,7 @@ from pyapprox.functions.marginalize import (
     ReducedFunction,
 )
 from pyapprox.functions.plot.pair_plot import PairPlotter
-from pyapprox.quadrature.tensor_product_factory import (
-    TensorProductQuadratureFactory,
-)
+from pyapprox.quadrature.subset_rules import lebesgue_box_subset_rules
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -37,7 +35,7 @@ def _make_polynomial_3d(bkd: Backend[Array]):
 
 def _make_factory(domain, bkd, npoints=5):
     nvars = domain.shape[0]
-    return TensorProductQuadratureFactory([npoints] * nvars, domain, bkd)
+    return lebesgue_box_subset_rules(domain, [npoints] * nvars, bkd)
 
 
 class TestPairPlotter:
@@ -46,7 +44,7 @@ class TestPairPlotter:
         func = _make_polynomial_3d(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
         factory = _make_factory(domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
         plotter = PairPlotter(marginalizer, domain, bkd)
         fig, axes = plotter.plot(npts_1d=5)
         n = 3
@@ -62,7 +60,7 @@ class TestPairPlotter:
         func = _make_polynomial_3d(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
         factory = _make_factory(domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
         plotter = PairPlotter(marginalizer, domain, bkd)
         fig, axes = plotter.plot(npts_1d=5)
         for i in range(3):
@@ -76,7 +74,7 @@ class TestPairPlotter:
         func = _make_polynomial_3d(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
         factory = _make_factory(domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
         plotter = PairPlotter(marginalizer, domain, bkd)
         fig, axes = plotter.plot(npts_1d=5)
         for i in range(1, 3):
@@ -151,6 +149,6 @@ class TestPairPlotter:
         func = _make_polynomial_3d(bkd)
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
         factory = _make_factory(domain, bkd)
-        marginalizer = FunctionMarginalizer(func, factory, bkd)
+        marginalizer = FunctionMarginalizer(func, factory)
         plotter = PairPlotter(marginalizer, domain, bkd)
         assert plotter.nvars() == 3

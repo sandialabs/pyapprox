@@ -117,6 +117,29 @@ section is renamed to the version number when a release is tagged (see
 
 ### Changed
 
+- **Breaking: `FunctionMarginalizer` integrates against a measure its
+  rules state.** `FunctionMarginalizer(function, rule_provider)` no
+  longer takes `bkd` (it uses the function's) and takes a
+  `SubsetRuleProviderProtocol` in place of `QuadratureFactoryProtocol`:
+  for any subset of variables it returns an integrator with
+  `integrate(func)` and `measure()` (`MeasuredIntegratorProtocol`), so a
+  fixed rule and an adaptive integrator are both passed in configured.
+  `integrated_measure(keep_indices)` reports what a reduction
+  integrates against. Providers: `quadrature.subset_rules.
+  TensorProductSubsetRules` (product measures, from one 1-D rule per
+  variable, each declaring its measure), `lebesgue_box_subset_rules
+  (domain, npoints_1d, bkd)` (replaces `TensorProductQuadratureFactory`;
+  for marginal densities), `surrogates.affine.marginal_quadrature.
+  marginal_subset_rules(marginals, npoints_1d, bkd)` (replaces
+  `ProbabilityMeasureQuadratureFactory`; for expectations), and
+  `FixedSubsetRules(indices, rule, bkd)` (one rule for one subset, any
+  measure, dependent ones included). `CopulaDistribution.plotter` takes
+  `rule_provider=` in place of `quad_factory=`. Reduced functions now
+  pickle.
+- **Removed: `TensorProductQuadratureFactory` and
+  `ProbabilityMeasureQuadratureFactory`.** Their weights meant Lebesgue
+  or probability depending on which was picked; use the providers
+  above, whose rules state their measure.
 - **Breaking: `StroudCdD2/3/5` integrate against the uniform probability
   measure on [-1, 1]^d.** Their weights sum to 1, so `integrate` returns
   the mean of the integrand over the cube; it used to return the
