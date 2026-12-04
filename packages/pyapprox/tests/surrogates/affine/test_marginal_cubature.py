@@ -13,15 +13,16 @@ from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.probability.univariate.beta import BetaMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
+from pyapprox.quadrature.measures import ProductReference, UniformSymmetricCube
 from pyapprox.quadrature.pushforward import PushforwardMeasure
 from pyapprox.quadrature.subset_rules import ProductMeasure
 from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule
 from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal
 from pyapprox.surrogates.affine.marginal_quadrature import (
-    CanonicalMarginalsReference,
-    MarginalCanonicalRule,
+    CanonicalMarginalReference,
     MarginalCanonicalTransform,
     cubature_for_marginals,
+    marginal_canonical_rule,
     marginal_gauss_rule,
     marginal_subset_rules,
 )
@@ -61,8 +62,12 @@ class TestCubatureForMarginals:
         cubature = cubature_for_marginals(_marginals(bkd), [2, 2, 2], bkd)
         measure = cubature.measure()
         assert isinstance(measure, PushforwardMeasure)
-        assert isinstance(measure.reference, CanonicalMarginalsReference)
+        assert isinstance(measure.reference, ProductReference)
         assert measure.reference.nvars == 3
+        assert all(
+            isinstance(factor, CanonicalMarginalReference)
+            for factor in measure.reference.factors
+        )
         assert isinstance(measure.transform, MarginalCanonicalTransform)
 
     def test_rejects_length_mismatch(self, bkd: Backend[Array]) -> None:
@@ -96,11 +101,31 @@ class TestMarginalCanonicalTransform:
         marginals = _marginals(bkd)
         pairings = [polynomial_for_marginal(m, bkd) for m in marginals]
         others = [polynomial_for_marginal(m, bkd) for m in marginals]
-        rule = MarginalCanonicalRule(pairings, [2, 2, 2], bkd)
+        rule = marginal_canonical_rule(pairings, [2, 2, 2], bkd)
         with pytest.raises(ValueError, match="different pairings"):
             MarginalCanonicalTransform(others, bkd).check_reference(
                 rule.reference_measure()
             )
+
+    def test_rejects_other_factor_count(self, bkd: Backend[Array]) -> None:
+        pairings = [polynomial_for_marginal(m, bkd) for m in _marginals(bkd)]
+        rule = marginal_canonical_rule(pairings[:2], [2, 2], bkd)
+        with pytest.raises(ValueError, match="2 factors"):
+            MarginalCanonicalTransform(pairings, bkd).check_reference(
+                rule.reference_measure()
+            )
+
+    def test_rejects_non_product_reference(self, bkd: Backend[Array]) -> None:
+        pairings = [polynomial_for_marginal(m, bkd) for m in _marginals(bkd)]
+        transform = MarginalCanonicalTransform(pairings, bkd)
+        with pytest.raises(TypeError, match="UniformSymmetricCube"):
+            transform.check_reference(UniformSymmetricCube(3))  # type: ignore[arg-type]
+
+    def test_rejects_foreign_factor(self, bkd: Backend[Array]) -> None:
+        pairing = polynomial_for_marginal(UniformMarginal(0.0, 1.0, bkd), bkd)
+        reference = ProductReference(1, (UniformSymmetricCube(1),))
+        with pytest.raises(TypeError, match="factor 0"):
+            MarginalCanonicalTransform([pairing], bkd).check_reference(reference)
 
     def test_rejects_wrong_nvars_samples(self, bkd: Backend[Array]) -> None:
         pairings = [polynomial_for_marginal(m, bkd) for m in _marginals(bkd)]
@@ -110,8 +135,15 @@ class TestMarginalCanonicalTransform:
             )
 
 
-class TestCanonicalMarginalsReference:
-    def test_rejects_nvars_mismatch(self, bkd: Backend[Array]) -> None:
+class TestMarginalCanonicalRule:
+    def test_rejects_length_mismatch(self, bkd: Backend[Array]) -> None:
+        pairings = [polynomial_for_marginal(m, bkd) for m in _marginals(bkd)]
+        with pytest.raises(ValueError, match="same length"):
+            marginal_canonical_rule(pairings, [2, 2], bkd)
+
+
+class TestCanonicalMarginalReference:
+    def test_rejects_multivariate(self, bkd: Backend[Array]) -> None:
         pairing = polynomial_for_marginal(UniformMarginal(0.0, 1.0, bkd), bkd)
-        with pytest.raises(ValueError, match="1 pairings"):
-            CanonicalMarginalsReference(2, (pairing,))
+        with pytest.raises(ValueError, match="must be 1"):
+            CanonicalMarginalReference(2, pairing)

@@ -6,20 +6,22 @@ from typing import Sequence
 from typing import Tuple
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.probability.protocols.distribution import MarginalProtocol
+from pyapprox.quadrature.measures import ProductReference
 from pyapprox.quadrature.measures import ReferenceMeasure
 from pyapprox.quadrature.pushforward import Cubature
 from pyapprox.quadrature.pushforward import PushforwardMeasure
 from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
-from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule
+from pyapprox.quadrature.tensor_reference import MixedMeasureTensorRule
+from pyapprox.quadrature.univariate_reference import ReferenceRule1D
 from pyapprox.surrogates.affine.marginal_bases import MarginalPolynomial
 from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.surrogates.affine.marginal_quadrature import marginal_gauss_rule as marginal_gauss_rule
 from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal as gauss_rule_for_marginal
-from pyapprox.surrogates.affine.marginal_quadrature import CanonicalMarginalsReference as CanonicalMarginalsReference
-from pyapprox.surrogates.affine.marginal_quadrature import MarginalCanonicalRule as MarginalCanonicalRule
+from pyapprox.surrogates.affine.marginal_quadrature import CanonicalMarginalReference as CanonicalMarginalReference
+from pyapprox.surrogates.affine.marginal_quadrature import marginal_canonical_rule as marginal_canonical_rule
 from pyapprox.surrogates.affine.marginal_quadrature import MarginalCanonicalTransform as MarginalCanonicalTransform
 from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals as cubature_for_marginals
 from pyapprox.surrogates.affine.marginal_quadrature import marginal_subset_rules as marginal_subset_rules
-__all__ = ['marginal_gauss_rule', 'gauss_rule_for_marginal', 'CanonicalMarginalsReference', 'MarginalCanonicalRule', 'MarginalCanonicalTransform', 'cubature_for_marginals', 'marginal_subset_rules']
+__all__ = ['marginal_gauss_rule', 'gauss_rule_for_marginal', 'CanonicalMarginalReference', 'marginal_canonical_rule', 'MarginalCanonicalTransform', 'cubature_for_marginals', 'marginal_subset_rules']

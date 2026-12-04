@@ -34,10 +34,18 @@ section is renamed to the version number when a release is tagged (see
 - `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals
   (marginals, npoints_1d, bkd)`: a `Cubature` for independent marginals.
   It tensorizes each marginal's orthonormal-polynomial Gauss rule on the
-  canonical domain (`MarginalCanonicalRule`, reference measure
-  `CanonicalMarginalsReference`) and maps each variable onto its
-  marginal's domain (`MarginalCanonicalTransform`); `integrate(f)`
-  returns E[f(X)].
+  canonical domain (`marginal_canonical_rule`, reference measure the
+  `ProductReference` of one `CanonicalMarginalReference` per variable)
+  and maps each variable onto its marginal's domain
+  (`MarginalCanonicalTransform`); `integrate(f)` returns E[f(X)].
+- `pyapprox.quadrature.CommonMeasureTensorRule(factors)` and
+  `MixedMeasureTensorRule(factors)`: tensor products of 1-D reference
+  rules (e.g. `pyapprox.quadrature.univariate_reference.ReferenceRule1D`).
+  The first requires one measure for every factor and declares its
+  d-variate version (mypy checks its pairing with a transform); the
+  second accepts factors on any measures and declares their
+  `pyapprox.quadrature.ProductReference`, which a transform checks at
+  runtime.
 - Backend methods `ndtri` (standard normal quantile, accurate in the
   tails), `xlogy` (`x log y` with `0 log 0 = 0`) and `stop_gradient`
   (the value with no derivative: `v + (s - stop_gradient(s))` attaches

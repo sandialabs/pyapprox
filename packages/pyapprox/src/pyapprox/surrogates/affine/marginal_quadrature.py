@@ -17,12 +17,11 @@ from typing import Generic, Sequence, Tuple
 
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.probability.protocols.distribution import MarginalProtocol
-from pyapprox.quadrature.measures import ReferenceMeasure
+from pyapprox.quadrature.measures import ProductReference, ReferenceMeasure
 from pyapprox.quadrature.pushforward import Cubature, PushforwardMeasure
 from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
-from pyapprox.quadrature.tensor_product import (
-    TensorProductQuadratureRule,
-)
+from pyapprox.quadrature.tensor_reference import MixedMeasureTensorRule
+from pyapprox.quadrature.univariate_reference import ReferenceRule1D
 from pyapprox.surrogates.affine.marginal_bases import (
     MarginalPolynomial,
     polynomial_for_marginal,
@@ -75,41 +74,47 @@ def gauss_rule_for_marginal(
 
 
 @dataclass(frozen=True)
-class CanonicalMarginalsReference(ReferenceMeasure, Generic[Array]):
-    """Independent marginals, each on its polynomial's canonical domain.
+class CanonicalMarginalReference(ReferenceMeasure, Generic[Array]):
+    """One marginal on its polynomial's canonical domain.
 
-    Factor i is the image of marginal i under ``pairings[i].transform``:
-    the measure ``pairings[i].polynomial`` is orthonormal under. Pushing
-    it forward by the inverse maps (:class:`MarginalCanonicalTransform`)
-    gives the product of the marginals.
+    The image of the marginal under ``pairing.transform``: the measure
+    ``pairing.polynomial`` is orthonormal under. Pushing it forward by
+    the inverse map gives the marginal. The reference of
+    :func:`cubature_for_marginals` is the
+    :class:`~pyapprox.quadrature.measures.ProductReference` of one of
+    these per variable.
 
     Raises
     ------
     ValueError
-        If ``nvars`` differs from the number of pairings.
+        If ``nvars`` is not 1.
     """
 
-    pairings: Tuple[MarginalPolynomial[Array], ...]
+    pairing: MarginalPolynomial[Array]
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        if self.nvars != len(self.pairings):
-            raise ValueError(
-                f"nvars is {self.nvars} but there are {len(self.pairings)} pairings"
-            )
+        if self.nvars != 1:
+            raise ValueError(f"nvars must be 1, got {self.nvars}")
 
 
-class MarginalCanonicalRule(Generic[Array]):
-    """Tensor product of the pairings' Gauss rules on their canonical domains.
+def marginal_canonical_rule(
+    pairings: Sequence[MarginalPolynomial[Array]],
+    npoints_1d: Sequence[int],
+    bkd: Backend[Array],
+) -> MixedMeasureTensorRule[Array]:
+    """Return the tensor of the pairings' Gauss rules on their canonical domains.
 
-    A reference rule for :class:`CanonicalMarginalsReference`: points on
-    each polynomial's canonical domain, probability weights summing to 1.
+    Factor i is the ``npoints_1d[i]``-point Gauss rule of
+    ``pairings[i].polynomial``, declaring
+    :class:`CanonicalMarginalReference` of that pairing; probability
+    weights summing to 1.
 
     Parameters
     ----------
     pairings : Sequence[MarginalPolynomial[Array]]
-        One per variable. The rule raises each polynomial's number of
-        terms as needed, so pass pairings no basis shares.
+        One per variable. Each Gauss rule raises its polynomial's number
+        of terms as needed, so pass pairings no basis shares.
     npoints_1d : Sequence[int]
         Number of Gauss points per variable.
     bkd : Backend[Array]
@@ -120,49 +125,30 @@ class MarginalCanonicalRule(Generic[Array]):
     ValueError
         If ``pairings`` and ``npoints_1d`` differ in length.
     """
-
-    def __init__(
-        self,
-        pairings: Sequence[MarginalPolynomial[Array]],
-        npoints_1d: Sequence[int],
-        bkd: Backend[Array],
-    ) -> None:
-        if len(pairings) != len(npoints_1d):
-            raise ValueError(
-                f"pairings and npoints_1d must have the same length, "
-                f"got {len(pairings)} and {len(npoints_1d)}"
+    if len(pairings) != len(npoints_1d):
+        raise ValueError(
+            f"pairings and npoints_1d must have the same length, "
+            f"got {len(pairings)} and {len(npoints_1d)}"
+        )
+    return MixedMeasureTensorRule(
+        [
+            ReferenceRule1D(
+                AffineGaussRule(pairing.polynomial),
+                npoints,
+                CanonicalMarginalReference(1, pairing),
+                bkd,
             )
-        self._bkd = bkd
-        self._reference = CanonicalMarginalsReference(len(pairings), tuple(pairings))
-        rules = [AffineGaussRule(pairing.polynomial) for pairing in pairings]
-        self._rule = TensorProductQuadratureRule(bkd, rules, list(npoints_1d))
-
-    def bkd(self) -> Backend[Array]:
-        """Return the computational backend."""
-        return self._bkd
-
-    def reference_measure(self) -> CanonicalMarginalsReference[Array]:
-        """Return the marginals on their canonical domains."""
-        return self._reference
-
-    def nvars(self) -> int:
-        """Return the number of variables."""
-        return self._reference.nvars
-
-    def nsamples(self) -> int:
-        """Return the number of points."""
-        return self._rule.nsamples()
-
-    def __call__(self) -> Tuple[Array, Array]:
-        """Return canonical points (nvars, n) and weights (n,) summing to 1."""
-        return self._rule()
+            for pairing, npoints in zip(pairings, npoints_1d)
+        ]
+    )
 
 
 class MarginalCanonicalTransform(Generic[Array]):
     """Maps each variable from its polynomial's canonical domain to its marginal's.
 
-    Accepts only the :class:`CanonicalMarginalsReference` built from the
-    same pairings, so the map and the measure cannot disagree.
+    Accepts only a :class:`~pyapprox.quadrature.measures.ProductReference`
+    whose factor i is the :class:`CanonicalMarginalReference` of this
+    transform's pairing i, so the map and the measure cannot disagree.
 
     Parameters
     ----------
@@ -187,26 +173,36 @@ class MarginalCanonicalTransform(Generic[Array]):
         """Return the number of variables."""
         return len(self._pairings)
 
-    def check_reference(self, reference: CanonicalMarginalsReference[Array]) -> None:
+    def check_reference(self, reference: ProductReference) -> None:
         """Raise unless ``reference`` was built from this transform's pairings.
 
         Raises
         ------
         TypeError
-            If ``reference`` is not a :class:`CanonicalMarginalsReference`.
+            If ``reference`` is not a ``ProductReference`` or a factor is
+            not a :class:`CanonicalMarginalReference`.
         ValueError
-            If it pairs other polynomials or transforms.
+            If it has another number of factors or pairs other
+            polynomials or transforms.
         """
-        if not isinstance(reference, CanonicalMarginalsReference):
+        if not isinstance(reference, ProductReference):
             raise TypeError(
-                "MarginalCanonicalTransform maps a CanonicalMarginalsReference, "
+                "MarginalCanonicalTransform maps a ProductReference, "
                 f"got {type(reference).__name__}"
             )
-        if len(reference.pairings) != len(self._pairings) or any(
-            ours is not theirs
-            for ours, theirs in zip(self._pairings, reference.pairings)
-        ):
-            raise ValueError("reference was built from different pairings")
+        if len(reference.factors) != len(self._pairings):
+            raise ValueError(
+                f"reference has {len(reference.factors)} factors, "
+                f"transform has {len(self._pairings)} pairings"
+            )
+        for ii, (ours, factor) in enumerate(zip(self._pairings, reference.factors)):
+            if not isinstance(factor, CanonicalMarginalReference):
+                raise TypeError(
+                    f"factor {ii} must be a CanonicalMarginalReference, "
+                    f"got {type(factor).__name__}"
+                )
+            if factor.pairing is not ours:
+                raise ValueError("reference was built from different pairings")
 
     def map_from_reference(self, samples: Array) -> Array:
         """Map canonical points (nvars, n) onto the marginals' domains.
@@ -234,7 +230,7 @@ def cubature_for_marginals(
     marginals: Sequence[MarginalProtocol[Array]],
     npoints_1d: Sequence[int],
     bkd: Backend[Array],
-) -> Cubature[Array, CanonicalMarginalsReference[Array]]:
+) -> Cubature[Array, ProductReference]:
     """Return a tensor Gauss cubature for independent marginals.
 
     Each marginal is paired with its orthonormal polynomial by
@@ -261,7 +257,7 @@ def cubature_for_marginals(
     """
     pairings = tuple(polynomial_for_marginal(marginal, bkd) for marginal in marginals)
     return Cubature(
-        MarginalCanonicalRule(pairings, npoints_1d, bkd),
+        marginal_canonical_rule(pairings, npoints_1d, bkd),
         MarginalCanonicalTransform(pairings, bkd),
     )
 
@@ -271,7 +267,7 @@ def marginal_subset_rules(
     npoints_1d: Sequence[int],
     bkd: Backend[Array],
 ) -> TensorProductSubsetRules[
-    Array, PushforwardMeasure[Array, CanonicalMarginalsReference[Array]]
+    Array, PushforwardMeasure[Array, ProductReference]
 ]:
     """Return subset rules for the product of independent marginals.
 
