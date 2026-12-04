@@ -1,22 +1,19 @@
 """
 Gaussian quadrature sampler for OED.
 
-This module provides a wrapper around the surrogates quadrature infrastructure
-to create tensor product Gauss-Hermite quadrature for standard normal distributions.
+This module provides a sampler with the tensor product Gauss-Hermite rule
+for independent standard normal variables, built by
+:func:`~pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals`.
 """
 
 from typing import Generic, Tuple
 
-from pyapprox.polynomials.univariate import (
-    GaussQuadratureRule,
-    HermitePolynomial1D,
-)
-from pyapprox.quadrature import TensorProductQuadratureRule
+from pyapprox.probability.univariate.gaussian import GaussianMarginal
+from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals
 from pyapprox.util.backends.protocols import Array, Backend
 
 
-# TODO: should use univariate quadrature factory from marginals. Should work for
-# any marginals not just gaussian.
+# TODO: should work for any marginals, not just standard normal.
 class GaussianQuadratureSampler(Generic[Array]):
     """
     Tensor product Gaussian quadrature sampler for standard normal.
@@ -67,26 +64,11 @@ class GaussianQuadratureSampler(Generic[Array]):
 
     def _build_quadrature(self) -> Tuple[Array, Array]:
         """Build the tensor product Gauss-Hermite samples and weights."""
-        # Create Hermite polynomial for standard normal (rho=0, prob_meas=True)
-        hermite = HermitePolynomial1D(self._bkd, rho=0.0, prob_meas=True)
-        hermite.set_nterms(self._npoints_1d)
-
-        # Create Gauss quadrature rule
-        gauss_rule = GaussQuadratureRule(hermite)
-
-        # Create univariate rules for all dimensions
-        univariate_rules = [gauss_rule] * self._nvars
-        npoints_1d_list = [self._npoints_1d] * self._nvars
-
-        # Build tensor product quadrature
-        tp_rule = TensorProductQuadratureRule(
-            self._bkd,
-            univariate_rules,
-            npoints_1d_list,
+        marginals = [GaussianMarginal(0.0, 1.0, self._bkd) for _ in range(self._nvars)]
+        cubature = cubature_for_marginals(
+            marginals, [self._npoints_1d] * self._nvars, self._bkd
         )
-
-        # Get samples and weights
-        return tp_rule()
+        return cubature()
 
     def bkd(self) -> Backend[Array]:
         """Get the backend used for computations."""

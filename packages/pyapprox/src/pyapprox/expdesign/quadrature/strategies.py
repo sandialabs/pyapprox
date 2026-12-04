@@ -63,8 +63,8 @@ class GaussStrategy(Generic[Array]):
     """Gauss-Hermite quadrature strategy for Gaussian marginals.
 
     Uses tensor product Gauss-Hermite quadrature for distributions with
-    all Gaussian marginals. Samples are generated on standard normal and
-    then transformed via affine transformation: x = mean + std * z.
+    all Gaussian marginals, built by ``cubature_for_marginals``: points on
+    the standard normal, mapped by x = mean + std * z.
 
     This is the most accurate strategy for Gaussian distributions, but
     only works when all marginals are GaussianMarginal.
@@ -122,42 +122,13 @@ class GaussStrategy(Generic[Array]):
         nvars = distribution.nvars()
         npoints_1d = max(1, int(n_approx ** (1.0 / nvars)))
 
-        # Import quadrature infrastructure
-        from pyapprox.polynomials.univariate.globalpoly.hermite import (
-            HermitePolynomial1D,
-        )
-        from pyapprox.polynomials.univariate.globalpoly.quadrature import (
-            GaussQuadratureRule,
-        )
-        from pyapprox.quadrature.tensor_product import (
-            TensorProductQuadratureRule,
+        from pyapprox.surrogates.affine.marginal_quadrature import (
+            cubature_for_marginals,
         )
 
-        # Create Hermite polynomial for standard normal
-        hermite = HermitePolynomial1D(bkd, rho=0.0, prob_meas=True)
-        gauss_rule = GaussQuadratureRule(hermite)
-
-        # Wrapper to match TensorProductQuadratureRule interface
-        # GaussQuadratureRule returns (points, weights) with shapes
-        # (1, npoints) and (npoints, 1), but TensorProductQuadratureRule
-        # expects 1D arrays
-        def gauss_rule_1d(npts: int) -> Tuple[Array, Array]:
-            pts, wts = gauss_rule(npts)
-            return bkd.flatten(pts), bkd.flatten(wts)
-
-        # Build tensor product rule
-        tp_rule = TensorProductQuadratureRule(
-            bkd,
-            [gauss_rule_1d] * nvars,
-            [npoints_1d] * nvars,
-        )
-        std_samples, weights = tp_rule()
-
-        # Transform from standard normal to actual distribution
-        # x_i = mean_i + std_i * z_i for each marginal
-        means = bkd.asarray([[g.mean_value()] for g in gaussians])
-        stds = bkd.asarray([[g.std()] for g in gaussians])
-        return means + stds * std_samples, weights
+        # Gauss-Hermite on each marginal's canonical domain, mapped by
+        # x = mean + std * z
+        return cubature_for_marginals(gaussians, [npoints_1d] * nvars, bkd)()
 
 
 class MCStrategy(Generic[Array]):
