@@ -128,6 +128,14 @@ section is renamed to the version number when a release is tagged (see
 
 ### Changed
 
+- **Breaking: `GammaMarginal` takes `max_shape` in place of
+  `quadrature_rule` and `nquad_samples`.** Its CDF no longer integrates
+  by quadrature (see Fixed); `max_shape` (default 100) is the largest
+  shape the CDF computes to full accuracy and the shape
+  hyperparameter's upper bound (it was 1e10), and a larger shape at
+  construction raises `ValueError`. The CDF's cost grows like
+  `sqrt(max_shape)`. For speed without derivatives, use
+  `ScipyContinuousMarginal(scipy.stats.gamma(...), bkd)`.
 - **Breaking: `FunctionMarginalizer` integrates against a measure its
   rules state.** `FunctionMarginalizer(function, rule_provider)` no
   longer takes `bkd` (it uses the function's) and takes a
@@ -487,6 +495,15 @@ section is renamed to the version number when a release is tagged (see
 
 ### Fixed
 
+- `GammaMarginal.cdf` was wrong for shapes below 1 (off by up to 0.24
+  at shape 0.3, 1.9e-2 at 0.7) and its derivatives in the shape were
+  wrong for every shape below 1 and at large `x` (off by up to 1.3): it
+  integrated a singular integrand with a 50-point Gauss-Legendre rule.
+  It is now the regularized incomplete gamma function computed in
+  backend operations (series and continued fraction), equal to mpmath to
+  1e-12 relative, with derivatives of every order in the sample and
+  both parameters by autodiff (first in the shape to 1e-11, second to
+  1e-8 of the first). `invcdf`'s Newton step now runs on this CDF.
 - `TorchBkd.ndtr` rounded the lower tail of the standard normal CDF to
   zero (0 at -10, where the value is 7.6e-24; 2% off at -8): it used
   `torch.special.ndtr`, which is `0.5 (1 + erf(x/√2))`. It is now

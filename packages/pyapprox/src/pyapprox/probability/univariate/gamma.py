@@ -13,16 +13,16 @@ import numpy as np
 from pyapprox.linalg.rootfinding.newton import (
     NewtonSolver,
 )
-from pyapprox.probability.protocols import UniformQuadratureRule01Protocol
+from pyapprox.probability.univariate._incomplete_gamma import (
+    iterations_for_max_shape,
+    regularized_lower_gamma,
+)
 from pyapprox.probability.univariate._support_ends import (
     log_slope_limit,
     power_log,
     slope_limit,
 )
-from pyapprox.probability.univariate.beta import (
-    ScipyGaussLegendreQuadrature01,
-    _boundary_split,
-)
+from pyapprox.probability.univariate.beta import _boundary_split
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
     HyperParameterList,
@@ -36,7 +36,7 @@ class _GammaCDFNewtonResidual(Generic[Array]):
     def __init__(self, marginal: "GammaMarginal[Array]") -> None:
         self._marginal = marginal
         self._bkd = marginal.bkd()
-        self._usamples: Array = None  # type: ignore
+        self._usamples: Optional[Array] = None
 
     def bkd(self) -> Backend[Array]:
         return self._bkd
@@ -49,6 +49,8 @@ class _GammaCDFNewtonResidual(Generic[Array]):
 
     def __call__(self, iterate: Array) -> Array:
         """Compute residual: CDF(x) - p."""
+        if self._usamples is None:
+            raise RuntimeError("set_usamples must be called before the residual")
         # Convert 1D iterate to 2D for marginal.cdf
         iterate_2d = self._bkd.reshape(iterate, (1, -1))
         cdf_vals = self._marginal.cdf(iterate_2d)
@@ -70,7 +72,12 @@ class GammaMarginal(Generic[Array]):
     Gamma distribution on [0, infinity) with autograd support.
 
     Implements MarginalWithJacobianProtocol with analytical formulas for
-    PDF and logpdf, and numerical quadrature for CDF (autograd-compatible).
+    PDF and logpdf. The CDF is the regularized incomplete gamma function
+    computed in backend operations (series and continued fraction), exact
+    to rounding, so its derivatives in the sample and in both parameters,
+    of every order, come from automatic differentiation; the NumPy
+    backend gets values only. For speed without derivatives use
+    ``ScipyContinuousMarginal(scipy.stats.gamma(...), bkd)``.
 
     The Gamma distribution has PDF:
         f(x; k, theta) = x^{k-1} * exp(-x/theta) / (theta^k * Gamma(k))
@@ -80,23 +87,25 @@ class GammaMarginal(Generic[Array]):
     Parameters
     ----------
     shape : float or Array
-        Shape parameter k (k > 0). Can be Array for autograd w.r.t. parameters.
+        Shape parameter k (0 < k <= max_shape). Can be Array for autograd
+        w.r.t. parameters.
     scale : float or Array, optional
         Scale parameter theta (theta > 0). Default is 1.0.
     bkd : Backend[Array]
         The backend to use for computations.
-    quadrature_rule : UniformQuadratureRule01Protocol[Array], optional
-        Quadrature rule on [0, 1] with Lebesgue measure for CDF computation.
-        If not provided, uses ScipyGaussLegendreQuadrature01.
-    nquad_samples : int, optional
-        Number of quadrature samples for CDF computation. Default is 50.
+    max_shape : float, optional
+        The largest shape the CDF computes to full accuracy, and the
+        upper bound of the shape hyperparameter. The CDF's cost grows
+        like ``sqrt(max_shape)`` (a fixed number of iterations, so it
+        never waits on the device): 148 iterations at the default 100,
+        365 at 1000. A shape set above it through the hyperparameters
+        gives an inaccurate CDF. Default is 100.
 
     Examples
     --------
     >>> import numpy as np
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
-    >>> # Default quadrature rule is used automatically
     >>> dist = GammaMarginal(shape=2.0, scale=1.0, bkd=bkd)
     >>> samples = np.array([[0.5, 1.0, 2.0]])  # Shape: (1, 3)
     >>> pdf_vals = dist(samples)  # PDF values, shape: (1, 3)
@@ -107,14 +116,13 @@ class GammaMarginal(Generic[Array]):
         self,
         shape: float,
         scale: float = 1.0,
-        bkd: Backend[Array] = None,  # type: ignore
-        quadrature_rule: Optional[UniformQuadratureRule01Protocol[Array]] = None,
-        nquad_samples: int = 50,
+        bkd: Optional[Backend[Array]] = None,
+        max_shape: float = 100.0,
     ):
         if bkd is None:
             raise ValueError("bkd must be provided")
 
-        self._bkd = bkd
+        self._bkd: Backend[Array] = bkd
 
         # Store parameters - convert to floats for validation
         shape_val = float(shape)
@@ -124,6 +132,12 @@ class GammaMarginal(Generic[Array]):
             raise ValueError(f"shape must be positive, got {shape_val}")
         if scale_val <= 0:
             raise ValueError(f"scale must be positive, got {scale_val}")
+        if shape_val > max_shape:
+            raise ValueError(
+                f"shape {shape_val} exceeds max_shape {max_shape}; raise "
+                "max_shape (the CDF's cost grows like its square root)"
+            )
+        self._niterations = iterations_for_max_shape(max_shape)
 
         # Create hyperparameter list for parameter optimization
         # Both parameters are positive, so use log transform
@@ -131,7 +145,7 @@ class GammaMarginal(Generic[Array]):
             name="shape",
             nparams=1,
             user_values=shape_val,
-            user_bounds=(1e-10, 1e10),
+            user_bounds=(1e-10, max_shape),
             bkd=bkd,
         )
         self._scale_hyp = LogHyperParameter(
@@ -143,75 +157,22 @@ class GammaMarginal(Generic[Array]):
         )
         self._hyp_list = HyperParameterList([self._shape_hyp, self._scale_hyp])
 
-        # Setup quadrature for CDF (autograd-compatible)
-        # Use default GaussLegendreQuadrature01 if none provided
-        if quadrature_rule is None:
-            quadrature_rule = ScipyGaussLegendreQuadrature01(bkd)
-        self._quadrature_rule = quadrature_rule
-        self._quadx_01: Optional[Array] = None
-        self._quadw_01: Optional[Array] = None
-        self._newton_solver: Optional[NewtonSolver[Array]] = None
-        self._newton_residual: Optional[_GammaCDFNewtonResidual[Array]] = None
-
-        self._setup_quadrature(quadrature_rule, nquad_samples)
-        # Setup Newton solver for inverse CDF
-        self._setup_newton_solver()
-
-        # Store scipy distribution for initial guess and rvs
-        from scipy import stats
-
-        self._scipy_rv = stats.gamma(shape_val, scale=scale_val)
-
-    def _setup_quadrature(
-        self,
-        quadrature_rule: UniformQuadratureRule01Protocol[Array],
-        nquad_samples: int,
-    ) -> None:
-        """Setup quadrature for Gamma CDF.
-
-        The quadrature rule must be on [0, 1] with the Lebesgue measure.
-
-        Raises
-        ------
-        ValueError
-            If the quadrature rule does not integrate the Lebesgue measure
-            on [0, 1] (validated by integrating f(x)=x^2 which should be 1/3).
-        """
-        points, weights = quadrature_rule(nquad_samples)
-        self._quadx_01 = self._bkd.flatten(points)
-        self._quadw_01 = self._bkd.flatten(weights)
-
-        # Validate: integral of f(x)=x^2 on [0,1] should be 1/3
-        x_squared = self._quadx_01**2
-        integral = self._bkd.sum(x_squared * self._quadw_01)
-        expected = 1.0 / 3.0
-        if not self._bkd.allclose(
-            self._bkd.atleast_1d(integral),
-            self._bkd.atleast_1d(self._bkd.asarray(expected)),
-            rtol=1e-6,
-            atol=1e-8,
-        ):
-            integral_val = self._bkd.to_float(integral)
-            raise ValueError(
-                f"Quadrature rule does not integrate Lebesgue measure on [0, 1]. "
-                f"Expected integral of x^2 to be "
-                f"{expected:.10f}, got {integral_val:.10f}. "
-                "Ensure the quadrature rule has points "
-                "in [0, 1] and weights sum to 1."
-            )
-
-    def _setup_newton_solver(self) -> None:
-        """Setup Newton solver for inverse CDF computation."""
+        # Newton solver for the inverse CDF: one step from SciPy's quantile
+        # (only 1 iteration since the initial guess is good). This allows
+        # autograd to differentiate through the Newton step.
         self._newton_residual = _GammaCDFNewtonResidual(self)
         self._newton_solver = NewtonSolver(self._newton_residual)
-        # Only 1 iteration since initial guess is good (from scipy)
-        # This allows autograd to differentiate through the Newton step
         self._newton_solver.set_options(
             maxiters=1,
             verbosity=0,
             atol=10.0,  # Large tolerance since we only do 1 iteration
             rtol=10.0,
         )
+
+        # Store scipy distribution for initial guess and rvs
+        from scipy import stats
+
+        self._scipy_rv = stats.gamma(shape_val, scale=scale_val)
 
     def bkd(self) -> Backend[Array]:
         """Get the backend used for computations."""
@@ -341,43 +302,14 @@ class GammaMarginal(Generic[Array]):
         safe = self._bkd.where(below, 1.0, samples_1d)
         return below, at_zero, safe
 
-    def _require_quadrature(self) -> None:
-        """Raise RuntimeError if quadrature rule was not provided."""
-        if self._quadx_01 is None or self._quadw_01 is None:
-            raise RuntimeError(
-                "CDF/invcdf methods require a quadrature rule. "
-                "Pass a UniformQuadratureRule01Protocol to the constructor."
-            )
-
-    def _gammainc(self, samples: Array) -> Array:
-        """
-        Compute regularized lower incomplete gamma function via quadrature.
-
-        This is autograd-compatible since it uses backend operations only.
-
-        gammainc(k, x) = (1/Gamma(k)) * integral_0^x t^{k-1} * exp(-t) dt
-        """
-        self._require_quadrature()
-        assert self._quadx_01 is not None  # for type checker
-        assert self._quadw_01 is not None
-
-        shape = self._get_shape()
-        rate = self._get_rate()
-        # Transform integral_0^x to integral_0^1 with substitution t = x*u
-        # integral_0^x t^{k-1} exp(-t) dt = x^k * integral_0^1 u^{k-1} exp(-x*u) du
-        # Using rate: for rate*x instead of x
-        rate_x = rate * samples
-        quadx = rate_x[:, None] * self._quadx_01[None, :]
-        quadw = rate_x[:, None] * self._quadw_01[None, :]
-        integrand_vals = quadx ** (shape - 1.0) * self._bkd.exp(-quadx)
-        integral = self._bkd.sum(integrand_vals * quadw, axis=1)
-        return integral / self._bkd.exp(self._bkd.gammaln(shape))
-
     def cdf(self, samples: Array) -> Array:
         """
         Evaluate the cumulative distribution function.
 
-        Uses numerical quadrature for autograd compatibility.
+        The regularized incomplete gamma function ``P(shape, x / scale)``
+        in backend operations: exact to rounding for shapes up to
+        ``max_shape``, and differentiable in the samples and both
+        parameters by autodiff.
 
         Parameters
         ----------
@@ -393,15 +325,16 @@ class GammaMarginal(Generic[Array]):
         ------
         ValueError
             If input is not 2D or has wrong first dimension
-        RuntimeError
-            If quadrature rule was not provided at construction
         """
         samples_1d = self._validate_input(samples)
-        # Zero at and below the origin, for every shape: the quadrature's
-        # x^(k-1) is infinite there when k < 1.
+        # Zero at and below the origin, for every shape; evaluated at x = 1
+        # there, so the discarded branch's log(x) puts no NaN in the gradient.
         nonpositive = samples_1d <= 0.0
         safe = self._bkd.where(nonpositive, 1.0, samples_1d)
-        result = self._bkd.where(nonpositive, 0.0, self._gammainc(safe))
+        probability = regularized_lower_gamma(
+            self._get_shape(), self._get_rate() * safe, self._bkd, self._niterations
+        )
+        result = self._bkd.where(nonpositive, 0.0, probability)
         return self._bkd.reshape(result, (1, -1))
 
     def invcdf(self, probs: Array) -> Array:
@@ -425,13 +358,7 @@ class GammaMarginal(Generic[Array]):
         ------
         ValueError
             If input is not 2D or has wrong first dimension
-        RuntimeError
-            If quadrature rule was not provided at construction
         """
-        self._require_quadrature()
-        assert self._newton_solver is not None  # for type checker
-        assert self._newton_residual is not None
-
         probs_1d = self._validate_input(probs)
 
         # Handle boundary cases

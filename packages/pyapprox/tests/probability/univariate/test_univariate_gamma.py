@@ -2,7 +2,8 @@
 Tests for GammaMarginal distribution.
 """
 
-from typing import Callable, Tuple
+import math
+from typing import Callable
 
 import pytest
 from scipy import stats
@@ -13,33 +14,14 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
 from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.polynomials.univariate.globalpoly import (
-    GaussQuadratureRule,
-    LegendrePolynomial1D,
-)
 from pyapprox.probability.univariate import GammaMarginal
+from pyapprox.probability.univariate._incomplete_gamma import (
+    iterations_for_max_shape,
+    regularized_lower_gamma,
+)
 from pyapprox.util.backends.autodiff import AutodiffBackend
-from pyapprox.util.backends.protocols import Array
-
-
-class GaussLegendreQuadrature01:
-    """Gauss-Legendre quadrature on [0, 1] with Lebesgue measure for tests."""
-
-    def __init__(self, bkd) -> None:
-        self._bkd = bkd
-        self._legendre = LegendrePolynomial1D(bkd)
-        self._quad_rule = GaussQuadratureRule(self._legendre, store=True)
-
-    def bkd(self):
-        return self._bkd
-
-    def __call__(self, npoints: int) -> Tuple:
-        points_11, weights_11 = self._quad_rule(npoints)
-        # Map from [-1, 1] to [0, 1]
-        # GaussQuadratureRule integrates uniform probability measure on [-1,1]
-        # (weights sum to 1). For [0,1] we just shift points; weights stay same.
-        points_01 = (points_11 + 1.0) / 2.0
-        return points_01, weights_11
+from pyapprox.util.backends.protocols import Array, Backend
+from tests._helpers.gamma_cdf_reference import GAMMA_CDF_REFERENCE
 
 
 class TestGammaMarginal:
@@ -50,11 +32,7 @@ class TestGammaMarginal:
         self._bkd = bkd
         self._shape = 2.0
         self._scale = 1.5
-        # Create quadrature rule on [0, 1] for CDF/invcdf tests
-        self._quad_rule = GaussLegendreQuadrature01(self._bkd)
-        self._dist = GammaMarginal(
-            self._shape, self._scale, self._bkd, quadrature_rule=self._quad_rule
-        )
+        self._dist = GammaMarginal(self._shape, self._scale, self._bkd)
         self._scipy_dist = stats.gamma(self._shape, scale=self._scale)
 
     def test_nvars(self) -> None:
@@ -306,3 +284,144 @@ class TestGammaMarginalAutograd:
         rate = 1.0 / self.SCALE
         expected = dist(samples) * ((self.SHAPE - 1.0) / samples - rate)
         bkd.assert_allclose(_grad_of_sum(bkd, dist, samples), expected, rtol=1e-6)
+
+
+def _reference_columns(bkd: Backend[Array]) -> tuple[Array, ...]:
+    """The mpmath table as backend columns: shape, x, P, dP/dk, d2P/dk2."""
+    return tuple(bkd.asarray(list(column)) for column in zip(*GAMMA_CDF_REFERENCE))
+
+
+class TestGammaCDF:
+    """The CDF, the regularized incomplete gamma function P(k, x), against
+    mpmath (60 digits) on shapes 0.05 to 100 and x from 1e-3 to 3k,
+    including x = k, the slowest point, and k < 1, where the quadrature
+    this replaced was off by up to 0.24 in P and 1.3 in dP/dk (0.65 at
+    k = 0.3, x = 1, a row of the table)."""
+
+    NITERATIONS = iterations_for_max_shape(100.0)
+
+    def test_values_match_mpmath(self, bkd: Backend[Array]) -> None:
+        """P to 1e-12 relative to P itself (P near 1 cannot carry its
+        complement Q better than eps/Q, so relative to P is the check)."""
+        shape, x, value, _, _ = _reference_columns(bkd)
+        bkd.assert_allclose(
+            regularized_lower_gamma(shape, x, bkd, self.NITERATIONS),
+            value,
+            rtol=1e-12,
+            atol=0.0,
+        )
+
+    def test_shape_derivative_matches_mpmath(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """dP/dk by autodiff to 1e-11 relative."""
+        bkd = autodiff_bkd
+        shape, x, _, first, _ = _reference_columns(bkd)
+
+        def cdf(k: Array) -> Array:
+            return regularized_lower_gamma(k, x, bkd, self.NITERATIONS)
+
+        bkd.assert_allclose(
+            bkd.diag(bkd.jacobian(cdf, shape)), first, rtol=1e-11, atol=0.0
+        )
+
+    def test_second_shape_derivative_matches_mpmath(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """d2P/dk2 by autodiff to 1e-8 of |dP/dk|. torch's trigamma, which
+        the second derivative of lgamma uses, is accurate to about 5e-10
+        relative; d2P/dk2 also passes near zero where x ~ k, so the error
+        is scaled by the first derivative."""
+        bkd = autodiff_bkd
+        shape, x, _, first, second = _reference_columns(bkd)
+
+        def total(k: Array) -> Array:
+            # Each P depends on its own shape only, so the Hessian of the
+            # sum is diagonal and its product with ones is d2P/dk2.
+            return bkd.sum(regularized_lower_gamma(k, x, bkd, self.NITERATIONS))
+
+        computed = bkd.hvp(total, shape, bkd.ones_like(shape))
+        scaled_error = bkd.abs(computed - second) / bkd.abs(first)
+        bkd.assert_allclose(scaled_error, bkd.zeros_like(scaled_error), atol=1e-8)
+
+    def test_sample_derivative_is_pdf(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """d cdf / dx is the pdf, to 1e-12, for shapes below, at and above
+        one, on both methods' sides of x = k + 1."""
+        bkd = autodiff_bkd
+        for shape, scale in ((0.3, 1.5), (1.0, 2.0), (2.0, 1.5), (50.0, 0.5)):
+            dist = GammaMarginal(shape, scale, bkd)
+            samples = bkd.asarray([[0.01, 0.5, 2.0, 5.0, 30.0]]) * scale
+            bkd.assert_allclose(
+                _grad_of_sum(bkd, dist.cdf, samples), dist.pdf(samples), rtol=1e-12
+            )
+
+    def test_parameter_derivatives_through_the_marginal(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """The marginal's hyperparameters are log(shape) and log(scale), so
+        d cdf / d log(shape) = k dP/dk and d cdf / d log(scale) = -x pdf(x),
+        here at scale 1, where the first comes from the mpmath table."""
+        bkd = autodiff_bkd
+        rows = [row for row in GAMMA_CDF_REFERENCE if row[0] in (0.3, 8.0)]
+        for shape, x, _, first, _ in rows:
+            dist = GammaMarginal(shape, 1.0, bkd)
+            sample = bkd.asarray([[x]])
+
+            def cdf(params: Array) -> Array:
+                dist.hyp_list().set_active_values(params)
+                return bkd.flatten(dist.cdf(sample))
+
+            params = dist.hyp_list().get_active_values()
+            jacobian = bkd.jacobian(cdf, params)
+            dist.hyp_list().set_active_values(params)
+            expected = bkd.asarray(
+                [[shape * first, -x * bkd.to_float(dist.pdf(sample)[0, 0])]]
+            )
+            bkd.assert_allclose(jacobian, expected, rtol=1e-11)
+
+    def test_gradients_finite_at_switch_points(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """No NaN or inf in the gradient where the method switches
+        (x = k + 1), at x = k, and at the support end x = 0, where the
+        CDF is 0 and its unused branches are evaluated at safe points."""
+        bkd = autodiff_bkd
+        shape = 2.0
+        samples = bkd.asarray([[0.0, shape, shape + 1.0 - 1e-12, shape + 1.0, 3.5]])
+        for k in (0.3, shape, 30.0):
+            dist = GammaMarginal(k, 1.0, bkd)
+            in_x = _grad_of_sum(bkd, dist.cdf, samples)
+
+            def total(params: Array, dist: GammaMarginal[Array] = dist) -> Array:
+                dist.hyp_list().set_active_values(params)
+                return bkd.reshape(bkd.sum(dist.cdf(samples)), (1,))
+
+            params = dist.hyp_list().get_active_values()
+            in_params = bkd.jacobian(total, params)
+            dist.hyp_list().set_active_values(params)
+            assert bkd.to_bool(bkd.all(bkd.isfinite(in_x)))
+            assert bkd.to_bool(bkd.all(bkd.isfinite(in_params)))
+
+    def test_max_shape(self, bkd: Backend[Array]) -> None:
+        """A shape above max_shape raises; raising max_shape admits it and
+        keeps the CDF exact there (k = 1000 at x = k, the slowest point,
+        and x = 1.1 k), against SciPy, accurate to rounding where P is
+        not small."""
+        with pytest.raises(ValueError, match="max_shape"):
+            GammaMarginal(150.0, 1.0, bkd)
+        dist = GammaMarginal(1000.0, 1.0, bkd, max_shape=1000.0)
+        x = [1000.0, 1100.0]
+        bkd.assert_allclose(
+            dist.cdf(bkd.asarray([x])),
+            bkd.asarray([stats.gamma(1000.0).cdf(x)]),
+            rtol=1e-12,
+        )
+
+    def test_iterations_for_max_shape(self) -> None:
+        """148 at the default 100, 365 at 1000; positive only."""
+        assert iterations_for_max_shape(100.0) == 148
+        assert iterations_for_max_shape(1000.0) == math.ceil(10 * math.sqrt(1000)) + 48
+        with pytest.raises(ValueError):
+            iterations_for_max_shape(0.0)
