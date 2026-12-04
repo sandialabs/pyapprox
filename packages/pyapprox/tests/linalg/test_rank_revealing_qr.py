@@ -7,15 +7,17 @@ checked is ``matrix[pivots] @ H.T == L @ U``, which is ``P V = L U H``
 when every block is full.
 """
 
-from typing import List
+from typing import Generic, List, Tuple
 
 import numpy as np
 import pytest
+from numpy.polynomial import legendre
 from numpy.typing import NDArray
 
 from pyapprox.linalg.pivoted_lu import (
     BlockPivotedLU,
     BlockPivotRuleProtocol,
+    BlockPivots,
     PartialPivoting,
     RankRevealingQR,
 )
@@ -69,6 +71,16 @@ def block_mask(rows: List[int], cols: List[int]) -> NDArray[np.float64]:
 class TestRankRevealingQR:
     def test_satisfies_protocol(self, bkd: Backend[Array]) -> None:
         assert isinstance(RankRevealingQR(bkd), BlockPivotRuleProtocol)
+
+    def test_parallel_rows_reveal_rank_one(self, bkd: Backend[Array]) -> None:
+        """The second residual of two parallel rows is rounding noise along
+        the first direction; the diagonal must report its norm, not a unit
+        pivot made by normalizing the noise."""
+        panel = bkd.asarray(np.array([[0.9, 0.45], [1.5, 0.75]]))
+        pivots = RankRevealingQR(bkd).factor(panel, 0)
+        diag = bkd.to_numpy(bkd.diag(pivots.upper))
+        assert abs(diag[0] - np.hypot(1.5, 0.75)) < 1e-14
+        assert abs(diag[1]) < 1e-14
 
     def test_one_column_blocks_are_partial_pivoting(self, bkd: Backend[Array]) -> None:
         """Leja as the special case: one-column blocks pick the largest
@@ -361,6 +373,157 @@ class TestRankRevealingQR:
         unblocked = BlockPivotedLU(bkd, matrix, pivot_rule=RankRevealingQR(bkd))
         with pytest.raises(ValueError, match="pass block_widths"):
             unblocked.factorize(3)
+
+
+def legendre_by_degree(
+    points: NDArray[np.float64], degree: int
+) -> Tuple[NDArray[np.float64], List[int]]:
+    """Products of Legendre polynomials in two variables at ``points``
+    (2, npoints), graded by total degree: the matrix and its block
+    widths."""
+    columns: List[NDArray[np.float64]] = []
+    widths: List[int] = []
+    for total in range(degree + 1):
+        for ii in range(total, -1, -1):
+            cx = np.zeros(ii + 1)
+            cx[ii] = 1.0
+            cy = np.zeros(total - ii + 1)
+            cy[total - ii] = 1.0
+            columns.append(
+                legendre.legval(points[0], cx) * legendre.legval(points[1], cy)
+            )
+        widths.append(total + 1)
+    return np.stack(columns, axis=1), widths
+
+
+def interpolant(
+    bkd: Backend[Array], factorizer: BlockPivotedLU[Array], values: Array
+) -> Array:
+    """Coefficients ``c = H^T U^{-1} L^{-1} f[pivots]`` on the columns
+    consumed: the least orthogonal interpolant of ``values`` (nrows, 1)."""
+    lower, upper = factorizer.factors()
+    rhs = values[factorizer.pivots()]
+    coef = bkd.solve_triangular(lower, rhs, lower=True, unit_diagonal=True)
+    coef = bkd.solve_triangular(upper, coef, lower=False)
+    return factorizer.rotation().T @ coef
+
+
+class RecordingQR(Generic[Array]):
+    """RankRevealingQR that counts its calls."""
+
+    def __init__(self, bkd: Backend[Array]) -> None:
+        self._rule = RankRevealingQR(bkd)
+        self.ncalls = 0
+
+    def factor(self, panel: Array, nforced: int) -> BlockPivots[Array]:
+        self.ncalls += 1
+        return self._rule.factor(panel, nforced)
+
+
+def collinear_points(extra: List[float]) -> NDArray[np.float64]:
+    """Three points on the line y = x / 2, then ``extra`` as (x, y)."""
+    xs = np.array([-0.8, 0.1, 0.7])
+    line = np.stack([xs, 0.5 * xs])
+    return np.concatenate([line, np.asarray(extra).reshape(2, -1)], axis=1)
+
+
+class TestInsertPivotRows:
+    def test_one_at_a_time_equals_all_at_once(self, bkd: Backend[Array]) -> None:
+        """Nodes added one at a time (some placed in an earlier block,
+        some starting the next) give the interpolant of all of them
+        factored at once: the space depends only on the points."""
+        points = np.random.default_rng(51).uniform(-1.0, 1.0, (2, 14))
+        matrix, widths = legendre_by_degree(points, 5)
+        values = bkd.asarray(np.random.default_rng(52).standard_normal((14, 1)))
+        once = qr_factorizer(bkd, matrix, widths, rtol=1e-12)
+        once.factorize(14)
+        steps = qr_factorizer(bkd, matrix[:6], widths, rtol=1e-12)
+        steps.factorize(6)
+        steps.insert_pivot_rows(bkd.asarray(matrix[6:]))
+        assert steps.success() and steps.npivots() == 14
+        check_identity(bkd, steps, bkd.asarray(matrix))
+        coef = interpolant(bkd, steps, values)
+        bkd.assert_allclose(coef, interpolant(bkd, once, values), rtol=1e-8, atol=1e-9)
+        ncols = int(coef.shape[0])
+        bkd.assert_allclose(bkd.asarray(matrix[:, :ncols]) @ coef, values, atol=1e-9)
+
+    def test_node_off_the_line_joins_the_deficient_block(
+        self, bkd: Backend[Array]
+    ) -> None:
+        """Three collinear points leave the degree-1 block one direction
+        short; a node off the line takes it, after the existing degree-1
+        pivot, with no rule call for the later block."""
+        points = collinear_points([0.3, -0.6])
+        matrix, widths = legendre_by_degree(points, 3)
+        rule = RecordingQR(bkd)
+        factorizer = BlockPivotedLU(
+            bkd,
+            bkd.asarray(matrix[:3]),
+            rtol=1e-10,
+            pivot_rule=rule,
+            block_widths=widths,
+        )
+        factorizer.factorize(3)
+        before = [int(ii) for ii in bkd.to_numpy(factorizer.pivots())]
+        ncalls = rule.ncalls
+        factorizer.insert_pivot_rows(bkd.asarray(matrix[3:]))
+        assert rule.ncalls == ncalls
+        bkd.assert_allclose(
+            factorizer.pivots(),
+            bkd.asarray(before[:2] + [3] + before[2:], dtype=bkd.index_dtype()),
+        )
+        check_identity(bkd, factorizer, bkd.asarray(matrix))
+        once = qr_factorizer(bkd, matrix, widths, rtol=1e-10)
+        once.factorize(4)
+        values = bkd.asarray(np.array([[1.0], [-2.0], [0.5], [3.0]]))
+        bkd.assert_allclose(
+            interpolant(bkd, factorizer, values),
+            interpolant(bkd, once, values),
+            atol=1e-10,
+        )
+
+    def test_node_on_the_line_starts_a_later_block(self, bkd: Backend[Array]) -> None:
+        """A fourth collinear node has no residual in degrees 1 and 2 (three
+        collinear points already fix quadratics along the line), so it
+        starts the degree-3 block."""
+        points = collinear_points([-0.3, -0.15])
+        matrix, widths = legendre_by_degree(points, 3)
+        factorizer = qr_factorizer(bkd, matrix[:3], widths, rtol=1e-10)
+        factorizer.factorize(3)
+        factorizer.insert_pivot_rows(bkd.asarray(matrix[3:]))
+        assert factorizer.success()
+        assert int(bkd.to_numpy(factorizer.pivots())[-1]) == 3
+        assert tuple(factorizer.rotation().shape) == (4, 10)
+        check_identity(bkd, factorizer, bkd.asarray(matrix))
+        once = qr_factorizer(bkd, matrix, widths, rtol=1e-10)
+        once.factorize(4)
+        values = bkd.asarray(np.array([[1.0], [-2.0], [0.5], [3.0]]))
+        bkd.assert_allclose(
+            interpolant(bkd, factorizer, values),
+            interpolant(bkd, once, values),
+            atol=1e-10,
+        )
+
+    def test_rejects_unsupported_states(self, bkd: Backend[Array]) -> None:
+        matrix = graded(10, 6, 53)
+        row = bkd.asarray(graded(1, 6, 54))
+        with pytest.raises(ValueError, match="block_widths"):
+            BlockPivotedLU(bkd, bkd.asarray(matrix)).insert_pivot_rows(row)
+        candidates = qr_factorizer(bkd, matrix, [3, 3])
+        candidates.factorize(4)
+        with pytest.raises(ValueError, match="every row to be a pivot"):
+            candidates.insert_pivot_rows(row)
+        lu = BlockPivotedLU(
+            bkd,
+            bkd.asarray(matrix[:6]),
+            pivot_rule=PartialPivoting(bkd),
+            block_widths=[3, 3],
+        )
+        lu.factorize(6)
+        with pytest.raises(ValueError, match="rotation"):
+            lu.insert_pivot_rows(row)
+        with pytest.raises(ValueError, match="shape"):
+            qr_factorizer(bkd, matrix[:6], [3, 3]).insert_pivot_rows(bkd.ones((1, 5)))
 
 
 def test_autodiff_through_factors(autodiff_bkd: AutodiffBackend[Array]) -> None:

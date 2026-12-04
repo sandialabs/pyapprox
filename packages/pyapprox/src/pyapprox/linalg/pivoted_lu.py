@@ -523,6 +523,8 @@ class RankRevealingQR(Generic[Array]):
         free = bkd.ones((nrows,), dtype=panel.dtype)
         qcols: List[Array] = []
         picks: List[Array] = []
+        # Residual norm of each chosen row when chosen: the diagonal of R.
+        rdiag: List[Array] = []
         for jj in range(npiv):
             if jj < nforced:
                 pick = bkd.asarray(jj, dtype=bkd.index_dtype())
@@ -530,7 +532,9 @@ class RankRevealingQR(Generic[Array]):
                 # Chosen rows score -1, below any residual norm.
                 norms = bkd.sum(resid * resid, axis=0) * free - (1.0 - free)
                 pick = bkd.argmax(norms)
-            qcol = self._normalized(resid[:, pick])
+            column = resid[:, pick]
+            rdiag.append(bkd.sqrt(bkd.sum(column * column)))
+            qcol = self._normalized(column)
             if qcols:
                 basis = bkd.stack(qcols, axis=1)
                 qcol = self._normalized(qcol - basis @ (basis.T @ qcol))
@@ -545,9 +549,16 @@ class RankRevealingQR(Generic[Array]):
         key = bkd.index_update(key, chosen, bkd.arange(npiv, dtype=key.dtype))
         rows = bkd.argsort(key)
         rmat = (qmat.T @ panel.T)[:, rows]
-        diag = bkd.diag(rmat[:, :npiv])
+        # The diagonal is the residual norm at each pick, not R recomputed
+        # from Q: once the rows are exhausted a residual is rounding noise,
+        # and normalizing it makes a direction that can lie along the
+        # earlier ones, so Q^T panel^T would report a pivot that is not
+        # there. Steps past the first small norm are discarded anyway.
+        diag = bkd.stack(rdiag)
         safe = diag + bkd.equal(diag, 0.0) * 1.0
-        lower = bkd.tril(rmat.T / safe[None, :])
+        lower = bkd.tril(rmat.T / safe[None, :], k=-1) + bkd.eye(
+            nrows, npiv, dtype=panel.dtype
+        )
         upper = bkd.eye(npiv, dtype=panel.dtype) * diag[None, :]
         return BlockPivots(rows, lower, upper, qmat.T)
 
@@ -708,6 +719,9 @@ class BlockPivotedLU(Generic[Array]):
         self._last_rotation: Optional[Tuple[int, int]] = None
         self._open_block = False
         self._stale_block = False
+        # Each block factored with a rotation, in order: [first column,
+        # width, first pivot, pivots]; insert_pivot_rows reads and grows it.
+        self._blocks: List[List[int]] = []
         # Largest pivot magnitude so far, shape (1,); the rtol reference.
         self._pivot_max: Optional[Array] = None
         self._termination_flag = -1
@@ -911,6 +925,7 @@ class BlockPivotedLU(Generic[Array]):
                 self._last_rotation = None
             else:
                 self._last_rotation = (start, keep)
+                self._blocks.append([start, width, k, keep])
                 self._open_block = keep < good
             npiv = int(pivots.upper.shape[0])
             if good < nforced or (rotation is None and keep == good < npiv):
@@ -952,6 +967,7 @@ class BlockPivotedLU(Generic[Array]):
             return
         start, nblock = self._last_rotation
         self._last_rotation = None
+        self._blocks.pop()
         k = self.npivots()
         k0 = k - nblock
         pending: List[Array] = [self._order[:k]]
@@ -1120,6 +1136,150 @@ class BlockPivotedLU(Generic[Array]):
             nold, nold + int(new_rows.shape[0]), dtype=bkd.index_dtype()
         )
         self._order = bkd.concatenate([self._order, new_order])
+
+    def insert_pivot_rows(self, new_rows: Array) -> None:
+        """Append rows (nnew, ncols) that must become pivots, one at a time.
+
+        For interpolation at given points (Narayan, Xiu 2012, Algorithm 2):
+        each row joins the first factored column block that has a free
+        direction (fewer pivots than columns) in which its residual, after
+        eliminating the pivots before that block's end, passes the stopping
+        test; ``L``, ``U`` and ``H`` are extended in place and later blocks
+        are not refactored. A row no factored block takes is factored into
+        the next blocks, as the only candidate, until one takes it; if none
+        does, :meth:`success` is False and the row stays a candidate.
+
+        Unlike :meth:`add_rows`, which adds candidates a later
+        :meth:`update` may or may not choose, every row inserted here is a
+        pivot. The later pivots' coefficients on a new direction are zero
+        in exact arithmetic (their residuals in that block passed no test)
+        and are kept as computed, so the identity holds for those rows to
+        within that size.
+
+        Raises
+        ------
+        ValueError
+            Without ``block_widths``, if a row of the matrix is not a pivot,
+            if the rule returns no rotation, or if ``new_rows`` has the
+            wrong shape.
+        TypeError
+            If the matrix is not an :class:`ExtendableColumnOperatorProtocol`.
+        """
+        operator = self._extendable()
+        if self._widths is None:
+            raise ValueError("insert_pivot_rows needs block_widths")
+        if new_rows.ndim != 2 or int(new_rows.shape[1]) != operator.ncols():
+            raise ValueError(
+                f"new_rows must have shape (nnew, {operator.ncols()}), got "
+                f"{tuple(new_rows.shape)}"
+            )
+        if self._stale_block:
+            self.update(self.npivots())
+        for ii in range(int(new_rows.shape[0])):
+            self._insert_pivot_row(new_rows[ii : ii + 1])
+
+    def _insert_pivot_row(self, row: Array) -> None:
+        k = self.npivots()
+        if k != self._operator.nrows():
+            raise ValueError(
+                f"insert_pivot_rows needs every row to be a pivot, but {k} of "
+                f"{self._operator.nrows()} are; add candidates with add_rows"
+            )
+        if k > 0 and self._H is None:
+            raise ValueError(
+                f"insert_pivot_rows needs a pivot rule returning a rotation, "
+                f"got {self._pivot_rule!r}"
+            )
+        if k > 0:
+            for index in range(len(self._blocks)):
+                if self._place_in_block(row, index):
+                    return
+        self.add_rows(row)
+        self.update(k + 1)
+
+    def _place_in_block(self, row: Array, index: int) -> bool:
+        """Insert ``row`` (1, ncols) as the last pivot of factored block
+        ``index`` if it has a free direction there; return whether it did.
+        Every row of the matrix is a pivot."""
+        bkd = self._bkd
+        start, width, first, nblock = self._blocks[index]
+        if nblock >= width or self._L is None or self._U is None:
+            return False
+        if self._H is None or self._pivot_max is None:
+            return False
+        lmat, umat, hmat = self._L, self._U, self._H
+        k = self.npivots()
+        t = first + nblock
+        cols = self._operator.columns(start, start + width)[self._order]
+        # Pivot rows before t reduced against each other: rows of U before
+        # projecting on the block's directions. Shape: (t, width)
+        reduced = bkd.solve_triangular(
+            lmat[:t, :t], cols[:t], lower=True, unit_diagonal=True
+        )
+        coords = row[:, : self._ncols] @ hmat.T
+        # The row's coefficients on the pivots before t. Shape: (1, t)
+        lrow = bkd.solve_triangular(umat[:t, :t].T, coords[:, :t].T, lower=True).T
+        resid = row[:, start : start + width] - lrow @ reduced
+        hblock = hmat[first:t, start : start + width]
+        resid = resid - (resid @ hblock.T) @ hblock
+        norm = bkd.sqrt(bkd.sum(resid * resid))
+        threshold = self._atol + self._rtol * bkd.to_float(self._pivot_max[0])
+        if bkd.to_float(norm) < threshold:
+            return False
+        dtype = lmat.dtype
+        qrow = resid / norm
+        diag = bkd.reshape(norm, (1, 1))
+        ucol = reduced @ qrow.T
+        urow = coords[:, t:] - lrow @ umat[:t, t:]
+        lcol = (cols[t:] @ qrow.T - lmat[t:, :t] @ ucol) / norm
+        zeros = bkd.zeros
+        self._U = bkd.concatenate(
+            [
+                bkd.concatenate([umat[:t, :t], ucol, umat[:t, t:]], axis=1),
+                bkd.concatenate([zeros((1, t), dtype=dtype), diag, urow], axis=1),
+                bkd.concatenate(
+                    [zeros((k - t, t + 1), dtype=dtype), umat[t:, t:]], axis=1
+                ),
+            ],
+            axis=0,
+        )
+        self._L = bkd.concatenate(
+            [
+                bkd.concatenate(
+                    [lmat[:t, :t], zeros((t, k - t + 1), dtype=dtype)], axis=1
+                ),
+                bkd.concatenate(
+                    [
+                        lrow,
+                        bkd.ones((1, 1), dtype=dtype),
+                        zeros((1, k - t), dtype=dtype),
+                    ],
+                    axis=1,
+                ),
+                bkd.concatenate([lmat[t:, :t], lcol, lmat[t:, t:]], axis=1),
+            ],
+            axis=0,
+        )
+        hrow = bkd.concatenate(
+            [
+                zeros((1, start), dtype=dtype),
+                qrow,
+                zeros((1, self._ncols - start - width), dtype=dtype),
+            ],
+            axis=1,
+        )
+        self._H = bkd.concatenate([hmat[:t], hrow, hmat[t:]], axis=0)
+        nold = self._operator.nrows()
+        self._operator = self._extendable().with_rows(row)
+        new_index = bkd.asarray([nold], dtype=bkd.index_dtype())
+        self._order = bkd.concatenate([self._order[:t], new_index, self._order[t:]])
+        self._pivot_max = bkd.maximum(self._pivot_max, bkd.reshape(norm, (1,)))
+        self._blocks[index][3] += 1
+        for later in self._blocks[index + 1 :]:
+            later[2] += 1
+        if self._last_rotation is not None and self._last_rotation[0] == start:
+            self._last_rotation = (start, self._last_rotation[1] + 1)
+        return True
 
     def rescale_rows(self, scale: Array) -> None:
         r"""Factorize ``diag(scale) @ matrix`` instead, keeping the pivots.
