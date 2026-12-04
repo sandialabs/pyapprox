@@ -69,7 +69,8 @@ from pyapprox.polynomials.univariate.transforms import (
 )
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.surrogates.affine.marginal_bases import (
-    polynomial_for_marginal,
+    DefaultPairing,
+    MarginalPolynomial,
     transform_for_marginal,
 )
 from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
@@ -125,6 +126,42 @@ class BasisFactoryProtocol(Protocol, Generic[Array]):
         ...
 
 
+@runtime_checkable
+class MarginalPairingProtocol(Protocol, Generic[Array]):
+    """Pairs a marginal with its orthonormal polynomial and map.
+
+    The factories here take one to choose the polynomial (Gauss, Leja)
+    or the map (Clenshaw-Curtis) for their marginal; the default is
+    :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`.
+    """
+
+    def pair(
+        self, marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    ) -> MarginalPolynomial[Array]:
+        """Return a new polynomial for ``marginal`` and its map."""
+        ...
+
+
+def _checked_pairing(
+    pairing: Optional[MarginalPairingProtocol[Array]],
+) -> MarginalPairingProtocol[Array]:
+    """Return ``pairing``, or ``DefaultPairing()`` when it is None.
+
+    Raises
+    ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
+    """
+    if pairing is None:
+        return DefaultPairing()
+    if not isinstance(pairing, MarginalPairingProtocol):
+        raise TypeError(
+            "pairing must satisfy MarginalPairingProtocol, "
+            f"got {type(pairing).__name__}"
+        )
+    return pairing
+
+
 class GaussLagrangeFactory(Generic[Array]):
     """Factory that creates Lagrange basis with Gauss quadrature from marginal.
 
@@ -138,6 +175,14 @@ class GaussLagrangeFactory(Generic[Array]):
         Univariate marginal distribution.
     bkd : Backend[Array]
         Computational backend.
+    pairing : MarginalPairingProtocol[Array], optional
+        Chooses the polynomial whose Gauss rule is used, and its map.
+        Default: ``DefaultPairing``.
+
+    Raises
+    ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
 
     Examples
     --------
@@ -152,9 +197,15 @@ class GaussLagrangeFactory(Generic[Array]):
     >>> # samples are in [0, 1], not [-1, 1]
     """
 
-    def __init__(self, marginal: MarginalProtocol[Array], bkd: Backend[Array]) -> None:
+    def __init__(
+        self,
+        marginal: MarginalProtocol[Array],
+        bkd: Backend[Array],
+        pairing: Optional[MarginalPairingProtocol[Array]] = None,
+    ) -> None:
         self._marginal = marginal
         self._bkd = bkd
+        self._pairing = _checked_pairing(pairing)
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
@@ -162,7 +213,9 @@ class GaussLagrangeFactory(Generic[Array]):
 
     def _user_domain_quad_rule(self, npoints: int) -> Tuple[Array, Array]:
         """Quadrature rule that returns user-domain points."""
-        return gauss_rule_for_marginal(self._marginal, npoints, self._bkd)
+        return gauss_rule_for_marginal(
+            self._marginal, npoints, self._bkd, self._pairing
+        )
 
     def create_basis(self) -> LagrangeBasis1D[Array]:
         """Create a Lagrange basis with user-domain Gauss quadrature.
@@ -189,11 +242,13 @@ def canonical_leja_sequence(
     eps: float = 1e-6,
     objective_class: Optional[Type[LejaObjective[Array]]] = None,
     optimizer: Optional[LejaOptimizerProtocol[Array]] = None,
+    pairing: Optional[MarginalPairingProtocol[Array]] = None,
 ) -> LejaSequence1D[Array]:
     """Return a Leja sequence on a marginal's canonical domain.
 
-    The sequence uses the polynomial ``polynomial_for_marginal`` pairs
-    with the marginal and searches the image, under the pair's transform,
+    The sequence uses the polynomial ``pairing`` (default
+    ``DefaultPairing``) pairs with the marginal and searches the image,
+    under the pair's transform,
     of the marginal's support (or of its central ``1 - eps`` interval
     when unbounded). It keeps the points it has computed and extends on
     request, so passing it to several ``LejaLagrangeFactory`` instances
@@ -218,20 +273,29 @@ def canonical_leja_sequence(
     optimizer : LejaOptimizerProtocol[Array], optional
         Default: SciPy's trust-constr
         (``ScipyTrustConstr(BackendCoordinates(bkd))``).
+    pairing : MarginalPairingProtocol[Array], optional
+        Chooses the polynomial and map. Default: ``DefaultPairing``.
 
     Returns
     -------
     LejaSequence1D[Array]
         The canonical-domain sequence.
+
+    Raises
+    ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
     """
-    polynomial, transform = _paired_polynomial(marginal, bkd)
+    polynomial, transform = _paired_polynomial(marginal, bkd, _checked_pairing(pairing))
     return _canonical_sequence(
         polynomial, transform, marginal, bkd, weighting, eps, objective_class, optimizer
     )
 
 
 def _paired_polynomial(
-    marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    marginal: MarginalProtocol[Array],
+    bkd: Backend[Array],
+    pairing: MarginalPairingProtocol[Array],
 ) -> Tuple[OrthonormalPolynomial1D[Array], Univariate1DTransformProtocol[Array]]:
     """The marginal's paired polynomial and the map onto its domain.
 
@@ -239,7 +303,7 @@ def _paired_polynomial(
     out of it use the transform the polynomial was paired with; a
     polynomial on the marginal's own support gets the identity.
     """
-    pair = polynomial_for_marginal(marginal, bkd)
+    pair = pairing.pair(marginal, bkd)
     if pair.transform is None:
         return pair.polynomial, IdentityTransform1D(bkd)
     return pair.polynomial, pair.transform
@@ -337,11 +401,16 @@ class LejaLagrangeFactory(Generic[Array]):
         the weighting, bounds, objective and optimizer, so none of
         ``weighting``, ``eps``, ``objective_class`` or ``optimizer`` may
         be passed with it.
+    pairing : MarginalPairingProtocol[Array], optional
+        Chooses the polynomial of a private sequence and the map of the
+        canonical points onto the marginal's domain (also with
+        ``sequence``). Default: ``DefaultPairing``.
 
     Raises
     ------
     TypeError
-        If ``weighting`` or ``sequence`` does not satisfy its protocol.
+        If ``weighting``, ``sequence`` or ``pairing`` does not satisfy its
+        protocol.
     ValueError
         If ``sequence`` is passed with a configuration of its own.
 
@@ -375,6 +444,7 @@ class LejaLagrangeFactory(Generic[Array]):
         objective_class: Optional[Type[LejaObjective[Array]]] = None,
         optimizer: Optional[LejaOptimizerProtocol[Array]] = None,
         sequence: Optional[LejaSequence1DProtocol[Array]] = None,
+        pairing: Optional[MarginalPairingProtocol[Array]] = None,
     ) -> None:
         if weighting is not None and not isinstance(weighting, LejaWeightingProtocol):
             raise TypeError(
@@ -404,6 +474,7 @@ class LejaLagrangeFactory(Generic[Array]):
                 )
         self._marginal = marginal
         self._bkd = bkd
+        self._pairing = _checked_pairing(pairing)
         self._weighting = weighting
         self._objective_class = objective_class
         self._optimizer = optimizer
@@ -422,7 +493,9 @@ class LejaLagrangeFactory(Generic[Array]):
         same pairing as a private sequence's polynomial and bounds.
         """
         if self._transform is None:
-            polynomial, self._transform = _paired_polynomial(self._marginal, self._bkd)
+            polynomial, self._transform = _paired_polynomial(
+                self._marginal, self._bkd, self._pairing
+            )
             if self._leja_seq is None:
                 self._leja_seq = _canonical_sequence(
                     polynomial,
@@ -491,6 +564,14 @@ class ClenshawCurtisLagrangeFactory(Generic[Array]):
         Univariate marginal distribution.
     bkd : Backend[Array]
         Computational backend.
+    pairing : MarginalPairingProtocol[Array], optional
+        Chooses the map from [-1, 1] onto the marginal's domain (the
+        pair's transform). Default: ``DefaultPairing``.
+
+    Raises
+    ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
 
     Examples
     --------
@@ -505,9 +586,15 @@ class ClenshawCurtisLagrangeFactory(Generic[Array]):
     >>> # samples are in [0, 1], not [-1, 1]
     """
 
-    def __init__(self, marginal: MarginalProtocol[Array], bkd: Backend[Array]) -> None:
+    def __init__(
+        self,
+        marginal: MarginalProtocol[Array],
+        bkd: Backend[Array],
+        pairing: Optional[MarginalPairingProtocol[Array]] = None,
+    ) -> None:
         self._marginal = marginal
         self._bkd = bkd
+        self._pairing = _checked_pairing(pairing)
         self._cc_rule: Optional[ClenshawCurtisQuadratureRule[Array]] = None
         self._transform: Optional[Univariate1DTransformProtocol[Array]] = None
 
@@ -521,7 +608,9 @@ class ClenshawCurtisLagrangeFactory(Generic[Array]):
             self._cc_rule = ClenshawCurtisQuadratureRule(
                 self._bkd, store=True, prob_measure=True
             )
-            self._transform = transform_for_marginal(self._marginal, self._bkd)
+            self._transform = transform_for_marginal(
+                self._marginal, self._bkd, self._pairing
+            )
 
     def _user_domain_quad_rule(self, npoints: int) -> Tuple[Array, Array]:
         """Quadrature rule that returns user-domain CC points."""
@@ -747,6 +836,7 @@ def get_bounds_from_marginal(
 
 __all__ = [
     "BasisFactoryProtocol",
+    "MarginalPairingProtocol",
     "GaussLagrangeFactory",
     "LejaLagrangeFactory",
     "canonical_leja_sequence",

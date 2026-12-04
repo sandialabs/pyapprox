@@ -26,6 +26,7 @@ from pyapprox.polynomials.leja.weighting import (
 )
 from pyapprox.polynomials.univariate import LegendrePolynomial1D
 from pyapprox.polynomials.univariate.lagrange import LagrangeBasis1D
+from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.probability.univariate import (
     BetaMarginal,
@@ -34,6 +35,8 @@ from pyapprox.probability.univariate import (
 )
 from pyapprox.probability.univariate.scipy_discrete import ScipyDiscreteMarginal
 from pyapprox.surrogates.affine.marginal_bases import (
+    DefaultPairing,
+    MarginalPolynomial,
     exact_polynomial_for_marginal,
     transform_for_marginal,
 )
@@ -1058,3 +1061,84 @@ class TestClenshawCurtisLagrangeFactory:
         # Same samples and weights due to caching
         bkd.assert_allclose(samples1, samples2, rtol=1e-12)
         bkd.assert_allclose(weights1, weights2, rtol=1e-12)
+
+
+# =============================================================================
+# Injected marginal pairing
+# =============================================================================
+
+
+class _ShiftedLegendre:
+    """Pairs every marginal with Legendre mapped onto [0, 2]."""
+
+    def pair(
+        self, marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    ) -> MarginalPolynomial[Array]:
+        return MarginalPolynomial(
+            LegendrePolynomial1D(bkd), BoundedAffineTransform1D(bkd, 0.0, 2.0)
+        )
+
+
+class _CountingPairing:
+    """The default pairing, counting its calls."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def pair(
+        self, marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    ) -> MarginalPolynomial[Array]:
+        self.calls += 1
+        return DefaultPairing[Array]().pair(marginal, bkd)
+
+
+class TestInjectedPairing:
+    """A pairing passed to a factory chooses its polynomial or map.
+
+    Under ``_ShiftedLegendre`` a U(0, 1) marginal is treated as U(0, 2),
+    so a one-point rule sits at 1 instead of 0.5.
+    """
+
+    def test_gauss_factory(self, bkd: Backend[Array]) -> None:
+        marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
+        basis = GaussLagrangeFactory(marginal, bkd, _ShiftedLegendre()).create_basis()
+        basis.set_nterms(1)
+        bkd.assert_allclose(
+            basis.quadrature_rule()[0], bkd.asarray([[1.0]]), rtol=1e-14
+        )
+
+    def test_clenshaw_curtis_factory(self, bkd: Backend[Array]) -> None:
+        marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
+        basis = ClenshawCurtisLagrangeFactory(
+            marginal, bkd, _ShiftedLegendre()
+        ).create_basis()
+        basis.set_nterms(3)
+        bkd.assert_allclose(
+            bkd.sort(bkd.flatten(basis.quadrature_rule()[0])),
+            bkd.asarray([0.0, 1.0, 2.0]),
+            atol=1e-14,
+        )
+
+    def test_leja_factory_uses_the_pairing(self, numpy_bkd: NumpyBkd) -> None:
+        marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)
+        pairing = _CountingPairing()
+        injected = LejaLagrangeFactory(marginal, numpy_bkd, pairing=pairing)
+        default = LejaLagrangeFactory(marginal, numpy_bkd)
+        points = []
+        for factory in (injected, default):
+            basis = factory.create_basis()
+            basis.set_nterms(3)
+            points.append(basis.quadrature_rule()[0])
+        assert pairing.calls == 1
+        numpy_bkd.assert_allclose(points[0], points[1], rtol=1e-12)
+
+    def test_canonical_sequence_uses_the_pairing(self, numpy_bkd: NumpyBkd) -> None:
+        marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=numpy_bkd)
+        pairing = _CountingPairing()
+        canonical_leja_sequence(marginal, numpy_bkd, pairing=pairing)
+        assert pairing.calls == 1
+
+    def test_rejects_non_pairing(self, bkd: Backend[Array]) -> None:
+        marginal = UniformMarginal(lower=0.0, upper=1.0, bkd=bkd)
+        with pytest.raises(TypeError, match="MarginalPairingProtocol"):
+            GaussLagrangeFactory(marginal, bkd, object())  # type: ignore[arg-type]

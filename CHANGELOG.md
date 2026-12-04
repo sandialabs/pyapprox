@@ -43,7 +43,9 @@ section is renamed to the version number when a release is tagged (see
   (`pair(marginal, bkd) -> MarginalPolynomial`), on `create_basis_1d`,
   `create_bases_1d`, `transform_for_marginal`, `marginal_gauss_rule`,
   `gauss_rule_for_marginal`, `cubature_for_marginals`,
-  `marginal_subset_rules` and `create_pce_from_marginals`. It chooses the
+  `marginal_subset_rules` and `create_pce_from_marginals`, and on the
+  sparse-grid `GaussLagrangeFactory`, `LejaLagrangeFactory`,
+  `ClenshawCurtisLagrangeFactory` and `canonical_leja_sequence`. It chooses the
   polynomial and map for each marginal; the default, `DefaultPairing`,
   is the library's choice (`polynomial_for_marginal`), so omitting it
   changes nothing.
