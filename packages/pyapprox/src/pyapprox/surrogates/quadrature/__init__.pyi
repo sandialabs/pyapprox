@@ -5,7 +5,6 @@ from pyapprox.quadrature.cubature import StroudCdD3
 from pyapprox.quadrature.cubature import StroudCdD5
 from pyapprox.quadrature.measures import ProductReference
 from pyapprox.quadrature.tensor_product import ParameterizedTensorProductQuadratureRule
-from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule
 from pyapprox.quadrature.tensor_reference import CommonMeasureTensorRule
 from pyapprox.quadrature.tensor_reference import MixedMeasureTensorRule
-__all__ = ['TensorProductQuadratureRule', 'ParameterizedTensorProductQuadratureRule', 'CommonMeasureTensorRule', 'MixedMeasureTensorRule', 'ProductReference', 'StroudCdD2', 'StroudCdD3', 'StroudCdD5']
+__all__ = ['ParameterizedTensorProductQuadratureRule', 'CommonMeasureTensorRule', 'MixedMeasureTensorRule', 'ProductReference', 'StroudCdD2', 'StroudCdD3', 'StroudCdD5']

@@ -13,7 +13,6 @@ Key classes:
   declaring its d-variate version
 - MixedMeasureTensorRule: Tensor of 1-D reference rules on any measures,
   declaring their ProductReference
-- TensorProductQuadratureRule: Tensor product of 1D rules
 - ParameterizedTensorProductQuadratureRule: Level-parameterized tensor product
 - StroudCdD2, StroudCdD3, StroudCdD5: Stroud cubature rules
 
@@ -30,15 +29,11 @@ from .cubature import (
     StroudCdD5,
 )
 from .measures import ProductReference
-from .tensor_product import (
-    ParameterizedTensorProductQuadratureRule,
-    TensorProductQuadratureRule,
-)
+from .tensor_product import ParameterizedTensorProductQuadratureRule
 from .tensor_reference import CommonMeasureTensorRule, MixedMeasureTensorRule
 
 __all__ = [
     # Tensor product
-    "TensorProductQuadratureRule",
     "ParameterizedTensorProductQuadratureRule",
     # Tensor reference rules and their measures
     "CommonMeasureTensorRule",

@@ -665,9 +665,16 @@ section is renamed to the version number when a release is tagged (see
   For E[f(X)] under independent marginals use
   `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals`;
   for canonical-domain rules, `pyapprox.quadrature.CommonMeasureTensorRule`
-  or `MixedMeasureTensorRule` over `ReferenceRule1D` factors, or
-  `pyapprox.quadrature.TensorProductQuadratureRule(bkd, rules,
-  npoints_1d)`; stored points and weights need no class.
+  or `MixedMeasureTensorRule` over `ReferenceRule1D` factors; stored
+  points and weights need no class.
+- **Breaking:** `pyapprox.quadrature.TensorProductQuadratureRule`, a
+  tensor product of 1-D rules that declared no measure. For E[f(X)]
+  under independent marginals use `cubature_for_marginals(marginals,
+  npoints_1d, bkd)` (the same points and weights as the tensor of
+  `gauss_rule_for_marginal` rules); for canonical-domain rules,
+  `CommonMeasureTensorRule` or `MixedMeasureTensorRule` over
+  `ReferenceRule1D` factors. `ParameterizedTensorProductQuadratureRule`
+  stays, with the same API.
 - **Breaking:** `register_sampler`, `get_sampler` and `list_samplers`
   from `pyapprox.expdesign.quadrature` (the name registry of sampling
   strategies). Pass a strategy object instead (see Changed).

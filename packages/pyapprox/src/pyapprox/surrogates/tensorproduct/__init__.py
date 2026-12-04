@@ -8,10 +8,6 @@ Classes
 -------
 TensorProductInterpolant
     Tensor product interpolant using 1D interpolation bases.
-TensorProductQuadratureRule
-    Tensor product quadrature rule from 1D rules.
-ParameterizedTensorProductQuadratureRule
-    Level-parameterized tensor product quadrature.
 
 Protocols
 ---------

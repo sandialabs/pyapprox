@@ -3,112 +3,6 @@
 from pyapprox.util.backends.numpy import NumpyBkd
 
 
-class TestTensorProductQuadrature:
-    """Tests for TensorProductQuadratureRule."""
-
-    def test_1d_gauss_legendre(self):
-        """Test 1D Gauss-Legendre quadrature."""
-        bkd = NumpyBkd()
-        from pyapprox.polynomials.univariate import (
-            LegendrePolynomial1D,
-        )
-        from pyapprox.quadrature import (
-            TensorProductQuadratureRule,
-        )
-
-        basis = LegendrePolynomial1D(bkd)
-        basis.set_nterms(5)
-
-        rule = TensorProductQuadratureRule(
-            bkd,
-            [lambda n, b=basis: b.gauss_quadrature_rule(n)],
-            [3],
-        )
-
-        samples, weights = rule()
-        assert samples.shape == (1, 3)
-        assert weights.shape == (3,)
-
-        # Weights sum to 1 for orthonormal polynomials (integrates P_0 = 1)
-        bkd.assert_allclose(
-            bkd.asarray([float(bkd.sum(weights))]),
-            bkd.asarray([1.0]),
-            atol=1e-7,
-        )
-
-    def test_2d_tensor_product(self):
-        """Test 2D tensor product quadrature."""
-        bkd = NumpyBkd()
-        from pyapprox.polynomials.univariate import (
-            LegendrePolynomial1D,
-        )
-        from pyapprox.quadrature import (
-            TensorProductQuadratureRule,
-        )
-
-        basis = LegendrePolynomial1D(bkd)
-        basis.set_nterms(5)
-
-        def quad_rule(n, b=basis):
-            return b.gauss_quadrature_rule(n)
-
-        rule = TensorProductQuadratureRule(
-            bkd,
-            [quad_rule, quad_rule],
-            [3, 4],
-        )
-
-        samples, weights = rule()
-        assert samples.shape == (2, 12)
-        assert weights.shape == (12,)
-
-        # Weights sum to 1 for orthonormal polynomials (integrates P_0^2 = 1)
-        bkd.assert_allclose(
-            bkd.asarray([float(bkd.sum(weights))]),
-            bkd.asarray([1.0]),
-            atol=1e-7,
-        )
-
-    def test_integrate_polynomial(self):
-        """Test integrating a polynomial exactly."""
-        bkd = NumpyBkd()
-        from pyapprox.polynomials.univariate import (
-            LegendrePolynomial1D,
-        )
-        from pyapprox.quadrature import (
-            TensorProductQuadratureRule,
-        )
-
-        basis = LegendrePolynomial1D(bkd)
-        basis.set_nterms(5)
-
-        def quad_rule(n, b=basis):
-            return b.gauss_quadrature_rule(n)
-
-        rule = TensorProductQuadratureRule(
-            bkd,
-            [quad_rule, quad_rule],
-            [3, 3],
-        )
-
-        # Integrate f(x, y) = x^2 + y^2 over [-1, 1]^2
-        # With orthonormal weights (sum to 1), result is scaled by 1/4
-        # True integral = 2 * (2/3) = 4/3, but with orthonormal: (4/3) / 4 = 1/3
-        # Actually: integral of (x^2 + y^2) with orthonormal = sum(w * f)
-        # where weights integrate P_0^2 = 1, so we get 2 * E[X^2] = 2 * (1/3) = 2/3
-        def func(samples):
-            x, y = samples[0, :], samples[1, :]
-            return (x**2 + y**2)[None, :]
-
-        result = rule.integrate(func)
-        expected = 2.0 / 3.0
-        bkd.assert_allclose(
-            bkd.asarray([float(result[0, 0])]),
-            bkd.asarray([expected]),
-            atol=1e-10,
-        )
-
-
 class TestStroudCubature:
     """Tests for Stroud cubature rules."""
 
@@ -255,3 +149,28 @@ class TestParameterizedQuadrature:
         # Level 2: 3x3 = 9 samples
         samples2, _ = rule(2)
         assert samples2.shape[1] == 9
+
+    def test_level_integrates_tensor_polynomial(self):
+        """Level 2 (3-point Gauss) is exact for x^2 y^4 under U[-1, 1]^2."""
+        bkd = NumpyBkd()
+        from pyapprox.multiindex import LinearGrowthRule
+        from pyapprox.polynomials.univariate import LegendrePolynomial1D
+        from pyapprox.quadrature import ParameterizedTensorProductQuadratureRule
+
+        basis = LegendrePolynomial1D(bkd)
+        basis.set_nterms(10)
+
+        def quad_rule(n, b=basis):
+            return b.gauss_quadrature_rule(n)
+
+        rule = ParameterizedTensorProductQuadratureRule(
+            bkd, [quad_rule, quad_rule], LinearGrowthRule(scale=1, shift=1)
+        )
+
+        def func(samples):
+            return (samples[0] ** 2 * samples[1] ** 4)[None, :]
+
+        # E[x^2] E[y^4] = (1/3)(1/5)
+        bkd.assert_allclose(
+            rule.integrate(func, 2), bkd.asarray([[1.0 / 15.0]]), rtol=1e-14
+        )

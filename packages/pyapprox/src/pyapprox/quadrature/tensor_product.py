@@ -1,7 +1,12 @@
-"""Tensor product quadrature rules.
+"""Tensor product quadrature rules parameterized by level.
 
-This module provides tensor product quadrature rules that combine
-univariate quadrature rules in multiple dimensions.
+:class:`ParameterizedTensorProductQuadratureRule` builds, for each level,
+the tensor product of univariate rules with a growth rule's number of
+points per dimension. A tensor rule at fixed points that declares its
+measure is :class:`~pyapprox.quadrature.tensor_reference.CommonMeasureTensorRule`
+or :class:`~pyapprox.quadrature.tensor_reference.MixedMeasureTensorRule`;
+for expectations under marginals,
+:func:`~pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals`.
 """
 
 from typing import (
@@ -40,121 +45,22 @@ class QuadratureGrowthRuleProtocol(Protocol):
         ...
 
 
-class TensorProductQuadratureRule(Generic[Array]):
-    """Tensor product of univariate quadrature rules.
-
-    Creates a multivariate quadrature rule by taking the tensor product
-    of univariate rules with specified numbers of points per dimension.
-
-    This is the recommended way to build quadrature rules for computing
-    expectations E[f(X)] w.r.t. probability distributions. Use
-    :func:`~pyapprox.surrogates.affine.marginal_quadrature.gauss_rule_for_marginal`
-    to create distribution-specific univariate rules that return
-    physical-domain points with probability-measure weights.
-
-    Parameters
-    ----------
-    bkd : Backend[Array]
-        Computational backend.
-    univariate_rules : Sequence[UnivariateRule[Array]]
-        Univariate quadrature rules for each dimension.
-    npoints_1d : List[int]
-        Number of points per dimension.
-
-    Examples
-    --------
-    >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> from pyapprox.probability.univariate.beta import BetaMarginal
-    >>> from pyapprox.surrogates.affine.marginal_quadrature import (
-    ...     gauss_rule_for_marginal,
-    ... )
-    >>> bkd = NumpyBkd()
-    >>> marginal = BetaMarginal(2.0, 5.0, bkd, lb=0.0, ub=1.0)
-    >>> rule = TensorProductQuadratureRule(
-    ...     bkd,
-    ...     [lambda n: gauss_rule_for_marginal(marginal, n, bkd)] * 2,
-    ...     [5, 5]
-    ... )
-    """
-
-    def __init__(
-        self,
-        bkd: Backend[Array],
-        univariate_rules: Sequence[UnivariateRule[Array]],
-        npoints_1d: List[int],
-    ):
-        self._bkd = bkd
-        self._univariate_rules = univariate_rules
-        self._npoints_1d = npoints_1d
-        self._nvars = len(univariate_rules)
-
-        # Precompute samples and weights
-        self._samples, self._weights = self._build_tensor_product()
-
-    def bkd(self) -> Backend[Array]:
-        """Return the computational backend."""
-        return self._bkd
-
-    def nvars(self) -> int:
-        """Return the number of variables."""
-        return self._nvars
-
-    def nsamples(self) -> int:
-        """Return the number of samples."""
-        return self._samples.shape[1]
-
-    def _build_tensor_product(self) -> Tuple[Array, Array]:
-        """Build tensor product samples and weights."""
-        # Get 1D rules
-        samples_1d: List[Array] = []
-        weights_1d: List[Array] = []
-
-        for dim in range(self._nvars):
-            npts = self._npoints_1d[dim]
-            s, w = self._univariate_rules[dim](npts)
-            # Ensure 1D arrays
-            if s.ndim > 1:
-                s = self._bkd.flatten(s)
-            if w.ndim > 1:
-                w = self._bkd.flatten(w)
-            samples_1d.append(s)
-            weights_1d.append(w)
-
-        # Build tensor product grid, last dimension varying fastest
-        samples = cartesian_product_samples(samples_1d, self._bkd)
-        weights = outer_product_weights(weights_1d, self._bkd)
-        return samples, weights
-
-    def __call__(self) -> Tuple[Array, Array]:
-        """Return quadrature samples and weights."""
-        return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
-
-    def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate a function using this quadrature rule.
-
-        Parameters
-        ----------
-        func : Callable[[Array], Array]
-            Function to integrate. Takes samples (nvars, nsamples) and
-            returns values (nqoi, nsamples).
-
-        Returns
-        -------
-        Array
-            Integral estimate of shape (nqoi, 1)
-
-        Raises
-        ------
-        ValueError
-            If the values are not (nqoi, nsamples).
-        """
-        return quadrature_sum(func(self._samples), self._weights, self._bkd)
-
-    def __repr__(self) -> str:
-        return (
-            f"TensorProductQuadratureRule(nvars={self._nvars}, "
-            f"npoints_1d={self._npoints_1d}, nsamples={self.nsamples()})"
-        )
+def _tensor_product(
+    bkd: Backend[Array],
+    univariate_rules: Sequence[UnivariateRule[Array]],
+    npoints_1d: Sequence[int],
+) -> Tuple[Array, Array]:
+    """Tensor points (nvars, n) and weights (n,), last variable fastest."""
+    samples_1d: List[Array] = []
+    weights_1d: List[Array] = []
+    for rule, npts in zip(univariate_rules, npoints_1d):
+        samples, weights = rule(npts)
+        samples_1d.append(bkd.flatten(samples))
+        weights_1d.append(bkd.flatten(weights))
+    return (
+        cartesian_product_samples(samples_1d, bkd),
+        outer_product_weights(weights_1d, bkd),
+    )
 
 
 class ParameterizedTensorProductQuadratureRule(Generic[Array]):
@@ -213,13 +119,8 @@ class ParameterizedTensorProductQuadratureRule(Generic[Array]):
         Tuple[Array, Array]
             (samples, weights) with shapes (nvars, nsamples) and (nsamples,)
         """
-        npoints_1d = [self._growth_rule(level) for _ in range(self._nvars)]
-        rule = TensorProductQuadratureRule(
-            self._bkd,
-            self._univariate_rules,
-            npoints_1d,
-        )
-        return rule()
+        npoints_1d = [self._growth_rule(level)] * self._nvars
+        return _tensor_product(self._bkd, self._univariate_rules, npoints_1d)
 
     def integrate(
         self,
