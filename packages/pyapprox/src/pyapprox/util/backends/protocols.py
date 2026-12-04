@@ -1453,21 +1453,27 @@ class Backend(Protocol, Generic[Array]):
         """Compact LU factorization with pivots. An instance method: the
         pivots' index dtype is part of the configuration.
 
+        Partial (row) pivoting: row ``j`` is the largest remaining entry of
+        column ``j``, so for a tall matrix the leading rows of the
+        resulting order are the greedy (discrete Leja) row selection, and
+        the first ``k`` pivots depend only on the first ``k`` columns.
+
         Parameters
         ----------
         array : Array
-            Square matrix to factorize, shape ``(n, n)``, or a stack of
-            them, shape ``(k, n, n)``, each factored on its own.
+            Matrix to factorize, shape ``(m, n)`` with ``m >= n`` (square
+            for :meth:`lu_solve`), or a stack of square matrices, shape
+            ``(k, n, n)``, each factored on its own.
 
         Returns
         -------
         LU : Array
-            Compact LU factor (L and U packed in one matrix), stacked like
-            ``array``.
+            Compact LU factor (unit-lower L, shape ``(m, n)``, and upper U,
+            shape ``(n, n)``, packed in one array), stacked like ``array``.
         pivots : Array
-            Pivot indices, one row per matrix of a stack: 0-based, in the
-            index dtype, as SciPy's ``lu_factor`` (row ``j`` was swapped
-            with row ``pivots[j]``).
+            Pivot indices, ``n`` per matrix, one row per matrix of a stack:
+            0-based, in the index dtype, as SciPy's ``lu_factor`` (row ``j``
+            was swapped with row ``pivots[j]``).
         """
         ...
 

@@ -38,28 +38,32 @@ class PivotedFactorizerProtocol(Protocol, Generic[Array]):
 
 @runtime_checkable
 class IncrementalFactorizerProtocol(Protocol, Generic[Array]):
-    """Protocol for incremental matrix factorization.
+    """Protocol for incremental pivoted factorization.
 
-    Used for sequential Leja point selection where we add columns/rows
-    incrementally.
+    Pivots are rows of the factored matrix; the factorization can be
+    advanced, and the matrix extended by rows (candidates) or columns.
     """
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
         ...
 
-    def add_column(self, column: Array) -> int:
-        """Add a column and return the pivot row index."""
+    def update(self, npivots: int) -> Tuple[Array, Array]:
+        """Continue the factorization to ``npivots`` pivots."""
         ...
 
-    def add_row(self, row: Array) -> None:
-        """Add a row to the matrix."""
+    def add_rows(self, new_rows: Array) -> None:
+        """Append rows. Shape: (nnew, ncols)."""
         ...
 
-    def get_pivot_indices(self) -> Array:
-        """Return all pivot indices so far."""
+    def add_columns(self, new_cols: Array) -> None:
+        """Append columns. Shape: (nrows, nnew)."""
         ...
 
-    def reset(self) -> None:
-        """Reset the factorization state."""
+    def npivots(self) -> int:
+        """Return number of completed pivots."""
+        ...
+
+    def pivots(self) -> Array:
+        """Return pivot indices so far."""
         ...

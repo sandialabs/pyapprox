@@ -8,7 +8,7 @@ This module defines protocols for:
 - Multivariate Leja sampling
 """
 
-from typing import Generic, Protocol, Tuple, runtime_checkable
+from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
 from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
@@ -214,6 +214,59 @@ class LejaSequence1DProtocol(Protocol, Generic[Array]):
 
     def clear_cache(self) -> None:
         """Clear cached sequence data."""
+        ...
+
+
+@runtime_checkable
+class LejaFactorizerProtocol(Protocol, Generic[Array]):
+    """The incremental pivoted LU a multivariate Leja sampler drives.
+
+    Pivots are rows (candidates) of the weighted (ncandidates, nterms)
+    matrix. ``rescale_rows`` switches to ``diag(scale) @ matrix`` keeping
+    the pivots (new weights); ``add_columns`` appends basis functions.
+    """
+
+    def update(self, npivots: int) -> Tuple[Array, Array]:
+        """Continue the factorization to ``npivots`` pivots."""
+        ...
+
+    def npivots(self) -> int:
+        """Return number of completed pivots."""
+        ...
+
+    def pivots(self) -> Array:
+        """Return the pivot (row) indices so far."""
+        ...
+
+    def success(self) -> bool:
+        """Return True if the last factorization completed."""
+        ...
+
+    def termination_message(self) -> str:
+        """Return the termination status message."""
+        ...
+
+    def add_columns(self, new_cols: Array) -> None:
+        """Append columns. Shape: (ncandidates, nnew)."""
+        ...
+
+    def rescale_rows(self, scale: Array) -> None:
+        """Rescale the rows, keeping the pivots. Shape: (ncandidates,)."""
+        ...
+
+
+@runtime_checkable
+class LejaFactorizerFactoryProtocol(Protocol, Generic[Array]):
+    """Builds the sampler's factorizer; factorizer classes satisfy it."""
+
+    def __call__(
+        self,
+        bkd: Backend[Array],
+        matrix: Array,
+        tol: float = ...,
+        init_pivots: Optional[Array] = ...,
+    ) -> LejaFactorizerProtocol[Array]:
+        """Return a factorizer of ``matrix`` (ncandidates, nterms)."""
         ...
 
 

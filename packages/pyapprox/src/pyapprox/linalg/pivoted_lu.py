@@ -1,20 +1,143 @@
-"""Pivoted LU factorization for Leja point selection.
+"""Incremental LU factorization with partial (row) pivoting.
 
-This module provides incremental LU factorization with partial pivoting,
-enabling efficient sequential Leja point selection by maintaining
-factorization state across column/row additions.
+Partial pivoting takes, at step ``j``, the row with the largest remaining
+entry of column ``j``. On a candidates-by-basis matrix that is the greedy
+(discrete Leja) choice of candidate points, and the first ``k`` pivots
+depend only on the first ``k`` columns.
+
+:class:`PivotedLUFactorizer` keeps the factorization as a state that can be
+advanced (``update``), extended (``add_rows``, ``add_columns``) and
+rescaled (``rescale_rows``). It is left-looking and blocked: the next panel
+of columns is reduced against the pivots found so far with one triangular
+solve and one product, then factored by the backend's ``lu_factor``
+(LAPACK ``getrf`` on every backend), so the work is in BLAS-3 calls rather
+than one rank-1 update per pivot. Because only columns of the original
+matrix are ever read, the matrix can be a
+:class:`ColumnBlockOperatorProtocol` that evaluates columns on demand, and
+a truncated factorization never reads the columns it does not need. Every
+update is out of place, so the class runs on immutable (JAX) arrays and
+keeps Torch graphs. The row order is integer bookkeeping on the host.
 """
 
-from typing import Generic, Optional, Tuple
+from typing import Generic, List, Optional, Protocol, Tuple, Union, runtime_checkable
 
-from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.backends.protocols import Array, Array_co, Backend
 
 
-def swap_rows(matrix: Array, ii: int, jj: int, bkd: Backend[Array]) -> None:
-    """Swap rows ii and jj in matrix (in-place)."""
-    indices = bkd.asarray([ii, jj], dtype=bkd.index_dtype())
-    swap_indices = bkd.asarray([jj, ii], dtype=bkd.index_dtype())
-    matrix[indices] = bkd.copy(matrix[swap_indices])
+@runtime_checkable
+class ColumnBlockOperatorProtocol(Protocol[Array_co]):
+    """A matrix read by blocks of columns."""
+
+    def nrows(self) -> int:
+        """Return the number of rows."""
+        ...
+
+    def ncols(self) -> int:
+        """Return the number of columns."""
+        ...
+
+    def columns(self, start: int, stop: int) -> Array_co:
+        """Return columns ``start:stop``. Shape: (nrows, stop - start)."""
+        ...
+
+
+class DenseColumnBlockOperator(Generic[Array]):
+    """A stored matrix read by blocks of columns.
+
+    Parameters
+    ----------
+    matrix : Array
+        Shape: (nrows, ncols).
+    bkd : Backend[Array]
+        Computational backend.
+    """
+
+    def __init__(self, matrix: Array, bkd: Backend[Array]) -> None:
+        if matrix.ndim != 2:
+            raise ValueError(f"matrix must be 2D, got shape {tuple(matrix.shape)}")
+        self._matrix = matrix
+        self._bkd = bkd
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._bkd
+
+    def nrows(self) -> int:
+        """Return the number of rows."""
+        return int(self._matrix.shape[0])
+
+    def ncols(self) -> int:
+        """Return the number of columns."""
+        return int(self._matrix.shape[1])
+
+    def columns(self, start: int, stop: int) -> Array:
+        """Return columns ``start:stop``. Shape: (nrows, stop - start)."""
+        return self._matrix[:, start:stop]
+
+    def matrix(self) -> Array:
+        """Return the stored matrix. Shape: (nrows, ncols)."""
+        return self._matrix
+
+    def with_rows(self, rows: Array) -> "DenseColumnBlockOperator[Array]":
+        """Return the operator with ``rows`` (nnew, ncols) appended."""
+        return DenseColumnBlockOperator(
+            self._bkd.concatenate([self._matrix, rows], axis=0), self._bkd
+        )
+
+    def with_columns(self, cols: Array) -> "DenseColumnBlockOperator[Array]":
+        """Return the operator with ``cols`` (nrows, nnew) appended."""
+        return DenseColumnBlockOperator(
+            self._bkd.concatenate([self._matrix, cols], axis=1), self._bkd
+        )
+
+    def row_scaled(self, scale: Array) -> "DenseColumnBlockOperator[Array]":
+        """Return ``diag(scale) @ matrix``; ``scale`` has shape (nrows,)."""
+        return DenseColumnBlockOperator(scale[:, None] * self._matrix, self._bkd)
+
+
+class RowScaledColumnOperator(Generic[Array]):
+    """``diag(scale) @ op`` for an operator that evaluates columns on demand.
+
+    Parameters
+    ----------
+    operator : ColumnBlockOperatorProtocol[Array]
+        The unscaled operator.
+    scale : Array
+        Row scale. Shape: (nrows,).
+    """
+
+    def __init__(
+        self, operator: ColumnBlockOperatorProtocol[Array], scale: Array
+    ) -> None:
+        if int(scale.shape[0]) != operator.nrows():
+            raise ValueError(
+                f"scale must have {operator.nrows()} entries, got {int(scale.shape[0])}"
+            )
+        self._operator = operator
+        self._scale = scale
+
+    def nrows(self) -> int:
+        """Return the number of rows."""
+        return self._operator.nrows()
+
+    def ncols(self) -> int:
+        """Return the number of columns."""
+        return self._operator.ncols()
+
+    def columns(self, start: int, stop: int) -> Array:
+        """Return scaled columns ``start:stop``. Shape: (nrows, stop - start)."""
+        return self._scale[:, None] * self._operator.columns(start, stop)
+
+    def row_scaled(self, scale: Array) -> "RowScaledColumnOperator[Array]":
+        """Return the operator with its rows further scaled by ``scale``."""
+        return RowScaledColumnOperator(self._operator, self._scale * scale)
+
+
+def swap_rows(matrix: Array, ii: int, jj: int, bkd: Backend[Array]) -> Array:
+    """Return a copy of ``matrix`` with rows ``ii`` and ``jj`` exchanged."""
+    order = list(range(int(matrix.shape[0])))
+    order[ii], order[jj] = order[jj], order[ii]
+    return matrix[bkd.asarray(order, dtype=bkd.index_dtype())]
 
 
 def get_final_pivots_from_sequential_pivots(
@@ -22,398 +145,372 @@ def get_final_pivots_from_sequential_pivots(
     npivots: int,
     bkd: Backend[Array],
 ) -> Array:
-    """Convert sequential pivots to final permutation.
+    """Convert sequential row swaps to the final row order.
 
     Parameters
     ----------
     sequential_pivots : Array
-        Pivot vector obtained by inserting pivot at each iteration.
+        Row ``ii`` was swapped with row ``sequential_pivots[ii]``, in order.
     npivots : int
-        Total number of elements in permutation.
+        Total number of rows of the permutation.
     bkd : Backend[Array]
         Computational backend.
 
     Returns
     -------
     Array
-        The vector that changes the original array to the final permuted
-        array in one shot.
+        The row order after all swaps. Shape: (npivots,)
     """
-    pivots = bkd.arange(npivots, dtype=bkd.index_dtype())
-    for ii in range(sequential_pivots.shape[0]):
-        pivot = bkd.to_int(sequential_pivots[ii])
-        # swap
-        tmp = bkd.to_int(pivots[ii])
-        pivots[ii] = pivots[pivot]
-        pivots[pivot] = tmp
-    return pivots
+    swaps = [bkd.to_int(sequential_pivots[ii]) for ii in range(len(sequential_pivots))]
+    return bkd.asarray(_swaps_to_order(swaps, npivots), dtype=bkd.index_dtype())
+
+
+def _swaps_to_order(swaps: List[int], nrows: int) -> List[int]:
+    order = list(range(nrows))
+    for ii, jj in enumerate(swaps):
+        order[ii], order[jj] = order[jj], order[ii]
+    return order
 
 
 class PivotedLUFactorizer(Generic[Array]):
-    """Incremental LU factorization with partial pivoting.
-
-    Enables efficient sequential Leja point selection by maintaining
-    factorization state across column additions.
+    """Incremental, left-looking, blocked LU with partial pivoting.
 
     Parameters
     ----------
     bkd : Backend[Array]
-        Computational backend.
-    matrix : Array
-        Initial matrix to factorize. Shape: (nrows, ncols)
+        Computational backend; its ``lu_factor`` must accept tall matrices
+        (NumPy, Torch and JAX do).
+    matrix : Array or ColumnBlockOperatorProtocol[Array]
+        Matrix to factorize, shape (nrows, ncols), stored, or an operator
+        evaluating its columns on demand. ``add_rows`` and ``add_columns``
+        need a stored matrix.
     tol : float
-        Tolerance for detecting singular pivots.
+        Pivots of magnitude below this stop the factorization.
     init_pivots : Array, optional
-        Initial pivot indices to use before choosing based on magnitude.
+        Row indices to pivot on first, in order, before the magnitude rule.
 
     Examples
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> import numpy as np
     >>> bkd = NumpyBkd()
     >>> A = bkd.asarray([[4.0, 3.0], [6.0, 3.0]])
     >>> factorizer = PivotedLUFactorizer(bkd, A)
     >>> L, U = factorizer.factorize(2)
     """
 
+    #: Rows of a leaf block in the recursive factorization of forced pivots.
+    _LEAF = 32
+
     def __init__(
         self,
         bkd: Backend[Array],
-        matrix: Array,
+        matrix: Union[Array, ColumnBlockOperatorProtocol[Array]],
         tol: float = 1e-14,
         init_pivots: Optional[Array] = None,
-    ):
+    ) -> None:
         self._bkd = bkd
-        self._Amat: Array = bkd.copy(matrix)
+        self._operator: ColumnBlockOperatorProtocol[Array]
+        if isinstance(matrix, ColumnBlockOperatorProtocol):
+            self._operator = matrix
+        else:
+            self._operator = DenseColumnBlockOperator(matrix, bkd)
         self._tol = tol
         self._init_pivots = init_pivots
+        self._reset()
 
-        self._nrows = self._Amat.shape[0]
-        self._ncols = self._Amat.shape[1] if self._Amat.ndim > 1 else 1
-        self._pivots: Array = self._bkd.arange(
-            self._nrows, dtype=bkd.index_dtype())
-        self._seq_pivots: Array = self._bkd.arange(
-            self._nrows, dtype=bkd.index_dtype())
-        self._ncompleted_pivots = 0
-        self._LU_factor: Optional[Array] = None
+    def _reset(self) -> None:
+        self._order: List[int] = list(range(self._operator.nrows()))
+        # L: (nrows, k) unit lower trapezoidal, rows in pivot order.
+        # U: (k, k) upper triangular.
+        self._L: Optional[Array] = None
+        self._U: Optional[Array] = None
         self._termination_flag = -1
         self._termination_msg = ""
 
+    # ---- queries -------------------------------------------------------
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
         return self._bkd
 
     def npivots(self) -> int:
         """Return number of completed pivots."""
-        return self._ncompleted_pivots
+        return 0 if self._L is None else int(self._L.shape[1])
 
     def pivots(self) -> Array:
-        """Return pivot indices (up to completed pivots)."""
-        return self._pivots[: self._ncompleted_pivots]
+        """Return the pivot (row) indices so far."""
+        bkd = self._bkd
+        return bkd.asarray(self._order[: self.npivots()], dtype=bkd.index_dtype())
 
     def success(self) -> bool:
-        """Return True if factorization completed successfully."""
+        """Return True if the last factorization completed."""
         return self._termination_flag == 0
 
     def termination_message(self) -> str:
-        """Return termination status message."""
+        """Return the termination status message."""
         return self._termination_msg
 
-    def _best_pivot(self, it: int) -> int:
-        """Select best pivot for iteration it."""
-        if self._LU_factor is None:
-            raise ValueError("LU_factor must be initialized before selection")
-        if self._init_pivots is not None and it < len(self._init_pivots):
-            # Find where the requested pivot is in current pivot order
-            target = int(self._init_pivots[it])
-            for idx in range(it, self._nrows):
-                if self._bkd.to_int(self._pivots[idx]) == target:
-                    return idx
-            return it  # fallback
-        else:
-            # Choose pivot with maximum magnitude
-            col_abs = self._bkd.abs(self._LU_factor[it:, it])
-            return self._bkd.to_int(self._bkd.argmax(col_abs)) + it
+    def factors(self) -> Tuple[Array, Array]:
+        """Return ``L`` (k, k) unit lower and ``U`` (k, k) upper triangular,
+        with ``L @ U == matrix[pivots][:, :k]``."""
+        if self._L is None or self._U is None:
+            empty = self._bkd.zeros((0, 0))
+            return empty, empty
+        k = self.npivots()
+        return self._L[:k], self._U
 
-    def _terminate(self, it: int) -> bool:
-        """Check if factorization should terminate at iteration it."""
-        if self._LU_factor is None:
-            raise ValueError("LU_factor must be initialized before termination check")
-        pivot_val = self._bkd.to_float(self._bkd.abs(self._LU_factor[it, it]))
-        if pivot_val < self._tol:
-            self._termination_msg = (
-                f"pivot {pivot_val:.2e} is too small. Stopping factorization."
-            )
-            return True
-        return False
-
-    def _split_lu(self, npivots: int) -> Tuple[Array, Array]:
-        """Split LU factor into L and U matrices.
-
-        Parameters
-        ----------
-        npivots : int
-            Number of pivots performed.
-
-        Returns
-        -------
-        Tuple[Array, Array]
-            L factor (npivots x npivots), U factor (npivots x npivots)
-        """
-        if npivots is None:
-            npivots = min(self._nrows, self._ncols)
-
-        if self._LU_factor is None:
-            raise ValueError("LU_factor must be initialized before splitting")
-
-        L_factor = self._bkd.tril(self._LU_factor[:npivots, :npivots])
-        # Set diagonal to 1
-        for ii in range(npivots):
-            L_factor[ii, ii] = 1.0
-
-        U_factor = self._bkd.triu(self._LU_factor[:npivots, :npivots])
-        return L_factor, U_factor
-
+    # ---- advancing -----------------------------------------------------
     def factorize(
-        self,
-        npivots: int,
-        init_pivots: Optional[Array] = None,
+        self, npivots: int, init_pivots: Optional[Array] = None
     ) -> Tuple[Array, Array]:
-        """Perform LU factorization with given number of pivots.
-
-        Parameters
-        ----------
-        npivots : int
-            Number of pivots to perform.
-        init_pivots : Array, optional
-            Initial pivot indices to use.
+        """Restart and factorize to ``npivots`` pivots.
 
         Returns
         -------
         Tuple[Array, Array]
-            L and U factors.
+            ``L`` and ``U``, see :meth:`factors`.
         """
         if init_pivots is not None:
             self._init_pivots = init_pivots
-        self._ncompleted_pivots = 0
-        self._LU_factor = self._bkd.copy(self._Amat)
-        self._seq_pivots = self._bkd.arange(self._nrows, dtype=self._bkd.index_dtype())
-        self._pivots = self._bkd.arange(self._nrows, dtype=self._bkd.index_dtype())
+        self._reset()
         return self.update(npivots)
 
     def update(self, npivots: int) -> Tuple[Array, Array]:
-        """Continue factorization to given number of pivots.
-
-        Parameters
-        ----------
-        npivots : int
-            Target number of pivots.
+        """Continue the factorization to ``npivots`` pivots.
 
         Returns
         -------
         Tuple[Array, Array]
-            L and U factors.
+            ``L`` and ``U``, see :meth:`factors`.
         """
-        # Initialize LU factor if not yet set
-        if self._LU_factor is None:
-            self._LU_factor = self._bkd.copy(self._Amat)
-
-        npivots = min(npivots, min(self._nrows, self._ncols))
-
-        for it in range(self._ncompleted_pivots, npivots):
-            pivot = self._best_pivot(it)
-
-            # Record sequential pivot
-            self._seq_pivots[it] = pivot
-
-            # Swap rows in LU factor
-            swap_rows(self._LU_factor, it, pivot, self._bkd)
-            swap_rows(self._pivots, it, pivot, self._bkd)
-
-            if self._terminate(it):
-                self._termination_flag = 1
-                return self._split_lu(it)
-
-            # Update L factor (column below diagonal)
-            self._LU_factor[it + 1 :, it] /= self._LU_factor[it, it]
-
-            # Update U factor (Schur complement)
-            col_vector = self._LU_factor[it + 1 :, it : it + 1]
-            row_vector = self._LU_factor[it : it + 1, it + 1 :]
-            self._LU_factor[it + 1 :, it + 1 :] -= col_vector @ row_vector
-
-            self._ncompleted_pivots += 1
-
-        self._termination_msg = "Factorization completed successfully"
+        target = min(npivots, self._operator.nrows(), self._operator.ncols())
+        nforced = 0
+        if self._init_pivots is not None:
+            nforced = min(int(self._init_pivots.shape[0]), target)
+        if self.npivots() < nforced:
+            if not self._advance(nforced - self.npivots(), forced=True):
+                return self.factors()
+        if self.npivots() < target:
+            if not self._advance(target - self.npivots(), forced=False):
+                return self.factors()
         self._termination_flag = 0
-        return self._split_lu(self._ncompleted_pivots)
+        self._termination_msg = "Factorization completed successfully"
+        return self.factors()
 
-    def add_rows(self, new_rows: Array) -> None:
-        """Add rows to the matrix and update factorization.
+    def _reduced_panel(self, width: int) -> Tuple[Array, Optional[Array]]:
+        """Columns ``k:k+width`` reduced against the pivots so far: the
+        Schur-complement panel (rows ``k:``, pivot order) and the new
+        ``U`` block (k, width)."""
+        bkd = self._bkd
+        k = self.npivots()
+        cols = self._operator.columns(k, k + width)
+        cols = cols[bkd.asarray(self._order, dtype=bkd.index_dtype())]
+        if self._L is None:
+            return cols, None
+        u12 = bkd.solve_triangular(
+            self._L[:k], cols[:k], lower=True, unit_diagonal=True
+        )
+        return cols[k:] - self._L[k:] @ u12, u12
 
-        Parameters
-        ----------
-        new_rows : Array
-            New rows to add. Shape: (nnew, ncols)
+    def _first_small_pivot(self, upper: Array) -> int:
+        """Return the number of leading diagonal entries at or above the
+        tolerance, recording the termination if one is below it."""
+        bkd = self._bkd
+        diag = bkd.abs(bkd.diag(upper))
+        for ii in range(int(diag.shape[0])):
+            value = bkd.to_float(diag[ii])
+            if value < self._tol:
+                self._termination_flag = 1
+                self._termination_msg = (
+                    f"pivot {value:.2e} is too small. Stopping factorization."
+                )
+                return ii
+        return int(diag.shape[0])
+
+    def _advance(self, width: int, forced: bool) -> bool:
+        bkd = self._bkd
+        k = self.npivots()
+        schur, u12 = self._reduced_panel(width)
+        nrest = int(schur.shape[0])
+        width = min(width, nrest)
+        if forced:
+            if self._init_pivots is None:
+                raise ValueError("forced pivots need init_pivots")
+            rest = self._order[k:]
+            position = {row: ii for ii, row in enumerate(rest)}
+            local = [
+                position[bkd.to_int(self._init_pivots[ii])]
+                for ii in range(k, k + width)
+            ]
+            chosen = set(local)
+            perm = local + [ii for ii in range(nrest) if ii not in chosen]
+            schur = schur[bkd.asarray(perm, dtype=bkd.index_dtype())]
+            lower, upper = self._lu_nopivot(schur[:width])
+            good = self._first_small_pivot(upper)
+            if good == width and nrest > width:
+                l21 = bkd.solve_triangular(upper.T, schur[width:].T, lower=True).T
+                lower = bkd.concatenate([lower, l21], axis=0)
+        else:
+            lu, swaps = bkd.lu_factor(schur[:, :width])
+            perm = _swaps_to_order(
+                [bkd.to_int(swaps[ii]) for ii in range(width)], nrest
+            )
+            upper = bkd.triu(lu[:width])
+            lower = bkd.tril(lu, k=-1) + bkd.eye(nrest, width, dtype=lu.dtype)
+            good = self._first_small_pivot(upper)
+        if good < width:
+            if good > 0:
+                # Keep the pivots that passed: redo the panel at that width.
+                flag, msg = self._termination_flag, self._termination_msg
+                self._advance(good, forced)
+                self._termination_flag, self._termination_msg = flag, msg
+            return False
+        self._commit(perm, lower, upper, u12)
+        return True
+
+    def _lu_nopivot(self, block: Array) -> Tuple[Array, Array]:
+        """Unit-lower ``L`` and upper ``U`` with ``block = L U``, no pivoting.
+
+        Recursive halving: one triangular solve per off-diagonal block and
+        one product for the Schur complement per level; a short loop only
+        on leaf blocks. A zero leaf pivot is replaced by one so the loop can
+        finish; the zero stays on the diagonal of ``U`` and stops the
+        factorization through the tolerance check.
         """
-        if self._LU_factor is None:
-            raise ValueError("LU_factor must be initialized before adding rows")
-        if self._LU_factor.shape[1] != new_rows.shape[1]:
-            raise ValueError("new_rows has the wrong number of columns")
-
-        nnew = new_rows.shape[0]
-        self._seq_pivots = self._bkd.concatenate(
-            [
-                self._seq_pivots,
-                self._bkd.arange(
-                    self._nrows, self._nrows + nnew, dtype=self._bkd.index_dtype()
-                ),
-            ]
+        bkd = self._bkd
+        n = int(block.shape[0])
+        if n <= self._LEAF:
+            lcols: List[Array] = []
+            urows: List[Array] = []
+            work = block
+            for jj in range(n):
+                zeros = bkd.zeros((jj,), dtype=block.dtype)
+                urow = bkd.concatenate([zeros, work[jj, jj:]])
+                pivot = work[jj, jj]
+                if bkd.to_float(bkd.abs(pivot)) == 0.0:
+                    pivot = pivot + 1.0
+                lcol = bkd.concatenate([zeros, work[jj:, jj] / pivot])
+                work = work - lcol[:, None] * urow[None, :]
+                lcols.append(lcol)
+                urows.append(urow)
+            return bkd.stack(lcols, axis=1), bkd.stack(urows, axis=0)
+        half = n // 2
+        l11, u11 = self._lu_nopivot(block[:half, :half])
+        u12 = bkd.solve_triangular(
+            l11, block[:half, half:], lower=True, unit_diagonal=True
         )
-        self._pivots = self._bkd.concatenate(
+        l21 = bkd.solve_triangular(u11.T, block[half:, :half].T, lower=True).T
+        l22, u22 = self._lu_nopivot(block[half:, half:] - l21 @ u12)
+        zeros = bkd.zeros((half, n - half), dtype=block.dtype)
+        lower = bkd.concatenate(
             [
-                self._pivots,
-                self._bkd.arange(
-                    self._nrows, self._nrows + nnew, dtype=self._bkd.index_dtype()
-                ),
-            ]
+                bkd.concatenate([l11, zeros], axis=1),
+                bkd.concatenate([l21, l22], axis=1),
+            ],
+            axis=0,
         )
-        self._Amat = self._bkd.concatenate([self._Amat, new_rows], axis=0)
+        upper = bkd.concatenate(
+            [
+                bkd.concatenate([u11, u12], axis=1),
+                bkd.concatenate([zeros.T, u22], axis=1),
+            ],
+            axis=0,
+        )
+        return lower, upper
 
-        # Update LU factor for new rows
-        LU_extra = self._bkd.copy(new_rows)
-        for it in range(self._ncompleted_pivots):
-            LU_extra[:, it] /= self._LU_factor[it, it]
-            col_vector = LU_extra[:, it : it + 1]
-            row_vector = self._LU_factor[it : it + 1, it + 1 :]
-            LU_extra[:, it + 1 :] -= col_vector @ row_vector
+    def _commit(
+        self, perm: List[int], lpanel: Array, upanel: Array, u12: Optional[Array]
+    ) -> None:
+        bkd = self._bkd
+        k = self.npivots()
+        width = int(upanel.shape[0])
+        rest = self._order[k:]
+        self._order = self._order[:k] + [rest[ii] for ii in perm]
+        if self._L is None or self._U is None or u12 is None:
+            self._L, self._U = lpanel, upanel
+            return
+        index = bkd.asarray(perm, dtype=bkd.index_dtype())
+        lold = bkd.concatenate([self._L[:k], self._L[k:][index]], axis=0)
+        lnew = bkd.concatenate(
+            [bkd.zeros((k, width), dtype=lpanel.dtype), lpanel], axis=0
+        )
+        self._L = bkd.concatenate([lold, lnew], axis=1)
+        top = bkd.concatenate([self._U, u12], axis=1)
+        bottom = bkd.concatenate(
+            [bkd.zeros((width, k), dtype=upanel.dtype), upanel], axis=1
+        )
+        self._U = bkd.concatenate([top, bottom], axis=0)
 
-        self._LU_factor = self._bkd.concatenate([self._LU_factor, LU_extra], axis=0)
-        self._nrows += nnew
+    # ---- extending and rescaling ---------------------------------------
+    def _dense(self) -> DenseColumnBlockOperator[Array]:
+        if not isinstance(self._operator, DenseColumnBlockOperator):
+            raise TypeError(
+                f"{type(self._operator).__name__} cannot be extended; factorize a "
+                "stored matrix, or an operator that already has the new rows "
+                "or columns"
+            )
+        return self._operator
 
     def add_columns(self, new_cols: Array) -> None:
-        """Add columns to the matrix and update factorization.
-
-        Parameters
-        ----------
-        new_cols : Array
-            New columns to add. Shape: (nrows, nnew)
-        """
-        if self._LU_factor is None:
-            raise ValueError("LU_factor must be initialized before adding columns")
-        if self._LU_factor.shape[0] != new_cols.shape[0]:
+        """Append columns (nrows, nnew); they are read when pivots reach them."""
+        operator = self._dense()
+        if int(new_cols.shape[0]) != operator.nrows():
             raise ValueError("new_cols has the wrong number of rows")
+        self._operator = operator.with_columns(new_cols)
 
-        self._Amat = self._bkd.concatenate([self._Amat, new_cols], axis=1)
+    def add_rows(self, new_rows: Array) -> None:
+        """Append candidate rows (nnew, ncols)."""
+        bkd = self._bkd
+        operator = self._dense()
+        if int(new_rows.shape[1]) != operator.ncols():
+            raise ValueError("new_rows has the wrong number of columns")
+        nold = operator.nrows()
+        self._operator = operator.with_rows(new_rows)
+        if self._L is not None and self._U is not None:
+            k = self.npivots()
+            # l_new U = new_rows[:, :k]  <=>  U^T l_new^T = new_rows[:, :k]^T
+            l_new = bkd.solve_triangular(self._U.T, new_rows[:, :k].T, lower=True).T
+            self._L = bkd.concatenate([self._L, l_new], axis=0)
+        self._order = self._order + list(range(nold, nold + int(new_rows.shape[0])))
 
-        # Apply existing row permutations to new columns
-        new_cols = self._bkd.copy(new_cols)
-        for it in range(self._ncompleted_pivots):
-            pivot = int(self._seq_pivots[it])
-            swap_rows(new_cols, it, pivot, self._bkd)
+    def rescale_rows(self, scale: Array) -> None:
+        r"""Factorize ``diag(scale) @ matrix`` instead, keeping the pivots.
 
-            # Update LU factor for new columns
-            next_idx = it + 1
-            col_vector = self._bkd.copy(self._LU_factor[next_idx:, it : it + 1])
-
-            # Undo permutations in reverse order
-            for ii in range(self._ncompleted_pivots - it - 1):
-                jj = int(self._seq_pivots[self._ncompleted_pivots - 1 - ii]) - next_idx
-                kk = self._ncompleted_pivots - ii - 1 - next_idx
-                if 0 <= jj < col_vector.shape[0] and 0 <= kk < col_vector.shape[0]:
-                    swap_rows(col_vector, jj, kk, self._bkd)
-
-            new_cols[next_idx:, :] -= col_vector @ new_cols[it : it + 1, :]
-
-        self._LU_factor = self._bkd.concatenate([self._LU_factor, new_cols], axis=1)
-        self._ncols += new_cols.shape[1]
-
-    def undo_preconditioning(
-        self,
-        precond_weights: Array,
-        npivots: Optional[int] = None,
-        update_internal_state: bool = False,
-    ) -> Tuple[Array, Array]:
-        """Remove preconditioning from factorization.
-
-        If the matrix was preconditioned as W*A, this recovers A's factors.
+        With the pivot order fixed,
+        :math:`D A = (D_o L D_p^{-1})(D_p U)`, with :math:`D_o` the scale in
+        pivot order and :math:`D_p` its entries at the pivots, so the
+        factors are rescaled in O(nrows k) rather than recomputed, and later
+        pivots see the rescaled matrix. This changes Leja weights (a
+        density, or a Christoffel function that changes as the basis grows)
+        without refactoring.
 
         Parameters
         ----------
-        precond_weights : Array
-            The preconditioning weights (column vector).
-        npivots : int, optional
-            Number of pivots to use.
-        update_internal_state : bool
-            If True, update internal LU factor.
-
-        Returns
-        -------
-        Tuple[Array, Array]
-            Unpreconditioned L and U factors.
+        scale : Array
+            Positive row scale in the original row order. Shape: (nrows,)
         """
-        if npivots is None:
-            npivots = min(self._nrows, self._ncols)
-
-        if self._LU_factor is None:
-            raise ValueError("LU_factor must be initialized")
-
-        # Get pivoted weights
-        final_pivots = get_final_pivots_from_sequential_pivots(
-            self._seq_pivots[:npivots], self._nrows, self._bkd
-        )
-        pivoted_weights = precond_weights[final_pivots]
-
-        # Undo preconditioning: inv(W) @ L and inv(W) @ U
-        LU_factor = self._bkd.copy(self._LU_factor) / pivoted_weights
-
-        # Right multiply L by W
-        for ii in range(npivots):
-            LU_factor[ii + 1 :, ii] *= float(pivoted_weights[ii, 0])
-
-        if update_internal_state:
-            self._LU_factor = LU_factor
-
-        # Split and return
-        L_factor = self._bkd.tril(LU_factor[:npivots, :npivots])
-        for ii in range(npivots):
-            L_factor[ii, ii] = 1.0
-        U_factor = self._bkd.triu(LU_factor[:npivots, :npivots])
-        return L_factor, U_factor
-
-    def update_preconditioning(
-        self,
-        prev_weights: Array,
-        new_weights: Array,
-        npivots: Optional[int] = None,
-        update_internal_state: bool = False,
-    ) -> Tuple[Array, Array]:
-        """Update preconditioning from prev_weights to new_weights.
-
-        Parameters
-        ----------
-        prev_weights : Array
-            Previous preconditioning weights.
-        new_weights : Array
-            New preconditioning weights.
-        npivots : int, optional
-            Number of pivots.
-        update_internal_state : bool
-            If True, update internal state.
-
-        Returns
-        -------
-        Tuple[Array, Array]
-            Updated L and U factors.
-        """
-        return self.undo_preconditioning(
-            prev_weights / new_weights, npivots, update_internal_state
-        )
+        bkd = self._bkd
+        if scale.ndim != 1 or int(scale.shape[0]) != self._operator.nrows():
+            raise ValueError(
+                f"scale must have shape ({self._operator.nrows()},), "
+                f"got {tuple(scale.shape)}"
+            )
+        operator = self._operator
+        if isinstance(operator, (DenseColumnBlockOperator, RowScaledColumnOperator)):
+            self._operator = operator.row_scaled(scale)
+        else:
+            self._operator = RowScaledColumnOperator(operator, scale)
+        if self._L is None or self._U is None:
+            return
+        k = self.npivots()
+        ordered = scale[bkd.asarray(self._order, dtype=bkd.index_dtype())]
+        self._L = ordered[:, None] * self._L / ordered[None, :k]
+        self._U = ordered[:k, None] * self._U
 
     def __repr__(self) -> str:
-        if self._ncompleted_pivots == 0:
-            return f"PivotedLUFactorizer(nrows={self._nrows}, ncols={self._ncols})"
+        nrows, ncols = self._operator.nrows(), self._operator.ncols()
+        if self.npivots() == 0:
+            return f"PivotedLUFactorizer(nrows={nrows}, ncols={ncols})"
         return (
-            f"PivotedLUFactorizer(nrows={self._nrows}, ncols={self._ncols}, "
-            f"npivots={self._ncompleted_pivots}, msg={self.termination_message()})"
+            f"PivotedLUFactorizer(nrows={nrows}, ncols={ncols}, "
+            f"npivots={self.npivots()}, msg={self.termination_message()})"
         )

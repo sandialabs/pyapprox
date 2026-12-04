@@ -1,12 +1,14 @@
 """Multivariate Leja and Fekete sampling.
 
-This module provides linear algebra-based multivariate Leja and Fekete
-sampling. These methods select points from a candidate set using
-pivoted matrix factorization.
+These methods select points from a candidate set by pivoted factorization
+of the weighted candidates-by-basis matrix
+(:class:`~pyapprox.polynomials.leja.candidate_matrix.WeightedCandidateMatrix`).
 
 Key classes:
-- LejaSampler: Incremental Leja sampling using pivoted LU factorization
-- FeketeSampler: One-shot Fekete sampling using pivoted QR factorization
+- LejaSampler: incremental Leja selection by an injected pivoted LU; the
+  weights and the basis can change between selections (Christoffel
+  weighting as the basis grows) without refactoring
+- FeketeSampler: one-shot Fekete selection by pivoted QR
 """
 
 from typing import Generic, Optional
@@ -15,15 +17,29 @@ from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
 from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 from pyapprox.util.backends.protocols import Array, Backend
 
-from .protocols import LejaBasisProtocol, LejaWeightingProtocol
+from .candidate_matrix import WeightedCandidateMatrix
+from .protocols import (
+    LejaBasisProtocol,
+    LejaFactorizerFactoryProtocol,
+    LejaFactorizerProtocol,
+    LejaWeightingProtocol,
+)
 
 
 class LejaSampler(Generic[Array]):
-    """Multivariate Leja sampler using pivoted LU factorization.
+    """Multivariate Leja sampler using an injected pivoted LU.
 
-    Leja sampling selects points incrementally from a candidate set.
-    Each new point is chosen to maximize the determinant of the
-    interpolation matrix, which is done efficiently via pivoted LU.
+    Each new point is the candidate with the largest remaining entry of
+    the next column of the weighted candidates-by-basis matrix (partial
+    pivoting), i.e. it greedily maximizes the determinant of the
+    weighted interpolation matrix.
+
+    The weights and the basis can change between selections:
+    :meth:`update_weights` and :meth:`extend_basis` keep the points
+    already selected and rescale the factorization (plus, for a larger
+    basis, append its new columns) instead of refactoring, so a
+    Christoffel-weighted Leja sequence grown with its basis costs one
+    factorization overall.
 
     Parameters
     ----------
@@ -34,20 +50,14 @@ class LejaSampler(Generic[Array]):
     candidate_samples : Array
         Candidate sample locations. Shape: (nvars, ncandidates)
     weighting : LejaWeightingProtocol[Array], optional
-        Weighting strategy. If provided, weights are applied to the
-        basis matrix before factorization.
+        Weighting strategy; the rows are scaled by the square roots of
+        the weights.
     tol : float
         Tolerance for detecting singular pivots.
-
-    Examples
-    --------
-    >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> import numpy as np
-    >>> bkd = NumpyBkd()
-    >>> # Assume basis is defined
-    >>> candidates = bkd.asarray(np.random.randn(2, 100))
-    >>> # sampler = LejaSampler(bkd, basis, candidates)
-    >>> # selected = sampler.sample(20)
+    factorizer : LejaFactorizerFactoryProtocol
+        Builds the incremental pivoted LU of the weighted (ncandidates,
+        nterms) matrix; :class:`~pyapprox.linalg.pivoted_lu.PivotedLUFactorizer`
+        by default.
     """
 
     def __init__(
@@ -57,33 +67,28 @@ class LejaSampler(Generic[Array]):
         candidate_samples: Array,
         weighting: Optional[LejaWeightingProtocol[Array]] = None,
         tol: float = 1e-14,
+        factorizer: LejaFactorizerFactoryProtocol[Array] = PivotedLUFactorizer,
     ):
+        if not callable(factorizer):
+            raise TypeError(
+                "factorizer must build an incremental pivoted LU factorizer, got "
+                f"{type(factorizer).__name__}"
+            )
         self._bkd = bkd
-        self._basis = basis
-        self._candidates = candidate_samples
-        self._weighting = weighting
+        self._matrix = WeightedCandidateMatrix(bkd, basis, candidate_samples, weighting)
         self._tol = tol
+        self._make_factorizer = factorizer
         self._init_pivots: Optional[Array] = None
-
-        # Compute basis matrix at candidates
-        self._basis_mat = basis(candidate_samples)  # (ncandidates, nterms)
-
-        # Apply weighting if provided
-        self._precond_weights: Optional[Array] = None
-        if weighting is not None:
-            weights = weighting(candidate_samples, self._basis_mat)
-            self._precond_weights = self._bkd.sqrt(weights)
-            self._precond_mat = self._precond_weights * self._basis_mat
-        else:
-            self._precond_mat = self._basis_mat
-
-        # Initialize LU factorizer (deferred until sample() is called)
-        self._factorizer: Optional[PivotedLUFactorizer[Array]] = None
+        self._factorizer: Optional[LejaFactorizerProtocol[Array]] = None
         self._nselected = 0
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
         return self._bkd
+
+    def candidate_matrix(self) -> WeightedCandidateMatrix[Array]:
+        """The weighted candidates-by-basis matrix being factored."""
+        return self._matrix
 
     def nsamples(self) -> int:
         """Return current number of selected samples."""
@@ -91,42 +96,34 @@ class LejaSampler(Generic[Array]):
 
     def ncandidates(self) -> int:
         """Return total number of candidate samples."""
-        return self._candidates.shape[1]
+        return self._matrix.ncandidates()
 
     def set_initial_pivots(self, init_pivots: Array) -> None:
-        """Set initial pivot indices to use before automatic selection.
-
-        These pivots will be used first (in order) before the algorithm
-        selects additional points based on maximum determinant.
-
-        Parameters
-        ----------
-        init_pivots : Array
-            Indices into the candidate set to use as initial pivots.
-            Must be set before calling sample().
-        """
+        """Candidate indices to select first, in order (before any sampling)."""
         if self._nselected > 0:
             raise RuntimeError("Cannot set initial pivots after sampling has begun")
         self._init_pivots = init_pivots
 
-    def _ensure_factorizer(self) -> PivotedLUFactorizer[Array]:
-        """Create the factorizer if not yet created and return it."""
+    def _ensure_factorizer(self) -> LejaFactorizerProtocol[Array]:
+        # Row pivoting selects candidates: factor the (ncandidates, nterms)
+        # matrix itself (its transpose would select basis terms).
         if self._factorizer is None:
-            self._factorizer = PivotedLUFactorizer(
+            factorizer = self._make_factorizer(
                 self._bkd,
-                self._precond_mat.T,
+                self._matrix.matrix(),
                 tol=self._tol,
                 init_pivots=self._init_pivots,
             )
+            if not isinstance(factorizer, LejaFactorizerProtocol):
+                raise TypeError(
+                    "factorizer must satisfy LejaFactorizerProtocol, got "
+                    f"{type(factorizer).__name__}"
+                )
+            self._factorizer = factorizer
         return self._factorizer
 
     def sample(self, nsamples: int) -> Array:
-        """Generate Leja samples by selecting from candidates.
-
-        Parameters
-        ----------
-        nsamples : int
-            Number of samples to select.
+        """Select up to ``nsamples`` points in total; return all selected.
 
         Returns
         -------
@@ -137,40 +134,41 @@ class LejaSampler(Generic[Array]):
             raise ValueError(
                 f"Cannot select {nsamples} samples from {self.ncandidates()} candidates"
             )
-
         factorizer = self._ensure_factorizer()
-
         if nsamples > self._nselected:
-            # Need to select more samples
             factorizer.update(nsamples)
             self._nselected = factorizer.npivots()
-
-        # Get selected indices
-        pivots = factorizer.pivots()[:nsamples]
-        return self._candidates[:, pivots]
+        return self._matrix.candidates()[:, factorizer.pivots()[:nsamples]]
 
     def sample_incremental(self, n_new_samples: int) -> Array:
-        """Add new samples incrementally.
-
-        Parameters
-        ----------
-        n_new_samples : int
-            Number of new samples to add.
-
-        Returns
-        -------
-        Array
-            The new samples only. Shape: (nvars, n_new_samples)
-        """
+        """Select ``n_new_samples`` more points; return only the new ones."""
         factorizer = self._ensure_factorizer()
-        old_count = self._nselected
-        new_total = old_count + n_new_samples
-        factorizer.update(new_total)
+        old = self._nselected
+        factorizer.update(old + n_new_samples)
         self._nselected = factorizer.npivots()
+        return self._matrix.candidates()[:, factorizer.pivots()[old : self._nselected]]
 
-        # Return only the new samples
-        pivots = factorizer.pivots()[old_count:new_total]
-        return self._candidates[:, pivots]
+    def update_weights(self, weighting: Optional[LejaWeightingProtocol[Array]]) -> None:
+        """Use ``weighting`` for the points selected from now on.
+
+        Points already selected are kept; the factorization is rescaled
+        (O(ncandidates x nselected)), not recomputed.
+        """
+        scale = self._matrix.reweight(weighting)
+        if self._factorizer is not None:
+            self._factorizer.rescale_rows(scale)
+
+    def extend_basis(self, basis: LejaBasisProtocol[Array]) -> None:
+        """Use a larger basis whose leading functions are the current ones.
+
+        The weights are recomputed on the new basis (they change for a
+        Christoffel weighting); points already selected are kept, the
+        factorization is rescaled and the new weighted columns appended.
+        """
+        scale, new_columns = self._matrix.extend_basis(basis)
+        if self._factorizer is not None:
+            self._factorizer.rescale_rows(scale)
+            self._factorizer.add_columns(new_columns)
 
     def get_selected_indices(self) -> Array:
         """Return indices of selected samples from candidate set."""
@@ -178,14 +176,11 @@ class LejaSampler(Generic[Array]):
 
     def get_all_selected_samples(self) -> Array:
         """Return all currently selected samples."""
-        pivots = self._ensure_factorizer().pivots()
-        return self._candidates[:, pivots]
+        return self._matrix.candidates()[:, self._ensure_factorizer().pivots()]
 
     def success(self) -> bool:
         """Return True if factorization was successful."""
-        if self._factorizer is None:
-            return True  # No factorization attempted yet
-        return self._factorizer.success()
+        return True if self._factorizer is None else self._factorizer.success()
 
     def termination_message(self) -> str:
         """Return termination status message."""
@@ -237,21 +232,9 @@ class FeketeSampler(Generic[Array]):
         weighting: Optional[LejaWeightingProtocol[Array]] = None,
     ):
         self._bkd = bkd
-        self._basis = basis
         self._candidates = candidate_samples
-        self._weighting = weighting
-
-        # Compute basis matrix at candidates
-        self._basis_mat = basis(candidate_samples)  # (ncandidates, nterms)
-
-        # Apply weighting if provided
-        self._precond_weights: Optional[Array] = None
-        if weighting is not None:
-            weights = weighting(candidate_samples, self._basis_mat)
-            self._precond_weights = self._bkd.sqrt(weights)
-            self._precond_mat = self._precond_weights * self._basis_mat
-        else:
-            self._precond_mat = self._basis_mat
+        self._matrix = WeightedCandidateMatrix(bkd, basis, candidate_samples, weighting)
+        self._precond_mat = self._matrix.matrix()
 
         # Initialize QR factorizer
         self._factorizer = PivotedQRFactorizer(bkd)
@@ -305,24 +288,11 @@ class FeketeSampler(Generic[Array]):
 
 
 class WeightedLejaSampler(LejaSampler[Array]):
-    """Leja sampler with preconditioning weight updates.
+    """:class:`LejaSampler` under its earlier name and signature.
 
-    This variant allows updating the preconditioning weights after
-    selection has begun, which is useful for adaptive sampling where
-    weights depend on function evaluations.
-
-    Parameters
-    ----------
-    bkd : Backend[Array]
-        Computational backend.
-    basis : LejaBasisProtocol[Array]
-        Multivariate basis for interpolation.
-    candidate_samples : Array
-        Candidate sample locations. Shape: (nvars, ncandidates)
-    initial_weighting : LejaWeightingProtocol[Array], optional
-        Initial weighting strategy.
-    tol : float
-        Tolerance for detecting singular pivots.
+    Kept for existing callers: ``initial_weighting`` is ``weighting``, and
+    ``update_weights`` (now on :class:`LejaSampler`) keeps the selected
+    points and rescales the factorization.
     """
 
     def __init__(
@@ -332,36 +302,11 @@ class WeightedLejaSampler(LejaSampler[Array]):
         candidate_samples: Array,
         initial_weighting: Optional[LejaWeightingProtocol[Array]] = None,
         tol: float = 1e-14,
+        factorizer: LejaFactorizerFactoryProtocol[Array] = PivotedLUFactorizer,
     ):
-        super().__init__(bkd, basis, candidate_samples, initial_weighting, tol)
-        self._current_weights = self._precond_weights
-
-    def update_weights(self, new_weighting: LejaWeightingProtocol[Array]) -> None:
-        """Update preconditioning weights.
-
-        This updates the factorization to use new weights without
-        recomputing from scratch.
-
-        Parameters
-        ----------
-        new_weighting : LejaWeightingProtocol[Array]
-            New weighting strategy.
-        """
-        new_weights = new_weighting(self._candidates, self._basis_mat)
-        new_sqrt_weights = self._bkd.sqrt(new_weights)
-
-        if self._current_weights is not None:
-            if self._factorizer is None:
-                raise RuntimeError(
-                    "factorizer is not initialized despite cached weights"
-                )
-            # Update preconditioning in factorizer
-            self._factorizer.update_preconditioning(
-                self._current_weights, new_sqrt_weights, self._nselected
-            )
-
-        self._current_weights = new_sqrt_weights
-        self._weighting = new_weighting
+        super().__init__(
+            bkd, basis, candidate_samples, initial_weighting, tol, factorizer
+        )
 
     def __repr__(self) -> str:
         return (
