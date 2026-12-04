@@ -5,6 +5,7 @@ from typing import Generic
 from typing import List
 from typing import Optional
 from typing import Protocol
+from typing import Sequence
 from typing import Tuple
 from typing import Union
 from typing import runtime_checkable
@@ -24,5 +25,6 @@ from pyapprox.linalg.pivoted_lu import BlockPivots as BlockPivots
 from pyapprox.linalg.pivoted_lu import BlockPivotRuleProtocol as BlockPivotRuleProtocol
 from pyapprox.linalg.pivoted_lu import ForcedRows as ForcedRows
 from pyapprox.linalg.pivoted_lu import PartialPivoting as PartialPivoting
+from pyapprox.linalg.pivoted_lu import RankRevealingQR as RankRevealingQR
 from pyapprox.linalg.pivoted_lu import BlockPivotedLU as BlockPivotedLU
-__all__ = ['ColumnBlockOperatorProtocol', 'RowScalableColumnOperatorProtocol', 'ExtendableColumnOperatorProtocol', 'DenseColumnBlockOperator', 'RowScaledColumnOperator', 'swap_rows', 'get_final_pivots_from_sequential_pivots', '_swaps_to_order', '_swaps_to_permutation', 'BlockPivots', 'BlockPivotRuleProtocol', 'ForcedRows', 'PartialPivoting', 'BlockPivotedLU']
+__all__ = ['ColumnBlockOperatorProtocol', 'RowScalableColumnOperatorProtocol', 'ExtendableColumnOperatorProtocol', 'DenseColumnBlockOperator', 'RowScaledColumnOperator', 'swap_rows', 'get_final_pivots_from_sequential_pivots', '_swaps_to_order', '_swaps_to_permutation', 'BlockPivots', 'BlockPivotRuleProtocol', 'ForcedRows', 'PartialPivoting', 'RankRevealingQR', 'BlockPivotedLU']

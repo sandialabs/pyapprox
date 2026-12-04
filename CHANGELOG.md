@@ -29,6 +29,14 @@ section is renamed to the version number when a release is tagged (see
   `log_abs_det_jacobian` (`JacobianTransformProtocol`; `BoxTransform`
   does); the caller passes log rho at the points, shape (1, nsamples).
   `Lebesgue(bkd)` is the target for volume and area integrals.
+- `BlockPivotedLU(..., block_widths=, pivot_rule=RankRevealingQR(bkd))`
+  (`pyapprox.linalg.pivoted_lu`): pivots chosen per column block by a
+  column-pivoted QR of the transposed block, in backend operations, the
+  factorization of least orthogonal interpolation. A rank-deficient block
+  keeps its numerical rank and the next block continues; `rotation()`
+  returns the block-diagonal `H` with `matrix[pivots] @ H.T == L @ U`.
+  One-column blocks give partial pivoting's points. `PartialPivoting` now
+  also factors a panel holding both forced and free rows.
 - `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals
   (marginals, npoints_1d, bkd) -> (points, weights)`: the tensor product
   of each marginal's orthonormal-polynomial Gauss rule mapped onto the

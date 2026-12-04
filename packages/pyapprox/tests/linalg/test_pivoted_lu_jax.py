@@ -14,9 +14,9 @@ pytest.importorskip("jax")
 
 import jax
 
-from pyapprox.linalg.pivoted_lu import BlockPivotedLU
+from pyapprox.linalg.pivoted_lu import BlockPivotedLU, RankRevealingQR
 from pyapprox.util.backends.jax import JaxBkd
-from tests._helpers.linalg.greedy_pivots import graded, greedy_pivots
+from tests._helpers.linalg.greedy_pivots import graded, greedy_pivots, qr_block_pivots
 
 # Annotated alias: jax.config.update is untyped in jax's stubs.
 _update_config: Callable[[str, bool], None] = jax.config.update
@@ -47,5 +47,27 @@ def test_factorize_update_extend_rescale() -> None:
     bkd.assert_allclose(
         lower @ upper,
         bkd.asarray(scale[:, None] * matrix)[factorizer.pivots()],
+        atol=1e-10,
+    )
+
+
+def test_rank_revealing_qr_blocks() -> None:
+    bkd = JaxBkd()
+    matrix = np.random.default_rng(2).standard_normal((60, 10))
+    widths = [1, 2, 3, 4]
+    factorizer: BlockPivotedLU[jax.Array] = BlockPivotedLU(
+        bkd,
+        bkd.asarray(matrix),
+        pivot_rule=RankRevealingQR(bkd),
+        block_widths=widths,
+    )
+    lower, upper = factorizer.factorize(10)
+    expected, _ = qr_block_pivots(matrix, widths, 10)
+    bkd.assert_allclose(
+        factorizer.pivots(), bkd.asarray(expected, dtype=bkd.index_dtype())
+    )
+    bkd.assert_allclose(
+        bkd.asarray(matrix)[factorizer.pivots()],
+        lower @ upper @ factorizer.rotation(),
         atol=1e-10,
     )

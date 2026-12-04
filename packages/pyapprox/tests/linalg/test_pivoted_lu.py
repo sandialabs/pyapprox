@@ -317,9 +317,31 @@ class TestPivotRules:
                 pivot_rule=object(),  # type: ignore[arg-type]
             )
 
-    def test_partial_pivoting_rejects_mixed_panel(self, bkd: Backend[Array]) -> None:
-        with pytest.raises(ValueError, match="only forced or only free"):
-            PartialPivoting(bkd).factor(bkd.asarray(graded(10, 4, 24)), 2)
+    @pytest.mark.parametrize("nforced", [2, 5])
+    def test_blocks_with_forced_rows_match_greedy(
+        self, bkd: Backend[Array], nforced: int
+    ) -> None:
+        """Partial pivoting on column blocks: a block holding forced and
+        free rows (a mixed panel) gives the greedy pivots, and blocks do
+        not change them."""
+        matrix = graded(80, 12, 24)
+        forced = [
+            int(ii) for ii in np.random.default_rng(26).choice(80, nforced, False)
+        ]
+        factorizer = BlockPivotedLU(
+            bkd,
+            bkd.asarray(matrix),
+            init_pivots=bkd.asarray(forced, dtype=bkd.index_dtype()),
+            pivot_rule=PartialPivoting(bkd),
+            block_widths=[4, 4, 4],
+        )
+        factorizer.factorize(12)
+        assert factorizer.success()
+        bkd.assert_allclose(
+            factorizer.pivots(),
+            bkd.asarray(greedy_pivots(matrix, 12, forced), dtype=bkd.index_dtype()),
+        )
+        check_factors(bkd, factorizer, bkd.asarray(matrix))
 
     def test_forced_rows_rule_keeps_row_order(self, bkd: Backend[Array]) -> None:
         """Injected for every panel, ForcedRows is LU without pivoting."""
