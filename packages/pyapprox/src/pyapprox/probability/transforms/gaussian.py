@@ -5,17 +5,16 @@ Provides transforms to/from standard normal space using the
 probability integral transform (CDF/inverse CDF).
 """
 
-from typing import Generic, List, Tuple
-
-import numpy as np
+import math
+from typing import Generic, List, Sequence, Tuple
 
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
+_HALF_LOG_2PI = 0.5 * math.log(2.0 * math.pi)
+
 
 # TODO: Name should reflect it applies to a Univariate Gaussian
-# TODO: This uses np functions that should be bkd. computational graph
-# will not work with autograd. Is clip necessary
 class GaussianTransform(Generic[Array]):
     """
     Transform a single marginal to/from standard normal.
@@ -25,6 +24,13 @@ class GaussianTransform(Generic[Array]):
         x = F^{-1}(Phi(y))  (from canonical)
 
     where F is the CDF of the marginal, Phi is standard normal CDF.
+
+    Phi, its inverse and the normal density are backend operations, so
+    both maps carry the marginal's derivatives through automatic
+    differentiation. Nothing is clipped: F(x) = 0 maps to -inf and
+    F(x) = 1 to +inf. The lower tail is accurate as far as F(x) is; in
+    the upper tail y is limited by the rounding of F(x) near 1, which
+    reaches 1 near y = 8.3.
 
     Parameters
     ----------
@@ -44,7 +50,7 @@ class GaussianTransform(Generic[Array]):
     >>> bkd = NumpyBkd()
     >>> marginal = ScipyContinuousMarginal(uniform(0, 1), bkd)
     >>> transform = GaussianTransform(marginal, bkd)
-    >>> x = np.array([0.5])  # median of uniform
+    >>> x = np.array([[0.5]])  # median of uniform, shape (1, 1)
     >>> y = transform.map_to_canonical(x)  # should be 0 (median of normal)
     """
 
@@ -58,12 +64,8 @@ class GaussianTransform(Generic[Array]):
                 f"GaussianTransform requires univariate marginal (nvars=1), "
                 f"got nvars={marginal.nvars()}"
             )
-        from scipy import stats
-
         self._bkd = bkd
         self._marginal = marginal
-        # Standard normal for inverse CDF
-        self._standard_normal = stats.norm(0, 1)
 
     def bkd(self) -> Backend[Array]:
         """Get the backend used for computations."""
@@ -72,6 +74,10 @@ class GaussianTransform(Generic[Array]):
     def nvars(self) -> int:
         """Return the number of variables (always 1)."""
         return 1
+
+    def _log_normal_pdf(self, canonical_samples: Array) -> Array:
+        """Log of the standard normal density."""
+        return -0.5 * canonical_samples * canonical_samples - _HALF_LOG_2PI
 
     def marginal(self) -> MarginalProtocol[Array]:
         """Return the marginal distribution."""
@@ -112,12 +118,8 @@ class GaussianTransform(Generic[Array]):
         # Get uniform samples via CDF - marginal.cdf expects (1, nsamples)
         probs = self._marginal.cdf(samples)
 
-        # Clip to avoid infinities
-        probs_np = np.clip(self._bkd.to_numpy(probs), 1e-15, 1.0 - 1e-15)
-
         # Transform to standard normal
-        result = self._bkd.asarray(self._standard_normal.ppf(probs_np))
-        return self._bkd.reshape(result, (1, -1))
+        return self._bkd.reshape(self._bkd.ndtri(probs), (1, -1))
 
     def map_from_canonical(self, canonical_samples: Array) -> Array:
         """
@@ -143,9 +145,7 @@ class GaussianTransform(Generic[Array]):
         self._validate_input(canonical_samples)
 
         # Get uniform samples via standard normal CDF
-        probs_np = self._standard_normal.cdf(self._bkd.to_numpy(canonical_samples))
-        probs = self._bkd.asarray(probs_np)
-        probs = self._bkd.reshape(probs, (1, -1))
+        probs = self._bkd.ndtr(canonical_samples)
 
         # Transform to marginal space - marginal.invcdf expects (1, nsamples)
         return self._marginal.invcdf(probs)
@@ -178,15 +178,10 @@ class GaussianTransform(Generic[Array]):
         self._validate_input(samples)
         canonical = self.map_to_canonical(samples)
 
-        # f(x) / phi(y)
-        marginal_pdf = self._bkd.exp(self._marginal.logpdf(samples))
-        normal_pdf = self._bkd.asarray(
-            self._standard_normal.pdf(self._bkd.to_numpy(canonical))
+        # f(x) / phi(y), formed in logs so it stays finite in the tails
+        jacobian = self._bkd.exp(
+            self._marginal.logpdf(samples) - self._log_normal_pdf(canonical)
         )
-        normal_pdf = self._bkd.reshape(normal_pdf, (1, -1))
-
-        # Avoid division by zero
-        jacobian = marginal_pdf / (normal_pdf + 1e-15)
 
         return canonical, jacobian
 
@@ -218,14 +213,10 @@ class GaussianTransform(Generic[Array]):
         self._validate_input(canonical_samples)
         samples = self.map_from_canonical(canonical_samples)
 
-        # phi(y) / f(x)
-        normal_pdf = self._bkd.asarray(
-            self._standard_normal.pdf(self._bkd.to_numpy(canonical_samples))
+        # phi(y) / f(x), formed in logs so it stays finite in the tails
+        jacobian = self._bkd.exp(
+            self._log_normal_pdf(canonical_samples) - self._marginal.logpdf(samples)
         )
-        normal_pdf = self._bkd.reshape(normal_pdf, (1, -1))
-        marginal_pdf = self._bkd.exp(self._marginal.logpdf(samples))
-
-        jacobian = normal_pdf / (marginal_pdf + 1e-15)
 
         return samples, jacobian
 
@@ -246,8 +237,8 @@ class IndependentGaussianTransform(Generic[Array]):
 
     Parameters
     ----------
-    marginals : List[MarginalProtocol[Array]]
-        List of marginal distributions.
+    marginals : Sequence[MarginalProtocol[Array]]
+        The marginal distributions, one per variable.
     bkd : Backend[Array]
         Computational backend.
 
@@ -271,16 +262,13 @@ class IndependentGaussianTransform(Generic[Array]):
 
     def __init__(
         self,
-        marginals: List[MarginalProtocol[Array]],
+        marginals: Sequence[MarginalProtocol[Array]],
         bkd: Backend[Array],
     ):
         self._bkd = bkd
-        self._marginals = marginals
+        self._marginals = list(marginals)
         self._nvars = len(marginals)
         self._transforms = [GaussianTransform(m, bkd) for m in marginals]
-        from scipy import stats
-
-        self._standard_normal = stats.norm(0, 1)
 
     def bkd(self) -> Backend[Array]:
         """Get the backend used for computations."""

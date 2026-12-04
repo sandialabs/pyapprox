@@ -601,6 +601,16 @@ section is renamed to the version number when a release is tagged (see
 - `ConditionalGamma.logpdf` was NaN at `y = 0` where the shape is 1
   (`0 * log 0`); it now takes the one-sided limit there (`xlogy`),
   `-log(scale)`.
+- `GaussianTransform` copied its values through NumPy (no derivative on
+  torch), clipped `F(x)` to `[1e-15, 1 - 1e-15]` (so every `y` below
+  -7.94 became -7.94) and added `1e-15` to its Jacobians' denominators.
+  It now uses `bkd.ndtr` and `bkd.ndtri` and forms its Jacobians in
+  logs, with nothing clipped: `F(x) = 0` maps to `-inf` and `F(x) = 1`
+  to `+inf`. The lower tail is exact to rounding (`Phi(-20)` to 1e-13
+  relative); the upper tail is still limited by `F(x)` rounding to 1
+  near `y = 8.3`. The torch autodiff Jacobian of either map equals the
+  returned Jacobian to 1e-12. `IndependentGaussianTransform` accepts any
+  sequence of marginals.
 - `BetaMarginal.cdf` was wrong for shapes below 1 (off by up to 1.8e-2
   for Beta(0.4, 0.6)), from the same quadrature. It is now the
   regularized incomplete beta function computed in backend operations

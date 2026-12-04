@@ -2,6 +2,9 @@
 Tests for probability transforms.
 """
 
+import math
+from typing import Callable
+
 import numpy as np
 import pytest
 from scipy import stats
@@ -12,6 +15,7 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
 from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
+from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.probability.transforms import (
     GaussianTransform,
     IndependentGaussianTransform,
@@ -19,9 +23,12 @@ from pyapprox.probability.transforms import (
     RosenblattTransform,
 )
 from pyapprox.probability.univariate import (
+    GammaMarginal,
     GaussianMarginal,
 )
 from pyapprox.probability.univariate.scipy_continuous import ScipyContinuousMarginal
+from pyapprox.util.backends.autodiff import AutodiffBackend
+from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.markers import slow_test
 
 # TODO: should tests be split into files that mirror module structure
@@ -31,7 +38,7 @@ class TestGaussianTransform:
     """Tests for GaussianTransform."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, bkd) -> None:
+    def _setup(self, bkd: Backend[Array]) -> None:
         self._bkd = bkd
         self.uniform = ScipyContinuousMarginal(stats.uniform(0, 1), self._bkd)
         self.transform = GaussianTransform(self.uniform, self._bkd)
@@ -73,17 +80,20 @@ class TestGaussianTransform:
         expected = self._bkd.asarray([[1.0]])
         assert self._bkd.allclose(jac_to * jac_from, expected, rtol=1e-5)
 
-    def test_jacobian_derivative_checker(self) -> None:
+    def test_jacobian_derivative_checker(self, bkd: Backend[Array]) -> None:
         """Test Jacobian using DerivativeChecker."""
+        transform = GaussianTransform(
+            ScipyContinuousMarginal(stats.uniform(0, 1), bkd), bkd
+        )
 
-        def fun(sample):
+        def fun(sample: Array) -> Array:
             # sample is (1, 1), transform expects (1, nsamples)
-            y = self.transform.map_to_canonical(sample)  # Returns (1, 1)
+            y = transform.map_to_canonical(sample)  # Returns (1, 1)
             return y.T  # Return (nsamples, nqoi) = (1, 1)
 
-        def jacobian(sample):
+        def jacobian(sample: Array) -> Array:
             # Return Jacobian (nqoi, nvars) = (1, 1)
-            _, jac = self.transform.map_to_canonical_with_jacobian(sample)
+            _, jac = transform.map_to_canonical_with_jacobian(sample)
             return jac  # Already (1, 1)
 
         function_obj = FunctionWithJacobianFromCallable(
@@ -91,20 +101,91 @@ class TestGaussianTransform:
             nvars=1,
             fun=fun,
             jacobian=jacobian,
-            bkd=self._bkd,
+            bkd=bkd,
         )
 
         checker = DerivativeChecker(function_obj)
-        sample = self._bkd.asarray([[0.3]])
+        sample = bkd.asarray([[0.3]])
         errors = checker.check_derivatives(sample)
         assert float(checker.error_ratio(errors[0])) <= 5e-6
+
+    def test_lower_tail_to_canonical(self) -> None:
+        """Phi^{-1}(1e-15), against a 50-digit mpmath value."""
+        y = self.transform.map_to_canonical(self._bkd.asarray([[1e-15]]))
+        self._bkd.assert_allclose(
+            y, self._bkd.asarray([[-7.941345326170996781]]), rtol=1e-14
+        )
+
+    def test_lower_tail_from_canonical(self) -> None:
+        """Phi(-8) and Phi(-20), against 50-digit mpmath values.
+
+        Phi's relative condition number in the lower tail is about y^2
+        (400 at y = -20), so rounding y alone costs about 9e-14.
+        """
+        x = self.transform.map_from_canonical(self._bkd.asarray([[-8.0, -20.0]]))
+        self._bkd.assert_allclose(
+            x,
+            self._bkd.asarray([[6.2209605742717841235e-16, 2.7536241186062336951e-89]]),
+            rtol=1e-13,
+        )
+
+    def test_support_ends_map_to_infinity(self) -> None:
+        """F(x) = 0 and F(x) = 1 map to -inf and +inf, unclipped."""
+        y = self.transform.map_to_canonical(self._bkd.asarray([[0.0, 1.0]]))
+        self._bkd.assert_allclose(
+            y, self._bkd.asarray([[-math.inf, math.inf]]), rtol=0.0
+        )
+
+    def test_gamma_roundtrip(self) -> None:
+        """Gamma(0.5) round trip from canonical, lower tail included."""
+        transform = GaussianTransform(GammaMarginal(0.5, 1.0, self._bkd), self._bkd)
+        y = self._bkd.asarray([[-20.0, -8.0, -1.0, 0.0, 1.0, 2.0]])
+        y_recovered = transform.map_to_canonical(transform.map_from_canonical(y))
+        self._bkd.assert_allclose(y_recovered, y, rtol=1e-13, atol=1e-13)
+
+
+def _grad_of_sum(
+    bkd: AutodiffBackend[Array], fun: Callable[[Array], Array], samples: Array
+) -> Array:
+    """Autodiff gradient of ``sum(fun(samples))`` for ``samples`` of shape
+    ``(1, nsamples)``, shaped like ``samples``."""
+    nsamples = samples.shape[1]
+
+    def total(flat: Array) -> Array:
+        return bkd.reshape(bkd.sum(fun(bkd.reshape(flat, (1, nsamples)))), (1,))
+
+    return bkd.reshape(bkd.jacobian(total, bkd.flatten(samples)), (1, nsamples))
+
+
+class TestGaussianTransformAutograd:
+    """The computation graph survives both maps."""
+
+    def test_to_canonical(self, torch_bkd: AutodiffBackend[Array]) -> None:
+        """Autodiff dy/dx equals the returned Jacobian for Gamma(0.5)."""
+        bkd = torch_bkd
+        transform = GaussianTransform(GammaMarginal(0.5, 1.0, bkd), bkd)
+        x = bkd.asarray([[1e-6, 0.01, 0.3, 1.0, 4.0]])
+        _, jacobian = transform.map_to_canonical_with_jacobian(x)
+        bkd.assert_allclose(
+            _grad_of_sum(bkd, transform.map_to_canonical, x), jacobian, rtol=1e-12
+        )
+
+    def test_from_canonical(self, torch_bkd: AutodiffBackend[Array]) -> None:
+        """Autodiff dx/dy equals the returned Jacobian for Gamma(0.5)."""
+        bkd = torch_bkd
+        transform = GaussianTransform(GammaMarginal(0.5, 1.0, bkd), bkd)
+        y = bkd.asarray([[-8.0, -1.0, 0.0, 1.0, 2.0]])
+        _, jacobian = transform.map_from_canonical_with_jacobian(y)
+        bkd.assert_allclose(
+            _grad_of_sum(bkd, transform.map_from_canonical, y), jacobian, rtol=1e-12
+        )
 
 
 class TestIndependentGaussianTransform:
     """Tests for IndependentGaussianTransform."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, bkd) -> None:
+    def _setup(self, bkd: Backend[Array]) -> None:
         self._bkd = bkd
         self.marginals = [
             ScipyContinuousMarginal(stats.uniform(0, 1), self._bkd),
@@ -154,33 +235,41 @@ class TestIndependentGaussianTransform:
         y = self.transform.map_to_canonical(x)
         assert self._bkd.allclose(y[2], x[2], rtol=1e-5)
 
-    def test_jacobian_derivative_checker(self) -> None:
+    def test_jacobian_derivative_checker(self, bkd: Backend[Array]) -> None:
         """Test Jacobian using DerivativeChecker."""
-        nvars = self.transform.nvars()
+        transform = IndependentGaussianTransform(
+            [
+                ScipyContinuousMarginal(stats.uniform(0, 1), bkd),
+                ScipyContinuousMarginal(stats.beta(2, 5), bkd),
+                ScipyContinuousMarginal(stats.norm(0, 1), bkd),
+            ],
+            bkd,
+        )
+        nvars = transform.nvars()
 
-        def fun(sample):
+        def fun(sample: Array) -> Array:
             # sample is (nvars, 1), output is (nvars, 1)
-            x = self._bkd.reshape(sample, (nvars, 1))
-            y = self.transform.map_to_canonical(x)
-            return self._bkd.flatten(y)[:, None]
+            x = bkd.reshape(sample, (nvars, 1))
+            y = transform.map_to_canonical(x)
+            return bkd.flatten(y)[:, None]
 
-        def jacobian(sample):
+        def jacobian(sample: Array) -> Array:
             # Return full Jacobian (nqoi, nvars) = (nvars, nvars)
-            x = self._bkd.reshape(sample, (nvars, 1))
-            _, jac_diag = self.transform.map_to_canonical_with_jacobian(x)
+            x = bkd.reshape(sample, (nvars, 1))
+            _, jac_diag = transform.map_to_canonical_with_jacobian(x)
             # jac_diag is (nvars, 1), create diagonal matrix
-            return self._bkd.diag(self._bkd.flatten(jac_diag))
+            return bkd.diag(bkd.flatten(jac_diag))
 
         function_obj = FunctionWithJacobianFromCallable(
             nqoi=nvars,
             nvars=nvars,
             fun=fun,
             jacobian=jacobian,
-            bkd=self._bkd,
+            bkd=bkd,
         )
 
         checker = DerivativeChecker(function_obj)
-        sample = self._bkd.asarray([[0.5], [0.3], [0.0]])
+        sample = bkd.asarray([[0.5], [0.3], [0.0]])
         errors = checker.check_derivatives(sample)
         assert float(checker.error_ratio(errors[0])) <= 5e-6
 
@@ -189,7 +278,7 @@ class TestGaussianTransformProtocol:
     """Test GaussianTransform satisfies TransformWithJacobianProtocol."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, bkd) -> None:
+    def _setup(self, bkd: Backend[Array]) -> None:
         self._bkd = bkd
         self.marginal = ScipyContinuousMarginal(stats.uniform(0, 1), self._bkd)
         self.transform = GaussianTransform(self.marginal, self._bkd)
@@ -219,9 +308,9 @@ class TestNatafTransform:
     """Tests for NatafTransform."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, bkd) -> None:
+    def _setup(self, bkd: Backend[Array]) -> None:
         self._bkd = bkd
-        self.marginals = [
+        self.marginals: list[MarginalProtocol[Array]] = [
             GaussianMarginal(0.0, 1.0, self._bkd),
             GaussianMarginal(0.0, 1.0, self._bkd),
         ]
@@ -285,20 +374,25 @@ class TestNatafTransform:
                 self._bkd,
             )
 
-    def test_jacobian_derivative_checker(self) -> None:
+    def test_jacobian_derivative_checker(self, bkd: Backend[Array]) -> None:
         """Test Jacobian using DerivativeChecker."""
-        nvars = self.transform.nvars()
+        transform = NatafTransform(
+            [GaussianMarginal(0.0, 1.0, bkd), GaussianMarginal(0.0, 1.0, bkd)],
+            bkd.asarray([[1.0, 0.5], [0.5, 1.0]]),
+            bkd,
+        )
+        nvars = transform.nvars()
 
-        def fun(sample):
+        def fun(sample: Array) -> Array:
             # sample is (nvars, 1), output is (nvars, 1)
-            x = self._bkd.reshape(sample, (nvars, 1))
-            z = self.transform.map_to_canonical(x)
-            return self._bkd.flatten(z)[:, None]
+            x = bkd.reshape(sample, (nvars, 1))
+            z = transform.map_to_canonical(x)
+            return bkd.flatten(z)[:, None]
 
-        def jacobian(sample):
+        def jacobian(sample: Array) -> Array:
             # Return full Jacobian (nqoi, nvars) = (nvars, nvars)
-            x = self._bkd.reshape(sample, (nvars, 1))
-            _, jac = self.transform.map_to_canonical_with_jacobian(x)
+            x = bkd.reshape(sample, (nvars, 1))
+            _, jac = transform.map_to_canonical_with_jacobian(x)
             # jac is (nvars, nvars, 1), extract for single sample
             return jac[:, :, 0]
 
@@ -307,11 +401,11 @@ class TestNatafTransform:
             nvars=nvars,
             fun=fun,
             jacobian=jacobian,
-            bkd=self._bkd,
+            bkd=bkd,
         )
 
         checker = DerivativeChecker(function_obj)
-        sample = self._bkd.asarray([[0.5], [0.3]])
+        sample = bkd.asarray([[0.5], [0.3]])
         errors = checker.check_derivatives(sample)
         assert float(checker.error_ratio(errors[0])) <= 5e-6
 
@@ -320,10 +414,10 @@ class TestNatafTransformNonGaussian:
     """Tests for NatafTransform with non-Gaussian marginals."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, bkd) -> None:
+    def _setup(self, bkd: Backend[Array]) -> None:
         np.random.seed(42)
         self._bkd = bkd
-        self.marginals = [
+        self.marginals: list[MarginalProtocol[Array]] = [
             ScipyContinuousMarginal(stats.uniform(0, 1), self._bkd),
             ScipyContinuousMarginal(stats.beta(2, 5), self._bkd),
         ]
@@ -386,7 +480,7 @@ class TestRosenblattTransform:
     """Tests for RosenblattTransform."""
 
     @pytest.fixture(autouse=True)
-    def _setup(self, bkd) -> None:
+    def _setup(self, bkd: Backend[Array]) -> None:
         self._bkd = bkd
         # Use a bivariate Gaussian PDF for testing
         self.nvars = 2
@@ -395,7 +489,7 @@ class TestRosenblattTransform:
         self.cov_inv = np.linalg.inv(self.cov)
         self.cov_det = np.linalg.det(self.cov)
 
-        def joint_pdf(samples):
+        def joint_pdf(samples: Array) -> Array:
             """Bivariate Gaussian PDF."""
             samples_np = self._bkd.to_numpy(samples)
             nsamples = samples_np.shape[1]
@@ -463,12 +557,15 @@ class TestRosenblattTransform:
         marginal densities by integrating out other variables.
         """
         # Create Nataf transform with same Gaussian setup
-        marginals = [
-            GaussianMarginal(0.0, 1.0, self._bkd),
-            GaussianMarginal(0.0, 1.0, self._bkd),
-        ]
         correlation = self._bkd.asarray([[1.0, 0.5], [0.5, 1.0]])
-        nataf = NatafTransform(marginals, correlation, self._bkd)
+        nataf = NatafTransform(
+            [
+                GaussianMarginal(0.0, 1.0, self._bkd),
+                GaussianMarginal(0.0, 1.0, self._bkd),
+            ],
+            correlation,
+            self._bkd,
+        )
 
         # Test at the origin (mean of distribution)
         x = self._bkd.asarray([[0.0], [0.0]])
