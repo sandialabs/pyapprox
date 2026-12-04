@@ -6,7 +6,7 @@ orthonormal with respect to the input probability measure.
 """
 
 import copy
-from typing import Generic, Sequence, Union
+from typing import Generic, Optional, Sequence, Union
 
 from pyapprox.multiindex import (
     compute_hyperbolic_indices,
@@ -25,7 +25,10 @@ from pyapprox.surrogates.affine.expansions.pce_arithmetic import (
     _compute_product_coeffs_1d,
     _multiply_multivariate_orthonormal_polynomial_expansions,
 )
-from pyapprox.surrogates.affine.marginal_bases import create_basis_1d
+from pyapprox.surrogates.affine.marginal_bases import (
+    MarginalPairingProtocol,
+    create_bases_1d,
+)
 from pyapprox.surrogates.affine.protocols import (
     PhysicalDomainBasis1DProtocol,
 )
@@ -512,16 +515,18 @@ def create_pce_from_marginals(
     bkd: Backend[Array],
     pnorm: float = 1.0,
     nqoi: int = 1,
+    pairing: Optional[MarginalPairingProtocol[Array]] = None,
 ) -> PolynomialChaosExpansion[Array]:
     """Create PCE from marginal distributions.
 
-    Automatically selects optimal orthonormal polynomial for each marginal
-    using the Askey scheme. Supports both continuous and discrete marginals.
-    Wraps polynomials with appropriate transforms for physical-domain samples.
+    Pairs each marginal with its orthonormal polynomial through
+    ``pairing`` (default: the Askey family for a built-in marginal, a
+    numeric polynomial otherwise; continuous and discrete marginals)
+    and wraps it with its map for physical-domain samples.
 
     Parameters
     ----------
-    marginals : List of marginals
+    marginals : Sequence[MarginalProtocol[Array]]
         Univariate marginal distributions for each variable.
     max_level : int
         Maximum polynomial level.
@@ -531,11 +536,19 @@ def create_pce_from_marginals(
         p-norm for hyperbolic index selection. Default: 1.0
     nqoi : int
         Number of quantities of interest. Default: 1
+    pairing : MarginalPairingProtocol[Array], optional
+        Chooses each polynomial and map. Default:
+        :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`.
 
     Returns
     -------
     PolynomialChaosExpansion[Array]
         PCE with physical-domain polynomial bases.
+
+    Raises
+    ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
     """
-    bases_1d = [create_basis_1d(m, bkd) for m in marginals]
+    bases_1d = create_bases_1d(marginals, bkd, pairing)
     return create_pce(bases_1d, max_level, bkd, pnorm, nqoi)

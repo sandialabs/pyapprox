@@ -18,17 +18,21 @@ polynomial_for_marginal(marginal, bkd, transform=None)
 canonical_transform(measure, bkd)
     The default affine map of a continuous measure onto its canonical
     domain.
-transform_for_marginal(marginal, bkd)
+transform_for_marginal(marginal, bkd, pairing=None)
     The map between the marginal's domain and the polynomial's.
+create_basis_1d(marginal, bkd, pairing=None)
+    A physical-domain basis for a marginal.
+create_bases_1d(marginals, bkd, pairing=None)
+    Physical-domain bases for several marginals.
+
+The last three take a pairing object (``MarginalPairingProtocol``,
+default ``DefaultPairing``, which is ``polynomial_for_marginal``), so a
+caller can replace the library's choice of polynomial and map.
 
 A numeric polynomial and the samples it is evaluated at are mapped by the
 same transform object: the pairing builds the canonical measure,
 ``AffineImageMeasure(marginal, transform)``, and returns that transform
 in the pair, so the density and the samples cannot use different maps.
-create_basis_1d(marginal, bkd)
-    A physical-domain basis for a marginal.
-create_bases_1d(marginals, bkd)
-    Physical-domain bases for several marginals.
 
 Example
 -------
@@ -44,7 +48,16 @@ Example
 """
 
 from dataclasses import dataclass
-from typing import Generic, List, Mapping, Optional, Sequence, Union
+from typing import (
+    Generic,
+    List,
+    Mapping,
+    Optional,
+    Protocol,
+    Sequence,
+    Union,
+    runtime_checkable,
+)
 
 from pyapprox.polynomials.univariate.globalpoly.continuous_numeric import (
     AffineImageMeasure,
@@ -304,35 +317,96 @@ def canonical_transform(
     return UnboundedAffineTransform1D(bkd, loc, scale)
 
 
-def transform_for_marginal(
-    marginal: MarginalProtocol[Array], bkd: Backend[Array]
-) -> Univariate1DTransformProtocol[Array]:
-    """Return the map from a marginal's domain onto its polynomial's.
+@runtime_checkable
+class MarginalPairingProtocol(Protocol, Generic[Array]):
+    """Pairs a marginal with its orthonormal polynomial and map.
 
-    The transform of :func:`polynomial_for_marginal`'s pair, or the
-    identity when the polynomial lives on the marginal's own support.
+    The functions of this module take one, so a caller can replace the
+    library's choice (for example a map built from a SciPy
+    distribution's own ``loc`` and ``scale``) without a library change.
+    """
+
+    def pair(
+        self, marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    ) -> MarginalPolynomial[Array]:
+        """Return a new polynomial for ``marginal`` and its map."""
+        ...
+
+
+class DefaultPairing(Generic[Array]):
+    """The library's pairing: :func:`polynomial_for_marginal`.
+
+    The exact family for a built-in marginal, otherwise a numeric
+    polynomial of the marginal's image under :func:`canonical_transform`.
+    Each call returns a new polynomial, so callers may raise its number
+    of terms freely. Holds no state, so it pickles.
+    """
+
+    def pair(
+        self, marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    ) -> MarginalPolynomial[Array]:
+        """Return :func:`polynomial_for_marginal` of ``marginal``."""
+        return polynomial_for_marginal(marginal, bkd)
+
+    def __repr__(self) -> str:
+        return "DefaultPairing()"
+
+
+def _checked_pairing(
+    pairing: Optional[MarginalPairingProtocol[Array]],
+) -> MarginalPairingProtocol[Array]:
+    """Return ``pairing``, or the default when it is None.
 
     Raises
     ------
-    ValueError
-        If the marginal has no exact family and is not a
-        ``ContinuousMeasureProtocol``.
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
     """
-    transform = polynomial_for_marginal(marginal, bkd).transform
+    if pairing is None:
+        return DefaultPairing()
+    if not isinstance(pairing, MarginalPairingProtocol):
+        raise TypeError(
+            "pairing must satisfy MarginalPairingProtocol, "
+            f"got {type(pairing).__name__}"
+        )
+    return pairing
+
+
+def transform_for_marginal(
+    marginal: MarginalProtocol[Array],
+    bkd: Backend[Array],
+    pairing: Optional[MarginalPairingProtocol[Array]] = None,
+) -> Univariate1DTransformProtocol[Array]:
+    """Return the map from a marginal's domain onto its polynomial's.
+
+    The transform of the pairing's pair (default
+    :class:`DefaultPairing`), or the identity when the polynomial lives
+    on the marginal's own support.
+
+    Raises
+    ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
+    ValueError
+        If the default pairing finds no polynomial for the marginal.
+    """
+    transform = _checked_pairing(pairing).pair(marginal, bkd).transform
     if transform is None:
         return IdentityTransform1D(bkd)
     return transform
 
 
 def create_basis_1d(
-    marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    marginal: MarginalProtocol[Array],
+    bkd: Backend[Array],
+    pairing: Optional[MarginalPairingProtocol[Array]] = None,
 ) -> Union[TransformedBasis1D[Array], NativeBasis1D[Array]]:
     """Create a physical-domain basis for a marginal distribution.
 
-    Wraps the polynomial of :func:`polynomial_for_marginal`: in
-    ``TransformedBasis1D`` with its affine map when it lives on a
-    canonical domain, in ``NativeBasis1D`` when it lives on the
-    marginal's own domain.
+    Wraps the polynomial of the pairing's pair (default
+    :class:`DefaultPairing`): in ``TransformedBasis1D`` with its affine
+    map when it lives on a canonical domain, in ``NativeBasis1D`` when it
+    lives on the marginal's own domain.
 
     Parameters
     ----------
@@ -340,6 +414,8 @@ def create_basis_1d(
         Marginal distribution instance (e.g., UniformMarginal, BetaMarginal).
     bkd : Backend[Array]
         Computational backend.
+    pairing : MarginalPairingProtocol[Array], optional
+        Chooses the polynomial and map. Default: :class:`DefaultPairing`.
 
     Returns
     -------
@@ -348,6 +424,8 @@ def create_basis_1d(
 
     Raises
     ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
     ValueError
         If no polynomial/transform can be determined for the marginal.
 
@@ -362,14 +440,16 @@ def create_basis_1d(
     >>> samples = bkd.asarray([[0.0, 0.5, 1.0]])  # Physical domain [0, 1]
     >>> values = basis(samples)
     """
-    pairing = polynomial_for_marginal(marginal, bkd)
-    if pairing.transform is None:
-        return NativeBasis1D(pairing.polynomial)
-    return TransformedBasis1D(pairing.polynomial, pairing.transform)
+    pair = _checked_pairing(pairing).pair(marginal, bkd)
+    if pair.transform is None:
+        return NativeBasis1D(pair.polynomial)
+    return TransformedBasis1D(pair.polynomial, pair.transform)
 
 
 def create_bases_1d(
-    marginals: Sequence[MarginalProtocol[Array]], bkd: Backend[Array]
+    marginals: Sequence[MarginalProtocol[Array]],
+    bkd: Backend[Array],
+    pairing: Optional[MarginalPairingProtocol[Array]] = None,
 ) -> List[Union[TransformedBasis1D[Array], NativeBasis1D[Array]]]:
     """Create physical-domain bases for multiple marginals.
 
@@ -379,6 +459,8 @@ def create_bases_1d(
         List of marginal distribution instances.
     bkd : Backend[Array]
         Computational backend.
+    pairing : MarginalPairingProtocol[Array], optional
+        Chooses each polynomial and map. Default: :class:`DefaultPairing`.
 
     Returns
     -------
@@ -398,11 +480,14 @@ def create_bases_1d(
     >>> len(bases)
     2
     """
-    return [create_basis_1d(m, bkd) for m in marginals]
+    checked = _checked_pairing(pairing)
+    return [create_basis_1d(m, bkd, checked) for m in marginals]
 
 
 __all__ = [
     "MarginalPolynomial",
+    "MarginalPairingProtocol",
+    "DefaultPairing",
     "exact_polynomial_for_marginal",
     "polynomial_for_marginal",
     "transform_for_marginal",

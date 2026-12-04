@@ -13,7 +13,7 @@ integrating out input variables of a function
 """
 
 from dataclasses import dataclass
-from typing import Generic, Sequence, Tuple
+from typing import Generic, Optional, Sequence, Tuple
 
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.probability.protocols.distribution import MarginalProtocol
@@ -23,30 +23,39 @@ from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
 from pyapprox.quadrature.tensor_reference import MixedMeasureTensorRule
 from pyapprox.quadrature.univariate_reference import ReferenceRule1D
 from pyapprox.surrogates.affine.marginal_bases import (
+    MarginalPairingProtocol,
     MarginalPolynomial,
-    polynomial_for_marginal,
+    _checked_pairing,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
 
 def marginal_gauss_rule(
-    marginal: MarginalProtocol[Array], bkd: Backend[Array]
+    marginal: MarginalProtocol[Array],
+    bkd: Backend[Array],
+    pairing: Optional[MarginalPairingProtocol[Array]] = None,
 ) -> AffineGaussRule[Array]:
     """Return the Gauss rule of a marginal's orthonormal polynomial.
 
-    The polynomial and its map come from
-    :func:`~pyapprox.surrogates.affine.marginal_bases.polynomial_for_marginal`;
+    The polynomial and its map come from ``pairing`` (default
+    :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`);
     the rule's points lie in the marginal's domain and its weights sum
     to 1. The rule pickles, so factories may hold it.
+
+    Raises
+    ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
     """
-    pairing = polynomial_for_marginal(marginal, bkd)
-    return AffineGaussRule(pairing.polynomial, pairing.transform)
+    pair = _checked_pairing(pairing).pair(marginal, bkd)
+    return AffineGaussRule(pair.polynomial, pair.transform)
 
 
 def gauss_rule_for_marginal(
     marginal: MarginalProtocol[Array],
     npoints: int,
     bkd: Backend[Array],
+    pairing: Optional[MarginalPairingProtocol[Array]] = None,
 ) -> Tuple[Array, Array]:
     """Create a Gauss quadrature rule for a marginal distribution.
 
@@ -62,6 +71,8 @@ def gauss_rule_for_marginal(
         Number of quadrature points.
     bkd : Backend[Array]
         Computational backend.
+    pairing : MarginalPairingProtocol[Array], optional
+        Chooses the polynomial and map. Default: ``DefaultPairing``.
 
     Returns
     -------
@@ -70,7 +81,7 @@ def gauss_rule_for_marginal(
     weights : Array
         Probability-measure weights summing to 1. Shape: (npoints, 1)
     """
-    return marginal_gauss_rule(marginal, bkd)(npoints)
+    return marginal_gauss_rule(marginal, bkd, pairing)(npoints)
 
 
 @dataclass(frozen=True)
@@ -230,11 +241,13 @@ def cubature_for_marginals(
     marginals: Sequence[MarginalProtocol[Array]],
     npoints_1d: Sequence[int],
     bkd: Backend[Array],
+    pairing: Optional[MarginalPairingProtocol[Array]] = None,
 ) -> Cubature[Array, ProductReference]:
     """Return a tensor Gauss cubature for independent marginals.
 
     Each marginal is paired with its orthonormal polynomial by
-    :func:`~pyapprox.surrogates.affine.marginal_bases.polynomial_for_marginal`.
+    ``pairing`` (default
+    :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`).
     The reference rule is the tensor product of the polynomials' Gauss
     rules on their canonical domains; the transform maps each variable
     onto its marginal's domain. The cubature integrates against the
@@ -248,14 +261,19 @@ def cubature_for_marginals(
         Number of Gauss points per variable.
     bkd : Backend[Array]
         Computational backend.
+    pairing : MarginalPairingProtocol[Array], optional
+        Chooses each polynomial and map. Default: ``DefaultPairing``.
 
     Raises
     ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
     ValueError
         If ``marginals`` and ``npoints_1d`` differ in length, or a marginal
         has no polynomial (see ``polynomial_for_marginal``).
     """
-    pairings = tuple(polynomial_for_marginal(marginal, bkd) for marginal in marginals)
+    checked = _checked_pairing(pairing)
+    pairings = tuple(checked.pair(marginal, bkd) for marginal in marginals)
     return Cubature(
         marginal_canonical_rule(pairings, npoints_1d, bkd),
         MarginalCanonicalTransform(pairings, bkd),
@@ -266,20 +284,21 @@ def marginal_subset_rules(
     marginals: Sequence[MarginalProtocol[Array]],
     npoints_1d: Sequence[int],
     bkd: Backend[Array],
-) -> TensorProductSubsetRules[
-    Array, PushforwardMeasure[Array, ProductReference]
-]:
+    pairing: Optional[MarginalPairingProtocol[Array]] = None,
+) -> TensorProductSubsetRules[Array, PushforwardMeasure[Array, ProductReference]]:
     """Return subset rules for the product of independent marginals.
 
     Factor i is the 1-D :func:`cubature_for_marginals` of ``marginals[i]``
-    with ``npoints_1d[i]`` Gauss points, so the rule for any subset
-    integrates against the product of those marginals (weights sum to 1)
-    and reports it through ``measure()``. Use it to integrate out input
-    variables of a function, e.g. for main effects in sensitivity
-    analysis.
+    with ``npoints_1d[i]`` Gauss points and the same ``pairing``, so the
+    rule for any subset integrates against the product of those
+    marginals (weights sum to 1) and reports it through ``measure()``.
+    Use it to integrate out input variables of a function, e.g. for main
+    effects in sensitivity analysis.
 
     Raises
     ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
     ValueError
         If ``marginals`` and ``npoints_1d`` differ in length.
     """
@@ -288,9 +307,10 @@ def marginal_subset_rules(
             f"marginals and npoints_1d must have the same length, "
             f"got {len(marginals)} and {len(npoints_1d)}"
         )
+    checked = _checked_pairing(pairing)
     return TensorProductSubsetRules(
         [
-            cubature_for_marginals([marginal], [npoints], bkd)
+            cubature_for_marginals([marginal], [npoints], bkd, checked)
             for marginal, npoints in zip(marginals, npoints_1d)
         ]
     )

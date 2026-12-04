@@ -38,6 +38,15 @@ section is renamed to the version number when a release is tagged (see
   `ProductReference` of one `CanonicalMarginalReference` per variable)
   and maps each variable onto its marginal's domain
   (`MarginalCanonicalTransform`); `integrate(f)` returns E[f(X)].
+- A `pairing` argument, satisfying
+  `pyapprox.surrogates.affine.marginal_bases.MarginalPairingProtocol`
+  (`pair(marginal, bkd) -> MarginalPolynomial`), on `create_basis_1d`,
+  `create_bases_1d`, `transform_for_marginal`, `marginal_gauss_rule`,
+  `gauss_rule_for_marginal`, `cubature_for_marginals`,
+  `marginal_subset_rules` and `create_pce_from_marginals`. It chooses the
+  polynomial and map for each marginal; the default, `DefaultPairing`,
+  is the library's choice (`polynomial_for_marginal`), so omitting it
+  changes nothing.
 - `pyapprox.quadrature.CommonMeasureTensorRule(factors)` and
   `MixedMeasureTensorRule(factors)`: tensor products of 1-D reference
   rules (e.g. `pyapprox.quadrature.univariate_reference.ReferenceRule1D`).

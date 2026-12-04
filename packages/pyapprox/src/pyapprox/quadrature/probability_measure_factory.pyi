@@ -2,6 +2,7 @@
 # ruff: noqa
 from dataclasses import dataclass
 from typing import Generic
+from typing import Optional
 from typing import Sequence
 from typing import Tuple
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
@@ -13,8 +14,9 @@ from pyapprox.quadrature.pushforward import PushforwardMeasure
 from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
 from pyapprox.quadrature.tensor_reference import MixedMeasureTensorRule
 from pyapprox.quadrature.univariate_reference import ReferenceRule1D
+from pyapprox.surrogates.affine.marginal_bases import MarginalPairingProtocol
 from pyapprox.surrogates.affine.marginal_bases import MarginalPolynomial
-from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal
+from pyapprox.surrogates.affine.marginal_bases import _checked_pairing
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.surrogates.affine.marginal_quadrature import marginal_gauss_rule as marginal_gauss_rule
