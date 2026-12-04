@@ -140,6 +140,8 @@ Arg = Union[
     None,
     Tuple["Arg", ...],
     List[Any],
+    # A host function (host_call).
+    Callable[..., Any],
 ]
 
 
@@ -547,6 +549,18 @@ def _identity(array: NDArray[Any]) -> NDArray[Any]:
     return array
 
 
+def _host_reference(
+    fn: Callable[..., NDArray[Any]], *arrays: NDArray[Any]
+) -> NDArray[Any]:
+    return np.asarray(fn(*arrays))
+
+
+# host_call arguments that broadcast: shapes (2, 1) against
+# probabilities (3,).
+_HOST_SHAPES = _POS[:, :1]
+_HOST_PROBS = np.asarray([0.1, 0.5, 0.9])
+
+
 _PROB = 0.5 * (_UNIT + 1.0)
 _TAIL_PROBS = np.asarray([1e-15, 1e-8, 0.5, 1.0 - 1e-8])
 _XLOGY_X = np.asarray([0.0, 0.0, 2.0, 1.5])
@@ -892,6 +906,12 @@ CASES: List[Case] = [
     # The value is the input's; that its derivative is zero is checked
     # on each autodiff backend in test_stop_gradient.py
     Case("stop_gradient", "float", (_A,), reference=_identity),
+    # The value is fn's on the broadcast arguments; its zero derivative,
+    # vmap and the JAX transforms are checked in test_host_call.py
+    Case("host_call", "broadcast",
+         (scipy.special.gammaincinv, _HOST_SHAPES, _HOST_PROBS),
+         reference=_host_reference),
+    Case("host_call", "lambda", (lambda x: x, _A), raises=TypeError),
     *_unary("gammaln", _POS, reference=_gammaln),
     *_unary("digamma", _POS, reference=_digamma),
     *_unary("abs", _A),

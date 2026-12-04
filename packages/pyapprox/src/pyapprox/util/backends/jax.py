@@ -30,6 +30,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from pyapprox.util.backends.errors import LinAlgError
+from pyapprox.util.backends.host import (
+    HostFunction,
+    check_host_function,
+    evaluate_on_host,
+)
 from pyapprox.util.backends.precision import Precision
 from pyapprox.util.backends.protocols import (
     ArrayLike,
@@ -58,6 +63,12 @@ except ImportError as err:
     raise ImportError(missing_dependency_message("jax", "JaxBkd", "jax")) from err
 
 Axes = Optional[Union[int, Tuple[int, ...]]]
+
+# Annotated alias: jax.ShapeDtypeStruct's constructor is untyped in jax's
+# stubs.
+_shape_dtype_struct: Callable[
+    [Tuple[int, ...], np.dtype[Any]], jax.ShapeDtypeStruct
+] = jax.ShapeDtypeStruct
 
 
 def _finite_or_raise(result: jax.Array, reason: str) -> jax.Array:
@@ -579,6 +590,31 @@ class JaxBkd:
     @staticmethod
     def stop_gradient(array: jax.Array) -> jax.Array:
         result: jax.Array = jax.lax.stop_gradient(array)
+        return result
+
+    @staticmethod
+    def host_call(fn: HostFunction, *arrays: jax.Array) -> jax.Array:
+        check_host_function(fn)
+        # Stopped inputs carry zero tangents, so differentiation never asks
+        # the callback, which has no derivative rule, for one.
+        # One shape for all: vmap prepends its batch dimension to each
+        # argument, which NumPy's right-aligned broadcasting would pair
+        # with a data dimension of a lower-rank argument.
+        stopped = jnp.broadcast_arrays(
+            *(jax.lax.stop_gradient(array) for array in arrays)
+        )
+        shape = stopped[0].shape
+        dtype = jnp.result_type(*stopped)
+
+        def on_host(*host: NDArray[Any]) -> NDArray[Any]:
+            return evaluate_on_host(fn, host)
+
+        result: jax.Array = jax.pure_callback(
+            on_host,
+            _shape_dtype_struct(shape, dtype),
+            *stopped,
+            vmap_method="broadcast_all",
+        )
         return result
 
     @staticmethod

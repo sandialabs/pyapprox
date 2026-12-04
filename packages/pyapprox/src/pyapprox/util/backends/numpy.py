@@ -19,6 +19,11 @@ from scipy.sparse import csc_matrix, spmatrix
 from scipy.sparse.linalg import spsolve
 
 from pyapprox.util.backends.errors import LinAlgError
+from pyapprox.util.backends.host import (
+    HostFunction,
+    check_host_function,
+    evaluate_on_host,
+)
 from pyapprox.util.backends.precision import Precision
 from pyapprox.util.backends.protocols import (
     ArrayLike,
@@ -602,6 +607,11 @@ class NumpyBkd(Backend[NDArray[Any]]):  # Specify NDArray type
     @staticmethod
     def stop_gradient(array: NDArray[Any]) -> NDArray[Any]:
         return array
+
+    @staticmethod
+    def host_call(fn: HostFunction, *arrays: NDArray[Any]) -> NDArray[Any]:
+        check_host_function(fn)
+        return evaluate_on_host(fn, arrays)
 
     @staticmethod
     def equal(a: NDArray[Any], b: "float | int | NDArray[Any]") -> NDArray[Any]:

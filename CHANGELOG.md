@@ -66,6 +66,13 @@ section is renamed to the version number when a release is tagged (see
 - Backend method `erfc` (complementary error function, accurate where
   it is small) on the NumPy, torch and JAX backends. torch does not
   implement it on MPS.
+- Backend method `host_call(fn, *arrays)`: an elementwise NumPy function
+  (a ufunc such as `scipy.special.gammaincinv`, or a module-level
+  function) evaluated on the host, its result a constant with no
+  derivative. Compiled and batched code keeps it: on torch a custom
+  operator per function (no graph break under
+  `torch.compile(fullgraph=True)`, batched under `torch.func.vmap`), on
+  JAX `jax.pure_callback` (under `jit`, `grad` and `vmap`).
 - 3D linear elasticity and hyperelasticity in the Galerkin module
   (hex/tet, degree 1–2): Newton solves via a new analytical neo-Hookean
   tangent, 3D manufactured solutions, component-wise Dirichlet BCs

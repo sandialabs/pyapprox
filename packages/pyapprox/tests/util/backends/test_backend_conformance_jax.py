@@ -18,6 +18,9 @@ pytest.importorskip("jax")
 
 import jax
 import jax.numpy as jnp
+import numpy as np
+import scipy.special
+from numpy.typing import NDArray
 
 from pyapprox.util.backends.jax import JaxBkd
 from pyapprox.util.backends.precision import Precision
@@ -59,6 +62,54 @@ def test_stop_gradient_drops_the_derivative(jax_bkd: JaxBkd) -> None:
         return x + jax_bkd.stop_gradient(x) ** 2
 
     jax_bkd.assert_allclose(jax.jacfwd(function)(point), jnp.eye(3))
+
+
+def _not_elementwise(array: NDArray[np.float64]) -> NDArray[np.float64]:
+    return np.asarray(np.sum(array))
+
+
+def _quantile(shape: jax.Array, probs: jax.Array) -> jax.Array:
+    return JaxBkd().host_call(scipy.special.gammaincinv, shape, probs)
+
+
+class TestHostCallOnJax:
+    """host_call under JAX's transforms: the callback is traced, not a
+    host round trip at trace time."""
+
+    def test_jit(self, jax_bkd: JaxBkd) -> None:
+        shape = jnp.asarray([[0.5], [3.0]])
+        probs = jnp.asarray([0.1, 0.5, 0.9])
+        expected = scipy.special.gammaincinv([[0.5], [3.0]], [0.1, 0.5, 0.9])
+        jax_bkd.assert_allclose(
+            jax.jit(_quantile)(shape, probs), jnp.asarray(expected), rtol=1e-15
+        )
+
+    def test_grad_and_jacrev_see_a_constant(self, jax_bkd: JaxBkd) -> None:
+        shape = jnp.asarray([2.0, 2.0])
+        probs = jnp.asarray([0.2, 0.7])
+
+        def total(p: jax.Array) -> jax.Array:
+            return jnp.sum(p + _quantile(shape, p))
+
+        jax_bkd.assert_allclose(jax.grad(total)(probs), jnp.ones(2))
+        jax_bkd.assert_allclose(
+            jax.jacrev(lambda p: p + _quantile(shape, p))(probs), jnp.eye(2)
+        )
+
+    def test_vmap(self, jax_bkd: JaxBkd) -> None:
+        shapes = jnp.asarray([0.3, 1.0, 40.0])
+        probs = jnp.asarray([0.01, 0.5, 0.99])
+        batched = jax.vmap(_quantile, in_axes=(0, None))(shapes, probs)
+        expected = scipy.special.gammaincinv(
+            np.asarray([0.3, 1.0, 40.0])[:, None], [0.01, 0.5, 0.99]
+        )
+        assert batched.shape == (3, 3)
+        jax_bkd.assert_allclose(batched, jnp.asarray(expected), rtol=1e-15)
+
+    def test_not_elementwise_fails_when_run(self, jax_bkd: JaxBkd) -> None:
+        # The callback's ValueError surfaces as JAX's runtime error.
+        with pytest.raises(jax.errors.JaxRuntimeError, match="elementwise"):
+            jax_bkd.host_call(_not_elementwise, jnp.asarray([[1.0, 2.0]]))
 
 
 @pytest.mark.parametrize("case", TAIL_CASES, ids=lambda case: case.method)

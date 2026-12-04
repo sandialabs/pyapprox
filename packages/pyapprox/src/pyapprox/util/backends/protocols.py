@@ -692,6 +692,34 @@ class Backend(Protocol, Generic[Array]):
         ...
 
     @staticmethod
+    def host_call(fn: Callable[..., NDArray[Any]], *arrays: Array) -> Array:
+        """``fn`` evaluated in NumPy on the host, as a constant.
+
+        ``fn`` is elementwise over its broadcast arguments: given NumPy
+        arrays it returns an array of their broadcast shape. It must be a
+        NumPy ufunc (``scipy.special.gammaincinv``), a module-level
+        function or a staticmethod; anything that changes between calls
+        is an argument. The result has the broadcast shape and the
+        arguments' promoted dtype, on their device, and no derivative:
+        pair it with ``stop_gradient`` arithmetic to attach one. Traced
+        code keeps it: torch defines a custom operator per ``fn``, opaque
+        to ``torch.compile`` (no graph break) and batched under
+        ``torch.func.vmap``; JAX uses ``jax.pure_callback``, under ``jit``,
+        ``grad`` and ``vmap``. Every call copies to and from the host.
+
+        Raises
+        ------
+        TypeError
+            If ``fn`` is a lambda, a local function, a bound method or a
+            ``functools.partial``.
+        ValueError
+            If the result of ``fn`` does not have the broadcast shape (on
+            JAX, raised in the callback, it surfaces as JAX's runtime
+            error when the computation runs).
+        """
+        ...
+
+    @staticmethod
     def equal(a: Array, b: "float | int | Array") -> Array: ...
 
     @staticmethod

@@ -19,6 +19,11 @@ from numpy.typing import NDArray
 from scipy.sparse import spmatrix
 
 from pyapprox.util.backends.errors import LinAlgError
+from pyapprox.util.backends.host import (
+    HostFunction,
+    check_host_function,
+    evaluate_on_host,
+)
 from pyapprox.util.backends.precision import Precision
 from pyapprox.util.backends.protocols import (
     ArrayLike,
@@ -109,6 +114,75 @@ def _width_pair(dtype: Any) -> Tuple[torch.dtype, torch.dtype]:
     if pair is None:
         raise ValueError(f"needs a floating or complex dtype, got {dtype}")
     return pair
+
+
+def _host_result_dtype(arrays: Sequence[torch.Tensor]) -> torch.dtype:
+    # NumPy's promotion, which the host function computes in.
+    numpy_dtype = np.result_type(*(_numpy_dtype(a.dtype) for a in arrays))
+    return _TORCH_DTYPES[np.dtype(numpy_dtype)]
+
+
+_HostOp = Callable[[List[torch.Tensor]], torch.Tensor]
+
+# Annotated alias: torch.broadcast_shapes is untyped in torch's stubs. It
+# takes symbolic sizes, which a dynamic compile's fake tensors carry.
+_broadcast_shapes: Callable[..., torch.Size] = torch.broadcast_shapes
+
+# The torch operator wrapping each host function, defined on first use,
+# with the function, which keeps its id from being reused. Keyed by id:
+# dynamo traces an int key, not a ufunc. Operators are process-wide in
+# torch.library, so this is too.
+_HOST_OPS: Dict[int, Tuple[HostFunction, _HostOp]] = {}
+
+
+def _host_op(fn: HostFunction) -> _HostOp:
+    """``fn`` as a torch custom operator: opaque to ``torch.compile`` (no
+    graph break), batched under ``torch.func.vmap`` by broadcasting, and
+    with no autograd formula, so it must be given detached tensors."""
+    existing = _HOST_OPS.get(id(fn))
+    if existing is not None:
+        return existing[1]
+
+    def run(arrays: List[torch.Tensor]) -> torch.Tensor:
+        host = [a.detach().cpu().numpy() for a in arrays]
+        return torch.tensor(
+            evaluate_on_host(fn, host),
+            dtype=_host_result_dtype(arrays),
+            device=arrays[0].device,
+        )
+
+    op = torch.library.custom_op(
+        f"pyapprox::host_call_{len(_HOST_OPS)}", mutates_args=()
+    )(run)
+
+    def fake(arrays: List[torch.Tensor]) -> torch.Tensor:
+        shape = _broadcast_shapes(*(a.shape for a in arrays))
+        return arrays[0].new_empty(shape, dtype=_host_result_dtype(arrays))
+
+    def batched(
+        info: Any, in_dims: Tuple[List[Optional[int]]], arrays: List[torch.Tensor]
+    ) -> Tuple[torch.Tensor, int]:
+        # Put each batch dimension first and pad every argument to one
+        # rank, so the elementwise function broadcasts over the batch.
+        (dims,) = in_dims
+        rank = max(a.dim() - (d is not None) for a, d in zip(arrays, dims))
+        aligned = []
+        for array, dim in zip(arrays, dims):
+            if dim is None:
+                pad = (1,) * (rank + 1 - array.dim())
+                aligned.append(array.reshape(pad + tuple(array.shape)))
+            else:
+                moved = array.movedim(dim, 0)
+                pad = (1,) * (rank + 1 - moved.dim())
+                aligned.append(
+                    moved.reshape((moved.shape[0],) + pad + tuple(moved.shape[1:]))
+                )
+        return op(aligned), 0
+
+    op.register_fake(fake)
+    op.register_vmap(batched)
+    _HOST_OPS[id(fn)] = (fn, op)
+    return op
 
 
 # TorchBkd.jit's cache key: kernel, static argument names, dynamic.
@@ -780,6 +854,11 @@ class TorchBkd(Backend[torch.Tensor]):  # Specify torch.Tensor type
     @staticmethod
     def stop_gradient(array: torch.Tensor) -> torch.Tensor:
         return array.detach()
+
+    @staticmethod
+    def host_call(fn: HostFunction, *arrays: torch.Tensor) -> torch.Tensor:
+        check_host_function(fn)
+        return _host_op(fn)([array.detach() for array in arrays])
 
     @staticmethod
     def gammaln(array: torch.Tensor) -> torch.Tensor:
