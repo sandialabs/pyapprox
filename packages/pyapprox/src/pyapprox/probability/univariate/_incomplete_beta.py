@@ -13,9 +13,16 @@ for a fixed number of iterations with no early exit, so nothing waits
 on the device and the function can be traced by ``jit``. The number of
 iterations sets the largest shapes computed to full accuracy
 (:func:`iterations_for_max_shape`).
+
+The inverse, :func:`inverse_regularized_incomplete_beta`, takes SciPy's
+value as a constant and attaches the exact derivatives with one Halley
+step on this module's ``I``.
 """
 
 import math
+from typing import Tuple
+
+import scipy.special
 
 from pyapprox.probability.univariate._incomplete_gamma import (
     STIRLING_FROM,
@@ -61,6 +68,74 @@ def regularized_incomplete_beta(
     Array
         ``I_x(a, b)``, the broadcast shape of ``a``, ``b`` and ``x``.
     """
+    return _regularized_incomplete_beta_pair(a, b, x, bkd, niterations)[0]
+
+
+def inverse_regularized_incomplete_beta(
+    a: Array, b: Array, probs: Array, bkd: Backend[Array], niterations: int
+) -> Array:
+    """``x`` with ``I_x(a, b) = p``: the quantile of the Beta(a, b) on
+    ``[0, 1]``.
+
+    The value is SciPy's ``betaincinv``, computed on the host as a
+    constant (``bkd.host_call``), moved by one Halley step on
+    ``F(x) = I_x(a, b) - p`` in backend operations with ``a``, ``b`` and
+    ``p`` live. The step moves the value only by the difference between
+    SciPy's root and this module's (rounding-sized), and gives the exact
+    implicit-function derivatives, first and second (the ``u^2`` term of
+    the Halley step supplies the second-order term a Newton step loses);
+    third derivatives are not exact. Above ``p = 1/2`` the residual is
+    formed from the upper tail, ``(1 - p) - (1 - I_x(a, b))``, which
+    keeps its digits where ``I`` rounds to 1.
+
+    Parameters
+    ----------
+    a, b : Array
+        Shapes ``a, b > 0``, broadcastable against ``probs``.
+    probs : Array
+        ``0 <= p <= 1``; ``p = 0`` gives 0 and ``p = 1`` gives 1, with
+        zero derivatives.
+    bkd : Backend[Array]
+        Backend for the computation.
+    niterations : int
+        As for :func:`regularized_incomplete_beta`.
+
+    Returns
+    -------
+    Array
+        The quantiles, the broadcast shape of ``a``, ``b`` and ``probs``.
+    """
+    at_zero = probs <= 0.0
+    at_one = probs >= 1.0
+    # A probability with an interior quantile at the ends, whose results
+    # are replaced, so their discarded branch stays finite.
+    safe_probs = bkd.where(at_zero | at_one, 0.5, probs)
+    host = bkd.host_call(scipy.special.betaincinv, a, b, safe_probs)
+    # SciPy's root rounds to an end deep in a tail.
+    collapsed_low = host <= 0.0
+    collapsed_high = host >= 1.0
+    x = bkd.where(collapsed_low | collapsed_high, 0.5, host)
+
+    lower, upper = _regularized_incomplete_beta_pair(a, b, x, bkd, niterations)
+    residual = bkd.where(
+        safe_probs > 0.5, (1.0 - safe_probs) - upper, lower - safe_probs
+    )
+    log_density = (
+        (a - 1.0) * bkd.log(x) + (b - 1.0) * bkd.log1p(-x) - log_beta(a, b, bkd)
+    )
+    step = residual * bkd.exp(-log_density)
+    log_density_slope = (a - 1.0) / x - (b - 1.0) / (1.0 - x)
+    quantile = x - step - 0.5 * log_density_slope * step * step
+
+    quantile = bkd.where(at_zero | collapsed_low, 0.0, quantile)
+    return bkd.where(at_one | collapsed_high, 1.0, quantile)
+
+
+def _regularized_incomplete_beta_pair(
+    a: Array, b: Array, x: Array, bkd: Backend[Array], niterations: int
+) -> Tuple[Array, Array]:
+    """``(I_x(a, b), 1 - I_x(a, b))``, each to full relative accuracy:
+    the fraction an element runs computes one of them directly."""
     swap = x > (a + 1.0) / (a + b + 2.0)
     p = bkd.where(swap, b, a)
     q = bkd.where(swap, a, b)
@@ -92,7 +167,7 @@ def regularized_incomplete_beta(
         p * bkd.log(y) + q * bkd.log1p(-y) - log_beta(p, q, bkd) - bkd.log(p)
     )
     value = bkd.exp(log_prefactor) * h
-    return bkd.where(swap, 1.0 - value, value)
+    return bkd.where(swap, 1.0 - value, value), bkd.where(swap, value, 1.0 - value)
 
 
 def log_beta(a: Array, b: Array, bkd: Backend[Array]) -> Array:

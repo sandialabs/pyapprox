@@ -10,10 +10,8 @@ from typing import Any, Generic, Optional, Tuple
 
 import numpy as np
 
-from pyapprox.linalg.rootfinding.newton import (
-    NewtonSolver,
-)
 from pyapprox.probability.univariate._incomplete_gamma import (
+    inverse_regularized_lower_gamma,
     iterations_for_max_shape,
     regularized_lower_gamma,
 )
@@ -22,49 +20,11 @@ from pyapprox.probability.univariate._support_ends import (
     power_log,
     slope_limit,
 )
-from pyapprox.probability.univariate.beta import _boundary_split
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
     HyperParameterList,
     LogHyperParameter,
 )
-
-
-class _GammaCDFNewtonResidual(Generic[Array]):
-    """Newton residual for computing Gamma inverse CDF."""
-
-    def __init__(self, marginal: "GammaMarginal[Array]") -> None:
-        self._marginal = marginal
-        self._bkd = marginal.bkd()
-        self._usamples: Optional[Array] = None
-
-    def bkd(self) -> Backend[Array]:
-        return self._bkd
-
-    def set_usamples(self, usamples: Array) -> None:
-        """Set the target probability values."""
-        if usamples.ndim != 1:
-            raise ValueError("usamples must be 1D array")
-        self._usamples = usamples
-
-    def __call__(self, iterate: Array) -> Array:
-        """Compute residual: CDF(x) - p."""
-        if self._usamples is None:
-            raise RuntimeError("set_usamples must be called before the residual")
-        # Convert 1D iterate to 2D for marginal.cdf
-        iterate_2d = self._bkd.reshape(iterate, (1, -1))
-        cdf_vals = self._marginal.cdf(iterate_2d)
-        return cdf_vals[0] - self._usamples
-
-    def linsolve(self, iterate: Array, res: Array) -> Array:
-        """Solve J * delta = res where J = diag(pdf(x))."""
-        # CDF jacobian is pdf, so linsolve is res / pdf
-        iterate_2d = self._bkd.reshape(iterate, (1, -1))
-        pdf_vals = self._marginal(iterate_2d)
-        return res / pdf_vals[0]
-
-    def is_one_step_solvable(self) -> bool:
-        return False
 
 
 class GammaMarginal(Generic[Array]):
@@ -156,23 +116,6 @@ class GammaMarginal(Generic[Array]):
             bkd=bkd,
         )
         self._hyp_list = HyperParameterList([self._shape_hyp, self._scale_hyp])
-
-        # Newton solver for the inverse CDF: one step from SciPy's quantile
-        # (only 1 iteration since the initial guess is good). This allows
-        # autograd to differentiate through the Newton step.
-        self._newton_residual = _GammaCDFNewtonResidual(self)
-        self._newton_solver = NewtonSolver(self._newton_residual)
-        self._newton_solver.set_options(
-            maxiters=1,
-            verbosity=0,
-            atol=10.0,  # Large tolerance since we only do 1 iteration
-            rtol=10.0,
-        )
-
-        # Store scipy distribution for initial guess and rvs
-        from scipy import stats
-
-        self._scipy_rv = stats.gamma(shape_val, scale=scale_val)
 
     def bkd(self) -> Backend[Array]:
         """Get the backend used for computations."""
@@ -350,8 +293,11 @@ class GammaMarginal(Generic[Array]):
         """
         Evaluate the inverse CDF (quantile function).
 
-        Uses Newton iteration with scipy for initial guess.
-        Autograd-compatible through the Newton step.
+        SciPy's quantile, as a constant, moved by one Halley step on this
+        class's CDF in backend operations: the value is the root of
+        :meth:`cdf` (to rounding), and its first and second derivatives
+        in the probabilities and both parameters are exact under
+        autodiff. ``p = 0`` gives 0 and ``p = 1`` gives ``inf``.
 
         Parameters
         ----------
@@ -369,52 +315,10 @@ class GammaMarginal(Generic[Array]):
             If input is not 2D or has wrong first dimension
         """
         probs_1d = self._validate_input(probs)
-
-        # Handle boundary cases
-        idx0, idx1, jdx = _boundary_split(probs_1d, self._bkd)
-
-        # Initialize result
-        result = self._bkd.zeros_like(probs_1d)
-
-        if len(idx0) > 0:
-            result = self._set_indices(result, idx0, 0.0)
-        if len(idx1) > 0:
-            result = self._set_indices(result, idx1, float("inf"))
-
-        if len(jdx) == 0:
-            return self._bkd.reshape(result, (1, -1))
-
-        # Get scipy initial guess
-        probs_np = self._bkd.to_numpy(probs_1d[jdx])
-        from scipy import stats
-
-        scipy_rv = stats.gamma(
-            self._bkd.to_float(self.shape()), scale=self._bkd.to_float(self.scale())
+        standard = inverse_regularized_lower_gamma(
+            self._get_shape(), probs_1d, self._bkd, self._niterations
         )
-        init_guess = self._bkd.asarray(scipy_rv.ppf(probs_np))
-
-        # Newton iteration (1 step for autograd)
-        self._newton_residual.set_usamples(probs_1d[jdx])
-        quantiles = self._newton_solver.solve(init_guess)
-
-        # Update result at interior indices
-        for ii, idx in enumerate(self._bkd.to_numpy(jdx)):
-            result = self._set_index(result, int(idx), quantiles[ii])
-
-        return self._bkd.reshape(result, (1, -1))
-
-    def _set_indices(self, arr: Array, indices: Array, value: float) -> Array:
-        """Set values at indices (helper for in-place modification)."""
-        arr_np = self._bkd.to_numpy(arr).copy()
-        indices_np = self._bkd.to_numpy(indices)
-        arr_np[indices_np] = value
-        return self._bkd.asarray(arr_np)
-
-    def _set_index(self, arr: Array, idx: int, value: Any) -> Array:
-        """Set value at single index."""
-        arr_np = self._bkd.to_numpy(arr).copy()
-        arr_np[idx] = self._bkd.to_float(self._bkd.atleast_1d(value)[0])
-        return self._bkd.asarray(arr_np)
+        return self._bkd.reshape(standard * self._get_scale(), (1, -1))
 
     # Alias for compatibility
     ppf = invcdf

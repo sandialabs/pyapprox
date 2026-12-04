@@ -10,10 +10,8 @@ from typing import Any, Generic, Optional, Tuple
 
 import numpy as np
 
-from pyapprox.linalg.rootfinding.newton import (
-    NewtonSolver,
-)
 from pyapprox.probability.univariate._incomplete_beta import (
+    inverse_regularized_incomplete_beta,
     iterations_for_max_shape,
     log_beta,
     regularized_incomplete_beta,
@@ -28,64 +26,6 @@ from pyapprox.util.hyperparameter import (
     HyperParameterList,
     LogHyperParameter,
 )
-
-
-def _boundary_split(probs: Array, bkd: Backend[Array]) -> Tuple[Array, Array, Array]:
-    """Indices where ``probs`` is 0, where it is 1, and everywhere else.
-
-    The rest is "neither 0 nor 1", NaN included, so an inverse CDF can map
-    the two boundaries to the support's ends and solve for the remainder.
-    """
-    at0 = bkd.equal(probs, 0.0)
-    at1 = bkd.equal(probs, 1.0)
-    # The two masks are disjoint, so this is 1 exactly where neither holds.
-    neither = (
-        1.0
-        - bkd.asarray(at0, dtype=bkd.real_dtype())
-        - bkd.asarray(at1, dtype=bkd.real_dtype())
-    )
-    return (
-        bkd.where(at0)[0],
-        bkd.where(at1)[0],
-        bkd.where(neither > 0.5)[0],
-    )
-
-
-class _BetaCDFNewtonResidual(Generic[Array]):
-    """Newton residual for computing Beta inverse CDF."""
-
-    def __init__(self, marginal: "BetaMarginal[Array]") -> None:
-        self._marginal = marginal
-        self._bkd = marginal.bkd()
-        self._usamples: Optional[Array] = None
-
-    def bkd(self) -> Backend[Array]:
-        return self._bkd
-
-    def set_usamples(self, usamples: Array) -> None:
-        """Set the target probability values."""
-        if usamples.ndim != 1:
-            raise ValueError("usamples must be 1D array")
-        self._usamples = usamples
-
-    def __call__(self, iterate: Array) -> Array:
-        """Compute residual: CDF(x) - p."""
-        if self._usamples is None:
-            raise RuntimeError("set_usamples must be called before the residual")
-        # Convert 1D iterate to 2D for marginal.cdf
-        iterate_2d = self._bkd.reshape(iterate, (1, -1))
-        cdf_vals = self._marginal.cdf(iterate_2d)
-        return cdf_vals[0] - self._usamples
-
-    def linsolve(self, iterate: Array, res: Array) -> Array:
-        """Solve J * delta = res where J = diag(pdf(x))."""
-        # CDF jacobian is pdf, so linsolve is res / pdf
-        iterate_2d = self._bkd.reshape(iterate, (1, -1))
-        pdf_vals = self._marginal(iterate_2d)
-        return res / pdf_vals[0]
-
-    def is_one_step_solvable(self) -> bool:
-        return False
 
 
 class BetaMarginal(Generic[Array]):
@@ -189,28 +129,6 @@ class BetaMarginal(Generic[Array]):
             bkd=bkd,
         )
         self._hyp_list = HyperParameterList([self._alpha_hyp, self._beta_hyp])
-
-        # Newton solver for the inverse CDF: one step from SciPy's quantile
-        # (only 1 iteration since the initial guess is good).
-        self._newton_residual = _BetaCDFNewtonResidual(self)
-        self._newton_solver = NewtonSolver(self._newton_residual)
-        self._newton_solver.set_options(
-            maxiters=1,
-            verbosity=0,
-            atol=10.0,
-            rtol=10.0,
-        )
-
-        from scipy import stats
-
-        # Store scipy distribution for initial guess and rvs
-        # Use loc=lb, scale=ub-lb for bounded Beta
-        self._scipy_rv = stats.beta(
-            alpha_val,
-            beta_val,
-            loc=self._lb,
-            scale=self._scale,
-        )
 
     def bkd(self) -> Backend[Array]:
         """Get the backend used for computations."""
@@ -416,8 +334,11 @@ class BetaMarginal(Generic[Array]):
         """
         Evaluate the inverse CDF (quantile function).
 
-        Uses Newton iteration with scipy for initial guess.
-        Autograd-compatible through the Newton step.
+        SciPy's quantile, as a constant, moved by one Halley step on this
+        class's CDF in backend operations: the value is the root of
+        :meth:`cdf` (to rounding), and its first and second derivatives
+        in the probabilities and both shapes are exact under autodiff.
+        ``p = 0`` gives ``lb`` and ``p = 1`` gives ``ub``.
 
         Parameters
         ----------
@@ -435,48 +356,10 @@ class BetaMarginal(Generic[Array]):
             If input is not 2D or has wrong first dimension
         """
         probs_1d = self._validate_input(probs)
-        probs_flat = self._bkd.flatten(probs_1d)
-
-        # Handle boundary cases (use lb and ub instead of 0 and 1)
-        idx0, idx1, jdx = _boundary_split(probs_flat, self._bkd)
-
-        # Initialize result
-        result = self._bkd.zeros_like(probs_flat)
-
-        if len(idx0) > 0:
-            result = self._set_indices(result, idx0, self._lb)
-        if len(idx1) > 0:
-            result = self._set_indices(result, idx1, self._ub)
-
-        if len(jdx) == 0:
-            return self._bkd.reshape(result, (1, -1))
-
-        # Get scipy initial guess (already returns values in [lb, ub])
-        probs_np = self._bkd.to_numpy(probs_flat[jdx])
-        init_guess = self._bkd.asarray(self._scipy_rv.ppf(probs_np))
-
-        # Newton iteration (1 step for autograd)
-        self._newton_residual.set_usamples(probs_flat[jdx])
-        quantiles = self._newton_solver.solve(init_guess)
-
-        # Update result at interior indices
-        for ii, idx in enumerate(self._bkd.to_numpy(jdx)):
-            result = self._set_index(result, int(idx), quantiles[ii])
-
-        return self._bkd.reshape(result, (1, -1))
-
-    def _set_indices(self, arr: Array, indices: Array, value: float) -> Array:
-        """Set values at indices (helper for modification)."""
-        arr_np = self._bkd.to_numpy(arr).copy()
-        indices_np = self._bkd.to_numpy(indices)
-        arr_np[indices_np] = value
-        return self._bkd.asarray(arr_np)
-
-    def _set_index(self, arr: Array, idx: int, value: Any) -> Array:
-        """Set value at single index."""
-        arr_np = self._bkd.to_numpy(arr).copy()
-        arr_np[idx] = self._bkd.to_float(self._bkd.atleast_1d(value)[0])
-        return self._bkd.asarray(arr_np)
+        standard = inverse_regularized_incomplete_beta(
+            self._get_alpha(), self._get_beta(), probs_1d, self._bkd, self._niterations
+        )
+        return self._bkd.reshape(self._lb + self._scale * standard, (1, -1))
 
     # Alias for compatibility
     ppf = invcdf

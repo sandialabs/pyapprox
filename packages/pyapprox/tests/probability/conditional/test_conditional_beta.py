@@ -9,6 +9,8 @@ Tests validate:
 6. Bounds support with various [lb, ub] configurations
 """
 
+import math
+
 import numpy as np
 import pytest
 from scipy import stats
@@ -27,7 +29,8 @@ from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
 from pyapprox.surrogates.affine.expansions import BasisExpansion
 from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
 from pyapprox.util.backends.autodiff import AutodiffBackend
-from pyapprox.util.backends.protocols import Array
+from pyapprox.util.backends.protocols import Array, Backend
+from tests._helpers.beta_quantile_reference import BETA_QUANTILE_REFERENCE
 
 # Test configurations for bounds: (name, lb, ub)
 COND_BETA_BOUNDS_CONFIGS = [
@@ -354,28 +357,92 @@ class TestConditionalBeta:
 
         bkd.assert_allclose(analytical_jac, autodiff_jac, rtol=1e-10)
 
-    def test_reparameterize_differentiable(
+
+def _constant_conditional_beta(
+    bkd: Backend[Array], alpha: float, beta: float, lb: float, ub: float
+) -> ConditionalBeta[Array]:
+    """A ConditionalBeta whose degree-0 expansions (the orthonormal
+    Legendre polynomial of degree 0 is 1) give log alpha and log beta as
+    their single coefficients."""
+    log_alpha_func = _create_basis_expansion(bkd, 1, 0, nqoi=1)
+    log_beta_func = _create_basis_expansion(bkd, 1, 0, nqoi=1)
+    log_alpha_func.set_coefficients(bkd.asarray([[math.log(alpha)]]))
+    log_beta_func.set_coefficients(bkd.asarray([[math.log(beta)]]))
+    return ConditionalBeta(log_alpha_func, log_beta_func, bkd, lb=lb, ub=ub)
+
+
+class TestConditionalBetaReparameterize:
+    """reparameterize is BetaMarginal's quantile with per-sample shapes,
+    against mpmath (60 digits). It replaced a one-Newton-step inverse of
+    a 50-point quadrature CDF (off by up to 1.8e-2 for shapes below 1)
+    clipped to [1e-8, 1 - 1e-8]."""
+
+    SHAPES = ((0.5, 2.0), (20.0, 0.2), (2.0, 20.0))
+
+    def _rows(self, alpha: float, beta: float) -> list[tuple[float, ...]]:
+        # Rows with 1 - t > 1e-8: closer to 1 a float64 t holds 1 - t
+        # only to eps absolutely, so its derivatives are off by about
+        # eps / (1 - t) (test_univariate_beta's _quantile_columns).
+        rows = [
+            row
+            for row in BETA_QUANTILE_REFERENCE
+            if row[0] == alpha and row[1] == beta and row[3] < 1 - 1e-8
+        ]
+        assert rows
+        return rows
+
+    def test_values_match_mpmath(self, bkd: Backend[Array]) -> None:
+        """Samples to 1e-13 relative on [lb, ub] = [-1, 3]."""
+        for alpha, beta in self.SHAPES:
+            rows = self._rows(alpha, beta)
+            cond = _constant_conditional_beta(bkd, alpha, beta, -1.0, 3.0)
+            base = bkd.asarray([[row[2] for row in rows]])
+            x = bkd.zeros((1, len(rows)))
+            expected = bkd.asarray([[-1.0 + 4.0 * row[3] for row in rows]])
+            bkd.assert_allclose(cond.reparameterize(x, base), expected, rtol=1e-13)
+
+    def test_parameter_gradient_is_the_implicit_one(
         self, autodiff_bkd: AutodiffBackend[Array]
     ) -> None:
-        """Verify autodiff computes nonzero gradients through reparameterize."""
+        """d sample / d log alpha = 4 alpha dt/da and d sample / d log beta
+        = 4 beta dt/db (the implicit-function derivatives, from the mpmath
+        table), on [lb, ub] = [-1, 3]."""
         bkd = autodiff_bkd
-        cond = _create_conditional_beta(bkd, nvars=1, max_level=0)
+        for alpha, beta in self.SHAPES:
+            rows = self._rows(alpha, beta)
+            cond = _constant_conditional_beta(bkd, alpha, beta, -1.0, 3.0)
+            base = bkd.asarray([[row[2] for row in rows]])
+            x = bkd.zeros((1, len(rows)))
 
-        np.random.seed(42)
-        x = bkd.asarray(np.random.uniform(-0.9, 0.9, (1, 5)))
-        base = bkd.asarray(np.random.uniform(0.1, 0.9, (1, 5)))
+            def samples(params: Array, cond: ConditionalBeta[Array] = cond) -> Array:
+                cond.hyp_list().set_active_values(params)
+                return bkd.flatten(cond.reparameterize(x, base))
 
-        def reparam_from_params(params: Array) -> Array:
+            params = cond.hyp_list().get_active_values()
+            jacobian = bkd.jacobian(samples, params)
             cond.hyp_list().set_active_values(params)
-            cond._log_alpha_func.sync_params()
-            cond._log_beta_func.sync_params()
-            return bkd.flatten(cond.reparameterize(x, base))
+            expected = bkd.asarray(
+                [[4.0 * alpha * row[5], 4.0 * beta * row[6]] for row in rows]
+            )
+            bkd.assert_allclose(jacobian, expected, rtol=1e-11)
 
-        params = cond.hyp_list().get_active_values()
+    def test_base_ends_give_support_ends(self, bkd: Backend[Array]) -> None:
+        cond = _constant_conditional_beta(bkd, 0.5, 2.0, 2.0, 5.0)
+        base = bkd.asarray([[0.0, 1.0]])
+        bkd.assert_allclose(
+            cond.reparameterize(bkd.zeros((1, 2)), base), bkd.asarray([[2.0, 5.0]])
+        )
 
-        jac = bkd.jacobian(reparam_from_params, params)
-        # Should have non-zero gradients
-        assert bkd.to_bool(bkd.any(bkd.abs(jac) > 1e-8))
+    def test_logpdf_at_support_ends(self, bkd: Backend[Array]) -> None:
+        """At an end whose exponent is zero the density is finite: Beta(1, 3)
+        at y = 0 and Beta(3, 1) at y = 1 have density 3, as in SciPy."""
+        for alpha, beta, y in ((1.0, 3.0, 0.0), (3.0, 1.0, 1.0)):
+            cond = _constant_conditional_beta(bkd, alpha, beta, 0.0, 1.0)
+            bkd.assert_allclose(
+                cond.logpdf(bkd.zeros((1, 1)), bkd.asarray([[y]])),
+                bkd.asarray([[stats.beta(alpha, beta).logpdf(y)]]),
+                rtol=1e-13,
+            )
 
 
 class TestConditionalBetaBounded:

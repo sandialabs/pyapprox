@@ -16,6 +16,7 @@ from pyapprox.functions.fromcallable.jacobian import (
 )
 from pyapprox.probability.univariate import BetaMarginal
 from pyapprox.probability.univariate._incomplete_beta import (
+    inverse_regularized_incomplete_beta,
     iterations_for_max_shape,
     regularized_incomplete_beta,
 )
@@ -23,6 +24,7 @@ from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.beta_cdf_reference import BETA_CDF_REFERENCE
+from tests._helpers.beta_quantile_reference import BETA_QUANTILE_REFERENCE
 
 # Test configurations: (name, alpha, beta, lb, ub)
 BETA_CONFIGS = [
@@ -635,3 +637,161 @@ class TestBetaCDF:
         assert iterations_for_max_shape(1000.0) == 128
         with pytest.raises(ValueError):
             iterations_for_max_shape(0.0)
+
+
+def _quantile_columns(
+    bkd: Backend[Array], away_from_one: bool = False
+) -> tuple[Array, ...]:
+    """The mpmath quantile table as backend columns: a, b, p, t, dt/dp,
+    dt/da, dt/db, d2t/da2.
+
+    ``away_from_one`` keeps the rows with ``1 - t > 1e-8``. Closer to 1 a
+    float64 ``t`` holds ``1 - t`` only to ``eps`` absolutely, so the
+    derivatives, taken at that ``t``, are off by about ``eps / (1 - t)``
+    relative (2.5e-9 at ``1 - t = 3e-13``, Beta(200, 0.2), p = 0.99); the
+    table's come from the exact ``1 - t``. Its values are still checked."""
+    rows = [
+        row for row in BETA_QUANTILE_REFERENCE if not away_from_one or row[3] < 1 - 1e-8
+    ]
+    return tuple(bkd.asarray(list(column)) for column in zip(*rows))
+
+
+class TestBetaQuantile:
+    """The quantile, SciPy's value moved by one Halley step on the backend
+    CDF, against mpmath (60 digits) for shapes (a, b) in
+    {0.2, 0.5, 1, 2, 20, 200}^2 and p from 1e-12 to 1 - 1e-12. The
+    quantile it replaced cut the torch graph (requires_grad=False)."""
+
+    NITERATIONS = iterations_for_max_shape(1000.0)
+
+    def _quantile(self, a: Array, b: Array, probs: Array, bkd: Backend[Array]) -> Array:
+        return inverse_regularized_incomplete_beta(a, b, probs, bkd, self.NITERATIONS)
+
+    def test_values_match_mpmath(self, bkd: Backend[Array]) -> None:
+        a, b, probs, t, _, _, _, _ = _quantile_columns(bkd)
+        bkd.assert_allclose(self._quantile(a, b, probs, bkd), t, rtol=1e-13)
+
+    def test_ends(self, autodiff_bkd: AutodiffBackend[Array]) -> None:
+        """p = 0 and 1 give 0 and 1, with zero derivatives."""
+        bkd = autodiff_bkd
+        a = bkd.asarray([0.4, 0.4, 5.0, 5.0])
+        b = bkd.asarray([0.6, 0.6, 2.0, 2.0])
+        probs = bkd.asarray([0.0, 1.0, 0.0, 1.0])
+        bkd.assert_allclose(
+            self._quantile(a, b, probs, bkd), bkd.asarray([0.0, 1.0, 0.0, 1.0])
+        )
+
+        def quantile(s: Array) -> Array:
+            return self._quantile(s, b, probs, bkd)
+
+        bkd.assert_allclose(bkd.jacobian(quantile, a), bkd.zeros((4, 4)))
+
+    def test_probability_derivative_is_inverse_density(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        bkd = autodiff_bkd
+        a, b, probs, _, in_p, _, _, _ = _quantile_columns(bkd, away_from_one=True)
+
+        def quantile(p: Array) -> Array:
+            return self._quantile(a, b, p, bkd)
+
+        bkd.assert_allclose(
+            bkd.diag(bkd.jacobian(quantile, probs)), in_p, rtol=1e-12, atol=0.0
+        )
+
+    def test_shape_derivatives_match_mpmath(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """dt/da = -I_a / f and dt/db = -I_b / f."""
+        bkd = autodiff_bkd
+        a, b, probs, _, _, in_a, in_b, _ = _quantile_columns(bkd, away_from_one=True)
+
+        def quantile_in_a(s: Array) -> Array:
+            return self._quantile(s, b, probs, bkd)
+
+        def quantile_in_b(s: Array) -> Array:
+            return self._quantile(a, s, probs, bkd)
+
+        bkd.assert_allclose(
+            bkd.diag(bkd.jacobian(quantile_in_a, a)), in_a, rtol=1e-11, atol=0.0
+        )
+        bkd.assert_allclose(
+            bkd.diag(bkd.jacobian(quantile_in_b, b)), in_b, rtol=1e-11, atol=0.0
+        )
+
+    def test_second_shape_derivative_matches_mpmath(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """d2t/da2 to 1e-8 of |dt/da| (torch's trigamma, as for the CDF).
+        A Newton step in place of the Halley step loses the term
+        -f_t I_a^2 / f^3 and fails this."""
+        bkd = autodiff_bkd
+        a, b, probs, _, _, first, _, second = _quantile_columns(bkd, away_from_one=True)
+
+        def total(s: Array) -> Array:
+            # Each quantile depends on its own shape: the Hessian is diagonal.
+            return bkd.sum(self._quantile(s, b, probs, bkd))
+
+        computed = bkd.hvp(total, a, bkd.ones_like(a))
+        scaled_error = bkd.abs(computed - second) / bkd.abs(first)
+        bkd.assert_allclose(scaled_error, bkd.zeros_like(scaled_error), atol=1e-8)
+
+    def test_reparameterized_loss_through_the_marginal(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """A VI-style loss L = sum_i invcdf(p_i) on [lb, ub] = [-1, 3] in
+        the hyperparameters (log a, log b): dL/dlog a = 4 a sum t',
+        dL/dlog b = 4 b sum t_b, and the Hessian's first entry is
+        4 (a^2 sum t'' + a sum t'), from the mpmath table."""
+        bkd = autodiff_bkd
+        for alpha, beta in ((0.5, 2.0), (20.0, 0.2)):
+            # Away from t = 1, as for _quantile_columns(away_from_one=True)
+            rows = [
+                row
+                for row in BETA_QUANTILE_REFERENCE
+                if row[0] == alpha and row[1] == beta and row[3] < 1 - 1e-8
+            ]
+            dist = BetaMarginal(alpha, beta, bkd, lb=-1.0, ub=3.0)
+            probs = bkd.asarray([[row[2] for row in rows]])
+            in_a = sum(row[5] for row in rows)
+            in_b = sum(row[6] for row in rows)
+            second = sum(row[7] for row in rows)
+
+            def loss(params: Array, dist: BetaMarginal[Array] = dist) -> Array:
+                dist.hyp_list().set_active_values(params)
+                return bkd.sum(dist.invcdf(probs))
+
+            def loss_1d(params: Array, dist: BetaMarginal[Array] = dist) -> Array:
+                return bkd.reshape(loss(params, dist), (1,))
+
+            params = dist.hyp_list().get_active_values()
+            gradient = bkd.jacobian(loss_1d, params)
+            column = bkd.hvp(loss, params, bkd.asarray([1.0, 0.0]))
+            dist.hyp_list().set_active_values(params)
+            bkd.assert_allclose(
+                gradient,
+                bkd.asarray([[4.0 * alpha * in_a, 4.0 * beta * in_b]]),
+                rtol=1e-11,
+            )
+            bkd.assert_allclose(
+                column[:1],
+                bkd.asarray([4.0 * (alpha**2 * second + alpha * in_a)]),
+                rtol=1e-8,
+            )
+
+    def test_changed_parameters_give_new_quantiles(self, bkd: Backend[Array]) -> None:
+        """invcdf follows a change of the hyperparameters after
+        construction, on [lb, ub] = [2, 5]."""
+        rows = [
+            row
+            for row in BETA_QUANTILE_REFERENCE
+            if (row[0], row[1]) in ((0.2, 0.5), (20.0, 200.0))
+        ]
+        dist = BetaMarginal(2.0, 3.0, bkd, lb=2.0, ub=5.0)
+        for alpha, beta, prob, t, _, _, _, _ in rows:
+            dist.hyp_list().set_values(bkd.log(bkd.asarray([alpha, beta])))
+            bkd.assert_allclose(
+                dist.invcdf(bkd.asarray([[prob]])),
+                bkd.asarray([[2.0 + 3.0 * t]]),
+                rtol=1e-13,
+            )

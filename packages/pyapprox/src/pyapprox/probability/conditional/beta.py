@@ -27,6 +27,11 @@ from pyapprox.probability.conditional.protocols import (
     ComponentWithParamJacobianProtocol,
     ComponentWithSyncParamsProtocol,
 )
+from pyapprox.probability.univariate._incomplete_beta import (
+    inverse_regularized_incomplete_beta,
+    iterations_for_max_shape,
+    log_beta,
+)
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
 
@@ -59,6 +64,12 @@ class ConditionalBeta(Generic[Array]):
         Lower bound of the support. Default is 0.0.
     ub : float, optional
         Upper bound of the support. Default is 1.0.
+    max_shape : float, optional
+        The largest alpha and beta ``reparameterize`` computes to full
+        accuracy, as for ``BetaMarginal``: its quantile runs a fixed number
+        of iterations (128 at the default 1000). The shapes come from the
+        functions, so a larger one is not refused; it gives an inaccurate
+        sample and gradient. Default is 1000.
 
     Examples
     --------
@@ -83,7 +94,7 @@ class ConditionalBeta(Generic[Array]):
         bkd: Backend[Array],
         lb: float = 0.0,
         ub: float = 1.0,
-        nquad_samples: int = 50,
+        max_shape: float = 1000.0,
     ):
         self._log_alpha_func = log_alpha_func
         self._log_beta_func = log_beta_func
@@ -113,20 +124,11 @@ class ConditionalBeta(Generic[Array]):
                 f"got {log_alpha_func.nvars()} and {log_beta_func.nvars()}"
             )
 
-        # Setup Gauss-Legendre quadrature on [0, 1] for reparameterize
-        self._setup_quadrature(nquad_samples)
+        # The quantile's fixed iteration count (reparameterize)
+        self._niterations = iterations_for_max_shape(max_shape)
 
         # Setup optional methods based on capabilities
         self._capture_component_capabilities()
-
-    def _setup_quadrature(self, nquad_samples: int) -> None:
-        """Setup Gauss-Legendre quadrature on [0, 1] for reparameterize."""
-        from scipy.special import roots_legendre
-
-        points_11, weights_11 = roots_legendre(nquad_samples)
-        # Transform from [-1, 1] to [0, 1]
-        self._quadx_01 = self._bkd.asarray(((points_11 + 1.0) / 2.0).tolist())
-        self._quadw_01 = self._bkd.asarray((weights_11 / 2.0).tolist())
 
     def _capture_component_capabilities(self) -> None:
         """Capture component capability once at construction.
@@ -274,26 +276,17 @@ class ConditionalBeta(Generic[Array]):
         # Transform y from [lb, ub] to [0, 1]
         y_01 = (y - self._lb) / self._scale
 
-        log_alpha = self._log_alpha_func(x)  # (1, nsamples)
-        log_beta = self._log_beta_func(x)  # (1, nsamples)
-        alpha = self._bkd.exp(log_alpha)
-        beta = self._bkd.exp(log_beta)
+        alpha = self._bkd.exp(self._log_alpha_func(x))  # (1, nsamples)
+        beta = self._bkd.exp(self._log_beta_func(x))  # (1, nsamples)
 
-        # log(B(a,b)) = gammaln(a) + gammaln(b) - gammaln(a+b)
-        log_beta_func = (
-            self._bkd.gammaln(alpha)
-            + self._bkd.gammaln(beta)
-            - self._bkd.gammaln(alpha + beta)
-        )
-
-        log_y = self._bkd.log(y_01)
-        log_1my = self._bkd.log(1.0 - y_01)
-
-        # Include Jacobian correction: -log(scale)
+        # xlogy takes the one-sided limits at y = lb and ub: the finite
+        # value where an exponent is zero, +-inf otherwise. log B is formed
+        # without cancelling large lgamma values. Include the Jacobian
+        # correction -log(scale).
         return (
-            (alpha - 1.0) * log_y
-            + (beta - 1.0) * log_1my
-            - log_beta_func
+            self._bkd.xlogy(alpha - 1.0, y_01)
+            + self._bkd.xlogy(beta - 1.0, 1.0 - y_01)
+            - log_beta(alpha, beta, self._bkd)
             - self._log_scale
         )
 
@@ -469,77 +462,14 @@ class ConditionalBeta(Generic[Array]):
 
         return self._bkd.hstack([jac_alpha, jac_beta])  # (nsamples, nparams)
 
-    def _betainc_array(self, samples_1d: Array, alpha: Array, beta_v: Array) -> Array:
-        """Regularized incomplete beta function with array-valued params.
-
-        Computes I_x(a, b) via Gauss-Legendre quadrature. All operations
-        are elementwise backend ops that broadcast over (N,) arrays.
-
-        Parameters
-        ----------
-        samples_1d : Array
-            1D array of sample points in (0, 1), shape (N,).
-        alpha : Array
-            Shape parameter alpha, shape (N,).
-        beta_v : Array
-            Shape parameter beta, shape (N,).
-
-        Returns
-        -------
-        Array
-            Regularized incomplete beta values, shape (N,).
-        """
-        # Transform integral_0^x to integral_0^1 with substitution t = x*u
-        # quadx_01: (Q,), samples_1d: (N,) -> quadx: (N, Q)
-        quadx = samples_1d[:, None] * self._quadx_01[None, :]
-        quadw = samples_1d[:, None] * self._quadw_01[None, :]
-
-        # Integrand: t^{a-1} (1-t)^{b-1}, alpha/beta: (N,) -> (N, 1)
-        integrand_vals = quadx ** (alpha[:, None] - 1.0) * (1.0 - quadx) ** (
-            beta_v[:, None] - 1.0
-        )
-        integral = self._bkd.sum(integrand_vals * quadw, axis=1)  # (N,)
-
-        # Normalize by B(a, b)
-        log_beta_func = (
-            self._bkd.gammaln(alpha)
-            + self._bkd.gammaln(beta_v)
-            - self._bkd.gammaln(alpha + beta_v)
-        )
-        return integral / self._bkd.exp(log_beta_func)
-
-    def _beta_pdf_array(self, samples_1d: Array, alpha: Array, beta_v: Array) -> Array:
-        """Beta PDF with array-valued parameters.
-
-        Parameters
-        ----------
-        samples_1d : Array
-            1D array of sample points in (0, 1), shape (N,).
-        alpha : Array
-            Shape parameter alpha, shape (N,).
-        beta_v : Array
-            Shape parameter beta, shape (N,).
-
-        Returns
-        -------
-        Array
-            PDF values, shape (N,).
-        """
-        log_pdf = (
-            (alpha - 1.0) * self._bkd.log(samples_1d)
-            + (beta_v - 1.0) * self._bkd.log(1.0 - samples_1d)
-            - self._bkd.gammaln(alpha)
-            - self._bkd.gammaln(beta_v)
-            + self._bkd.gammaln(alpha + beta_v)
-        )
-        return self._bkd.exp(log_pdf)
-
     def reparameterize(self, x: Array, base_samples: Array) -> Array:
         """Transform U(0,1) base samples via differentiable inverse CDF.
 
-        Uses one Newton step seeded by scipy.ppf, following the BetaMarginal
-        pattern but with per-sample shape parameters from the conditioning
-        variable x.
+        The quantile ``BetaMarginal.invcdf`` uses, with per-sample shapes
+        from the conditioning variable x: SciPy's value moved by one
+        Halley step on the backend CDF, so the samples' first and second
+        derivatives in the functions' parameters (and in x) are exact.
+        ``base_samples`` of 0 and 1 give ``lb`` and ``ub``.
 
         Parameters
         ----------
@@ -553,31 +483,14 @@ class ConditionalBeta(Generic[Array]):
         Array
             Reparameterized samples in [lb, ub]. Shape: (1, nsamples)
         """
-        from scipy.stats import beta as beta_dist
-
         self._sync_param_funcs()
-        alpha = self._bkd.exp(self._log_alpha_func(x))  # (1, N)
-        beta_v = self._bkd.exp(self._log_beta_func(x))  # (1, N)
-        u = base_samples[0]  # (N,)
-
-        # --- Scipy initial guess (detached from autograd) ---
-        alpha_np = self._bkd.to_numpy(alpha[0])
-        beta_np = self._bkd.to_numpy(beta_v[0])
-        u_np = self._bkd.to_numpy(u)
-        x0_np = beta_dist.ppf(u_np, alpha_np, beta_np)
-        x0_np = np.clip(x0_np, 1e-8, 1.0 - 1e-8)
-        x0 = self._bkd.asarray(x0_np)  # (N,) — no grad
-
-        # --- One Newton step (differentiable through alpha, beta) ---
-        cdf_x0 = self._betainc_array(x0, alpha[0], beta_v[0])
-        pdf_x0 = self._beta_pdf_array(x0, alpha[0], beta_v[0])
-        x1 = x0 - (cdf_x0 - u) / pdf_x0
-
-        # Clamp to (0, 1) to stay in valid range
-        x1 = self._bkd.clip(x1, 1e-8, 1.0 - 1e-8)
-
+        alpha = self._bkd.exp(self._log_alpha_func(x))[0]  # (N,)
+        beta_v = self._bkd.exp(self._log_beta_func(x))[0]  # (N,)
+        standard = inverse_regularized_incomplete_beta(
+            alpha, beta_v, base_samples[0], self._bkd, self._niterations
+        )
         # Scale from [0, 1] to [lb, ub]
-        return self._bkd.reshape(self._lb + x1 * self._scale, (1, -1))
+        return self._bkd.reshape(self._lb + standard * self._scale, (1, -1))
 
     def kl_divergence(self, x: Array, prior: "BetaMarginal[Array]") -> Array:
         """Compute KL(q(.|x) || prior) per sample.
@@ -599,14 +512,9 @@ class ConditionalBeta(Generic[Array]):
         b1 = self._bkd.exp(self._log_beta_func(x))  # (1, N)
         a2 = prior.alpha()  # (1,)
         b2 = prior.beta()  # (1,)
-        bkd = self._bkd
-
-        def log_B(a: Array, b: Array) -> Array:
-            return bkd.gammaln(a) + bkd.gammaln(b) - bkd.gammaln(a + b)
-
         return (
-            log_B(a2, b2)
-            - log_B(a1, b1)
+            log_beta(a2, b2, self._bkd)
+            - log_beta(a1, b1, self._bkd)
             + (a1 - a2) * self._bkd.digamma(a1)
             + (b1 - b2) * self._bkd.digamma(b1)
             + (a2 - a1 + b2 - b1) * self._bkd.digamma(a1 + b1)

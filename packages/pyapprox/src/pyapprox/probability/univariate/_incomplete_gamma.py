@@ -20,9 +20,16 @@ can be traced by ``jit``. The number of iterations sets the largest
 shape computed to full accuracy: the slowest point is ``x ≈ k``, where
 both methods need about ``10 √k`` iterations
 (:func:`iterations_for_max_shape`).
+
+The inverse, :func:`inverse_regularized_lower_gamma`, takes SciPy's
+value as a constant and attaches the exact derivatives with one Halley
+step on this module's ``P``.
 """
 
 import math
+from typing import Tuple
+
+import scipy.special
 
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -88,7 +95,10 @@ def _log_prefactor(shape: Array, x: Array, bkd: Backend[Array]) -> Array:
     # log(x/k): log1p(s) is exact near s = 0, where log(ratio) would lose
     # the small difference; far from it, forming s first loses ratio
     # itself (s = -1 + 2e-5 keeps ratio only to eps / 2e-5), so log there.
-    log_ratio = bkd.where(bkd.abs(s) < 0.5, bkd.log1p(s), bkd.log(ratio))
+    near = bkd.abs(s) < 0.5
+    # log1p sees 0 where unused: s rounds to -1 at a tiny x, and log1p(-1)
+    # = -inf would send NaN into the gradient through the discarded branch.
+    log_ratio = bkd.where(near, bkd.log1p(bkd.where(near, s, 0.0)), bkd.log(ratio))
     stable = (
         -k * (s - log_ratio)
         + 0.5 * bkd.log(k)
@@ -120,6 +130,74 @@ def regularized_lower_gamma(
     Array
         ``P(k, x)``, the broadcast shape of ``shape`` and ``x``.
     """
+    return _regularized_gamma_pair(shape, x, bkd, niterations)[0]
+
+
+def inverse_regularized_lower_gamma(
+    shape: Array, probs: Array, bkd: Backend[Array], niterations: int
+) -> Array:
+    """``x`` with ``P(k, x) = p``: the quantile of the unit-rate Gamma(k).
+
+    The value is SciPy's ``gammaincinv``, computed on the host as a
+    constant (``bkd.host_call``), moved by one Halley step on
+    ``F(x) = P(k, x) - p`` in backend operations with ``k`` and ``p``
+    live. The step moves the value only by the difference between
+    SciPy's root and this module's (rounding-sized), and gives the exact
+    implicit-function derivatives: ``dx/dp = 1/f``, ``dx/dk = -P_k/f``,
+    and the second derivatives too (a Newton step alone loses
+    ``-f_x P_k^2 / f^3``; the Halley step's ``u^2`` term restores it).
+    Third derivatives are not exact. Above ``p = 1/2`` the residual is
+    formed from the upper tail, ``(1 - p) - Q(k, x)``, which keeps its
+    digits where ``P`` rounds to 1.
+
+    Parameters
+    ----------
+    shape : Array
+        ``k > 0``, broadcastable against ``probs``.
+    probs : Array
+        ``0 <= p <= 1``; ``p = 0`` gives 0 and ``p = 1`` gives ``inf``,
+        with zero derivatives.
+    bkd : Backend[Array]
+        Backend for the computation.
+    niterations : int
+        As for :func:`regularized_lower_gamma`.
+
+    Returns
+    -------
+    Array
+        The quantiles, the broadcast shape of ``shape`` and ``probs``.
+    """
+    at_zero = probs <= 0.0
+    at_one = probs >= 1.0
+    # A probability with a finite, positive quantile at the ends, whose
+    # results are replaced, so their discarded branch stays finite.
+    safe_probs = bkd.where(at_zero | at_one, 0.5, probs)
+    host = bkd.host_call(scipy.special.gammaincinv, shape, safe_probs)
+    # SciPy's root underflows to 0 deep in the lower tail of a small
+    # shape, and overflows to inf in the upper tail.
+    collapsed_low = host <= 0.0
+    collapsed_high = bkd.isinf(host)
+    x = bkd.where(collapsed_low | collapsed_high, 1.0, host)
+
+    lower, upper = _regularized_gamma_pair(shape, x, bkd, niterations)
+    residual = bkd.where(
+        safe_probs > 0.5, (1.0 - safe_probs) - upper, lower - safe_probs
+    )
+    # log f(x) = log(x^k e^(-x) / Γ(k)) - log x, without cancellation
+    log_density = _log_prefactor(shape, x, bkd) - bkd.log(x)
+    step = residual * bkd.exp(-log_density)
+    log_density_slope = (shape - 1.0) / x - 1.0
+    quantile = x - step - 0.5 * log_density_slope * step * step
+
+    quantile = bkd.where(at_zero | collapsed_low, 0.0, quantile)
+    return bkd.where(at_one | collapsed_high, math.inf, quantile)
+
+
+def _regularized_gamma_pair(
+    shape: Array, x: Array, bkd: Backend[Array], niterations: int
+) -> Tuple[Array, Array]:
+    """``(P(k, x), Q(k, x))``, each to full relative accuracy: the method
+    an element uses computes one of them directly."""
     series = x < shape + 1.0
 
     # Series, at a point where it converges fast wherever it is unused.
@@ -150,4 +228,7 @@ def regularized_lower_gamma(
         h = h * d * c
     q_fraction = bkd.exp(_log_prefactor(shape, xc, bkd)) * h
 
-    return bkd.where(series, p_series, 1.0 - q_fraction)
+    return (
+        bkd.where(series, p_series, 1.0 - q_fraction),
+        bkd.where(series, 1.0 - p_series, q_fraction),
+    )

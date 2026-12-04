@@ -16,12 +16,14 @@ from pyapprox.functions.fromcallable.jacobian import (
 )
 from pyapprox.probability.univariate import GammaMarginal
 from pyapprox.probability.univariate._incomplete_gamma import (
+    inverse_regularized_lower_gamma,
     iterations_for_max_shape,
     regularized_lower_gamma,
 )
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.gamma_cdf_reference import GAMMA_CDF_REFERENCE
+from tests._helpers.gamma_quantile_reference import GAMMA_QUANTILE_REFERENCE
 
 
 class TestGammaMarginal:
@@ -422,6 +424,21 @@ class TestGammaCDF:
             assert bkd.to_bool(bkd.all(bkd.isfinite(in_x)))
             assert bkd.to_bool(bkd.all(bkd.isfinite(in_params)))
 
+    def test_sample_derivative_at_tiny_samples(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """d cdf / dx is the pdf at x = 1e-20 and 1e-100 for shapes below
+        10, where x / 10 - 1 rounds to -1 on the large-shape branch the
+        element does not use (its log1p(-1) once sent NaN into the
+        gradient). P itself stays above underflow (5e-201 at shape 2)."""
+        bkd = autodiff_bkd
+        samples = bkd.asarray([[1e-20, 1e-100]])
+        for shape in (0.5, 2.0):
+            dist = GammaMarginal(shape, 1.0, bkd)
+            bkd.assert_allclose(
+                _grad_of_sum(bkd, dist.cdf, samples), dist.pdf(samples), rtol=1e-12
+            )
+
     def test_max_shape(self, bkd: Backend[Array]) -> None:
         """A shape above max_shape raises; raising max_shape admits it and
         keeps the CDF exact there (k = 1000 at x = k, the slowest point,
@@ -443,3 +460,135 @@ class TestGammaCDF:
         assert iterations_for_max_shape(1000.0) == math.ceil(10 * math.sqrt(1000)) + 48
         with pytest.raises(ValueError):
             iterations_for_max_shape(0.0)
+
+
+def _quantile_columns(bkd: Backend[Array]) -> tuple[Array, ...]:
+    """The mpmath quantile table as backend columns: k, p, x, dx/dp,
+    dx/dk, d2x/dk2."""
+    return tuple(bkd.asarray(list(column)) for column in zip(*GAMMA_QUANTILE_REFERENCE))
+
+
+class TestGammaQuantile:
+    """The quantile, SciPy's value moved by one Halley step on the backend
+    CDF, against mpmath (150 digits) for shapes 0.05 to 1000 and p from
+    1e-12 to 1 - 1e-12. The quantile it replaced cut the torch graph
+    (requires_grad=False) and took its upper tail from P, which rounds
+    to 1 there."""
+
+    NITERATIONS = iterations_for_max_shape(1000.0)
+
+    def _quantile(self, shape: Array, probs: Array, bkd: Backend[Array]) -> Array:
+        return inverse_regularized_lower_gamma(shape, probs, bkd, self.NITERATIONS)
+
+    def test_values_match_mpmath(self, bkd: Backend[Array]) -> None:
+        shape, probs, x, _, _, _ = _quantile_columns(bkd)
+        bkd.assert_allclose(self._quantile(shape, probs, bkd), x, rtol=1e-13)
+
+    def test_ends(self, autodiff_bkd: AutodiffBackend[Array]) -> None:
+        """p = 0 and 1 give 0 and inf, with finite (zero) derivatives."""
+        bkd = autodiff_bkd
+        shape = bkd.asarray([0.3, 0.3, 4.0, 4.0])
+        probs = bkd.asarray([0.0, 1.0, 0.0, 1.0])
+        bkd.assert_allclose(
+            self._quantile(shape, probs, bkd),
+            bkd.asarray([0.0, math.inf, 0.0, math.inf]),
+        )
+
+        def finite_part(k: Array) -> Array:
+            values = self._quantile(k, probs, bkd)
+            return bkd.where(bkd.isinf(values), 0.0, values)
+
+        bkd.assert_allclose(bkd.jacobian(finite_part, shape), bkd.zeros((4, 4)))
+
+    def test_probability_derivative_is_inverse_density(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        bkd = autodiff_bkd
+        shape, probs, _, in_p, _, _ = _quantile_columns(bkd)
+
+        def quantile(p: Array) -> Array:
+            return self._quantile(shape, p, bkd)
+
+        bkd.assert_allclose(
+            bkd.diag(bkd.jacobian(quantile, probs)), in_p, rtol=1e-12, atol=0.0
+        )
+
+    def test_shape_derivative_matches_mpmath(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """dx/dk = -P_k / f, the implicit-function derivative."""
+        bkd = autodiff_bkd
+        shape, probs, _, _, in_k, _ = _quantile_columns(bkd)
+
+        def quantile(k: Array) -> Array:
+            return self._quantile(k, probs, bkd)
+
+        bkd.assert_allclose(
+            bkd.diag(bkd.jacobian(quantile, shape)), in_k, rtol=1e-11, atol=0.0
+        )
+
+    def test_second_shape_derivative_matches_mpmath(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """d2x/dk2 to 1e-8 of |dx/dk| (torch's trigamma, as for the CDF).
+        A Newton step in place of the Halley step loses the term
+        -f_x P_k^2 / f^3 and fails this."""
+        bkd = autodiff_bkd
+        shape, probs, _, _, first, second = _quantile_columns(bkd)
+
+        def total(k: Array) -> Array:
+            # Each quantile depends on its own shape: the Hessian is diagonal.
+            return bkd.sum(self._quantile(k, probs, bkd))
+
+        computed = bkd.hvp(total, shape, bkd.ones_like(shape))
+        scaled_error = bkd.abs(computed - second) / bkd.abs(first)
+        bkd.assert_allclose(scaled_error, bkd.zeros_like(scaled_error), atol=1e-8)
+
+    def test_reparameterized_loss_through_the_marginal(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """A VI-style loss L = sum_i invcdf(p_i) in the hyperparameters
+        (log k, log s), at scale 1: dL/dlog k = k sum x', dL/dlog s =
+        sum x, and the Hessian's first column is
+        (k^2 sum x'' + k sum x', k sum x'), from the mpmath table."""
+        bkd = autodiff_bkd
+        for shape in (0.3, 8.0):
+            rows = [row for row in GAMMA_QUANTILE_REFERENCE if row[0] == shape]
+            dist = GammaMarginal(shape, 1.0, bkd)
+            probs = bkd.asarray([[row[1] for row in rows]])
+            values = sum(row[2] for row in rows)
+            first = sum(row[4] for row in rows)
+            second = sum(row[5] for row in rows)
+
+            def loss(params: Array, dist: GammaMarginal[Array] = dist) -> Array:
+                dist.hyp_list().set_active_values(params)
+                return bkd.sum(dist.invcdf(probs))
+
+            def loss_1d(params: Array, dist: GammaMarginal[Array] = dist) -> Array:
+                return bkd.reshape(loss(params, dist), (1,))
+
+            params = dist.hyp_list().get_active_values()
+            gradient = bkd.jacobian(loss_1d, params)
+            column = bkd.hvp(loss, params, bkd.asarray([1.0, 0.0]))
+            dist.hyp_list().set_active_values(params)
+            bkd.assert_allclose(
+                gradient, bkd.asarray([[shape * first, values]]), rtol=1e-11
+            )
+            bkd.assert_allclose(
+                column,
+                bkd.asarray([shape**2 * second + shape * first, shape * first]),
+                rtol=1e-8,
+            )
+
+    def test_scale_and_changed_parameters(self, bkd: Backend[Array]) -> None:
+        """invcdf is scale times the unit-rate quantile, and follows a
+        change of the hyperparameters after construction."""
+        rows = [row for row in GAMMA_QUANTILE_REFERENCE if row[0] in (2.0, 20.0)]
+        dist = GammaMarginal(2.0, 1.0, bkd)
+        for shape, prob, x, _, _, _ in rows:
+            dist.hyp_list().set_values(bkd.log(bkd.asarray([shape, 2.5])))
+            bkd.assert_allclose(
+                dist.invcdf(bkd.asarray([[prob]])),
+                bkd.asarray([[2.5 * x]]),
+                rtol=1e-13,
+            )

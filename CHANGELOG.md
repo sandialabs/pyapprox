@@ -158,6 +158,19 @@ section is renamed to the version number when a release is tagged (see
   `TypeError`. The module `pyapprox.expdesign.objective.factory` is
   renamed `pyapprox.expdesign.objective.kl_factory`; imports from
   `pyapprox.expdesign` and `pyapprox.expdesign.objective` are unchanged.
+- **Breaking: `HaltonSampler`, `SobolSampler` and `LatinHypercubeSampler`
+  return points on [0, 1]^d only.** Their `distribution=` and
+  `transform_to_normal=` arguments are removed; map the points with
+  `CubatureSequence(sampler, InverseCDFTransform(joint))`
+  (`pyapprox.quadrature.pushforward`, `pyapprox.probability.transforms`),
+  which gives the same points as `distribution=joint`. For
+  `transform_to_normal=True` use a joint of `GaussianMarginal(0, 1)`;
+  the old path clipped probabilities to [1e-10, 1 - 1e-10], the
+  transform does not, so an unscrambled sequence from `start_index=0`
+  maps its first point to -inf (use `start_index >= 1` or
+  `scramble=True`). `start_index` and `scramble` are now the third and
+  fourth positional parameters. Each sampler declares
+  `reference_measure() -> UniformUnitCube`.
 - **Breaking: `GammaMarginal` takes `max_shape` in place of
   `quadrature_rule` and `nquad_samples`.** Its CDF no longer integrates
   by quadrature (see Fixed); `max_shape` (default 100) is the largest
@@ -173,6 +186,12 @@ section is renamed to the version number when a release is tagged (see
   `GammaMarginal`; the CDF's cost grows slowly with it (128 iterations
   at 1000). For speed without derivatives, use
   `ScipyContinuousMarginal(scipy.stats.beta(...), bkd)`.
+- **Breaking: `ConditionalBeta` takes `max_shape` (default 1000) in
+  place of `nquad_samples`**: its `reparameterize` no longer integrates
+  by quadrature (see Fixed). `max_shape` bounds the shapes the quantile
+  computes to full accuracy; the shapes come from the parameter
+  functions, so a larger one is not refused but gives inaccurate
+  samples.
 - **Breaking: `BetaMarginal.alpha()`/`.beta()` and
   `GammaMarginal.shape()`/`.scale()`/`.rate()` return arrays of shape
   `(1,)` instead of Python floats**, so derivatives with respect to the
@@ -557,7 +576,28 @@ section is renamed to the version number when a release is tagged (see
   backend operations (series and continued fraction), equal to mpmath to
   1e-12 relative, with derivatives of every order in the sample and
   both parameters by autodiff (first in the shape to 1e-11, second to
-  1e-8 of the first). `invcdf`'s Newton step now runs on this CDF.
+  1e-8 of the first). For samples below about 1e-15 its derivative in
+  the sample was NaN (an unused branch formed `log1p(-1)`); it is now
+  the density.
+- `GammaMarginal.invcdf` and `BetaMarginal.invcdf` returned values with
+  no derivative on torch (`requires_grad=False`: the result was copied
+  through NumPy), and took their upper tail from a CDF that rounds to 1
+  there (off by up to 1e-4 relative at p = 1 - 1e-12). Each is now
+  SciPy's quantile, evaluated as a constant through `bkd.host_call`,
+  moved by one Halley step on the backend CDF: equal to mpmath to 1e-13
+  relative for p from 1e-12 to 1 - 1e-12, with exact first derivatives
+  in p and the parameters (to 1e-11) and second derivatives (to 1e-8 of
+  the first). Above p = 1/2 the step uses the upper tail. A Beta
+  quantile within 1e-8 of its upper end carries `1 - t` only to
+  absolute rounding, so its derivatives there are off by about
+  `eps / (1 - t)` relative.
+- `ConditionalBeta.reparameterize` inverted a 50-point Gauss-Legendre
+  CDF (off by up to 1.8e-2 for shapes below 1) with one Newton step and
+  clipped to `[1e-8, 1 - 1e-8]`. It is now `BetaMarginal`'s quantile with
+  per-sample shapes, exact to 1e-13 with exact first and second
+  derivatives in the shape functions' parameters. Its `logpdf` takes the
+  one-sided limits at `lb` and `ub` (`xlogy`) and forms `log B` without
+  cancellation, as `BetaMarginal` does.
 - `BetaMarginal.cdf` was wrong for shapes below 1 (off by up to 1.8e-2
   for Beta(0.4, 0.6)), from the same quadrature. It is now the
   regularized incomplete beta function computed in backend operations
@@ -631,6 +671,11 @@ section is renamed to the version number when a release is tagged (see
 - **Breaking:** `register_sampler`, `get_sampler` and `list_samplers`
   from `pyapprox.expdesign.quadrature` (the name registry of sampling
   strategies). Pass a strategy object instead (see Changed).
+- **Breaking:** `DistributionWithInvCDF` from
+  `pyapprox.quadrature.sampling.halton` (it typed the removed
+  `distribution=` argument; see Changed). The variance-based
+  sensitivity analyses keep their own protocol of that name in
+  `pyapprox.sensitivity.variance_based.sample_based`.
 
 ## [2.0.0] - 2026-06-07
 
