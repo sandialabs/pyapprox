@@ -13,7 +13,7 @@ Key classes:
 
 from typing import Generic, Optional
 
-from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+from pyapprox.linalg.pivoted_lu import BlockPivotedLU
 from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -58,7 +58,7 @@ class LejaSampler(Generic[Array]):
         rank deficient on the remaining candidates).
     factorizer : LejaFactorizerFactoryProtocol
         Builds the incremental pivoted LU of the weighted (ncandidates,
-        nterms) matrix; :class:`~pyapprox.linalg.pivoted_lu.PivotedLUFactorizer`
+        nterms) matrix; :class:`~pyapprox.linalg.pivoted_lu.BlockPivotedLU`
         by default.
     """
 
@@ -70,7 +70,7 @@ class LejaSampler(Generic[Array]):
         weighting: Optional[LejaWeightingProtocol[Array]] = None,
         atol: float = 0.0,
         rtol: float = 1e-14,
-        factorizer: LejaFactorizerFactoryProtocol[Array] = PivotedLUFactorizer,
+        factorizer: LejaFactorizerFactoryProtocol[Array] = BlockPivotedLU,
     ):
         if not callable(factorizer):
             raise TypeError(
@@ -308,7 +308,7 @@ class WeightedLejaSampler(LejaSampler[Array]):
         initial_weighting: Optional[LejaWeightingProtocol[Array]] = None,
         atol: float = 0.0,
         rtol: float = 1e-14,
-        factorizer: LejaFactorizerFactoryProtocol[Array] = PivotedLUFactorizer,
+        factorizer: LejaFactorizerFactoryProtocol[Array] = BlockPivotedLU,
     ):
         super().__init__(
             bkd, basis, candidate_samples, initial_weighting, atol, rtol, factorizer

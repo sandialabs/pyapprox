@@ -1,4 +1,4 @@
-"""PivotedLUFactorizer on the experimental ``JaxBkd`` (immutable arrays):
+"""BlockPivotedLU on the experimental ``JaxBkd`` (immutable arrays):
 the same pivots as the greedy reference, through factorize, update,
 add_rows, add_columns, initial pivots and rescaling.
 
@@ -14,7 +14,7 @@ pytest.importorskip("jax")
 
 import jax
 
-from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+from pyapprox.linalg.pivoted_lu import BlockPivotedLU
 from pyapprox.util.backends.jax import JaxBkd
 from tests._helpers.linalg.greedy_pivots import graded, greedy_pivots
 
@@ -27,7 +27,7 @@ def test_factorize_update_extend_rescale() -> None:
     bkd = JaxBkd()
     matrix = graded(150, 30, 0)
     forced = [17, 3]
-    factorizer: PivotedLUFactorizer[jax.Array] = PivotedLUFactorizer(
+    factorizer: BlockPivotedLU[jax.Array] = BlockPivotedLU(
         bkd,
         bkd.asarray(matrix[:100, :20]),
         init_pivots=bkd.asarray(forced, dtype=bkd.index_dtype()),

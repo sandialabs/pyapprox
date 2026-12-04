@@ -192,6 +192,13 @@ section is renamed to the version number when a release is tagged (see
   gradient. The constructor still takes the strict lower elements of L
   and now raises `ValueError` for a row whose squares sum to 1 or more.
   `log_det` is `-sum log1p(sum x_ij^2)`.
+- **Breaking: `PivotedLUFactorizer` is renamed `BlockPivotedLU`** (in
+  `pyapprox.linalg.pivoted_lu`), with the same arguments and results. It
+  takes a new `pivot_rule=` (`BlockPivotRuleProtocol`) that chooses the
+  row pivots of each panel; `PartialPivoting(bkd)`, the default, gives
+  the earlier pivots, and `ForcedRows(bkd)` factors without pivoting.
+  Replace the class name; it is also `LejaSampler`'s default
+  `factorizer=`.
 - **Breaking: OED sampling strategies are passed as objects, not
   names.** `create_kl_oed_objective` takes `outer_strategy=` and
   `inner_strategy=` (default `GaussStrategy()`) in place of

@@ -1,22 +1,25 @@
-"""Incremental LU factorization with partial (row) pivoting.
+"""Incremental LU factorization with row pivots chosen by an injected rule.
 
-Partial pivoting takes, at step ``j``, the row with the largest remaining
-entry of column ``j``. On a candidates-by-basis matrix that is the greedy
-(discrete Leja) choice of candidate points, and the first ``k`` pivots
-depend only on the first ``k`` columns.
+The default rule, partial pivoting, takes at step ``j`` the row with the
+largest remaining entry of column ``j``. On a candidates-by-basis matrix
+that is the greedy (discrete Leja) choice of candidate points, and the
+first ``k`` pivots depend only on the first ``k`` columns.
 
-:class:`PivotedLUFactorizer` keeps the factorization as a state that can be
+:class:`BlockPivotedLU` keeps the factorization as a state that can be
 advanced (``update``), extended (``add_rows``, ``add_columns``) and
 rescaled (``rescale_rows``). It is left-looking and blocked: the next panel
 of columns is reduced against the pivots found so far with one triangular
-solve and one product, then factored by the backend's ``lu_factor``
-(LAPACK ``getrf`` on every backend), so the work is in BLAS-3 calls rather
-than one rank-1 update per pivot. Because only columns of the original
-matrix are ever read, the matrix can be a
-:class:`ColumnBlockOperatorProtocol` that evaluates columns on demand, and
-a truncated factorization never reads the columns it does not need. Every
-update is out of place, so the class runs on immutable (JAX) arrays and
-keeps Torch graphs.
+solve and one product, then factored by the pivot rule
+(:class:`BlockPivotRuleProtocol`); :class:`PartialPivoting` calls the
+backend's ``lu_factor`` (LAPACK ``getrf`` on every backend), so the work is
+in BLAS-3 calls rather than one rank-1 update per pivot. Rows forced to be
+the first pivots are factored by :class:`ForcedRows`, in their given order.
+
+Because only columns of the original matrix are ever read, the matrix can
+be a :class:`ColumnBlockOperatorProtocol` that evaluates columns on demand,
+and a truncated factorization never reads the columns it does not need.
+Every update is out of place, so the class runs on immutable (JAX) arrays
+and keeps Torch graphs.
 
 The row order stays on the device; the host reads one integer per panel,
 the number of its pivots that pass the stopping test, which decides the
@@ -24,6 +27,7 @@ shapes of the next step. That dependence is why the factorization as a
 whole is eager: under ``jit`` every panel would have a new shape.
 """
 
+from dataclasses import dataclass
 from typing import Generic, List, Optional, Protocol, Tuple, Union, runtime_checkable
 
 from pyapprox.util.backends.protocols import Array, Array_co, Backend
@@ -244,14 +248,194 @@ def _swaps_to_permutation(swaps: Array, nrows: int, bkd: Backend[Array]) -> Arra
     return order
 
 
-class PivotedLUFactorizer(Generic[Array]):
-    """Incremental, left-looking, blocked LU with partial pivoting.
+@dataclass(frozen=True)
+class BlockPivots(Generic[Array]):
+    """The row pivots and LU factors of one panel.
+
+    Attributes
+    ----------
+    rows : Array
+        Order of the panel's rows: the first ``width`` are the pivots, in
+        pivot order. Shape: (nrows,)
+    lower : Array
+        Unit lower trapezoidal factor, rows in the order ``rows``.
+        Shape: (nrows, width)
+    upper : Array
+        Upper triangular factor; ``panel[rows][:width] = lower[:width] @
+        upper``. Shape: (width, width)
+    """
+
+    rows: Array
+    lower: Array
+    upper: Array
+
+
+@runtime_checkable
+class BlockPivotRuleProtocol(Protocol, Generic[Array]):
+    """Chooses the row pivots of one panel and factors it.
+
+    :class:`BlockPivotedLU` calls ``factor`` once per panel, on the panel
+    reduced against the pivots found so far. The stopping test is the
+    factorizer's, applied to the diagonal of ``upper``: the rule does not
+    see the tolerances, since their reference, the largest pivot so far,
+    spans panels.
+    """
+
+    def factor(self, panel: Array, nforced: int) -> BlockPivots[Array]:
+        """Pivot and factor ``panel``.
+
+        Parameters
+        ----------
+        panel : Array
+            The reduced panel, with at least as many rows as columns.
+            Shape: (nrows, width)
+        nforced : int
+            Its first ``nforced`` rows must be the first pivots, in order.
+        """
+        ...
+
+
+class ForcedRows(Generic[Array]):
+    """Takes the panel's rows as pivots in their given order: no pivoting.
+
+    The first ``width`` rows are factored by recursive halving: one
+    triangular solve per off-diagonal block and one product for the Schur
+    complement per level, a short loop only on leaf blocks. The other rows
+    get their ``lower`` entries from one triangular solve.
+
+    Parameters
+    ----------
+    bkd : Backend[Array]
+        Computational backend.
+    """
+
+    #: Rows of a leaf block in the recursive factorization.
+    _LEAF = 32
+
+    def __init__(self, bkd: Backend[Array]) -> None:
+        self._bkd = bkd
+
+    def factor(self, panel: Array, nforced: int) -> BlockPivots[Array]:
+        """Factor ``panel`` without pivoting; ``nforced`` is not needed,
+        every row keeps its place."""
+        bkd = self._bkd
+        nrows, width = int(panel.shape[0]), int(panel.shape[1])
+        lower, upper = self._lu_nopivot(panel[:width])
+        if nrows > width:
+            # A zero on the diagonal stops the factorization at that pivot,
+            # so the rows below it are discarded; replace it here, on the
+            # device, only so the solve does not fail.
+            zero = bkd.equal(bkd.diag(upper), 0.0) * 1.0
+            safe = upper + bkd.eye(width, dtype=upper.dtype) * zero[None, :]
+            l21 = bkd.solve_triangular(safe.T, panel[width:].T, lower=True).T
+            lower = bkd.concatenate([lower, l21], axis=0)
+        return BlockPivots(bkd.arange(nrows, dtype=bkd.index_dtype()), lower, upper)
+
+    def _lu_nopivot(self, block: Array) -> Tuple[Array, Array]:
+        """Unit-lower ``L`` and upper ``U`` with ``block = L U``, no pivoting.
+
+        A zero leaf pivot is replaced by one so the loop can finish; the
+        zero stays on the diagonal of ``U`` and stops the factorization
+        through the tolerance check.
+        """
+        bkd = self._bkd
+        n = int(block.shape[0])
+        if n <= self._LEAF:
+            lcols: List[Array] = []
+            urows: List[Array] = []
+            work = block
+            for jj in range(n):
+                zeros = bkd.zeros((jj,), dtype=block.dtype)
+                urow = bkd.concatenate([zeros, work[jj, jj:]])
+                pivot = work[jj, jj]
+                # Replace an exact zero by one on the device, no host read.
+                pivot = pivot + bkd.equal(pivot, 0.0) * 1.0
+                lcol = bkd.concatenate([zeros, work[jj:, jj] / pivot])
+                work = work - lcol[:, None] * urow[None, :]
+                lcols.append(lcol)
+                urows.append(urow)
+            return bkd.stack(lcols, axis=1), bkd.stack(urows, axis=0)
+        half = n // 2
+        l11, u11 = self._lu_nopivot(block[:half, :half])
+        u12 = bkd.solve_triangular(
+            l11, block[:half, half:], lower=True, unit_diagonal=True
+        )
+        l21 = bkd.solve_triangular(u11.T, block[half:, :half].T, lower=True).T
+        l22, u22 = self._lu_nopivot(block[half:, half:] - l21 @ u12)
+        zeros = bkd.zeros((half, n - half), dtype=block.dtype)
+        lower = bkd.concatenate(
+            [
+                bkd.concatenate([l11, zeros], axis=1),
+                bkd.concatenate([l21, l22], axis=1),
+            ],
+            axis=0,
+        )
+        upper = bkd.concatenate(
+            [
+                bkd.concatenate([u11, u12], axis=1),
+                bkd.concatenate([zeros.T, u22], axis=1),
+            ],
+            axis=0,
+        )
+        return lower, upper
+
+    def __repr__(self) -> str:
+        return "ForcedRows()"
+
+
+class PartialPivoting(Generic[Array]):
+    """Takes as each pivot the row with the largest remaining entry of its
+    column, after any forced rows.
+
+    A panel of free rows is factored by the backend's ``lu_factor``
+    (LAPACK ``getrf``); a panel of forced rows by :class:`ForcedRows`.
 
     Parameters
     ----------
     bkd : Backend[Array]
         Computational backend; its ``lu_factor`` must accept tall matrices
         (NumPy, Torch and JAX do).
+    """
+
+    def __init__(self, bkd: Backend[Array]) -> None:
+        self._bkd = bkd
+        self._forced = ForcedRows(bkd)
+
+    def factor(self, panel: Array, nforced: int) -> BlockPivots[Array]:
+        """Factor ``panel``, whose rows must be all forced or all free.
+
+        Raises
+        ------
+        ValueError
+            If ``0 < nforced < width``.
+        """
+        bkd = self._bkd
+        nrows, width = int(panel.shape[0]), int(panel.shape[1])
+        if nforced >= width:
+            return self._forced.factor(panel, nforced)
+        if nforced > 0:
+            raise ValueError(
+                "PartialPivoting factors a panel of only forced or only free "
+                f"rows, got {nforced} forced rows in a panel of width {width}"
+            )
+        lu, swaps = bkd.lu_factor(panel)
+        rows = _swaps_to_permutation(swaps[:width], nrows, bkd)
+        upper = bkd.triu(lu[:width])
+        lower = bkd.tril(lu, k=-1) + bkd.eye(nrows, width, dtype=lu.dtype)
+        return BlockPivots(rows, lower, upper)
+
+    def __repr__(self) -> str:
+        return "PartialPivoting()"
+
+
+class BlockPivotedLU(Generic[Array]):
+    """Incremental, left-looking, blocked LU with row pivots chosen by an
+    injected rule, partial pivoting by default.
+
+    Parameters
+    ----------
+    bkd : Backend[Array]
+        Computational backend.
     matrix : Array or ColumnBlockOperatorProtocol[Array]
         Matrix to factorize, shape (nrows, ncols), stored, or an operator
         evaluating its columns on demand. ``add_rows`` and ``add_columns``
@@ -264,25 +448,28 @@ class PivotedLUFactorizer(Generic[Array]):
         the matrix nor on how the pivots are split into calls.
     init_pivots : Array, optional
         Distinct row indices to pivot on first, in order, before the
-        magnitude rule. Shape: (nforced,)
+        pivot rule chooses. Shape: (nforced,)
+    pivot_rule : BlockPivotRuleProtocol[Array], optional
+        Chooses the pivots of each panel; :class:`PartialPivoting` by
+        default. Panels of forced rows are passed to it with ``nforced``
+        equal to their width, other panels with ``nforced = 0``.
 
     Raises
     ------
     ValueError
         If ``atol`` or ``rtol`` is negative, or ``init_pivots`` is not 1D,
         repeats a row or names a row outside the matrix.
+    TypeError
+        If ``pivot_rule`` does not satisfy :class:`BlockPivotRuleProtocol`.
 
     Examples
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> bkd = NumpyBkd()
     >>> A = bkd.asarray([[4.0, 3.0], [6.0, 3.0]])
-    >>> factorizer = PivotedLUFactorizer(bkd, A)
+    >>> factorizer = BlockPivotedLU(bkd, A)
     >>> L, U = factorizer.factorize(2)
     """
-
-    #: Rows of a leaf block in the recursive factorization of forced pivots.
-    _LEAF = 32
 
     def __init__(
         self,
@@ -291,9 +478,18 @@ class PivotedLUFactorizer(Generic[Array]):
         atol: float = 0.0,
         rtol: float = 1e-14,
         init_pivots: Optional[Array] = None,
+        pivot_rule: Optional[BlockPivotRuleProtocol[Array]] = None,
     ) -> None:
         if atol < 0.0 or rtol < 0.0:
             raise ValueError(f"atol and rtol must be >= 0, got {atol}, {rtol}")
+        if pivot_rule is None:
+            pivot_rule = PartialPivoting(bkd)
+        if not isinstance(pivot_rule, BlockPivotRuleProtocol):
+            raise TypeError(
+                "pivot_rule must satisfy BlockPivotRuleProtocol, got "
+                f"{type(pivot_rule).__name__}"
+            )
+        self._pivot_rule = pivot_rule
         self._bkd = bkd
         self._operator: RowScalableColumnOperatorProtocol[Array]
         if isinstance(matrix, RowScalableColumnOperatorProtocol):
@@ -443,27 +639,20 @@ class PivotedLUFactorizer(Generic[Array]):
         return first
 
     def _advance(self, width: int, forced: bool) -> bool:
-        bkd = self._bkd
         k = self.npivots()
         schur, u12 = self._reduced_panel(width)
         nrest = int(schur.shape[0])
         width = min(width, nrest)
+        front: Optional[Array] = None
         if forced:
             if self._init_pivots is None:
                 raise ValueError("forced pivots need init_pivots")
-            perm = self._forced_first(self._init_pivots[k : k + width], nrest)
-            schur = schur[perm]
-            lower, upper = self._lu_nopivot(schur[:width])
-            good = self._first_small_pivot(upper)
-            if good == width and nrest > width:
-                l21 = bkd.solve_triangular(upper.T, schur[width:].T, lower=True).T
-                lower = bkd.concatenate([lower, l21], axis=0)
-        else:
-            lu, swaps = bkd.lu_factor(schur[:, :width])
-            perm = _swaps_to_permutation(swaps[:width], nrest, bkd)
-            upper = bkd.triu(lu[:width])
-            lower = bkd.tril(lu, k=-1) + bkd.eye(nrest, width, dtype=lu.dtype)
-            good = self._first_small_pivot(upper)
+            front = self._forced_first(self._init_pivots[k : k + width], nrest)
+            schur = schur[front]
+        pivots = self._pivot_rule.factor(schur[:, :width], width if forced else 0)
+        perm = pivots.rows if front is None else front[pivots.rows]
+        lower, upper = pivots.lower, pivots.upper
+        good = self._first_small_pivot(upper)
         if good < width:
             if good > 0:
                 # Keep the pivots that passed: redo the panel at that width.
@@ -485,56 +674,6 @@ class PivotedLUFactorizer(Generic[Array]):
         key = bkd.arange(nforced, nforced + nrest, dtype=bkd.index_dtype())
         key = bkd.index_update(key, local, bkd.arange(nforced, dtype=key.dtype))
         return bkd.argsort(key)
-
-    def _lu_nopivot(self, block: Array) -> Tuple[Array, Array]:
-        """Unit-lower ``L`` and upper ``U`` with ``block = L U``, no pivoting.
-
-        Recursive halving: one triangular solve per off-diagonal block and
-        one product for the Schur complement per level; a short loop only
-        on leaf blocks. A zero leaf pivot is replaced by one so the loop can
-        finish; the zero stays on the diagonal of ``U`` and stops the
-        factorization through the tolerance check.
-        """
-        bkd = self._bkd
-        n = int(block.shape[0])
-        if n <= self._LEAF:
-            lcols: List[Array] = []
-            urows: List[Array] = []
-            work = block
-            for jj in range(n):
-                zeros = bkd.zeros((jj,), dtype=block.dtype)
-                urow = bkd.concatenate([zeros, work[jj, jj:]])
-                pivot = work[jj, jj]
-                # Replace an exact zero by one on the device, no host read.
-                pivot = pivot + bkd.equal(pivot, 0.0) * 1.0
-                lcol = bkd.concatenate([zeros, work[jj:, jj] / pivot])
-                work = work - lcol[:, None] * urow[None, :]
-                lcols.append(lcol)
-                urows.append(urow)
-            return bkd.stack(lcols, axis=1), bkd.stack(urows, axis=0)
-        half = n // 2
-        l11, u11 = self._lu_nopivot(block[:half, :half])
-        u12 = bkd.solve_triangular(
-            l11, block[:half, half:], lower=True, unit_diagonal=True
-        )
-        l21 = bkd.solve_triangular(u11.T, block[half:, :half].T, lower=True).T
-        l22, u22 = self._lu_nopivot(block[half:, half:] - l21 @ u12)
-        zeros = bkd.zeros((half, n - half), dtype=block.dtype)
-        lower = bkd.concatenate(
-            [
-                bkd.concatenate([l11, zeros], axis=1),
-                bkd.concatenate([l21, l22], axis=1),
-            ],
-            axis=0,
-        )
-        upper = bkd.concatenate(
-            [
-                bkd.concatenate([u11, u12], axis=1),
-                bkd.concatenate([zeros.T, u22], axis=1),
-            ],
-            axis=0,
-        )
-        return lower, upper
 
     def _commit(
         self, perm: Array, lpanel: Array, upanel: Array, u12: Optional[Array]
@@ -645,9 +784,7 @@ class PivotedLUFactorizer(Generic[Array]):
 
     def __repr__(self) -> str:
         nrows, ncols = self._operator.nrows(), self._operator.ncols()
+        head = f"BlockPivotedLU(nrows={nrows}, ncols={ncols}, {self._pivot_rule!r}"
         if self.npivots() == 0:
-            return f"PivotedLUFactorizer(nrows={nrows}, ncols={ncols})"
-        return (
-            f"PivotedLUFactorizer(nrows={nrows}, ncols={ncols}, "
-            f"npivots={self.npivots()}, msg={self.termination_message()})"
-        )
+            return f"{head})"
+        return f"{head}, npivots={self.npivots()}, msg={self.termination_message()})"

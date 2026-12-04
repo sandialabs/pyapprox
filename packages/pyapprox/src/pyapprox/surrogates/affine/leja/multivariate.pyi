@@ -2,7 +2,7 @@
 # ruff: noqa
 from typing import Generic
 from typing import Optional
-from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+from pyapprox.linalg.pivoted_lu import BlockPivotedLU
 from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend

@@ -1,6 +1,6 @@
 """Reference rows of partial pivoting: the textbook elimination, one rank-1
 update per pivot on NumPy copies, sharing nothing with
-:class:`~pyapprox.linalg.pivoted_lu.PivotedLUFactorizer` but the pivot
+:class:`~pyapprox.linalg.pivoted_lu.BlockPivotedLU` but the pivot
 rule."""
 
 from typing import List, Optional

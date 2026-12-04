@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+from pyapprox.linalg.pivoted_lu import BlockPivotedLU
 from pyapprox.polynomials.leja import ChristoffelWeighting, LejaSampler
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.linalg.greedy_pivots import greedy_pivots
@@ -99,7 +99,7 @@ class TestLejaSampler:
     def test_injected_factorizer(self, bkd: Backend[Array]) -> None:
         cand = np.random.default_rng(2).uniform(-1, 1, (2, 80))
         sampler: LejaSampler[Array] = LejaSampler(
-            bkd, Monomials(bkd, 2), bkd.asarray(cand), factorizer=PivotedLUFactorizer
+            bkd, Monomials(bkd, 2), bkd.asarray(cand), factorizer=BlockPivotedLU
         )
         sampler.sample(6)
         assert sampler.success()

@@ -1,4 +1,4 @@
-"""PivotedLUFactorizer against a plain greedy elimination.
+"""BlockPivotedLU against a plain greedy elimination.
 
 The reference is the textbook algorithm, one rank-1 update per pivot on
 NumPy copies: at step ``j`` take the row with the largest remaining entry
@@ -6,17 +6,21 @@ of column ``j`` (or the next forced row), so it shares nothing with the
 blocked, left-looking implementation under test but the pivot rule.
 """
 
-from typing import Generic
+from typing import Generic, List, Tuple
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
 from pyapprox.linalg.pivoted_lu import (
+    BlockPivotedLU,
+    BlockPivotRuleProtocol,
+    BlockPivots,
     ColumnBlockOperatorProtocol,
     DenseColumnBlockOperator,
     ExtendableColumnOperatorProtocol,
-    PivotedLUFactorizer,
+    ForcedRows,
+    PartialPivoting,
     RowScalableColumnOperatorProtocol,
 )
 from pyapprox.util.backends.autodiff import AutodiffBackend
@@ -25,20 +29,20 @@ from tests._helpers.linalg.greedy_pivots import graded, greedy_pivots
 
 
 def check_factors(
-    bkd: Backend[Array], factorizer: PivotedLUFactorizer[Array], matrix: Array
+    bkd: Backend[Array], factorizer: BlockPivotedLU[Array], matrix: Array
 ) -> None:
     lower, upper = factorizer.factors()
     k = factorizer.npivots()
     bkd.assert_allclose(lower @ upper, matrix[factorizer.pivots()][:, :k], atol=1e-10)
 
 
-class TestPivotedLUFactorizer:
+class TestBlockPivotedLU:
     @pytest.mark.parametrize("npivots", [1, 9, 25])
     def test_matches_greedy_elimination(
         self, bkd: Backend[Array], npivots: int
     ) -> None:
         matrix = graded(120, 25, 0)
-        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(matrix))
+        factorizer = BlockPivotedLU(bkd, bkd.asarray(matrix))
         factorizer.factorize(npivots)
         bkd.assert_allclose(
             factorizer.pivots(),
@@ -48,7 +52,7 @@ class TestPivotedLUFactorizer:
 
     def test_update_continues(self, bkd: Backend[Array]) -> None:
         matrix = graded(120, 25, 1)
-        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(matrix))
+        factorizer = BlockPivotedLU(bkd, bkd.asarray(matrix))
         factorizer.factorize(6)
         factorizer.update(13)
         factorizer.update(25)
@@ -60,7 +64,7 @@ class TestPivotedLUFactorizer:
 
     def test_add_columns_then_update(self, bkd: Backend[Array]) -> None:
         matrix = graded(120, 25, 2)
-        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(matrix[:, :10]))
+        factorizer = BlockPivotedLU(bkd, bkd.asarray(matrix[:, :10]))
         factorizer.factorize(10)
         factorizer.add_columns(bkd.asarray(matrix[:, 10:]))
         factorizer.update(25)
@@ -72,7 +76,7 @@ class TestPivotedLUFactorizer:
 
     def test_add_rows_then_update(self, bkd: Backend[Array]) -> None:
         matrix = graded(150, 25, 3)
-        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(matrix[:100]))
+        factorizer = BlockPivotedLU(bkd, bkd.asarray(matrix[:100]))
         factorizer.factorize(8)
         first = greedy_pivots(matrix[:100], 8)
         factorizer.add_rows(bkd.asarray(matrix[100:]))
@@ -90,7 +94,7 @@ class TestPivotedLUFactorizer:
         matrix = graded(300, 90, 4)
         rng = np.random.default_rng(5)
         forced = [int(ii) for ii in rng.choice(300, nforced, replace=False)]
-        factorizer = PivotedLUFactorizer(
+        factorizer = BlockPivotedLU(
             bkd,
             bkd.asarray(matrix),
             init_pivots=bkd.asarray(forced, dtype=bkd.index_dtype()),
@@ -105,7 +109,7 @@ class TestPivotedLUFactorizer:
     def test_small_pivot_stops(self, bkd: Backend[Array]) -> None:
         matrix = graded(40, 6, 6)
         matrix[:, 4] = matrix[:, 0] + matrix[:, 1]  # rank deficient at column 4
-        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(matrix), rtol=1e-10)
+        factorizer = BlockPivotedLU(bkd, bkd.asarray(matrix), rtol=1e-10)
         factorizer.factorize(6)
         assert not factorizer.success()
         assert factorizer.npivots() == 4
@@ -114,7 +118,7 @@ class TestPivotedLUFactorizer:
         matrix = graded(60, 40, 7)
         matrix[7] = 1e-17 * matrix[7]  # a forced row that is numerically zero
         forced = [3, 9, 20, 7, 30]
-        factorizer = PivotedLUFactorizer(
+        factorizer = BlockPivotedLU(
             bkd,
             bkd.asarray(matrix),
             rtol=1e-12,
@@ -135,7 +139,7 @@ class TestPivotedLUFactorizer:
         rng = np.random.default_rng(8)
         matrix = graded(60, 12, 8)
         scale = rng.uniform(0.3, 3.0, 60)
-        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(matrix))
+        factorizer = BlockPivotedLU(bkd, bkd.asarray(matrix))
         factorizer.factorize(k)
         first = greedy_pivots(matrix, k)
         factorizer.rescale_rows(bkd.asarray(scale))
@@ -147,7 +151,7 @@ class TestPivotedLUFactorizer:
         check_factors(bkd, factorizer, bkd.asarray(scale[:, None] * matrix))
 
     def test_rescale_rows_rejects_wrong_shape(self, bkd: Backend[Array]) -> None:
-        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(graded(10, 3, 9)))
+        factorizer = BlockPivotedLU(bkd, bkd.asarray(graded(10, 3, 9)))
         with pytest.raises(ValueError):
             factorizer.rescale_rows(bkd.ones((10, 1)))
 
@@ -155,14 +159,14 @@ class TestPivotedLUFactorizer:
         """A matrix scaled by 1e-20 factors fully under the default relative
         test; an absolute 1e-14 stops it at the first pivot."""
         matrix = 1e-20 * graded(50, 8, 18)
-        relative = PivotedLUFactorizer(bkd, bkd.asarray(matrix))
+        relative = BlockPivotedLU(bkd, bkd.asarray(matrix))
         relative.factorize(8)
         assert relative.success()
         bkd.assert_allclose(
             relative.pivots(),
             bkd.asarray(greedy_pivots(matrix, 8), dtype=bkd.index_dtype()),
         )
-        absolute = PivotedLUFactorizer(bkd, bkd.asarray(matrix), atol=1e-14, rtol=0.0)
+        absolute = BlockPivotedLU(bkd, bkd.asarray(matrix), atol=1e-14, rtol=0.0)
         absolute.factorize(8)
         assert not absolute.success()
         assert absolute.npivots() == 0
@@ -172,9 +176,9 @@ class TestPivotedLUFactorizer:
         calls: one panel and three give the same stop."""
         matrix = graded(40, 8, 19)
         matrix[:, 5] = matrix[:, 0] - 2.0 * matrix[:, 2]  # deficient at column 5
-        whole = PivotedLUFactorizer(bkd, bkd.asarray(matrix), rtol=1e-10)
+        whole = BlockPivotedLU(bkd, bkd.asarray(matrix), rtol=1e-10)
         whole.factorize(8)
-        steps = PivotedLUFactorizer(bkd, bkd.asarray(matrix), rtol=1e-10)
+        steps = BlockPivotedLU(bkd, bkd.asarray(matrix), rtol=1e-10)
         steps.factorize(2)
         steps.update(4)
         steps.update(8)
@@ -185,9 +189,9 @@ class TestPivotedLUFactorizer:
     def test_rejects_negative_tolerances(self, bkd: Backend[Array]) -> None:
         matrix = bkd.asarray(graded(10, 3, 20))
         with pytest.raises(ValueError):
-            PivotedLUFactorizer(bkd, matrix, atol=-1.0)
+            BlockPivotedLU(bkd, matrix, atol=-1.0)
         with pytest.raises(ValueError):
-            PivotedLUFactorizer(bkd, matrix, rtol=-1e-14)
+            BlockPivotedLU(bkd, matrix, rtol=-1e-14)
 
     @pytest.mark.parametrize("bad", [[[1, 2]], [1, 4, 1], [0, 10], [-1, 3]], ids=str)
     def test_rejects_bad_init_pivots(
@@ -197,8 +201,8 @@ class TestPivotedLUFactorizer:
         matrix = bkd.asarray(graded(10, 3, 21))
         init = bkd.asarray(bad, dtype=bkd.index_dtype())
         with pytest.raises(ValueError):
-            PivotedLUFactorizer(bkd, matrix, init_pivots=init)
-        factorizer = PivotedLUFactorizer(bkd, matrix)
+            BlockPivotedLU(bkd, matrix, init_pivots=init)
+        factorizer = BlockPivotedLU(bkd, matrix)
         with pytest.raises(ValueError):
             factorizer.factorize(3, init_pivots=init)
 
@@ -227,7 +231,7 @@ class TestColumnOperators:
         matrix = graded(120, 25, 10)
         operator = LazyColumns(matrix, bkd)
         assert isinstance(operator, ColumnBlockOperatorProtocol)
-        factorizer = PivotedLUFactorizer(bkd, operator)
+        factorizer = BlockPivotedLU(bkd, operator)
         factorizer.factorize(5)
         factorizer.update(9)
         assert operator.max_read == 9
@@ -239,7 +243,7 @@ class TestColumnOperators:
     def test_rescaled_operator(self, bkd: Backend[Array]) -> None:
         matrix = graded(80, 10, 11)
         scale = np.random.default_rng(12).uniform(0.5, 2.0, 80)
-        factorizer = PivotedLUFactorizer(bkd, LazyColumns(matrix, bkd))
+        factorizer = BlockPivotedLU(bkd, LazyColumns(matrix, bkd))
         factorizer.factorize(4)
         first = greedy_pivots(matrix, 4)
         factorizer.rescale_rows(bkd.asarray(scale))
@@ -253,7 +257,7 @@ class TestColumnOperators:
         dense = DenseColumnBlockOperator(bkd.asarray(graded(30, 5, 13)), bkd)
         assert isinstance(dense, ExtendableColumnOperatorProtocol)
         assert isinstance(dense, RowScalableColumnOperatorProtocol)
-        factorizer = PivotedLUFactorizer(bkd, LazyColumns(graded(30, 5, 13), bkd))
+        factorizer = BlockPivotedLU(bkd, LazyColumns(graded(30, 5, 13), bkd))
         with pytest.raises(TypeError, match="ExtendableColumnOperatorProtocol"):
             factorizer.add_rows(bkd.asarray(graded(2, 5, 14)))
         with pytest.raises(TypeError, match="ExtendableColumnOperatorProtocol"):
@@ -262,11 +266,71 @@ class TestColumnOperators:
     def test_dense_operator_shape_checks(self, bkd: Backend[Array]) -> None:
         with pytest.raises(ValueError):
             DenseColumnBlockOperator(bkd.ones((3,)), bkd)
-        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(graded(10, 4, 15)))
+        factorizer = BlockPivotedLU(bkd, bkd.asarray(graded(10, 4, 15)))
         with pytest.raises(ValueError):
             factorizer.add_columns(bkd.ones((9, 1)))
         with pytest.raises(ValueError):
             factorizer.add_rows(bkd.ones((1, 3)))
+
+
+class RecordingRule(Generic[Array]):
+    """Partial pivoting that records (nrows, width, nforced) of each call."""
+
+    def __init__(self, bkd: Backend[Array]) -> None:
+        self._rule = PartialPivoting(bkd)
+        self.calls: List[Tuple[int, int, int]] = []
+
+    def factor(self, panel: Array, nforced: int) -> BlockPivots[Array]:
+        self.calls.append((int(panel.shape[0]), int(panel.shape[1]), nforced))
+        return self._rule.factor(panel, nforced)
+
+
+class TestPivotRules:
+    def test_one_call_per_panel(self, bkd: Backend[Array]) -> None:
+        """Forced rows are one panel, then each update one more; the
+        injected rule gives the default rule's pivots."""
+        matrix = graded(120, 25, 22)
+        forced = [5, 17, 40]
+        init = bkd.asarray(forced, dtype=bkd.index_dtype())
+        rule = RecordingRule(bkd)
+        assert isinstance(rule, BlockPivotRuleProtocol)
+        factorizer = BlockPivotedLU(
+            bkd, bkd.asarray(matrix), init_pivots=init, pivot_rule=rule
+        )
+        factorizer.factorize(6)
+        factorizer.update(13)
+        assert rule.calls == [(120, 3, 3), (117, 3, 0), (114, 7, 0)]
+        bkd.assert_allclose(
+            factorizer.pivots(),
+            bkd.asarray(greedy_pivots(matrix, 13, forced), dtype=bkd.index_dtype()),
+        )
+        default = BlockPivotedLU(bkd, bkd.asarray(matrix), init_pivots=init)
+        default.factorize(13)
+        bkd.assert_allclose(factorizer.pivots(), default.pivots())
+        check_factors(bkd, factorizer, bkd.asarray(matrix))
+
+    def test_rejects_non_protocol_rule(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="BlockPivotRuleProtocol"):
+            BlockPivotedLU(
+                bkd,
+                bkd.asarray(graded(10, 3, 23)),
+                pivot_rule=object(),  # type: ignore[arg-type]
+            )
+
+    def test_partial_pivoting_rejects_mixed_panel(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(ValueError, match="only forced or only free"):
+            PartialPivoting(bkd).factor(bkd.asarray(graded(10, 4, 24)), 2)
+
+    def test_forced_rows_rule_keeps_row_order(self, bkd: Backend[Array]) -> None:
+        """Injected for every panel, ForcedRows is LU without pivoting."""
+        matrix = graded(40, 6, 25)
+        factorizer = BlockPivotedLU(
+            bkd, bkd.asarray(matrix), pivot_rule=ForcedRows(bkd)
+        )
+        factorizer.factorize(2)
+        factorizer.update(6)
+        bkd.assert_allclose(factorizer.pivots(), bkd.arange(6, dtype=bkd.index_dtype()))
+        check_factors(bkd, factorizer, bkd.asarray(matrix))
 
 
 def test_autodiff_through_factors(autodiff_bkd: AutodiffBackend[Array]) -> None:
@@ -277,7 +341,7 @@ def test_autodiff_through_factors(autodiff_bkd: AutodiffBackend[Array]) -> None:
 
     def upper_diag(t: Array) -> Array:
         matrix = bkd.asarray(base) + t[0] * bkd.asarray(direction)
-        factorizer = PivotedLUFactorizer(bkd, matrix)
+        factorizer = BlockPivotedLU(bkd, matrix)
         _, upper = factorizer.factorize(4)
         return bkd.diag(upper)
 

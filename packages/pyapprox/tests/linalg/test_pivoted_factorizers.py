@@ -1,27 +1,29 @@
 """Tests for pivoted LU and QR factorizers."""
 
+from pyapprox.util.backends.protocols import Array, Backend
 
-class TestPivotedLUFactorizer:
-    """Tests for PivotedLUFactorizer."""
 
-    def test_factorize_basic(self, bkd) -> None:
+class TestBlockPivotedLU:
+    """Tests for BlockPivotedLU."""
+
+    def test_factorize_basic(self, bkd: Backend[Array]) -> None:
         """Test basic LU factorization."""
-        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import BlockPivotedLU
 
         A = bkd.asarray([[4.0, 3.0], [6.0, 3.0]])
-        factorizer = PivotedLUFactorizer(bkd, A)
+        factorizer = BlockPivotedLU(bkd, A)
         L, U = factorizer.factorize(2)
 
         # L should be lower triangular with unit diagonal
         assert L.shape == (2, 2)
         assert U.shape == (2, 2)
 
-    def test_factorize_recovers_matrix(self, bkd) -> None:
+    def test_factorize_recovers_matrix(self, bkd: Backend[Array]) -> None:
         """Test that L @ U recovers permuted original matrix."""
-        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import BlockPivotedLU
 
         A = bkd.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 10.0]])
-        factorizer = PivotedLUFactorizer(bkd, A)
+        factorizer = BlockPivotedLU(bkd, A)
         L, U = factorizer.factorize(3)
 
         # Reconstruct and compare
@@ -30,12 +32,12 @@ class TestPivotedLUFactorizer:
         A_permuted = A[pivots, :]
         bkd.assert_allclose(LU, A_permuted[:3, :3], rtol=1e-10)
 
-    def test_incremental_factorization(self, bkd) -> None:
+    def test_incremental_factorization(self, bkd: Backend[Array]) -> None:
         """Test incremental update of factorization."""
-        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import BlockPivotedLU
 
         A = bkd.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 10.0]])
-        factorizer = PivotedLUFactorizer(bkd, A)
+        factorizer = BlockPivotedLU(bkd, A)
 
         # Factorize 2 pivots first
         L1, U1 = factorizer.factorize(2)
@@ -51,33 +53,33 @@ class TestPivotedLUFactorizer:
         A_permuted = A[pivots, :]
         bkd.assert_allclose(LU, A_permuted[:3, :3], rtol=1e-10)
 
-    def test_initial_pivots(self, bkd) -> None:
+    def test_initial_pivots(self, bkd: Backend[Array]) -> None:
         """Test factorization with initial pivots specified."""
-        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import BlockPivotedLU
 
         A = bkd.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 10.0]])
         init_pivots = bkd.asarray([1], dtype=bkd.index_dtype())
-        factorizer = PivotedLUFactorizer(bkd, A, init_pivots=init_pivots)
+        factorizer = BlockPivotedLU(bkd, A, init_pivots=init_pivots)
         L, U = factorizer.factorize(2)
 
         # First pivot should be row 1
         pivots = factorizer.pivots()
         assert int(pivots[0]) == 1
 
-    def test_matches_backend_lu_preordered(self, bkd) -> None:
+    def test_matches_backend_lu_preordered(self, bkd: Backend[Array]) -> None:
         """Test that factorizer matches backend lu when matrix is pre-ordered.
 
         When the matrix rows are pre-ordered so that pivoting selects rows
         in order (0, 1, 2, ...), the factorizer should produce the same
         L and U as the backend's lu function applied to the reordered matrix.
         """
-        from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
+        from pyapprox.linalg.pivoted_lu import BlockPivotedLU
 
         # Original matrix
         A = bkd.asarray([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 10.0]])
 
         # First, factorize to get the pivot order
-        factorizer = PivotedLUFactorizer(bkd, A)
+        factorizer = BlockPivotedLU(bkd, A)
         L_piv, U_piv = factorizer.factorize(3)
         pivots = factorizer.pivots()
 
@@ -96,7 +98,7 @@ class TestPivotedLUFactorizer:
 class TestPivotedQRFactorizer:
     """Tests for PivotedQRFactorizer."""
 
-    def test_select_points(self, bkd) -> None:
+    def test_select_points(self, bkd: Backend[Array]) -> None:
         """Test selecting points via QR factorization."""
         from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 
@@ -112,13 +114,11 @@ class TestPivotedQRFactorizer:
         for p in pivots:
             assert 0 <= int(p) < 5
 
-    def test_select_all_points(self, bkd) -> None:
+    def test_select_all_points(self, bkd: Backend[Array]) -> None:
         """Test selecting all points from candidate set."""
         from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 
-        basis_mat = bkd.asarray(
-            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
-        )
+        basis_mat = bkd.asarray([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
         factorizer = PivotedQRFactorizer(bkd)
         pivots = factorizer.select_points(basis_mat, 3)
 
@@ -127,7 +127,7 @@ class TestPivotedQRFactorizer:
         unique_pivots = set(int(p) for p in pivots)
         assert len(unique_pivots) == 3
 
-    def test_matches_backend_qr_preordered(self, bkd) -> None:
+    def test_matches_backend_qr_preordered(self, bkd: Backend[Array]) -> None:
         """Test that pivoted QR matches backend qr when rows are pre-ordered.
 
         When rows are reordered according to the pivots selected by QR,
