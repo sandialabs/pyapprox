@@ -558,10 +558,18 @@ class ClenshawCurtisLagrangeFactory(Generic[Array]):
     Use ClenshawCurtisGrowthRule which gives n = 2^l + 1 points at level l
     (with level 0 giving 1 point).
 
+    The weights are probability weights of the uniform measure on
+    [-1, 1], and an affine map moves the points without changing them,
+    so the rule integrates against a marginal only when that marginal is
+    uniform. Any other marginal is refused: mapped points with uniform
+    weights would integrate against the wrong density without an error.
+    For a non-uniform marginal use Gauss or Leja points, which are
+    weighted for it.
+
     Parameters
     ----------
     marginal : MarginalProtocol
-        Univariate marginal distribution.
+        Univariate marginal distribution; must be a ``UniformMarginal``.
     bkd : Backend[Array]
         Computational backend.
     pairing : MarginalPairingProtocol[Array], optional
@@ -572,6 +580,8 @@ class ClenshawCurtisLagrangeFactory(Generic[Array]):
     ------
     TypeError
         If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
+    ValueError
+        If ``marginal`` is not a ``UniformMarginal``.
 
     Examples
     --------
@@ -592,6 +602,18 @@ class ClenshawCurtisLagrangeFactory(Generic[Array]):
         bkd: Backend[Array],
         pairing: Optional[MarginalPairingProtocol[Array]] = None,
     ) -> None:
+        # Imported here because the marginal modules load scipy.stats,
+        # which importing this module should not.
+        from pyapprox.probability.univariate.uniform import UniformMarginal
+
+        if not isinstance(marginal, UniformMarginal):
+            raise ValueError(
+                "ClenshawCurtisLagrangeFactory needs a uniform marginal: its "
+                "weights are uniform probability weights, so mapping the points "
+                f"onto {type(marginal).__name__} would integrate against the "
+                "wrong density. Use GaussLagrangeFactory or LejaLagrangeFactory "
+                "for a non-uniform marginal."
+            )
         self._marginal = marginal
         self._bkd = bkd
         self._pairing = _checked_pairing(pairing)

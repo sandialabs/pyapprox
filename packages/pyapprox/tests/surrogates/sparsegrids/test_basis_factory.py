@@ -1007,22 +1007,38 @@ class TestClenshawCurtisLagrangeFactory:
                 rtol=1e-12,
             )
 
-    def test_gaussian_marginal_user_domain(self, bkd: Backend[Array]) -> None:
-        """Test that N(5, 2^2) returns points centered around mean."""
-        marginal = GaussianMarginal(mean=5.0, stdev=2.0, bkd=bkd)
-        factory = ClenshawCurtisLagrangeFactory(marginal, bkd)
-
-        basis = factory.create_basis()
-        basis.set_nterms(5)
+    def test_uniform_marginal_any_interval_moments(self, bkd: Backend[Array]) -> None:
+        """Uniform[2, 5] gives mean 3.5 and variance 0.75 to 1e-12."""
+        marginal = UniformMarginal(lower=2.0, upper=5.0, bkd=bkd)
+        basis = ClenshawCurtisLagrangeFactory(marginal, bkd).create_basis()
+        basis.set_nterms(9)
         samples, weights = basis.quadrature_rule()
+        x = samples[0, :]
+        mean = bkd.sum(x * weights[:, 0])
+        variance = bkd.sum((x - 3.5) ** 2 * weights[:, 0])
+        bkd.assert_allclose(bkd.stack([mean, variance]), bkd.asarray([3.5, 0.75]))
 
-        # Samples should be centered around mean=5
-        # The CC points on [-1, 1] get transformed to [5-2, 5+2] = [3, 7]
-        min_val = float(bkd.min(samples))
-        max_val = float(bkd.max(samples))
+    @pytest.mark.parametrize(
+        "make_marginal",
+        [
+            lambda bkd: BetaMarginal(alpha=2.0, beta=5.0, bkd=bkd),
+            lambda bkd: GaussianMarginal(mean=5.0, stdev=2.0, bkd=bkd),
+        ],
+        ids=["beta", "gaussian"],
+    )
+    def test_non_uniform_marginal_rejected(
+        self,
+        bkd: Backend[Array],
+        make_marginal: Any,
+    ) -> None:
+        """A non-uniform marginal is refused at construction.
 
-        assert min_val > 2.0  # At least 3.0 minus some margin
-        assert max_val < 8.0  # At most 7.0 plus some margin
+        CC weights are uniform probability weights, so mapping the points
+        onto Beta(2, 5) gave the mean 0.5 (exact 2/7), and onto N(5, 4)
+        the variance 4/3 (exact 4), with no error.
+        """
+        with pytest.raises(ValueError, match="uniform"):
+            ClenshawCurtisLagrangeFactory(make_marginal(bkd), bkd)
 
     def test_factory_creates_independent_bases(self, bkd: Backend[Array]) -> None:
         """Test that each create_basis() call returns independent bases."""

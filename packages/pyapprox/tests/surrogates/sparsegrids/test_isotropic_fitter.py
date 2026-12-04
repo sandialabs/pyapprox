@@ -85,11 +85,11 @@ LEJA_INTERPOLATION_CONFIGS = [
     ("3d_uniform_L2", "3d_uniform", 2),
 ]
 
-# Clenshaw-Curtis interpolation: bounded marginals only
+# Clenshaw-Curtis interpolation: uniform marginals only (the factory
+# refuses any other marginal, since its weights are uniform)
 CC_INTERPOLATION_CONFIGS = [
     ("2d_uniform_L1", "2d_uniform", 1),
     ("2d_uniform_L2", "2d_uniform", 2),
-    ("2d_beta_L2", "2d_beta", 2),
     ("3d_uniform_L2", "3d_uniform", 2),
 ]
 
