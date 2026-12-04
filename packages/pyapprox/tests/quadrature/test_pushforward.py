@@ -19,9 +19,16 @@ from pyapprox.quadrature.measures import (
     UniformSymmetricCube,
     UniformUnitCube,
 )
-from pyapprox.quadrature.pushforward import Cubature, PushforwardMeasure
+from pyapprox.quadrature.pushforward import (
+    Cubature,
+    CubatureSequence,
+    M,
+    PushforwardMeasure,
+    ReferenceSequenceProtocol,
+)
 from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule
 from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.protocols.sampling import QuadratureSamplerProtocol
 
 
 class _LegendreRule(Generic[Array]):
@@ -70,6 +77,45 @@ class _UnitCubeRule(Generic[Array]):
 
     def __call__(self) -> Tuple[Array, Array]:
         return self._bkd.full((self._nvars, 1), 0.5), self._bkd.ones((1,))
+
+
+class _GridSequence(Generic[Array, M]):
+    """Point i is (-1 + (2i + 1) / 64) in every variable; equal weights."""
+
+    def __init__(self, bkd: Backend[Array], measure: M) -> None:
+        self._bkd = bkd
+        self._measure = measure
+        self._nvars = measure.nvars
+        self._next = 0
+
+    def bkd(self) -> Backend[Array]:
+        return self._bkd
+
+    def reference_measure(self) -> M:
+        return self._measure
+
+    def nvars(self) -> int:
+        return self._nvars
+
+    def sample(self, nsamples: int) -> Tuple[Array, Array]:
+        row = self._bkd.asarray(
+            [
+                -1.0 + (2.0 * ii + 1.0) / 64.0
+                for ii in range(self._next, self._next + nsamples)
+            ]
+        )
+        self._next += nsamples
+        samples = self._bkd.stack([row] * self._nvars, axis=0)
+        return samples, self._bkd.full((nsamples,), 1.0 / nsamples)
+
+    def reset(self) -> None:
+        self._next = 0
+
+
+def _grid(
+    bkd: Backend[Array], nvars: int
+) -> _GridSequence[Array, UniformSymmetricCube]:
+    return _GridSequence(bkd, UniformSymmetricCube(nvars))
 
 
 def _box(bkd: Backend[Array]) -> BoxTransform[Array]:
@@ -142,6 +188,61 @@ class TestCubature:
         # reports an unused ignore if the pairing ever type-checks.
         with pytest.raises(TypeError, match="UniformUnitCube"):
             Cubature(_UnitCubeRule(bkd, 2), _box(bkd))  # type: ignore[misc]
+
+
+class TestCubatureSequence:
+    def test_maps_points_and_keeps_weights(self, bkd: Backend[Array]) -> None:
+        reference_samples, reference_weights = _grid(bkd, 2).sample(4)
+        samples, weights = CubatureSequence(_grid(bkd, 2), _box(bkd)).sample(4)
+        # [-1, 1] -> [0, 2] is u + 1; [-1, 1] -> [1, 4] is 2.5 + 1.5 u
+        bkd.assert_allclose(samples[0], reference_samples[0] + 1.0, rtol=1e-15)
+        bkd.assert_allclose(samples[1], 2.5 + 1.5 * reference_samples[1], rtol=1e-15)
+        bkd.assert_allclose(weights, reference_weights, rtol=0.0)
+
+    def test_successive_calls_continue_and_reset_restarts(
+        self, bkd: Backend[Array]
+    ) -> None:
+        sequence = CubatureSequence(_grid(bkd, 2), _box(bkd))
+        first, _ = sequence.sample(3)
+        second, _ = sequence.sample(2)
+        whole, _ = CubatureSequence(_grid(bkd, 2), _box(bkd)).sample(5)
+        bkd.assert_allclose(bkd.concatenate([first, second], axis=1), whole, rtol=0.0)
+        sequence.reset()
+        again, _ = sequence.sample(3)
+        bkd.assert_allclose(again, first, rtol=0.0)
+
+    def test_measure_is_pushforward(self, bkd: Backend[Array]) -> None:
+        box = _box(bkd)
+        sequence = CubatureSequence(_grid(bkd, 2), box)
+        measure = sequence.measure()
+        assert measure.reference == UniformSymmetricCube(2)
+        assert measure.transform is box
+        assert sequence.nvars() == 2
+
+    def test_satisfies_sampler_protocols(self, bkd: Backend[Array]) -> None:
+        assert isinstance(_grid(bkd, 2), ReferenceSequenceProtocol)
+        sequence = CubatureSequence(_grid(bkd, 2), _box(bkd))
+        assert isinstance(sequence, QuadratureSamplerProtocol)
+
+    def test_rejects_nvars_mismatch(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(ValueError, match="3 variables"):
+            CubatureSequence(_grid(bkd, 3), _box(bkd))
+
+    def test_rejects_non_sequence(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="ReferenceSequenceProtocol"):
+            CubatureSequence(_LegendreRule(bkd, 2, 2), _box(bkd))  # type: ignore[arg-type]
+
+    def test_rejects_non_transform(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(TypeError, match="CubatureTransformProtocol"):
+            CubatureSequence(_grid(bkd, 2), object())  # type: ignore[arg-type]
+
+    def test_rejects_measure_the_transform_cannot_map(
+        self, bkd: Backend[Array]
+    ) -> None:
+        # The ignore is the static half of this test, as for Cubature.
+        unit = _GridSequence(bkd, UniformUnitCube(2))
+        with pytest.raises(TypeError, match="UniformUnitCube"):
+            CubatureSequence(unit, _box(bkd))  # type: ignore[misc]
 
 
 class TestBoxTransform:

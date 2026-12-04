@@ -9,6 +9,7 @@ from typing import Generic, Optional, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 
+from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -49,6 +50,28 @@ def _validate_distribution(
             f"distribution.nvars() ({distribution.nvars()}) does "
             f"not match nvars ({nvars})"
         )
+
+
+def _unit_cube_measure(
+    nvars: int,
+    distribution: Optional[DistributionWithInvCDF[Array]],
+    transform_to_normal: bool,
+) -> UniformUnitCube:
+    """Return the measure of a sampler's untransformed points.
+
+    Raises
+    ------
+    ValueError
+        If the sampler transforms its points, which then do not lie on
+        [0, 1]^d.
+    """
+    if distribution is not None or transform_to_normal:
+        raise ValueError(
+            "a sampler built with distribution= or transform_to_normal=True "
+            "has no reference measure; build it without them and map its "
+            "points with CubatureSequence"
+        )
+    return UniformUnitCube(nvars)
 
 
 # TODO: newer versions of SciPy (v1.15+), the rvs method is
@@ -153,6 +176,19 @@ class HaltonSampler(Generic[Array]):
             Number of variables.
         """
         return self._nvars
+
+    def reference_measure(self) -> UniformUnitCube:
+        """Return the uniform measure on [0, 1]^nvars that the points approximate.
+
+        Raises
+        ------
+        ValueError
+            If the sampler was built with ``distribution`` or
+            ``transform_to_normal=True``.
+        """
+        return _unit_cube_measure(
+            self._nvars, self._distribution, self._transform_to_normal
+        )
 
     def reset(self) -> None:
         """Reset to starting index."""

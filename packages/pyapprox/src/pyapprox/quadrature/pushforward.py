@@ -12,9 +12,13 @@ The weights are never rescaled here. An integral against another measure
 nu is the caller's: wrap the integrand with the density ratio dnu/d(T#mu)
 (the box volume for the Lebesgue measure on a box).
 
-The reference measure is a type parameter of both seams. A rule returns
-it (covariant) and a transform accepts it (contravariant), so mypy
-rejects a rule whose measure the transform does not accept.
+A sequence that grows on request (quasi-Monte Carlo points, a Latin
+hypercube design) is mapped the same way by :class:`CubatureSequence`.
+
+The reference measure is a type parameter of every seam. A rule or
+sequence returns it (covariant) and a transform accepts it
+(contravariant), so mypy rejects a rule whose measure the transform does
+not accept.
 """
 
 from dataclasses import dataclass
@@ -51,6 +55,35 @@ class ReferenceRuleProtocol(Protocol, Generic[Array, M_co]):
 
     def __call__(self) -> Tuple[Array, Array]:
         """Return points (nvars, nsamples) and weights (nsamples,) summing to 1."""
+        ...
+
+
+@runtime_checkable
+class ReferenceSequenceProtocol(Protocol, Generic[Array, M_co]):
+    """A point set that grows on request, for a declared reference measure.
+
+    Successive calls to :meth:`sample` continue the sequence; :meth:`reset`
+    returns it to its start.
+    """
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        ...
+
+    def reference_measure(self) -> M_co:
+        """Return the measure the points approximate."""
+        ...
+
+    def nvars(self) -> int:
+        """Return the number of variables."""
+        ...
+
+    def sample(self, nsamples: int) -> Tuple[Array, Array]:
+        """Return the next points (nvars, nsamples) and weights (nsamples,)."""
+        ...
+
+    def reset(self) -> None:
+        """Return the sequence to its first point."""
         ...
 
 
@@ -186,3 +219,79 @@ class Cubature(Generic[Array, M]):
             f"Cubature(reference={self._measure.reference!r}, "
             f"nsamples={self.nsamples()})"
         )
+
+
+class CubatureSequence(Generic[Array, M]):
+    """A reference sequence whose points are mapped by a transform.
+
+    The weights are the sequence's, unchanged, so the points approximate
+    the pushforward of the reference measure, which :meth:`measure`
+    returns. Each call to :meth:`sample` continues the sequence.
+
+    Parameters
+    ----------
+    sequence : ReferenceSequenceProtocol[Array, M]
+        Points and probability weights for the reference measure.
+    transform : CubatureTransformProtocol[Array, M]
+        Map from the reference domain to the physical domain; it must
+        accept the sequence's reference measure.
+
+    Raises
+    ------
+    TypeError
+        If an argument does not satisfy its protocol, or the transform
+        does not accept the sequence's reference measure.
+    ValueError
+        If the sequence and the transform differ in their number of
+        variables.
+    """
+
+    def __init__(
+        self,
+        sequence: ReferenceSequenceProtocol[Array, M],
+        transform: CubatureTransformProtocol[Array, M],
+    ) -> None:
+        if not isinstance(sequence, ReferenceSequenceProtocol):
+            raise TypeError(
+                "sequence must satisfy ReferenceSequenceProtocol, "
+                f"got {type(sequence).__name__}"
+            )
+        if not isinstance(transform, CubatureTransformProtocol):
+            raise TypeError(
+                "transform must satisfy CubatureTransformProtocol, "
+                f"got {type(transform).__name__}"
+            )
+        if sequence.nvars() != transform.nvars():
+            raise ValueError(
+                f"sequence has {sequence.nvars()} variables, "
+                f"transform has {transform.nvars()}"
+            )
+        reference = sequence.reference_measure()
+        transform.check_reference(reference)
+        self._sequence = sequence
+        self._transform = transform
+        self._measure = PushforwardMeasure(reference, transform)
+
+    def bkd(self) -> Backend[Array]:
+        """Return the computational backend."""
+        return self._sequence.bkd()
+
+    def measure(self) -> PushforwardMeasure[Array, M]:
+        """Return the measure the points approximate."""
+        return self._measure
+
+    def nvars(self) -> int:
+        """Return the number of variables."""
+        return self._measure.reference.nvars
+
+    def sample(self, nsamples: int) -> Tuple[Array, Array]:
+        """Return the next physical points (nvars, nsamples) and weights (nsamples,)."""
+        reference_samples, weights = self._sequence.sample(nsamples)
+        return self._transform.map_from_reference(reference_samples), weights
+
+    def reset(self) -> None:
+        """Return the sequence to its first point."""
+        self._sequence.reset()
+
+    def __repr__(self) -> str:
+        return f"CubatureSequence(reference={self._measure.reference!r})"

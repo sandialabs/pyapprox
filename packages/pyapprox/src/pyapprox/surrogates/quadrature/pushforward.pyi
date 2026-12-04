@@ -15,7 +15,9 @@ from pyapprox.quadrature.pushforward import M as M
 from pyapprox.quadrature.pushforward import M_co as M_co
 from pyapprox.quadrature.pushforward import M_contra as M_contra
 from pyapprox.quadrature.pushforward import ReferenceRuleProtocol as ReferenceRuleProtocol
+from pyapprox.quadrature.pushforward import ReferenceSequenceProtocol as ReferenceSequenceProtocol
 from pyapprox.quadrature.pushforward import CubatureTransformProtocol as CubatureTransformProtocol
 from pyapprox.quadrature.pushforward import PushforwardMeasure as PushforwardMeasure
 from pyapprox.quadrature.pushforward import Cubature as Cubature
-__all__ = ['M', 'M_co', 'M_contra', 'ReferenceRuleProtocol', 'CubatureTransformProtocol', 'PushforwardMeasure', 'Cubature']
+from pyapprox.quadrature.pushforward import CubatureSequence as CubatureSequence
+__all__ = ['M', 'M_co', 'M_contra', 'ReferenceRuleProtocol', 'ReferenceSequenceProtocol', 'CubatureTransformProtocol', 'PushforwardMeasure', 'Cubature', 'CubatureSequence']

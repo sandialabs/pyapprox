@@ -12,6 +12,8 @@ GaussianTransform
     Transform to/from standard normal using CDF/inverse CDF.
 IndependentGaussianTransform
     Transform independent marginals to standard normal.
+InverseCDFTransform
+    Map points on the unit cube to a joint by its inverse CDF.
 NatafTransform
     Transform correlated non-Gaussian to independent standard normal.
 RosenblattTransform
@@ -19,12 +21,14 @@ RosenblattTransform
 """
 
 from .gaussian import GaussianTransform, IndependentGaussianTransform
+from .inverse_cdf import InverseCDFTransform
 from .nataf import NatafTransform
 from .rosenblatt import RosenblattTransform
 
 __all__ = [
     "GaussianTransform",
     "IndependentGaussianTransform",
+    "InverseCDFTransform",
     "NatafTransform",
     "RosenblattTransform",
 ]

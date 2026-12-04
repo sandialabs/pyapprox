@@ -6,9 +6,11 @@ from typing import Protocol
 from typing import Tuple
 from typing import runtime_checkable
 import numpy as np
+from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.quadrature.sampling.halton import DistributionWithInvCDF as DistributionWithInvCDF
 from pyapprox.quadrature.sampling.halton import _validate_distribution as _validate_distribution
+from pyapprox.quadrature.sampling.halton import _unit_cube_measure as _unit_cube_measure
 from pyapprox.quadrature.sampling.halton import HaltonSampler as HaltonSampler
-__all__ = ['DistributionWithInvCDF', '_validate_distribution', 'HaltonSampler']
+__all__ = ['DistributionWithInvCDF', '_validate_distribution', '_unit_cube_measure', 'HaltonSampler']

@@ -9,8 +9,10 @@ from typing import Generic, Optional, Tuple
 
 import numpy as np
 
+from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.quadrature.sampling.halton import (
     DistributionWithInvCDF,
+    _unit_cube_measure,
     _validate_distribution,
 )
 from pyapprox.util.backends.protocols import Array, Backend
@@ -115,6 +117,19 @@ class SobolSampler(Generic[Array]):
             Number of variables.
         """
         return self._nvars
+
+    def reference_measure(self) -> UniformUnitCube:
+        """Return the uniform measure on [0, 1]^nvars that the points approximate.
+
+        Raises
+        ------
+        ValueError
+            If the sampler was built with ``distribution`` or
+            ``transform_to_normal=True``.
+        """
+        return _unit_cube_measure(
+            self._nvars, self._distribution, self._transform_to_normal
+        )
 
     def reset(self) -> None:
         """Reset to starting index."""
