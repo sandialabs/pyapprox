@@ -594,7 +594,11 @@ class BlockPivotedLU(Generic[Array]):
         rows of ``H``. A block whose pivots fail the stopping test is then
         complete at its numerical rank and the factorization moves to the
         next block; a forced row failing it, or a failure under a rule
-        without rotation, stops the factorization. None (the default):
+        without rotation, stops the factorization. ``update`` may stop
+        inside a block and resume it later, after ``add_rows``,
+        ``rescale_rows`` or ``add_columns(new_block=False)``: the block is
+        refactored with its pivots first, as if it had not stopped. None
+        (the default):
         no blocks, panels are split freely, and a rule must not return a
         rotation.
 
@@ -694,10 +698,16 @@ class BlockPivotedLU(Generic[Array]):
         # (every rule so far returned no rotation, so ncols consumed is k).
         self._H: Optional[Array] = None
         self._ncols = 0
-        # Next column block, and whether the last one stopped at the target
-        # with directions left (a later update would have to resume it).
-        self._block = 0
+        # Rows to pivot on first, in order: init_pivots, or after reopening
+        # a block, the pivots so far followed by the init_pivots not reached.
+        self._forced: Optional[Array] = self._init_pivots
+        # The last block factored with a rotation: (first column, pivots).
+        # It is refactored, its pivots forced, before going on when it
+        # stopped at the target with directions left (open) or its columns
+        # were extended (stale).
+        self._last_rotation: Optional[Tuple[int, int]] = None
         self._open_block = False
+        self._stale_block = False
         # Largest pivot magnitude so far, shape (1,); the rtol reference.
         self._pivot_max: Optional[Array] = None
         self._termination_flag = -1
@@ -769,7 +779,7 @@ class BlockPivotedLU(Generic[Array]):
         """
         target = min(npivots, self._operator.nrows(), self._operator.ncols())
         if self._widths is not None:
-            self._update_blocks(target, self._widths)
+            self._update_blocks(max(target, self.npivots()), self._widths)
             return self.factors()
         nforced = 0
         if self._init_pivots is not None:
@@ -865,23 +875,23 @@ class BlockPivotedLU(Generic[Array]):
 
     def _update_blocks(self, target: int, widths: List[int]) -> None:
         """Factor column block after block until ``target`` pivots."""
-        ninit = 0 if self._init_pivots is None else int(self._init_pivots.shape[0])
-        nforced_total = min(ninit, target)
-        if self._open_block and self.npivots() < target:
-            raise NotImplementedError(
-                "resuming a column block that stopped at the target with "
-                "directions left is not supported; factorize to the full "
-                "number of pivots at once"
-            )
-        while self.npivots() < target and self._block < len(widths):
+        if self._stale_block or (self._open_block and self.npivots() < target):
+            self._reopen_last_block()
+        forced = self._forced
+        nforced_total = 0 if forced is None else min(int(forced.shape[0]), target)
+        while self.npivots() < target:
+            block = self._nconsumed_blocks(widths)
+            if block == len(widths):
+                break
             k = self.npivots()
-            width = sum(widths[: self._block + 1]) - self._ncols
+            start = self._ncols
+            width = sum(widths[: block + 1]) - start
             schur, u12 = self._reduced_panel(width)
             nrest = int(schur.shape[0])
             nforced = max(0, min(nforced_total - k, width, nrest))
             front: Optional[Array] = None
-            if nforced > 0 and self._init_pivots is not None:
-                front = self._forced_first(self._init_pivots[k : k + nforced], nrest)
+            if nforced > 0 and forced is not None:
+                front = self._forced_first(forced[k : k + nforced], nrest)
                 schur = schur[front]
             pivots = self._pivot_rule.factor(schur, nforced)
             good = self._npassing(pivots.upper)
@@ -897,17 +907,17 @@ class BlockPivotedLU(Generic[Array]):
                 None if rotation is None else rotation[:keep],
                 consumed,
             )
+            if rotation is None:
+                self._last_rotation = None
+            else:
+                self._last_rotation = (start, keep)
+                self._open_block = keep < good
             npiv = int(pivots.upper.shape[0])
             if good < nforced or (rotation is None and keep == good < npiv):
                 # A forced row, or a pivot of a rule that cannot skip
                 # directions, failed: stop.
                 self._stop_at(pivots.upper, good)
                 return
-            if rotation is not None:
-                self._block += 1
-                self._open_block = keep < good
-            elif self._ncols == sum(widths[: self._block + 1]):
-                self._block += 1
         if self.npivots() < target:
             self._termination_flag = 1
             self._termination_msg = (
@@ -917,6 +927,46 @@ class BlockPivotedLU(Generic[Array]):
             return
         self._termination_flag = 0
         self._termination_msg = "Factorization completed successfully"
+
+    def _nconsumed_blocks(self, widths: List[int]) -> int:
+        """Number of leading blocks whose columns are all consumed."""
+        end = 0
+        for count, width in enumerate(widths):
+            end += width
+            if end > self._ncols:
+                return count
+        return len(widths)
+
+    def _reopen_last_block(self) -> None:
+        """Undo the last block factored with a rotation, keeping its pivots
+        as forced rows in their order, so the next call refactors it.
+
+        Greedy QR with its first ``j`` choices forced makes the same ``j``
+        steps, so this resumes the block as if it had never stopped, on the
+        rows and columns it has now (rows added, rows rescaled, columns
+        appended to it).
+        """
+        bkd = self._bkd
+        self._open_block = self._stale_block = False
+        if self._last_rotation is None:
+            return
+        start, nblock = self._last_rotation
+        self._last_rotation = None
+        k = self.npivots()
+        k0 = k - nblock
+        pending: List[Array] = [self._order[:k]]
+        if self._forced is not None and int(self._forced.shape[0]) > k:
+            pending.append(self._forced[k:])
+        self._forced = bkd.concatenate(pending)
+        if self._H is not None:
+            self._H = self._H[:k0, :start]
+        self._ncols = start
+        if k0 == 0 or self._L is None or self._U is None:
+            self._L = self._U = self._pivot_max = None
+            return
+        self._L = self._L[:, :k0]
+        self._U = self._U[:k0, :k0]
+        self._pivot_max = bkd.max(bkd.abs(bkd.diag(self._U)), keepdims=True)
 
     def _forced_first(self, forced: Array, nrest: int) -> Array:
         """Permutation of the unpivoted rows putting the ``forced`` rows
@@ -1007,21 +1057,43 @@ class BlockPivotedLU(Generic[Array]):
             )
         return operator
 
-    def add_columns(self, new_cols: Array) -> None:
+    def add_columns(self, new_cols: Array, new_block: bool = True) -> None:
         """Append columns (nrows, nnew); they are read when pivots reach them.
-        With ``block_widths`` they are one new column block.
+
+        Parameters
+        ----------
+        new_cols : Array
+            Shape: (nrows, nnew)
+        new_block : bool
+            With ``block_widths``: True makes the columns a new block;
+            False appends them to the last block, which, if it was factored
+            with a rotation, is refactored at the next :meth:`update` with
+            its pivots kept first.
 
         Raises
         ------
         TypeError
             If the matrix is not an :class:`ExtendableColumnOperatorProtocol`.
+        ValueError
+            If ``new_cols`` has the wrong number of rows, or ``new_block``
+            is False without ``block_widths``.
         """
         operator = self._extendable()
         if int(new_cols.shape[0]) != operator.nrows():
             raise ValueError("new_cols has the wrong number of rows")
+        if self._widths is None and not new_block:
+            raise ValueError("new_block=False needs block_widths")
         self._operator = operator.with_columns(new_cols)
-        if self._widths is not None:
-            self._widths.append(int(new_cols.shape[1]))
+        if self._widths is None:
+            return
+        nnew = int(new_cols.shape[1])
+        if new_block:
+            self._widths.append(nnew)
+            return
+        last_start = sum(self._widths[:-1])
+        self._widths[-1] += nnew
+        if self._last_rotation is not None and self._last_rotation[0] == last_start:
+            self._stale_block = True
 
     def add_rows(self, new_rows: Array) -> None:
         """Append candidate rows (nnew, ncols).

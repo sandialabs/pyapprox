@@ -61,7 +61,9 @@ def test_rank_revealing_qr_blocks() -> None:
         pivot_rule=RankRevealingQR(bkd),
         block_widths=widths,
     )
-    lower, upper = factorizer.factorize(10)
+    # Stop inside the third block and resume it.
+    factorizer.factorize(4)
+    lower, upper = factorizer.update(10)
     expected, _ = qr_block_pivots(matrix, widths, 10)
     bkd.assert_allclose(
         factorizer.pivots(), bkd.asarray(expected, dtype=bkd.index_dtype())

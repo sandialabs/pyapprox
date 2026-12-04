@@ -201,11 +201,131 @@ class TestRankRevealingQR:
         bkd.assert_allclose(steps.pivots(), once.pivots())
         check_identity(bkd, steps, bkd.asarray(matrix))
 
-    def test_resuming_inside_a_block_is_refused(self, bkd: Backend[Array]) -> None:
-        factorizer = qr_factorizer(bkd, graded(60, 6, 37), [3, 3])
+    @pytest.mark.parametrize(
+        "steps", [[5, 6], [4, 5, 7, 10], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]], ids=str
+    )
+    def test_resume_mid_block_matches_one_call(
+        self, bkd: Backend[Array], steps: List[int]
+    ) -> None:
+        """Stopping inside a block and going on gives the one-call rows and
+        H: 5 then 6 equals 6 at once."""
+        matrix = np.random.default_rng(37).standard_normal((60, 10))
+        widths = [3, 4, 3]
+        factorizer = qr_factorizer(bkd, matrix, widths)
+        factorizer.factorize(steps[0])
+        for npivots in steps[1:]:
+            factorizer.update(npivots)
+            once = qr_factorizer(bkd, matrix, widths)
+            once.factorize(npivots)
+            assert factorizer.success()
+            bkd.assert_allclose(factorizer.pivots(), once.pivots())
+            computed, expected = factorizer.rotation(), once.rotation()
+            bkd.assert_allclose(computed, expected, atol=1e-10)
+            check_identity(bkd, factorizer, bkd.asarray(matrix))
+
+    def test_update_to_fewer_pivots_keeps_them(self, bkd: Backend[Array]) -> None:
+        factorizer = qr_factorizer(bkd, graded(60, 6, 43), [3, 3])
         factorizer.factorize(4)
-        with pytest.raises(NotImplementedError, match="resuming"):
-            factorizer.update(6)
+        before = factorizer.pivots()
+        factorizer.update(2)
+        bkd.assert_allclose(factorizer.pivots(), before)
+
+    def test_candidates_added_mid_block(self, bkd: Backend[Array]) -> None:
+        """Rows added inside an open block join its candidates: the same as
+        factoring with them from the start, the chosen rows forced."""
+        matrix = np.random.default_rng(44).standard_normal((80, 10))
+        widths = [3, 4, 3]
+        factorizer = qr_factorizer(bkd, matrix[:50], widths)
+        factorizer.factorize(5)
+        chosen = [int(ii) for ii in bkd.to_numpy(factorizer.pivots())]
+        factorizer.add_rows(bkd.asarray(matrix[50:]))
+        factorizer.update(10)
+        reference = qr_factorizer(bkd, matrix, widths, chosen)
+        reference.factorize(10)
+        bkd.assert_allclose(factorizer.pivots(), reference.pivots())
+        bkd.assert_allclose(
+            factorizer.pivots()[:5], bkd.asarray(chosen, dtype=bkd.index_dtype())
+        )
+        check_identity(bkd, factorizer, bkd.asarray(matrix))
+
+    def test_rescale_then_resume(self, bkd: Backend[Array]) -> None:
+        """Rescaling rows inside an open block keeps the chosen rows and the
+        identity; resuming equals factoring the rescaled matrix with them
+        forced."""
+        matrix = np.random.default_rng(45).standard_normal((60, 10))
+        scale = np.random.default_rng(46).uniform(0.3, 3.0, 60)
+        scaled = bkd.asarray(scale[:, None] * matrix)
+        widths = [3, 4, 3]
+        factorizer = qr_factorizer(bkd, matrix, widths)
+        factorizer.factorize(5)
+        chosen = [int(ii) for ii in bkd.to_numpy(factorizer.pivots())]
+        factorizer.rescale_rows(bkd.asarray(scale))
+        check_identity(bkd, factorizer, scaled)
+        factorizer.update(10)
+        reference = qr_factorizer(bkd, scale[:, None] * matrix, widths, chosen)
+        reference.factorize(10)
+        bkd.assert_allclose(factorizer.pivots(), reference.pivots())
+        check_identity(bkd, factorizer, scaled)
+
+    @pytest.mark.parametrize("npivots", [5, 7])
+    def test_extending_the_last_block_keeps_its_rows(
+        self, bkd: Backend[Array], npivots: int
+    ) -> None:
+        """Columns appended to the last block, open (5 pivots) or full (7),
+        refactor it with its rows first: the same rows, an H over the wider
+        block, and then the factorization of the wider blocks with those
+        rows forced."""
+        matrix = np.random.default_rng(47).standard_normal((60, 10))
+        factorizer = qr_factorizer(bkd, matrix[:, :7], [3, 4])
+        factorizer.factorize(npivots)
+        chosen = [int(ii) for ii in bkd.to_numpy(factorizer.pivots())]
+        factorizer.add_columns(bkd.asarray(matrix[:, 7:]), new_block=False)
+        factorizer.update(npivots)
+        bkd.assert_allclose(
+            factorizer.pivots(), bkd.asarray(chosen, dtype=bkd.index_dtype())
+        )
+        assert tuple(factorizer.rotation().shape) == (npivots, 10)
+        check_identity(bkd, factorizer, bkd.asarray(matrix))
+        factorizer.update(10)
+        reference = qr_factorizer(bkd, matrix, [3, 7], chosen)
+        reference.factorize(10)
+        bkd.assert_allclose(factorizer.pivots(), reference.pivots())
+        check_identity(bkd, factorizer, bkd.asarray(matrix))
+
+    def test_extending_a_partial_pivoting_block(self, bkd: Backend[Array]) -> None:
+        matrix = graded(60, 12, 48)
+        factorizer = BlockPivotedLU(
+            bkd,
+            bkd.asarray(matrix[:, :8]),
+            pivot_rule=PartialPivoting(bkd),
+            block_widths=[4, 4],
+        )
+        factorizer.factorize(8)
+        factorizer.add_columns(bkd.asarray(matrix[:, 8:]), new_block=False)
+        factorizer.update(12)
+        assert factorizer.success()
+        bkd.assert_allclose(
+            factorizer.pivots(),
+            bkd.asarray(greedy_pivots(matrix, 12), dtype=bkd.index_dtype()),
+        )
+
+    def test_extending_needs_blocks(self, bkd: Backend[Array]) -> None:
+        factorizer = BlockPivotedLU(bkd, bkd.asarray(graded(20, 4, 49)))
+        with pytest.raises(ValueError, match="new_block=False"):
+            factorizer.add_columns(bkd.ones((20, 1)), new_block=False)
+
+    def test_restart_forgets_reopened_rows(self, bkd: Backend[Array]) -> None:
+        """factorize after a resume forces only init_pivots again."""
+        matrix = np.random.default_rng(50).standard_normal((60, 10))
+        factorizer = qr_factorizer(bkd, matrix, [3, 4, 3])
+        factorizer.factorize(5)
+        factorizer.rescale_rows(bkd.asarray(np.linspace(0.5, 2.0, 60)))
+        factorizer.update(6)
+        factorizer.factorize(6)
+        once = qr_factorizer(bkd, matrix, [3, 4, 3])
+        once.rescale_rows(bkd.asarray(np.linspace(0.5, 2.0, 60)))
+        once.factorize(6)
+        bkd.assert_allclose(factorizer.pivots(), once.pivots())
 
     def test_add_columns_appends_a_block(self, bkd: Backend[Array]) -> None:
         matrix = graded(60, 9, 38)

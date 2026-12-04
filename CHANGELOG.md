@@ -35,8 +35,11 @@ section is renamed to the version number when a release is tagged (see
   factorization of least orthogonal interpolation. A rank-deficient block
   keeps its numerical rank and the next block continues; `rotation()`
   returns the block-diagonal `H` with `matrix[pivots] @ H.T == L @ U`.
-  One-column blocks give partial pivoting's points. `PartialPivoting` now
-  also factors a panel holding both forced and free rows.
+  One-column blocks give partial pivoting's points. `update` may stop
+  inside a block and resume it after `add_rows`, `rescale_rows` or
+  `add_columns(new_block=False)` (columns appended to the last block)
+  with the rows already chosen kept first. `PartialPivoting` now also
+  factors a panel holding both forced and free rows.
 - `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals
   (marginals, npoints_1d, bkd) -> (points, weights)`: the tensor product
   of each marginal's orthonormal-polynomial Gauss rule mapped onto the
