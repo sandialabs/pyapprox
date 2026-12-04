@@ -22,6 +22,13 @@ section is renamed to the version number when a release is tagged (see
   `pyapprox.quadrature.measures`; `pyapprox.quadrature.box_transform.
   BoxTransform` maps [-1, 1]^d onto a box. Integrate against another
   measure by multiplying the integrand by the density ratio.
+- `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals
+  (marginals, npoints_1d, bkd)`: a `Cubature` for independent marginals.
+  It tensorizes each marginal's orthonormal-polynomial Gauss rule on the
+  canonical domain (`MarginalCanonicalRule`, reference measure
+  `CanonicalMarginalsReference`) and maps each variable onto its
+  marginal's domain (`MarginalCanonicalTransform`); `integrate(f)`
+  returns E[f(X)].
 - Backend methods `ndtri` (standard normal quantile, accurate in the
   tails), `xlogy` (`x log y` with `0 log 0 = 0`) and `stop_gradient`
   (the value with no derivative: `v + (s - stop_gradient(s))` attaches
