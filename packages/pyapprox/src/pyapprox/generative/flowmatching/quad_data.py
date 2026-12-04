@@ -14,8 +14,10 @@ from typing import Callable, Generic, Optional, Tuple
 
 import numpy as np
 
-from pyapprox.probability import GaussianMarginal, UniformMarginal
-from pyapprox.surrogates.affine.marginal_bases import create_basis_1d
+from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
+from pyapprox.polynomials.univariate.globalpoly.hermite import HermitePolynomial1D
+from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
+from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.util.backends.protocols import Array, Backend
 
 QuadRule1D = Callable[[int], Tuple[Array, Array]]
@@ -136,13 +138,14 @@ def gauss_legendre_rule(bkd: Backend[Array]) -> QuadRule1D[Array]:
     """Gauss-Legendre quadrature on [0, 1].
 
     Returns a callable ``(n) -> (nodes, weights)`` where nodes has
-    shape ``(n,)`` and weights has shape ``(n,)``.
+    shape ``(n,)`` and weights has shape ``(n,)``, summing to 1.
     """
-    basis = create_basis_1d(UniformMarginal(0.0, 1.0, bkd), bkd)
+    gauss = AffineGaussRule(
+        LegendrePolynomial1D(bkd), BoundedAffineTransform1D(bkd, 0.0, 1.0)
+    )
 
     def rule(n: int) -> Tuple[Array, Array]:
-        basis.set_nterms(n)
-        pts, wts = basis.gauss_quadrature_rule(n)
+        pts, wts = gauss(n)
         return pts[0, :], bkd.flatten(wts)
 
     return rule
@@ -152,13 +155,12 @@ def gauss_hermite_rule(bkd: Backend[Array]) -> QuadRule1D[Array]:
     """Gauss-Hermite quadrature for N(0, 1).
 
     Returns a callable ``(n) -> (nodes, weights)`` where nodes has
-    shape ``(n,)`` and weights has shape ``(n,)``.
+    shape ``(n,)`` and weights has shape ``(n,)``, summing to 1.
     """
-    basis = create_basis_1d(GaussianMarginal(0.0, 1.0, bkd), bkd)
+    gauss = AffineGaussRule(HermitePolynomial1D(bkd, rho=0.0, prob_meas=True))
 
     def rule(n: int) -> Tuple[Array, Array]:
-        basis.set_nterms(n)
-        pts, wts = basis.gauss_quadrature_rule(n)
+        pts, wts = gauss(n)
         return pts[0, :], bkd.flatten(wts)
 
     return rule

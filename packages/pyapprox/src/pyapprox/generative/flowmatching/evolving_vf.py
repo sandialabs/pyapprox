@@ -35,8 +35,9 @@ from pyapprox.generative.flowmatching.protocols import (
 from pyapprox.generative.flowmatching.quad_data import (
     FlowMatchingQuadData,
 )
-from pyapprox.probability import UniformMarginal
-from pyapprox.surrogates.affine.marginal_bases import create_basis_1d
+from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
+from pyapprox.polynomials.univariate.transformed import TransformedBasis1D
+from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
     HyperParameter,
@@ -58,7 +59,9 @@ def _make_legendre_basis(
     n_legendre: int, bkd: Backend[Array]
 ) -> _TimeBasisProtocol[Array]:
     """Create orthonormal Legendre basis on [0, 1] with n_legendre terms."""
-    basis = create_basis_1d(UniformMarginal(0.0, 1.0, bkd), bkd)
+    basis = TransformedBasis1D(
+        LegendrePolynomial1D(bkd), BoundedAffineTransform1D(bkd, 0.0, 1.0)
+    )
     basis.set_nterms(n_legendre)
     return basis
 
