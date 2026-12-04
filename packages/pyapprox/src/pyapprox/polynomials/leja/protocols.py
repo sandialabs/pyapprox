@@ -263,10 +263,15 @@ class LejaFactorizerFactoryProtocol(Protocol, Generic[Array]):
         self,
         bkd: Backend[Array],
         matrix: Array,
-        tol: float = ...,
+        atol: float = ...,
+        rtol: float = ...,
         init_pivots: Optional[Array] = ...,
     ) -> LejaFactorizerProtocol[Array]:
-        """Return a factorizer of ``matrix`` (ncandidates, nterms)."""
+        """Return a factorizer of ``matrix`` (ncandidates, nterms).
+
+        A pivot stops the selection when its magnitude is below ``atol +
+        rtol`` times the largest pivot so far.
+        """
         ...
 
 

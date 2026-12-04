@@ -16,7 +16,12 @@ matrix are ever read, the matrix can be a
 :class:`ColumnBlockOperatorProtocol` that evaluates columns on demand, and
 a truncated factorization never reads the columns it does not need. Every
 update is out of place, so the class runs on immutable (JAX) arrays and
-keeps Torch graphs. The row order is integer bookkeeping on the host.
+keeps Torch graphs.
+
+The row order stays on the device; the host reads one integer per panel,
+the number of its pivots that pass the stopping test, which decides the
+shapes of the next step. That dependence is why the factorization as a
+whole is eager: under ``jit`` every panel would have a new shape.
 """
 
 from typing import Generic, List, Optional, Protocol, Tuple, Union, runtime_checkable
@@ -38,6 +43,57 @@ class ColumnBlockOperatorProtocol(Protocol[Array_co]):
 
     def columns(self, start: int, stop: int) -> Array_co:
         """Return columns ``start:stop``. Shape: (nrows, stop - start)."""
+        ...
+
+
+@runtime_checkable
+class RowScalableColumnOperatorProtocol(Protocol, Generic[Array]):
+    """A column-block operator that can return itself with rows rescaled."""
+
+    def nrows(self) -> int:
+        """Return the number of rows."""
+        ...
+
+    def ncols(self) -> int:
+        """Return the number of columns."""
+        ...
+
+    def columns(self, start: int, stop: int) -> Array:
+        """Return columns ``start:stop``. Shape: (nrows, stop - start)."""
+        ...
+
+    def row_scaled(self, scale: Array) -> "RowScalableColumnOperatorProtocol[Array]":
+        """Return ``diag(scale) @ self``; ``scale`` has shape (nrows,)."""
+        ...
+
+
+@runtime_checkable
+class ExtendableColumnOperatorProtocol(Protocol, Generic[Array]):
+    """A column-block operator that can be extended by rows and columns,
+    which ``add_rows`` and ``add_columns`` need."""
+
+    def nrows(self) -> int:
+        """Return the number of rows."""
+        ...
+
+    def ncols(self) -> int:
+        """Return the number of columns."""
+        ...
+
+    def columns(self, start: int, stop: int) -> Array:
+        """Return columns ``start:stop``. Shape: (nrows, stop - start)."""
+        ...
+
+    def row_scaled(self, scale: Array) -> "ExtendableColumnOperatorProtocol[Array]":
+        """Return ``diag(scale) @ self``; ``scale`` has shape (nrows,)."""
+        ...
+
+    def with_rows(self, rows: Array) -> "ExtendableColumnOperatorProtocol[Array]":
+        """Return the operator with ``rows`` (nnew, ncols) appended."""
+        ...
+
+    def with_columns(self, cols: Array) -> "ExtendableColumnOperatorProtocol[Array]":
+        """Return the operator with ``cols`` (nrows, nnew) appended."""
         ...
 
 
@@ -102,14 +158,16 @@ class RowScaledColumnOperator(Generic[Array]):
     ----------
     operator : ColumnBlockOperatorProtocol[Array]
         The unscaled operator.
-    scale : Array
-        Row scale. Shape: (nrows,).
+    scale : Array, optional
+        Row scale. Shape: (nrows,). None leaves the rows unscaled.
     """
 
     def __init__(
-        self, operator: ColumnBlockOperatorProtocol[Array], scale: Array
+        self,
+        operator: ColumnBlockOperatorProtocol[Array],
+        scale: Optional[Array] = None,
     ) -> None:
-        if int(scale.shape[0]) != operator.nrows():
+        if scale is not None and int(scale.shape[0]) != operator.nrows():
             raise ValueError(
                 f"scale must have {operator.nrows()} entries, got {int(scale.shape[0])}"
             )
@@ -126,11 +184,13 @@ class RowScaledColumnOperator(Generic[Array]):
 
     def columns(self, start: int, stop: int) -> Array:
         """Return scaled columns ``start:stop``. Shape: (nrows, stop - start)."""
-        return self._scale[:, None] * self._operator.columns(start, stop)
+        cols = self._operator.columns(start, stop)
+        return cols if self._scale is None else self._scale[:, None] * cols
 
     def row_scaled(self, scale: Array) -> "RowScaledColumnOperator[Array]":
         """Return the operator with its rows further scaled by ``scale``."""
-        return RowScaledColumnOperator(self._operator, self._scale * scale)
+        combined = scale if self._scale is None else self._scale * scale
+        return RowScaledColumnOperator(self._operator, combined)
 
 
 def swap_rows(matrix: Array, ii: int, jj: int, bkd: Backend[Array]) -> Array:
@@ -172,6 +232,18 @@ def _swaps_to_order(swaps: List[int], nrows: int) -> List[int]:
     return order
 
 
+def _swaps_to_permutation(swaps: Array, nrows: int, bkd: Backend[Array]) -> Array:
+    """The row order after LAPACK's sequential swaps, kept on the device:
+    row ``ii`` was swapped with row ``swaps[ii]``, in order."""
+    order = bkd.arange(nrows, dtype=bkd.index_dtype())
+    for ii in range(int(swaps.shape[0])):
+        jj = swaps[ii]
+        row_ii, row_jj = order[ii], order[jj]
+        order = bkd.index_update(order, ii, row_jj)
+        order = bkd.index_update(order, jj, row_ii)
+    return order
+
+
 class PivotedLUFactorizer(Generic[Array]):
     """Incremental, left-looking, blocked LU with partial pivoting.
 
@@ -183,11 +255,22 @@ class PivotedLUFactorizer(Generic[Array]):
     matrix : Array or ColumnBlockOperatorProtocol[Array]
         Matrix to factorize, shape (nrows, ncols), stored, or an operator
         evaluating its columns on demand. ``add_rows`` and ``add_columns``
-        need a stored matrix.
-    tol : float
-        Pivots of magnitude below this stop the factorization.
+        need an :class:`ExtendableColumnOperatorProtocol` (a stored matrix
+        is one).
+    atol, rtol : float
+        A pivot ``u_jj`` stops the factorization, as in ``allclose``, when
+        ``|u_jj| < atol + rtol * max_{i <= j} |u_ii|``: relative to the
+        largest pivot so far, so the test does not depend on the scale of
+        the matrix nor on how the pivots are split into calls.
     init_pivots : Array, optional
-        Row indices to pivot on first, in order, before the magnitude rule.
+        Distinct row indices to pivot on first, in order, before the
+        magnitude rule. Shape: (nforced,)
+
+    Raises
+    ------
+    ValueError
+        If ``atol`` or ``rtol`` is negative, or ``init_pivots`` is not 1D,
+        repeats a row or names a row outside the matrix.
 
     Examples
     --------
@@ -205,25 +288,49 @@ class PivotedLUFactorizer(Generic[Array]):
         self,
         bkd: Backend[Array],
         matrix: Union[Array, ColumnBlockOperatorProtocol[Array]],
-        tol: float = 1e-14,
+        atol: float = 0.0,
+        rtol: float = 1e-14,
         init_pivots: Optional[Array] = None,
     ) -> None:
+        if atol < 0.0 or rtol < 0.0:
+            raise ValueError(f"atol and rtol must be >= 0, got {atol}, {rtol}")
         self._bkd = bkd
-        self._operator: ColumnBlockOperatorProtocol[Array]
-        if isinstance(matrix, ColumnBlockOperatorProtocol):
+        self._operator: RowScalableColumnOperatorProtocol[Array]
+        if isinstance(matrix, RowScalableColumnOperatorProtocol):
             self._operator = matrix
+        elif isinstance(matrix, ColumnBlockOperatorProtocol):
+            self._operator = RowScaledColumnOperator(matrix)
         else:
             self._operator = DenseColumnBlockOperator(matrix, bkd)
-        self._tol = tol
-        self._init_pivots = init_pivots
+        self._atol = atol
+        self._rtol = rtol
+        self._init_pivots = self._checked_init_pivots(init_pivots)
         self._reset()
 
+    def _checked_init_pivots(self, init_pivots: Optional[Array]) -> Optional[Array]:
+        if init_pivots is None:
+            return None
+        bkd = self._bkd
+        if init_pivots.ndim != 1:
+            raise ValueError(
+                f"init_pivots must be 1D, got shape {tuple(init_pivots.shape)}"
+            )
+        nrows = self._operator.nrows()
+        if bkd.to_bool(bkd.any((init_pivots < 0) | (init_pivots >= nrows))):
+            raise ValueError(f"init_pivots must be row indices in [0, {nrows})")
+        if int(bkd.unique(init_pivots).shape[0]) != int(init_pivots.shape[0]):
+            raise ValueError("init_pivots must not repeat a row")
+        return init_pivots
+
     def _reset(self) -> None:
-        self._order: List[int] = list(range(self._operator.nrows()))
+        bkd = self._bkd
+        self._order: Array = bkd.arange(self._operator.nrows(), dtype=bkd.index_dtype())
         # L: (nrows, k) unit lower trapezoidal, rows in pivot order.
         # U: (k, k) upper triangular.
         self._L: Optional[Array] = None
         self._U: Optional[Array] = None
+        # Largest pivot magnitude so far, shape (1,); the rtol reference.
+        self._pivot_max: Optional[Array] = None
         self._termination_flag = -1
         self._termination_msg = ""
 
@@ -238,8 +345,7 @@ class PivotedLUFactorizer(Generic[Array]):
 
     def pivots(self) -> Array:
         """Return the pivot (row) indices so far."""
-        bkd = self._bkd
-        return bkd.asarray(self._order[: self.npivots()], dtype=bkd.index_dtype())
+        return self._order[: self.npivots()]
 
     def success(self) -> bool:
         """Return True if the last factorization completed."""
@@ -270,7 +376,7 @@ class PivotedLUFactorizer(Generic[Array]):
             ``L`` and ``U``, see :meth:`factors`.
         """
         if init_pivots is not None:
-            self._init_pivots = init_pivots
+            self._init_pivots = self._checked_init_pivots(init_pivots)
         self._reset()
         return self.update(npivots)
 
@@ -302,8 +408,7 @@ class PivotedLUFactorizer(Generic[Array]):
         ``U`` block (k, width)."""
         bkd = self._bkd
         k = self.npivots()
-        cols = self._operator.columns(k, k + width)
-        cols = cols[bkd.asarray(self._order, dtype=bkd.index_dtype())]
+        cols = self._operator.columns(k, k + width)[self._order]
         if self._L is None:
             return cols, None
         u12 = bkd.solve_triangular(
@@ -312,19 +417,30 @@ class PivotedLUFactorizer(Generic[Array]):
         return cols[k:] - self._L[k:] @ u12, u12
 
     def _first_small_pivot(self, upper: Array) -> int:
-        """Return the number of leading diagonal entries at or above the
-        tolerance, recording the termination if one is below it."""
+        """Return the number of leading diagonal entries that pass the
+        stopping test, recording the termination if one fails it.
+
+        The running maximum of the pivot magnitudes, the ``rtol``
+        reference, is a row maximum of a lower-triangular matrix, and the
+        first failure an ``argmax``, so the host reads one integer.
+        """
         bkd = self._bkd
         diag = bkd.abs(bkd.diag(upper))
-        for ii in range(int(diag.shape[0])):
-            value = bkd.to_float(diag[ii])
-            if value < self._tol:
-                self._termination_flag = 1
-                self._termination_msg = (
-                    f"pivot {value:.2e} is too small. Stopping factorization."
-                )
-                return ii
-        return int(diag.shape[0])
+        n = int(diag.shape[0])
+        running = bkd.max(bkd.tril(bkd.ones((n, n), dtype=diag.dtype) * diag), axis=1)
+        if self._pivot_max is not None:
+            running = bkd.maximum(running, self._pivot_max)
+        failed = (diag < self._atol + self._rtol * running) * 1.0
+        # A sentinel one past the end: argmax is n when every pivot passes.
+        sentinel = bkd.ones((1,), dtype=failed.dtype)
+        first = bkd.to_int(bkd.argmax(bkd.concatenate([failed, sentinel])))
+        if first < n:
+            self._termination_flag = 1
+            self._termination_msg = (
+                f"pivot {bkd.to_float(diag[first]):.2e} is too small. "
+                "Stopping factorization."
+            )
+        return first
 
     def _advance(self, width: int, forced: bool) -> bool:
         bkd = self._bkd
@@ -335,15 +451,8 @@ class PivotedLUFactorizer(Generic[Array]):
         if forced:
             if self._init_pivots is None:
                 raise ValueError("forced pivots need init_pivots")
-            rest = self._order[k:]
-            position = {row: ii for ii, row in enumerate(rest)}
-            local = [
-                position[bkd.to_int(self._init_pivots[ii])]
-                for ii in range(k, k + width)
-            ]
-            chosen = set(local)
-            perm = local + [ii for ii in range(nrest) if ii not in chosen]
-            schur = schur[bkd.asarray(perm, dtype=bkd.index_dtype())]
+            perm = self._forced_first(self._init_pivots[k : k + width], nrest)
+            schur = schur[perm]
             lower, upper = self._lu_nopivot(schur[:width])
             good = self._first_small_pivot(upper)
             if good == width and nrest > width:
@@ -351,9 +460,7 @@ class PivotedLUFactorizer(Generic[Array]):
                 lower = bkd.concatenate([lower, l21], axis=0)
         else:
             lu, swaps = bkd.lu_factor(schur[:, :width])
-            perm = _swaps_to_order(
-                [bkd.to_int(swaps[ii]) for ii in range(width)], nrest
-            )
+            perm = _swaps_to_permutation(swaps[:width], nrest, bkd)
             upper = bkd.triu(lu[:width])
             lower = bkd.tril(lu, k=-1) + bkd.eye(nrest, width, dtype=lu.dtype)
             good = self._first_small_pivot(upper)
@@ -366,6 +473,18 @@ class PivotedLUFactorizer(Generic[Array]):
             return False
         self._commit(perm, lower, upper, u12)
         return True
+
+    def _forced_first(self, forced: Array, nrest: int) -> Array:
+        """Permutation of the unpivoted rows putting the ``forced`` rows
+        first, in their given order, the others after in their order."""
+        bkd = self._bkd
+        rest = self._order[self.npivots() :]
+        # Local position of each forced row among the unpivoted rows.
+        local = bkd.argmax((rest[None, :] == forced[:, None]) * 1, axis=1)
+        nforced = int(forced.shape[0])
+        key = bkd.arange(nforced, nforced + nrest, dtype=bkd.index_dtype())
+        key = bkd.index_update(key, local, bkd.arange(nforced, dtype=key.dtype))
+        return bkd.argsort(key)
 
     def _lu_nopivot(self, block: Array) -> Tuple[Array, Array]:
         """Unit-lower ``L`` and upper ``U`` with ``block = L U``, no pivoting.
@@ -386,8 +505,8 @@ class PivotedLUFactorizer(Generic[Array]):
                 zeros = bkd.zeros((jj,), dtype=block.dtype)
                 urow = bkd.concatenate([zeros, work[jj, jj:]])
                 pivot = work[jj, jj]
-                if bkd.to_float(bkd.abs(pivot)) == 0.0:
-                    pivot = pivot + 1.0
+                # Replace an exact zero by one on the device, no host read.
+                pivot = pivot + bkd.equal(pivot, 0.0) * 1.0
                 lcol = bkd.concatenate([zeros, work[jj:, jj] / pivot])
                 work = work - lcol[:, None] * urow[None, :]
                 lcols.append(lcol)
@@ -418,18 +537,22 @@ class PivotedLUFactorizer(Generic[Array]):
         return lower, upper
 
     def _commit(
-        self, perm: List[int], lpanel: Array, upanel: Array, u12: Optional[Array]
+        self, perm: Array, lpanel: Array, upanel: Array, u12: Optional[Array]
     ) -> None:
         bkd = self._bkd
         k = self.npivots()
         width = int(upanel.shape[0])
-        rest = self._order[k:]
-        self._order = self._order[:k] + [rest[ii] for ii in perm]
+        self._order = bkd.concatenate([self._order[:k], self._order[k:][perm]])
+        panel_max = bkd.max(bkd.abs(bkd.diag(upanel)), keepdims=True)
+        self._pivot_max = (
+            panel_max
+            if self._pivot_max is None
+            else bkd.maximum(self._pivot_max, panel_max)
+        )
         if self._L is None or self._U is None or u12 is None:
             self._L, self._U = lpanel, upanel
             return
-        index = bkd.asarray(perm, dtype=bkd.index_dtype())
-        lold = bkd.concatenate([self._L[:k], self._L[k:][index]], axis=0)
+        lold = bkd.concatenate([self._L[:k], self._L[k:][perm]], axis=0)
         lnew = bkd.concatenate(
             [bkd.zeros((k, width), dtype=lpanel.dtype), lpanel], axis=0
         )
@@ -441,26 +564,40 @@ class PivotedLUFactorizer(Generic[Array]):
         self._U = bkd.concatenate([top, bottom], axis=0)
 
     # ---- extending and rescaling ---------------------------------------
-    def _dense(self) -> DenseColumnBlockOperator[Array]:
-        if not isinstance(self._operator, DenseColumnBlockOperator):
+    def _extendable(self) -> ExtendableColumnOperatorProtocol[Array]:
+        operator = self._operator
+        if not isinstance(operator, ExtendableColumnOperatorProtocol):
             raise TypeError(
-                f"{type(self._operator).__name__} cannot be extended; factorize a "
-                "stored matrix, or an operator that already has the new rows "
-                "or columns"
+                f"{type(operator).__name__} does not satisfy "
+                "ExtendableColumnOperatorProtocol (with_rows, with_columns); "
+                "factorize a stored matrix, or an operator that already has "
+                "the new rows or columns"
             )
-        return self._operator
+        return operator
 
     def add_columns(self, new_cols: Array) -> None:
-        """Append columns (nrows, nnew); they are read when pivots reach them."""
-        operator = self._dense()
+        """Append columns (nrows, nnew); they are read when pivots reach them.
+
+        Raises
+        ------
+        TypeError
+            If the matrix is not an :class:`ExtendableColumnOperatorProtocol`.
+        """
+        operator = self._extendable()
         if int(new_cols.shape[0]) != operator.nrows():
             raise ValueError("new_cols has the wrong number of rows")
         self._operator = operator.with_columns(new_cols)
 
     def add_rows(self, new_rows: Array) -> None:
-        """Append candidate rows (nnew, ncols)."""
+        """Append candidate rows (nnew, ncols).
+
+        Raises
+        ------
+        TypeError
+            If the matrix is not an :class:`ExtendableColumnOperatorProtocol`.
+        """
         bkd = self._bkd
-        operator = self._dense()
+        operator = self._extendable()
         if int(new_rows.shape[1]) != operator.ncols():
             raise ValueError("new_rows has the wrong number of columns")
         nold = operator.nrows()
@@ -470,7 +607,10 @@ class PivotedLUFactorizer(Generic[Array]):
             # l_new U = new_rows[:, :k]  <=>  U^T l_new^T = new_rows[:, :k]^T
             l_new = bkd.solve_triangular(self._U.T, new_rows[:, :k].T, lower=True).T
             self._L = bkd.concatenate([self._L, l_new], axis=0)
-        self._order = self._order + list(range(nold, nold + int(new_rows.shape[0])))
+        new_order = bkd.arange(
+            nold, nold + int(new_rows.shape[0]), dtype=bkd.index_dtype()
+        )
+        self._order = bkd.concatenate([self._order, new_order])
 
     def rescale_rows(self, scale: Array) -> None:
         r"""Factorize ``diag(scale) @ matrix`` instead, keeping the pivots.
@@ -494,17 +634,14 @@ class PivotedLUFactorizer(Generic[Array]):
                 f"scale must have shape ({self._operator.nrows()},), "
                 f"got {tuple(scale.shape)}"
             )
-        operator = self._operator
-        if isinstance(operator, (DenseColumnBlockOperator, RowScaledColumnOperator)):
-            self._operator = operator.row_scaled(scale)
-        else:
-            self._operator = RowScaledColumnOperator(operator, scale)
+        self._operator = self._operator.row_scaled(scale)
         if self._L is None or self._U is None:
             return
         k = self.npivots()
-        ordered = scale[bkd.asarray(self._order, dtype=bkd.index_dtype())]
+        ordered = scale[self._order]
         self._L = ordered[:, None] * self._L / ordered[None, :k]
         self._U = ordered[:k, None] * self._U
+        self._pivot_max = bkd.max(bkd.abs(bkd.diag(self._U)), keepdims=True)
 
     def __repr__(self) -> str:
         nrows, ncols = self._operator.nrows(), self._operator.ncols()

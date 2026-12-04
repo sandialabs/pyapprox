@@ -52,8 +52,10 @@ class LejaSampler(Generic[Array]):
     weighting : LejaWeightingProtocol[Array], optional
         Weighting strategy; the rows are scaled by the square roots of
         the weights.
-    tol : float
-        Tolerance for detecting singular pivots.
+    atol, rtol : float
+        Selection stops at a pivot of magnitude below ``atol + rtol`` times
+        the largest pivot so far (the weighted matrix is then numerically
+        rank deficient on the remaining candidates).
     factorizer : LejaFactorizerFactoryProtocol
         Builds the incremental pivoted LU of the weighted (ncandidates,
         nterms) matrix; :class:`~pyapprox.linalg.pivoted_lu.PivotedLUFactorizer`
@@ -66,7 +68,8 @@ class LejaSampler(Generic[Array]):
         basis: LejaBasisProtocol[Array],
         candidate_samples: Array,
         weighting: Optional[LejaWeightingProtocol[Array]] = None,
-        tol: float = 1e-14,
+        atol: float = 0.0,
+        rtol: float = 1e-14,
         factorizer: LejaFactorizerFactoryProtocol[Array] = PivotedLUFactorizer,
     ):
         if not callable(factorizer):
@@ -76,7 +79,8 @@ class LejaSampler(Generic[Array]):
             )
         self._bkd = bkd
         self._matrix = WeightedCandidateMatrix(bkd, basis, candidate_samples, weighting)
-        self._tol = tol
+        self._atol = atol
+        self._rtol = rtol
         self._make_factorizer = factorizer
         self._init_pivots: Optional[Array] = None
         self._factorizer: Optional[LejaFactorizerProtocol[Array]] = None
@@ -111,7 +115,8 @@ class LejaSampler(Generic[Array]):
             factorizer = self._make_factorizer(
                 self._bkd,
                 self._matrix.matrix(),
-                tol=self._tol,
+                atol=self._atol,
+                rtol=self._rtol,
                 init_pivots=self._init_pivots,
             )
             if not isinstance(factorizer, LejaFactorizerProtocol):
@@ -301,11 +306,12 @@ class WeightedLejaSampler(LejaSampler[Array]):
         basis: LejaBasisProtocol[Array],
         candidate_samples: Array,
         initial_weighting: Optional[LejaWeightingProtocol[Array]] = None,
-        tol: float = 1e-14,
+        atol: float = 0.0,
+        rtol: float = 1e-14,
         factorizer: LejaFactorizerFactoryProtocol[Array] = PivotedLUFactorizer,
     ):
         super().__init__(
-            bkd, basis, candidate_samples, initial_weighting, tol, factorizer
+            bkd, basis, candidate_samples, initial_weighting, atol, rtol, factorizer
         )
 
     def __repr__(self) -> str:

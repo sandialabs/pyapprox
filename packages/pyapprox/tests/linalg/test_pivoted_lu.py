@@ -15,7 +15,9 @@ from numpy.typing import NDArray
 from pyapprox.linalg.pivoted_lu import (
     ColumnBlockOperatorProtocol,
     DenseColumnBlockOperator,
+    ExtendableColumnOperatorProtocol,
     PivotedLUFactorizer,
+    RowScalableColumnOperatorProtocol,
 )
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
@@ -103,7 +105,7 @@ class TestPivotedLUFactorizer:
     def test_small_pivot_stops(self, bkd: Backend[Array]) -> None:
         matrix = graded(40, 6, 6)
         matrix[:, 4] = matrix[:, 0] + matrix[:, 1]  # rank deficient at column 4
-        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(matrix), tol=1e-10)
+        factorizer = PivotedLUFactorizer(bkd, bkd.asarray(matrix), rtol=1e-10)
         factorizer.factorize(6)
         assert not factorizer.success()
         assert factorizer.npivots() == 4
@@ -115,7 +117,7 @@ class TestPivotedLUFactorizer:
         factorizer = PivotedLUFactorizer(
             bkd,
             bkd.asarray(matrix),
-            tol=1e-12,
+            rtol=1e-12,
             init_pivots=bkd.asarray(forced, dtype=bkd.index_dtype()),
         )
         factorizer.factorize(10)
@@ -148,6 +150,57 @@ class TestPivotedLUFactorizer:
         factorizer = PivotedLUFactorizer(bkd, bkd.asarray(graded(10, 3, 9)))
         with pytest.raises(ValueError):
             factorizer.rescale_rows(bkd.ones((10, 1)))
+
+    def test_default_tolerance_is_scale_free(self, bkd: Backend[Array]) -> None:
+        """A matrix scaled by 1e-20 factors fully under the default relative
+        test; an absolute 1e-14 stops it at the first pivot."""
+        matrix = 1e-20 * graded(50, 8, 18)
+        relative = PivotedLUFactorizer(bkd, bkd.asarray(matrix))
+        relative.factorize(8)
+        assert relative.success()
+        bkd.assert_allclose(
+            relative.pivots(),
+            bkd.asarray(greedy_pivots(matrix, 8), dtype=bkd.index_dtype()),
+        )
+        absolute = PivotedLUFactorizer(bkd, bkd.asarray(matrix), atol=1e-14, rtol=0.0)
+        absolute.factorize(8)
+        assert not absolute.success()
+        assert absolute.npivots() == 0
+
+    def test_stop_does_not_depend_on_panel_split(self, bkd: Backend[Array]) -> None:
+        """The rtol reference is the largest pivot so far, carried across
+        calls: one panel and three give the same stop."""
+        matrix = graded(40, 8, 19)
+        matrix[:, 5] = matrix[:, 0] - 2.0 * matrix[:, 2]  # deficient at column 5
+        whole = PivotedLUFactorizer(bkd, bkd.asarray(matrix), rtol=1e-10)
+        whole.factorize(8)
+        steps = PivotedLUFactorizer(bkd, bkd.asarray(matrix), rtol=1e-10)
+        steps.factorize(2)
+        steps.update(4)
+        steps.update(8)
+        assert not whole.success() and not steps.success()
+        assert whole.npivots() == steps.npivots() == 5
+        bkd.assert_allclose(steps.pivots(), whole.pivots())
+
+    def test_rejects_negative_tolerances(self, bkd: Backend[Array]) -> None:
+        matrix = bkd.asarray(graded(10, 3, 20))
+        with pytest.raises(ValueError):
+            PivotedLUFactorizer(bkd, matrix, atol=-1.0)
+        with pytest.raises(ValueError):
+            PivotedLUFactorizer(bkd, matrix, rtol=-1e-14)
+
+    @pytest.mark.parametrize("bad", [[[1, 2]], [1, 4, 1], [0, 10], [-1, 3]], ids=str)
+    def test_rejects_bad_init_pivots(
+        self, bkd: Backend[Array], bad: list[int] | list[list[int]]
+    ) -> None:
+        """2D, a repeated row, a row past the end, a negative row."""
+        matrix = bkd.asarray(graded(10, 3, 21))
+        init = bkd.asarray(bad, dtype=bkd.index_dtype())
+        with pytest.raises(ValueError):
+            PivotedLUFactorizer(bkd, matrix, init_pivots=init)
+        factorizer = PivotedLUFactorizer(bkd, matrix)
+        with pytest.raises(ValueError):
+            factorizer.factorize(3, init_pivots=init)
 
 
 class LazyColumns(Generic[Array]):
@@ -197,9 +250,14 @@ class TestColumnOperators:
         )
 
     def test_operator_cannot_be_extended(self, bkd: Backend[Array]) -> None:
+        dense = DenseColumnBlockOperator(bkd.asarray(graded(30, 5, 13)), bkd)
+        assert isinstance(dense, ExtendableColumnOperatorProtocol)
+        assert isinstance(dense, RowScalableColumnOperatorProtocol)
         factorizer = PivotedLUFactorizer(bkd, LazyColumns(graded(30, 5, 13), bkd))
-        with pytest.raises(TypeError):
+        with pytest.raises(TypeError, match="ExtendableColumnOperatorProtocol"):
             factorizer.add_rows(bkd.asarray(graded(2, 5, 14)))
+        with pytest.raises(TypeError, match="ExtendableColumnOperatorProtocol"):
+            factorizer.add_columns(bkd.asarray(graded(30, 1, 14)))
 
     def test_dense_operator_shape_checks(self, bkd: Backend[Array]) -> None:
         with pytest.raises(ValueError):
