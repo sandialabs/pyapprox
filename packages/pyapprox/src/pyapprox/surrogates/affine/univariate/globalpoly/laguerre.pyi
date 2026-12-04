@@ -2,6 +2,7 @@
 # ruff: noqa
 from typing import Generic
 from typing import Optional
+from typing import Union
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import OrthonormalPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import extend_recurrence_rows
 from pyapprox.util.backends.protocols import Array

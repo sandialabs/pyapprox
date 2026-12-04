@@ -6,7 +6,10 @@ from pyapprox.linalg.pivoted_lu import PivotedLUFactorizer
 from pyapprox.linalg.pivoted_qr import PivotedQRFactorizer
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.polynomials.leja.candidate_matrix import WeightedCandidateMatrix
 from pyapprox.polynomials.leja.protocols import LejaBasisProtocol
+from pyapprox.polynomials.leja.protocols import LejaFactorizerFactoryProtocol
+from pyapprox.polynomials.leja.protocols import LejaFactorizerProtocol
 from pyapprox.polynomials.leja.protocols import LejaWeightingProtocol
 from pyapprox.polynomials.leja.multivariate import LejaSampler as LejaSampler
 from pyapprox.polynomials.leja.multivariate import FeketeSampler as FeketeSampler

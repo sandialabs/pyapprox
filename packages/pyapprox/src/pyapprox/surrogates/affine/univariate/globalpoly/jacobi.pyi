@@ -4,6 +4,7 @@ import math
 from typing import Generic
 from typing import Optional
 from typing import Tuple
+from typing import Union
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import OrthonormalPolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import extend_recurrence_rows
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import gauss_lobatto_rule
