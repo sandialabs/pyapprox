@@ -215,16 +215,25 @@ class GammaMarginal(Generic[Array]):
         """Return the number of variables (always 1 for univariate)."""
         return 1
 
-    def shape(self) -> float:
-        """Return the shape parameter."""
-        return self._bkd.to_float(self._shape_hyp.exp_values()[0])
+    def shape(self) -> Array:
+        """Return the shape parameter, shape ``(1,)``.
 
-    def scale(self) -> float:
-        """Return the scale parameter."""
-        return self._bkd.to_float(self._scale_hyp.exp_values()[0])
+        The value keeps the autograd graph of the hyperparameters.
+        """
+        return self._shape_hyp.exp_values()
 
-    def rate(self) -> float:
-        """Return the rate parameter (1/scale)."""
+    def scale(self) -> Array:
+        """Return the scale parameter, shape ``(1,)``.
+
+        The value keeps the autograd graph of the hyperparameters.
+        """
+        return self._scale_hyp.exp_values()
+
+    def rate(self) -> Array:
+        """Return the rate parameter (1/scale), shape ``(1,)``.
+
+        The value keeps the autograd graph of the hyperparameters.
+        """
         return 1.0 / self.scale()
 
     def pdf(self, samples: Array) -> Array:
@@ -379,7 +388,9 @@ class GammaMarginal(Generic[Array]):
         probs_np = self._bkd.to_numpy(probs_1d[jdx])
         from scipy import stats
 
-        scipy_rv = stats.gamma(self.shape(), scale=self.scale())
+        scipy_rv = stats.gamma(
+            self._bkd.to_float(self.shape()), scale=self._bkd.to_float(self.scale())
+        )
         init_guess = self._bkd.asarray(scipy_rv.ppf(probs_np))
 
         # Newton iteration (1 step for autograd)
@@ -451,10 +462,12 @@ class GammaMarginal(Generic[Array]):
         Array
             Random samples. Shape: (1, nsamples) for protocol compliance.
         """
+        shape = self._bkd.to_float(self.shape())
+        scale = self._bkd.to_float(self.scale())
         if rng is None:
-            samples = np.random.gamma(self.shape(), self.scale(), nsamples)
+            samples = np.random.gamma(shape, scale, nsamples)
         else:
-            samples = rng.gamma(self.shape(), self.scale(), nsamples)
+            samples = rng.gamma(shape, scale, nsamples)
         return self._bkd.reshape(self._bkd.asarray(samples), (1, nsamples))
 
     def mean_value(self) -> float:
@@ -468,7 +481,7 @@ class GammaMarginal(Generic[Array]):
         float
             Mean value.
         """
-        return self.shape() * self.scale()
+        return self._bkd.to_float(self.shape()) * self._bkd.to_float(self.scale())
 
     def variance(self) -> float:
         """
@@ -481,7 +494,7 @@ class GammaMarginal(Generic[Array]):
         float
             Variance value.
         """
-        return self.shape() * self.scale() ** 2
+        return self._bkd.to_float(self.shape()) * self._bkd.to_float(self.scale()) ** 2
 
     def std(self) -> float:
         """
@@ -684,8 +697,13 @@ class GammaMarginal(Generic[Array]):
         """Check equality with another GammaMarginal."""
         if not isinstance(other, GammaMarginal):
             return False
-        return self.shape() == other.shape() and self.scale() == other.scale()
+        bkd = self._bkd
+        return bkd.to_float(self.shape()) == bkd.to_float(
+            other.shape()
+        ) and bkd.to_float(self.scale()) == bkd.to_float(other.scale())
 
     def __repr__(self) -> str:
         """Return string representation."""
-        return f"GammaMarginal(shape={self.shape()}, scale={self.scale()})"
+        shape = self._bkd.to_float(self.shape())
+        scale = self._bkd.to_float(self.scale())
+        return f"GammaMarginal(shape={shape}, scale={scale})"

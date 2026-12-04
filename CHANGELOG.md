@@ -154,6 +154,11 @@ section is renamed to the version number when a release is tagged (see
   `GammaMarginal`; the CDF's cost grows slowly with it (128 iterations
   at 1000). For speed without derivatives, use
   `ScipyContinuousMarginal(scipy.stats.beta(...), bkd)`.
+- **Breaking: `BetaMarginal.alpha()`/`.beta()` and
+  `GammaMarginal.shape()`/`.scale()`/`.rate()` return arrays of shape
+  `(1,)` instead of Python floats**, so derivatives with respect to the
+  hyperparameters flow through them. Callers that need a float convert
+  with `bkd.to_float(...)`.
 - **Breaking: `FunctionMarginalizer` integrates against a measure its
   rules state.** `FunctionMarginalizer(function, rule_provider)` no
   longer takes `bkd` (it uses the function's) and takes a

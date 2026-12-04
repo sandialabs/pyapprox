@@ -173,13 +173,19 @@ def exact_polynomial_for_marginal(
         )
     if isinstance(marginal, BetaMarginal):
         return MarginalPolynomial(
-            JacobiPolynomial1D(marginal.beta() - 1, marginal.alpha() - 1, bkd),
+            JacobiPolynomial1D(
+                bkd.to_float(marginal.beta()) - 1,
+                bkd.to_float(marginal.alpha()) - 1,
+                bkd,
+            ),
             BoundedAffineTransform1D(bkd, *marginal.bounds()),
         )
     if isinstance(marginal, GammaMarginal):
         return MarginalPolynomial(
-            LaguerrePolynomial1D(bkd, rho=marginal.shape() - 1),
-            UnboundedAffineTransform1D(bkd, loc=0.0, scale=marginal.scale()),
+            LaguerrePolynomial1D(bkd, rho=bkd.to_float(marginal.shape()) - 1),
+            UnboundedAffineTransform1D(
+                bkd, loc=0.0, scale=bkd.to_float(marginal.scale())
+            ),
         )
     if isinstance(marginal, ScipyDiscreteMarginal):
         family = _closed_form_discrete_family(marginal.name, marginal.shapes, bkd)

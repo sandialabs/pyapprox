@@ -145,21 +145,19 @@ class ConditionalBeta(Generic[Array]):
 
         self._log_alpha_jac: Optional[JacobianFn[Array]] = None
         self._log_beta_jac: Optional[JacobianFn[Array]] = None
-        if isinstance(f1, ObjectiveProtocol) and isinstance(
-            f2, ObjectiveProtocol
-        ):
+        if isinstance(f1, ObjectiveProtocol) and isinstance(f2, ObjectiveProtocol):
             jac1 = f1.derivatives().jacobian
             jac2 = f2.derivatives().jacobian
             if jac1 is not None and jac2 is not None:
                 self._log_alpha_jac = jac1
                 self._log_beta_jac = jac2
 
-        self._log_alpha_params: Optional[
-            ComponentWithParamJacobianProtocol[Array]
-        ] = None
-        self._log_beta_params: Optional[
-            ComponentWithParamJacobianProtocol[Array]
-        ] = None
+        self._log_alpha_params: Optional[ComponentWithParamJacobianProtocol[Array]] = (
+            None
+        )
+        self._log_beta_params: Optional[ComponentWithParamJacobianProtocol[Array]] = (
+            None
+        )
         if isinstance(f1, ComponentWithParamJacobianProtocol) and isinstance(
             f2, ComponentWithParamJacobianProtocol
         ):
@@ -201,6 +199,7 @@ class ConditionalBeta(Generic[Array]):
             If not both component functions expose hyp_list().
         """
         return int(self.hyp_list().nparams())
+
     def _sync_param_funcs(self) -> None:
         """Sync parameter functions from hyp_list values."""
         if isinstance(self._log_alpha_func, ComponentWithSyncParamsProtocol):
@@ -598,11 +597,13 @@ class ConditionalBeta(Generic[Array]):
         self._sync_param_funcs()
         a1 = self._bkd.exp(self._log_alpha_func(x))  # (1, N)
         b1 = self._bkd.exp(self._log_beta_func(x))  # (1, N)
-        a2 = self._bkd.asarray([prior.alpha()])  # (1,)
-        b2 = self._bkd.asarray([prior.beta()])  # (1,)
-        log_B = lambda a, b: (  # noqa: E731
-            self._bkd.gammaln(a) + self._bkd.gammaln(b) - self._bkd.gammaln(a + b)
-        )
+        a2 = prior.alpha()  # (1,)
+        b2 = prior.beta()  # (1,)
+        bkd = self._bkd
+
+        def log_B(a: Array, b: Array) -> Array:
+            return bkd.gammaln(a) + bkd.gammaln(b) - bkd.gammaln(a + b)
+
         return (
             log_B(a2, b2)
             - log_B(a1, b1)

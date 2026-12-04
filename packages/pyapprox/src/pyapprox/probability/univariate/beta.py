@@ -249,13 +249,19 @@ class BetaMarginal(Generic[Array]):
         """Return the number of variables (always 1 for univariate)."""
         return 1
 
-    def alpha(self) -> float:
-        """Return the alpha shape parameter."""
-        return self._bkd.to_float(self._alpha_hyp.exp_values()[0])
+    def alpha(self) -> Array:
+        """Return the alpha shape parameter, shape ``(1,)``.
 
-    def beta(self) -> float:
-        """Return the beta shape parameter."""
-        return self._bkd.to_float(self._beta_hyp.exp_values()[0])
+        The value keeps the autograd graph of the hyperparameters.
+        """
+        return self._alpha_hyp.exp_values()
+
+    def beta(self) -> Array:
+        """Return the beta shape parameter, shape ``(1,)``.
+
+        The value keeps the autograd graph of the hyperparameters.
+        """
+        return self._beta_hyp.exp_values()
 
     def pdf(self, samples: Array) -> Array:
         """
@@ -519,10 +525,12 @@ class BetaMarginal(Generic[Array]):
             Random samples in [lb, ub]. Shape: (1, nsamples) for protocol compliance.
         """
         # Generate samples in [0, 1] and transform to [lb, ub]
+        alpha = self._bkd.to_float(self.alpha())
+        beta = self._bkd.to_float(self.beta())
         if rng is None:
-            samples_01 = np.random.beta(self.alpha(), self.beta(), nsamples)
+            samples_01 = np.random.beta(alpha, beta, nsamples)
         else:
-            samples_01 = rng.beta(self.alpha(), self.beta(), nsamples)
+            samples_01 = rng.beta(alpha, beta, nsamples)
         samples = self._lb + samples_01 * self._scale
         return self._bkd.reshape(self._bkd.asarray(samples), (1, nsamples))
 
@@ -539,7 +547,9 @@ class BetaMarginal(Generic[Array]):
         float
             Mean value.
         """
-        mean_01 = self.alpha() / (self.alpha() + self.beta())
+        alpha = self._bkd.to_float(self.alpha())
+        beta = self._bkd.to_float(self.beta())
+        mean_01 = alpha / (alpha + beta)
         return self._lb + self._scale * mean_01
 
     def variance(self) -> float:
@@ -556,8 +566,10 @@ class BetaMarginal(Generic[Array]):
         float
             Variance value.
         """
-        ab = self.alpha() + self.beta()
-        var_01 = (self.alpha() * self.beta()) / (ab**2 * (ab + 1))
+        alpha = self._bkd.to_float(self.alpha())
+        beta = self._bkd.to_float(self.beta())
+        ab = alpha + beta
+        var_01 = (alpha * beta) / (ab**2 * (ab + 1))
         return self._scale**2 * var_01
 
     def std(self) -> float:
@@ -832,16 +844,16 @@ class BetaMarginal(Generic[Array]):
         """Check equality with another BetaMarginal."""
         if not isinstance(other, BetaMarginal):
             return False
+        bkd = self._bkd
         return (
-            self.alpha() == other.alpha()
-            and self.beta() == other.beta()
+            bkd.to_float(self.alpha()) == bkd.to_float(other.alpha())
+            and bkd.to_float(self.beta()) == bkd.to_float(other.beta())
             and self._lb == other._lb
             and self._ub == other._ub
         )
 
     def __repr__(self) -> str:
         """Return string representation."""
-        return (
-            f"BetaMarginal(alpha={self.alpha()}, beta={self.beta()}, "
-            f"lb={self._lb}, ub={self._ub})"
-        )
+        alpha = self._bkd.to_float(self.alpha())
+        beta = self._bkd.to_float(self.beta())
+        return f"BetaMarginal(alpha={alpha}, beta={beta}, lb={self._lb}, ub={self._ub})"

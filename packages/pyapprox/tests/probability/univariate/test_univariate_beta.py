@@ -56,16 +56,14 @@ class TestBetaMarginal:
         assert self._dist.nvars() == 1
 
     def test_shape_parameters(self) -> None:
-        """Test shape parameter accessors."""
-        assert self._bkd.allclose(
-            self._bkd.asarray([self._dist.alpha()]),
-            self._bkd.asarray([self._alpha]),
-            atol=1e-10,
+        """Test shape parameter accessors return (1,) arrays."""
+        assert self._dist.alpha().shape == (1,)
+        assert self._dist.beta().shape == (1,)
+        self._bkd.assert_allclose(
+            self._dist.alpha(), self._bkd.asarray([self._alpha]), rtol=1e-12
         )
-        assert self._bkd.allclose(
-            self._bkd.asarray([self._dist.beta()]),
-            self._bkd.asarray([self._beta]),
-            atol=1e-10,
+        self._bkd.assert_allclose(
+            self._dist.beta(), self._bkd.asarray([self._beta]), rtol=1e-12
         )
 
     def test_pdf_matches_scipy(self) -> None:
@@ -612,6 +610,24 @@ class TestBetaCDF:
             bkd.asarray([stats.beta(1500.0, 2.0).cdf(x)]),
             rtol=1e-11,
         )
+
+    def test_shape_accessors_keep_the_graph(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """alpha() and beta() differentiate in the log hyperparameters:
+        the Jacobian of (alpha, beta) in (log alpha, log beta) is
+        diag(alpha, beta)."""
+        bkd = autodiff_bkd
+        dist = BetaMarginal(0.4, 20.0, bkd)
+
+        def shapes(params: Array) -> Array:
+            dist.hyp_list().set_active_values(params)
+            return bkd.concatenate([dist.alpha(), dist.beta()])
+
+        params = dist.hyp_list().get_active_values()
+        jacobian = bkd.jacobian(shapes, params)
+        dist.hyp_list().set_active_values(params)
+        bkd.assert_allclose(jacobian, bkd.diag(bkd.asarray([0.4, 20.0])), rtol=1e-12)
 
     def test_iterations_for_max_shape(self) -> None:
         """73 at 100, 128 at the default 1000; positive only."""

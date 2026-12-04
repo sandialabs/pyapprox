@@ -40,21 +40,18 @@ class TestGammaMarginal:
         assert self._dist.nvars() == 1
 
     def test_shape_parameters(self) -> None:
-        """Test shape and scale parameter accessors."""
-        assert self._bkd.allclose(
-            self._bkd.asarray([self._dist.shape()]),
-            self._bkd.asarray([self._shape]),
-            atol=1e-10,
+        """Test shape, scale and rate accessors return (1,) arrays."""
+        assert self._dist.shape().shape == (1,)
+        assert self._dist.scale().shape == (1,)
+        assert self._dist.rate().shape == (1,)
+        self._bkd.assert_allclose(
+            self._dist.shape(), self._bkd.asarray([self._shape]), rtol=1e-12
         )
-        assert self._bkd.allclose(
-            self._bkd.asarray([self._dist.scale()]),
-            self._bkd.asarray([self._scale]),
-            atol=1e-10,
+        self._bkd.assert_allclose(
+            self._dist.scale(), self._bkd.asarray([self._scale]), rtol=1e-12
         )
-        assert self._bkd.allclose(
-            self._bkd.asarray([self._dist.rate()]),
-            self._bkd.asarray([1.0 / self._scale]),
-            atol=1e-10,
+        self._bkd.assert_allclose(
+            self._dist.rate(), self._bkd.asarray([1.0 / self._scale]), rtol=1e-12
         )
 
     def test_pdf_matches_scipy(self) -> None:
@@ -284,6 +281,27 @@ class TestGammaMarginalAutograd:
         rate = 1.0 / self.SCALE
         expected = dist(samples) * ((self.SHAPE - 1.0) / samples - rate)
         bkd.assert_allclose(_grad_of_sum(bkd, dist, samples), expected, rtol=1e-6)
+
+    def test_parameter_accessors_keep_the_graph(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """shape(), scale() and rate() differentiate in the log
+        hyperparameters (log k, log s): the Jacobian of (k, s, 1/s) is
+        [[k, 0], [0, s], [0, -1/s]]."""
+        bkd = autodiff_bkd
+        dist = GammaMarginal(self.SHAPE, self.SCALE, bkd)
+
+        def parameters(params: Array) -> Array:
+            dist.hyp_list().set_active_values(params)
+            return bkd.concatenate([dist.shape(), dist.scale(), dist.rate()])
+
+        params = dist.hyp_list().get_active_values()
+        jacobian = bkd.jacobian(parameters, params)
+        dist.hyp_list().set_active_values(params)
+        expected = bkd.asarray(
+            [[self.SHAPE, 0.0], [0.0, self.SCALE], [0.0, -1.0 / self.SCALE]]
+        )
+        bkd.assert_allclose(jacobian, expected, rtol=1e-12)
 
 
 def _reference_columns(bkd: Backend[Array]) -> tuple[Array, ...]:
