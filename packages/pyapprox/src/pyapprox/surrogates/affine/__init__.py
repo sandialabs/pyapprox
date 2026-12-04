@@ -90,13 +90,9 @@ from pyapprox.polynomials.univariate import (
     WeightedSamplePolynomial1D,
 )
 from pyapprox.surrogates.affine.basis import (
-    FixedTensorProductQuadratureRule,
     # Core basis classes
     MultiIndexBasis,
     OrthonormalPolynomialBasis,
-    # Quadrature rules
-    QuadratureRule,
-    TensorProductQuadratureRule,
 )
 from pyapprox.surrogates.affine.expansions import (
     # Base class
@@ -260,10 +256,6 @@ __all__ = [
     # Multivariate basis
     "MultiIndexBasis",
     "OrthonormalPolynomialBasis",
-    # Quadrature rules
-    "QuadratureRule",
-    "TensorProductQuadratureRule",
-    "FixedTensorProductQuadratureRule",
     # Expansions
     "BasisExpansion",
     "PolynomialChaosExpansion",

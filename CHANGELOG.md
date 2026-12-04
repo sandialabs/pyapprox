@@ -555,6 +555,16 @@ section is renamed to the version number when a release is tagged (see
   mapper, nchunks)`), and the experimental
   `ParallelGaussianOEDInnerLoopLikelihood` and `ParallelKLOEDObjective`
   from `pyapprox.expdesign`.
+- **Breaking:** module `pyapprox.surrogates.affine.basis.quadrature_rules`
+  with its `QuadratureRule`, `TensorProductQuadratureRule` and
+  `FixedTensorProductQuadratureRule`, and their re-exports from
+  `pyapprox.surrogates.affine.basis` and `pyapprox.surrogates.affine`.
+  For E[f(X)] under independent marginals use
+  `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals`;
+  for canonical-domain rules, `pyapprox.quadrature.CommonMeasureTensorRule`
+  or `MixedMeasureTensorRule` over `ReferenceRule1D` factors, or
+  `pyapprox.quadrature.TensorProductQuadratureRule(bkd, rules,
+  npoints_1d)`; stored points and weights need no class.
 
 ## [2.0.0] - 2026-06-07
 

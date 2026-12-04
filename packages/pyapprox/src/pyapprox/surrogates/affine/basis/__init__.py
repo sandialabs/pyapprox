@@ -13,19 +13,10 @@ from pyapprox.surrogates.affine.basis.multiindex import (
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
 )
-from pyapprox.surrogates.affine.basis.quadrature_rules import (
-    FixedTensorProductQuadratureRule,
-    QuadratureRule,
-    TensorProductQuadratureRule,
-)
 
 __all__ = [
     # Core basis classes
     "MultiIndexBasis",
     "OrthonormalPolynomialBasis",
     "KernelBasis",
-    # Quadrature rules
-    "QuadratureRule",
-    "TensorProductQuadratureRule",
-    "FixedTensorProductQuadratureRule",
 ]
