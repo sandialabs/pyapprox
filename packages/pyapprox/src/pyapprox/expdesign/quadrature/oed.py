@@ -9,7 +9,7 @@ methods (Sobol, Halton). Drawing prior and noise independently from separate
 samplers destroys these properties.
 """
 
-from typing import Callable, Generic, List, Tuple, Union
+from typing import Callable, Generic, List, Tuple
 
 import numpy as np
 
@@ -18,24 +18,15 @@ from pyapprox.expdesign.protocols.oed import (
     GaussianInferenceProblemProtocol,
 )
 from pyapprox.probability.joint import IndependentJoint
-from pyapprox.probability.protocols import DistributionProtocol
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.probability.univariate import GaussianMarginal
-from pyapprox.quadrature.sampling.halton import DistributionWithInvCDF
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.protocols.sampling import QuadratureSamplerProtocol
-
-# Type for distributions accepted by from_problem sampler_factory
-OEDDistribution = Union[
-    DistributionWithInvCDF[Array], DistributionProtocol[Array]
-]
 
 
 def _is_diagonal(matrix: np.ndarray, atol: float = 1e-12) -> bool:
     """Check if a matrix is diagonal within tolerance."""
-    return bool(np.allclose(
-        matrix - np.diag(np.diag(matrix)), 0.0, atol=atol
-    ))
+    return bool(np.allclose(matrix - np.diag(np.diag(matrix)), 0.0, atol=atol))
 
 
 def build_oed_joint_distribution(
@@ -93,7 +84,9 @@ def build_oed_joint_distribution(
         mean_np = bkd.to_numpy(problem.prior_mean()).ravel()
         prior_marginals = [
             GaussianMarginal(
-                float(mean_np[i]), float(np.sqrt(cov_np[i, i])), bkd,
+                float(mean_np[i]),
+                float(np.sqrt(cov_np[i, i])),
+                bkd,
             )
             for i in range(problem.nparams())
         ]
@@ -209,10 +202,12 @@ class OEDQuadratureSampler(Generic[Array]):
         Examples
         --------
         >>> from pyapprox.expdesign.quadrature import HaltonSampler
+        >>> from pyapprox.probability.transforms import InverseCDFTransform
+        >>> from pyapprox.quadrature.pushforward import CubatureSequence
         >>> sampler = OEDQuadratureSampler.from_problem(
         ...     problem,
-        ...     lambda dist, bkd: HaltonSampler(
-        ...         dist.nvars(), bkd, distribution=dist,
+        ...     lambda dist, bkd: CubatureSequence(
+        ...         HaltonSampler(dist.nvars(), bkd), InverseCDFTransform(dist)
         ...     ),
         ...     bkd,
         ... )
@@ -255,9 +250,7 @@ class OEDQuadratureSampler(Generic[Array]):
         joint, weights = self._joint_sampler.sample(nsamples)
         return joint[: self._nparams, :], weights
 
-    def sample_joint(
-        self, nsamples: int
-    ) -> Tuple[Array, Array, Array]:
+    def sample_joint(self, nsamples: int) -> Tuple[Array, Array, Array]:
         """Sample from joint prior-data distribution.
 
         Parameters

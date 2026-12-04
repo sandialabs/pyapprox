@@ -73,6 +73,7 @@ from pyapprox_benchmarks.expdesign.advection_diffusion import (
     build_obstructed_advection_diffusion_oed_problem,
 )
 from pyapprox.expdesign.data import OEDDataGenerator, OEDDataManager
+from pyapprox.expdesign.quadrature.strategies import HaltonStrategy
 from pyapprox.expdesign import (
     GaussianOEDInnerLoopLikelihood,
     StandardDeviationMeasure,
@@ -185,7 +186,7 @@ plt.show()
 # ------------------------------------------------------------------
 nout = 5     # outer loop samples (use 10_000 in practice)
 nin  = 5     # inner loop samples (use 10_000 in practice)
-quad_type = "Halton"    # Halton gives better convergence than MC for smooth integrands
+strategy = HaltonStrategy()  # Halton gives better convergence than MC for smooth integrands
 
 data_gen = OEDDataGenerator(bkd)
 
@@ -196,7 +197,7 @@ noise_cov_diag = bkd.full((nobs_total,), noise_std**2)
 
 joint_variable = data_gen.joint_prior_noise_variable(prior, noise_cov_diag)
 outerloop_samples, outerloop_weights = data_gen.setup_quadrature_data(
-    quadrature_type=quad_type,
+    strategy=strategy,
     variable=joint_variable,
     nsamples=nout,
     loop="outer",
@@ -204,7 +205,7 @@ outerloop_samples, outerloop_weights = data_gen.setup_quadrature_data(
 
 # Inner loop needs only prior samples
 innerloop_samples, innerloop_weights = data_gen.setup_quadrature_data(
-    quadrature_type=quad_type,
+    strategy=strategy,
     variable=prior,
     nsamples=nin,
     loop="inner",
@@ -222,7 +223,7 @@ data_dir  = "data"
 os.makedirs(data_dir, exist_ok=True)
 filename  = os.path.join(
     data_dir,
-    f"advec_diff_oed_n{nout}_m{nin}_{quad_type}.pkl"
+    f"advec_diff_oed_n{nout}_m{nin}_{type(strategy).__name__}.pkl"
 )
 
 data_manager = OEDDataManager(bkd)
@@ -359,7 +360,7 @@ plt.show()
    the objective value as a function of `nout_oed`. At what point does it
    stop changing meaningfully?
 
-3. Compare the design obtained with `quad_type = "Halton"` vs. `"MC"` for
+3. Compare the design obtained with `HaltonStrategy()` vs. `MCStrategy()` for
    the same total number of samples. Is there a visible difference in the
    weight distribution?
 

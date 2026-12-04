@@ -7,13 +7,14 @@ supports any forward model satisfying FunctionProtocol, enabling
 both linear and nonlinear models.
 """
 
-# TODO: This factory is only for KL based OED modify file doc string and rename file name
+# TODO: This factory is only for KL based OED; modify the module docstring
+# and rename the file.
 
 from typing import List, Optional
 
 from pyapprox.expdesign.likelihood import GaussianOEDInnerLoopLikelihood
 from pyapprox.expdesign.objective.kl_objective import KLOEDObjective
-from pyapprox.expdesign.quadrature.strategies import SamplerStrategy, get_sampler
+from pyapprox.expdesign.quadrature.strategies import GaussStrategy, SamplerStrategy
 from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.protocols.distribution import MarginalProtocol
@@ -26,8 +27,8 @@ def create_kl_oed_objective(
     forward_model: FunctionProtocol[Array],
     noise_variances: Array,
     bkd: Backend[Array],
-    outer_sampler_type: str = "gauss",
-    inner_sampler_type: str = "gauss",
+    outer_strategy: Optional[SamplerStrategy[Array]] = None,
+    inner_strategy: Optional[SamplerStrategy[Array]] = None,
     nouter_approx: int = 100000,
     ninner_approx: int = 1000,
     outer_seed: Optional[int] = None,
@@ -57,12 +58,12 @@ def create_kl_oed_objective(
         Observation noise variances. Shape: (nobs,)
     bkd : Backend[Array]
         Computational backend.
-    outer_sampler_type : str, optional
-        Sampler type for outer loop. Options: "gauss", "mc", "halton", "sobol".
-        Default "gauss".
-    inner_sampler_type : str, optional
-        Sampler type for inner loop. Options: "gauss", "mc", "halton", "sobol".
-        Default "gauss".
+    outer_strategy : SamplerStrategy[Array], optional
+        Draws the outer-loop samples, e.g. ``GaussStrategy()``,
+        ``MCStrategy()``, ``HaltonStrategy()`` or ``SobolStrategy()``.
+        Default ``GaussStrategy()``.
+    inner_strategy : SamplerStrategy[Array], optional
+        Draws the inner-loop samples. Default ``GaussStrategy()``.
     nouter_approx : int, optional
         Approximate number of outer loop samples. For Gauss quadrature,
         actual count is npoints_1d^(nparams+nobs). Default 100000.
@@ -84,8 +85,21 @@ def create_kl_oed_objective(
     ValueError
         If forward_model.nvars() doesn't match prior.nvars().
     TypeError
-        If Gauss quadrature is requested but marginals are not Gaussian.
+        If a strategy does not satisfy SamplerStrategy, or Gauss
+        quadrature is requested but marginals are not Gaussian.
     """
+    if outer_strategy is None:
+        outer_strategy = GaussStrategy()
+    if inner_strategy is None:
+        inner_strategy = GaussStrategy()
+    for name, strategy in (
+        ("outer_strategy", outer_strategy),
+        ("inner_strategy", inner_strategy),
+    ):
+        if not isinstance(strategy, SamplerStrategy):
+            raise TypeError(
+                f"{name} must satisfy SamplerStrategy, got {type(strategy).__name__}"
+            )
     nobs = forward_model.nqoi()
     nparams = prior.nvars()
 
@@ -101,10 +115,6 @@ def create_kl_oed_objective(
     outer_marginals: List[MarginalProtocol[Array]] = list(prior.marginals())
     outer_marginals += [GaussianMarginal(0.0, 1.0, bkd) for _ in range(nobs)]
     outer_joint = IndependentJoint(outer_marginals, bkd)
-
-    # Get sampler strategies
-    outer_strategy: SamplerStrategy[Array] = get_sampler(outer_sampler_type)()
-    inner_strategy: SamplerStrategy[Array] = get_sampler(inner_sampler_type)()
 
     # Sample from outer joint distribution
     outer_samples, outer_weights = outer_strategy.sample(

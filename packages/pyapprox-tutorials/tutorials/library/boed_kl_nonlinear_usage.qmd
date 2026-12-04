@@ -77,6 +77,7 @@ import matplotlib.pyplot as plt
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox_benchmarks.expdesign.lotka_volterra import LotkaVolterraPredictionOEDProblem
 from pyapprox.expdesign.data import OEDDataGenerator
+from pyapprox.expdesign.quadrature.strategies import MCStrategy
 from pyapprox.expdesign import (
     GaussianOEDInnerLoopLikelihood,
     create_kl_oed_objective_from_data,
@@ -153,7 +154,7 @@ data_gen = OEDDataGenerator(bkd)
 nouter = 3_000
 noise_cov_diag = bkd.full((nobs,), noise_std**2)
 outerloop_samples, outerloop_weights = data_gen.setup_quadrature_data(
-    quadrature_type="MC",
+    strategy=MCStrategy(),
     variable=data_gen.joint_prior_noise_variable(prior, noise_cov_diag),
     nsamples=nouter,
     loop="outer",
@@ -163,7 +164,7 @@ outerloop_samples, outerloop_weights = data_gen.setup_quadrature_data(
 import math
 ninner = int(math.sqrt(nouter))    # rule-of-thumb: sqrt of outer budget
 innerloop_samples, innerloop_weights = data_gen.setup_quadrature_data(
-    quadrature_type="MC",
+    strategy=MCStrategy(),
     variable=prior,
     nsamples=ninner,
     loop="inner",

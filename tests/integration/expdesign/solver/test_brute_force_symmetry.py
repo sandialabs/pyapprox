@@ -16,6 +16,11 @@ import pytest
 from pyapprox.expdesign.objective import (
     create_kl_oed_objective,
 )
+from pyapprox.expdesign.quadrature.strategies import (
+    GaussStrategy,
+    MCStrategy,
+    SamplerStrategy,
+)
 from pyapprox.expdesign.solver import BruteForceKLOEDSolver
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
@@ -56,8 +61,8 @@ class LinearForwardModel(Generic[Array]):
 def create_kl_oed_objective_from_benchmark(
     benchmark: LinearGaussianKLOEDBenchmark[Array],
     bkd: Backend[Array],
-    outer_sampler_type: str = "gauss",
-    inner_sampler_type: str = "gauss",
+    outer_strategy: SamplerStrategy[Array],
+    inner_strategy: SamplerStrategy[Array],
     nouter_approx: int = 100000,
     ninner_approx: int = 1000,
     outer_seed: int | None = None,
@@ -83,8 +88,8 @@ def create_kl_oed_objective_from_benchmark(
         forward_model,
         noise_variances,
         bkd,
-        outer_sampler_type=outer_sampler_type,
-        inner_sampler_type=inner_sampler_type,
+        outer_strategy=outer_strategy,
+        inner_strategy=inner_strategy,
         nouter_approx=nouter_approx,
         ninner_approx=ninner_approx,
         outer_seed=outer_seed,
@@ -145,8 +150,8 @@ class TestBruteForceSymmetryStandalone:
         objective = create_kl_oed_objective_from_benchmark(
             benchmark,
             bkd,
-            outer_sampler_type="gauss",
-            inner_sampler_type="gauss",
+            outer_strategy=GaussStrategy(),
+            inner_strategy=GaussStrategy(),
             nouter_approx=nouter,
             ninner_approx=ninner,
         )
@@ -224,8 +229,8 @@ class TestBruteForceSymmetryStandalone:
         objective = create_kl_oed_objective_from_benchmark(
             benchmark,
             bkd,
-            outer_sampler_type="gauss",
-            inner_sampler_type="gauss",
+            outer_strategy=GaussStrategy(),
+            inner_strategy=GaussStrategy(),
             nouter_approx=nouter,
             ninner_approx=ninner,
         )
@@ -241,7 +246,8 @@ class TestBruteForceSymmetryStandalone:
         )
 
     def test_store_all_populates_lists(
-        self, bkd: Backend[Array],
+        self,
+        bkd: Backend[Array],
     ) -> None:
         """Test that store_all=True populates all_indices and all_eigs."""
         # Simple setup with nobs=4, k=2
@@ -253,8 +259,8 @@ class TestBruteForceSymmetryStandalone:
         objective = create_kl_oed_objective_from_benchmark(
             benchmark,
             bkd,
-            outer_sampler_type="mc",
-            inner_sampler_type="mc",
+            outer_strategy=MCStrategy(),
+            inner_strategy=MCStrategy(),
             nouter_approx=100,
             ninner_approx=50,
             outer_seed=42,

@@ -13,17 +13,27 @@ https://doi.org/10.1016/j.cpc.2009.09.018
 """
 
 from abc import abstractmethod
-from typing import Generic, List, Optional, Tuple
+from typing import Generic, List, Optional, Protocol, Tuple, runtime_checkable
 
-from pyapprox.quadrature.sampling.halton import (
-    DistributionWithInvCDF,
-    HaltonSampler,
-)
+from pyapprox.quadrature.sampling.halton import HaltonSampler
 from pyapprox.quadrature.sampling.sobol import SobolSampler
 from pyapprox.sensitivity.variance_based.base import (
     VarianceBasedSensitivityAnalysis,
 )
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+@runtime_checkable
+class DistributionWithInvCDF(Protocol, Generic[Array]):
+    """A joint distribution these analyses sample through its inverse CDF."""
+
+    def nvars(self) -> int:
+        """Return the number of variables."""
+        ...
+
+    def invcdf(self, probs: Array) -> Array:
+        """Map probabilities (nvars, n) to quantiles (nvars, n)."""
+        ...
 
 
 class SampleBasedSensitivityAnalysis(
@@ -395,10 +405,10 @@ class SobolSequenceSensitivityAnalysis(
     ) -> None:
         super().__init__(distribution, bkd)
         # Create Sobol sampler with 2x the dimensions for A and B
+        # Uniform points; A and B are mapped through the distribution below
         self._sampler = SobolSampler(
             2 * self._nvars,
             bkd,
-            distribution=None,  # Will transform manually
             start_index=start_index,
             scramble=scramble,
             seed=seed,
@@ -459,10 +469,10 @@ class HaltonSequenceSensitivityAnalysis(
     ) -> None:
         super().__init__(distribution, bkd)
         # Create Halton sampler with 2x the dimensions for A and B
+        # Uniform points; A and B are mapped through the distribution below
         self._sampler = HaltonSampler(
             2 * self._nvars,
             bkd,
-            distribution=None,  # Will transform manually
             start_index=start_index,
             scramble=scramble,
             seed=seed,

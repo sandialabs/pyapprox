@@ -18,9 +18,6 @@ from .strategies import (
     MCStrategy,
     SamplerStrategy,
     SobolStrategy,
-    get_sampler,
-    list_samplers,
-    register_sampler,
 )
 
 __all__ = [
@@ -35,7 +32,4 @@ __all__ = [
     "MCStrategy",
     "HaltonStrategy",
     "SobolStrategy",
-    "register_sampler",
-    "get_sampler",
-    "list_samplers",
 ]

@@ -1,29 +1,20 @@
 """
 Sampler strategies for OED quadrature.
 
-This module provides a registry-based system for different sampling strategies
-used in OED expectation computation. Strategies include Gauss-Hermite quadrature,
-Monte Carlo, and quasi-Monte Carlo (Halton/Sobol).
-
-The registry pattern allows new strategies to be added without modifying
-existing code.
+A strategy draws samples and weights from a distribution for OED
+expectation computation: Gauss-Hermite quadrature, Monte Carlo, or
+quasi-Monte Carlo (Halton/Sobol). Callers pass a strategy object; a new
+strategy satisfies :class:`SamplerStrategy` and needs no library change.
 """
 
-from typing import (
-    Any,
-    Dict,
-    Generic,
-    Optional,
-    Protocol,
-    Tuple,
-    Type,
-    runtime_checkable,
-)
+from typing import Generic, List, Optional, Protocol, Tuple, runtime_checkable
 
 import numpy as np
 
 from pyapprox.probability.joint.independent import IndependentJoint
+from pyapprox.probability.transforms.inverse_cdf import InverseCDFTransform
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
+from pyapprox.quadrature.pushforward import CubatureSequence
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -119,13 +110,14 @@ class GaussStrategy(Generic[Array]):
             If any marginal is not a GaussianMarginal.
         """
         # Verify all marginals are Gaussian
-        marginals = distribution.marginals()
-        for i, m in enumerate(marginals):
+        gaussians: List[GaussianMarginal[Array]] = []
+        for i, m in enumerate(distribution.marginals()):
             if not isinstance(m, GaussianMarginal):
                 raise TypeError(
                     f"Gauss quadrature requires GaussianMarginal, "
                     f"marginal {i} is {type(m).__name__}"
                 )
+            gaussians.append(m)
 
         nvars = distribution.nvars()
         npoints_1d = max(1, int(n_approx ** (1.0 / nvars)))
@@ -163,13 +155,9 @@ class GaussStrategy(Generic[Array]):
 
         # Transform from standard normal to actual distribution
         # x_i = mean_i + std_i * z_i for each marginal
-        samples = bkd.zeros_like(std_samples)
-        for i, marginal in enumerate(marginals):
-            mean = marginal.mean_value()
-            std = marginal.std()
-            samples[i, :] = mean + std * std_samples[i, :]
-
-        return samples, weights
+        means = bkd.asarray([[g.mean_value()] for g in gaussians])
+        stds = bkd.asarray([[g.std()] for g in gaussians])
+        return means + stds * std_samples, weights
 
 
 class MCStrategy(Generic[Array]):
@@ -249,13 +237,11 @@ class HaltonStrategy(Generic[Array]):
         """
         from pyapprox.quadrature.sampling.halton import HaltonSampler
 
-        sampler = HaltonSampler(
-            distribution.nvars(),
-            bkd,
-            distribution=distribution,
-            seed=seed,
+        sequence = CubatureSequence(
+            HaltonSampler(distribution.nvars(), bkd, seed=seed),
+            InverseCDFTransform(distribution),
         )
-        return sampler.sample(n_approx)
+        return sequence.sample(n_approx)
 
 
 class SobolStrategy(Generic[Array]):
@@ -294,69 +280,8 @@ class SobolStrategy(Generic[Array]):
         """
         from pyapprox.quadrature.sampling.sobol import SobolSampler
 
-        sampler = SobolSampler(
-            distribution.nvars(),
-            bkd,
-            distribution=distribution,
-            seed=seed,
+        sequence = CubatureSequence(
+            SobolSampler(distribution.nvars(), bkd, seed=seed),
+            InverseCDFTransform(distribution),
         )
-        return sampler.sample(n_approx)
-
-
-# Registry for sampler strategies
-_SAMPLER_STRATEGIES: Dict[str, Type[SamplerStrategy[Array]]] = {}
-
-
-def register_sampler(name: str, strategy: Type[SamplerStrategy[Array]]) -> None:
-    """Register a sampler strategy.
-
-    Parameters
-    ----------
-    name : str
-        Name to register the strategy under.
-    strategy : Type[SamplerStrategy]
-        Strategy class to register.
-    """
-    _SAMPLER_STRATEGIES[name] = strategy
-
-
-def get_sampler(name: str) -> Type[SamplerStrategy[Array]]:
-    """Get a registered sampler strategy.
-
-    Parameters
-    ----------
-    name : str
-        Name of the strategy to retrieve.
-
-    Returns
-    -------
-    Type[SamplerStrategy]
-        The registered strategy class.
-
-    Raises
-    ------
-    ValueError
-        If the strategy name is not registered.
-    """
-    if name not in _SAMPLER_STRATEGIES:
-        available = list(_SAMPLER_STRATEGIES.keys())
-        raise ValueError(f"Unknown sampler: '{name}'. Available: {available}")
-    return _SAMPLER_STRATEGIES[name]
-
-
-def list_samplers() -> list[Any]:
-    """List all registered sampler names.
-
-    Returns
-    -------
-    list
-        List of registered sampler names.
-    """
-    return list(_SAMPLER_STRATEGIES.keys())
-
-
-# Register built-in strategies
-register_sampler("gauss", GaussStrategy)
-register_sampler("mc", MCStrategy)
-register_sampler("halton", HaltonStrategy)
-register_sampler("sobol", SobolStrategy)
+        return sequence.sample(n_approx)

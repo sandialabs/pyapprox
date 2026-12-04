@@ -146,6 +146,16 @@ section is renamed to the version number when a release is tagged (see
 
 ### Changed
 
+- **Breaking: OED sampling strategies are passed as objects, not
+  names.** `create_kl_oed_objective` takes `outer_strategy=` and
+  `inner_strategy=` (default `GaussStrategy()`) in place of
+  `outer_sampler_type=` / `inner_sampler_type=` strings, and
+  `OEDDataGenerator.setup_quadrature_data` takes `strategy` in place of
+  `quadrature_type`. Replace `"gauss"`, `"mc"`, `"halton"`, `"sobol"`
+  with `GaussStrategy()`, `MCStrategy()`, `HaltonStrategy()`,
+  `SobolStrategy()` from `pyapprox.expdesign.quadrature`; a user-defined
+  `SamplerStrategy` works without registration. A non-strategy raises
+  `TypeError`.
 - **Breaking: `GammaMarginal` takes `max_shape` in place of
   `quadrature_rule` and `nquad_samples`.** Its CDF no longer integrates
   by quadrature (see Fixed); `max_shape` (default 100) is the largest
@@ -616,6 +626,9 @@ section is renamed to the version number when a release is tagged (see
   or `MixedMeasureTensorRule` over `ReferenceRule1D` factors, or
   `pyapprox.quadrature.TensorProductQuadratureRule(bkd, rules,
   npoints_1d)`; stored points and weights need no class.
+- **Breaking:** `register_sampler`, `get_sampler` and `list_samplers`
+  from `pyapprox.expdesign.quadrature` (the name registry of sampling
+  strategies). Pass a strategy object instead (see Changed).
 
 ## [2.0.0] - 2026-06-07
 

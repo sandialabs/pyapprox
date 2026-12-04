@@ -22,7 +22,7 @@ from pyapprox.expdesign.protocols.oed import (
     BayesianInferenceProblemProtocol,
     PredictionOEDProblemProtocol,
 )
-from pyapprox.expdesign.quadrature.strategies import SamplerStrategy, get_sampler
+from pyapprox.expdesign.quadrature.strategies import SamplerStrategy
 from pyapprox.probability.gaussian.dense import (
     DenseCholeskyMultivariateGaussian,
 )
@@ -216,9 +216,7 @@ class OEDDataGenerator(Generic[Array]):
         # Latent noise marginals: standard normal N(0,1) for reparameterization.
         # _generate_observations scales by sqrt(noise_var / weights).
         nobs = len(noise_var)
-        noise_marginals = [
-            GaussianMarginal(0.0, 1.0, self._bkd) for _ in range(nobs)
-        ]
+        noise_marginals = [GaussianMarginal(0.0, 1.0, self._bkd) for _ in range(nobs)]
 
         # Extract prior marginals (works for both prior types)
         prior_marginals = _extract_marginals(prior, self._bkd)
@@ -227,7 +225,7 @@ class OEDDataGenerator(Generic[Array]):
 
     def setup_quadrature_data(
         self,
-        quadrature_type: str,
+        strategy: SamplerStrategy[Array],
         variable: PriorType[Array],
         nsamples: int,
         loop: str,
@@ -238,9 +236,9 @@ class OEDDataGenerator(Generic[Array]):
 
         Parameters
         ----------
-        quadrature_type : str
-            Type of quadrature: "MC", "Halton", "Sobol", or "gauss".
-            Case-insensitive.
+        strategy : SamplerStrategy[Array]
+            Draws the samples, e.g. ``MCStrategy()``, ``HaltonStrategy()``,
+            ``SobolStrategy()`` or ``GaussStrategy()``.
         variable : IndependentJoint or DenseCholeskyMultivariateGaussian
             Distribution to sample from. For outer loop, this should be
             the joint prior-noise distribution. For inner loop, this
@@ -259,19 +257,15 @@ class OEDDataGenerator(Generic[Array]):
             Quadrature sample points. Shape: (nvars, nsamples)
         weights : Array
             Quadrature weights. Shape: (nsamples,)
+
+        Raises
+        ------
+        TypeError
+            If ``strategy`` does not satisfy SamplerStrategy.
         """
-        # Normalize quadrature type name
-        type_map = {
-            "mc": "mc",
-            "halton": "halton",
-            "sobol": "sobol",
-            "gauss": "gauss",
-        }
-        qt_lower = quadrature_type.lower()
-        if qt_lower not in type_map:
-            raise ValueError(
-                f"Unknown quadrature_type: {quadrature_type}. "
-                f"Expected one of: MC, Halton, Sobol, gauss"
+        if not isinstance(strategy, SamplerStrategy):
+            raise TypeError(
+                f"strategy must satisfy SamplerStrategy, got {type(strategy).__name__}"
             )
 
         # Convert multivariate Gaussian to IndependentJoint if needed
@@ -279,8 +273,4 @@ class OEDDataGenerator(Generic[Array]):
             marginals = _extract_marginals(variable, self._bkd)
             variable = IndependentJoint(marginals, self._bkd)
 
-        strategy_cls: type[SamplerStrategy[Array]] = get_sampler(
-            type_map[qt_lower]
-        )
-        strategy = strategy_cls()
         return strategy.sample(variable, nsamples, self._bkd, seed=seed)

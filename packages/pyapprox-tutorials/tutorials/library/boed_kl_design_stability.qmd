@@ -78,6 +78,7 @@ from pyapprox.ode.stepping_methods import RungeKutta
 from pyapprox.ode.tableau import heun
 from pyapprox_benchmarks.expdesign.lotka_volterra import LotkaVolterraPredictionOEDProblem
 from pyapprox.expdesign.data import OEDDataGenerator
+from pyapprox.expdesign.quadrature.strategies import MCStrategy
 from pyapprox.expdesign import (
     GaussianOEDInnerLoopLikelihood,
     create_kl_oed_objective_from_data,
@@ -120,9 +121,9 @@ def solve_oed(M, seed):
     N_in = int(math.sqrt(M))
 
     outer_s, outer_w = data_gen.setup_quadrature_data(
-        "MC", joint_var, M, "outer", seed=seed)
+        MCStrategy(), joint_var, M, "outer", seed=seed)
     inner_s, inner_w = data_gen.setup_quadrature_data(
-        "MC", prior, N_in, "inner", seed=seed + 500_000)
+        MCStrategy(), prior, N_in, "inner", seed=seed + 500_000)
 
     theta_o  = outer_s[:nparams, :]
     latent_o = outer_s[nparams:, :]

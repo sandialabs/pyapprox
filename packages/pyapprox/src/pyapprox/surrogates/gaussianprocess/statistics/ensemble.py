@@ -74,6 +74,10 @@ class SobolThresholdSelector(Generic[Array]):
         from pyapprox.probability.joint.independent import (
             IndependentJoint,
         )
+        from pyapprox.probability.transforms.inverse_cdf import (
+            InverseCDFTransform,
+        )
+        from pyapprox.quadrature.pushforward import CubatureSequence
         from pyapprox.quadrature.sampling.sobol import SobolSampler
 
         bkd = self._bkd
@@ -82,12 +86,9 @@ class SobolThresholdSelector(Generic[Array]):
         # Generate candidate pool
         n_candidates = self._oversampling_factor * n_points
         dist = IndependentJoint(self._marginals, bkd)
-        sampler = SobolSampler(
-            nvars,
-            bkd,
-            distribution=dist,
-            scramble=True,
-            seed=seed,
+        sampler = CubatureSequence(
+            SobolSampler(nvars, bkd, scramble=True, seed=seed),
+            InverseCDFTransform(dist),
         )
         candidates, _ = sampler.sample(n_candidates)
 
