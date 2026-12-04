@@ -30,17 +30,12 @@ class TestPCEDimensionReducer:
         pce = create_pce_from_marginals(marginals, 3, bkd, nqoi=nqoi)
 
         # Build quadrature for projection
-        from pyapprox.quadrature import (
-            TensorProductQuadratureRule,
-        )
         from pyapprox.surrogates.affine.marginal_quadrature import (
-            gauss_rule_for_marginal,
+            cubature_for_marginals,
         )
 
         nquad = 5
-        rules = [lambda n, m=m: gauss_rule_for_marginal(m, n, bkd) for m in marginals]
-        quad = TensorProductQuadratureRule(bkd, rules, [nquad] * 3)
-        pts, wts = quad()
+        pts, wts = cubature_for_marginals(marginals, [nquad] * 3, bkd)()
 
         # f(x,y,z) = 1 + x + 2y + 3z + xy + xz + yz + xyz
         x, y, z = pts[0], pts[1], pts[2]

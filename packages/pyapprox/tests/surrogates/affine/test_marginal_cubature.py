@@ -16,7 +16,6 @@ from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.quadrature.measures import ProductReference, UniformSymmetricCube
 from pyapprox.quadrature.pushforward import PushforwardMeasure
 from pyapprox.quadrature.subset_rules import ProductMeasure
-from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule
 from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal
 from pyapprox.surrogates.affine.marginal_quadrature import (
     CanonicalMarginalReference,
@@ -27,6 +26,7 @@ from pyapprox.surrogates.affine.marginal_quadrature import (
     marginal_subset_rules,
 )
 from pyapprox.util.backends.protocols import Array, Backend
+from pyapprox.util.cartesian import cartesian_product_samples, outer_product_weights
 
 
 def _marginals(bkd: Backend[Array]) -> list[MarginalProtocol[Array]]:
@@ -51,10 +51,17 @@ class TestCubatureForMarginals:
 
     def test_matches_marginal_gauss_rules(self, bkd: Backend[Array]) -> None:
         marginals = _marginals(bkd)
-        samples, weights = cubature_for_marginals(marginals, [3, 4, 2], bkd)()
-        expected_samples, expected_weights = TensorProductQuadratureRule(
-            bkd, [marginal_gauss_rule(m, bkd) for m in marginals], [3, 4, 2]
-        )()
+        npoints_1d = [3, 4, 2]
+        samples, weights = cubature_for_marginals(marginals, npoints_1d, bkd)()
+        rules_1d = [
+            marginal_gauss_rule(m, bkd)(n) for m, n in zip(marginals, npoints_1d)
+        ]
+        expected_samples = cartesian_product_samples(
+            [bkd.flatten(points) for points, _ in rules_1d], bkd
+        )
+        expected_weights = outer_product_weights(
+            [bkd.flatten(w) for _, w in rules_1d], bkd
+        )
         bkd.assert_allclose(samples, expected_samples, rtol=1e-14, atol=1e-14)
         bkd.assert_allclose(weights, expected_weights, rtol=1e-14)
 

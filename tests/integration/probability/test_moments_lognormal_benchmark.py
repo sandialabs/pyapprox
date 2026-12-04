@@ -17,10 +17,7 @@ from pyapprox.probability.moments import (
     SampledRule,
 )
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
-from pyapprox.quadrature import (
-    TensorProductQuadratureRule,
-)
-from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
+from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox_benchmarks.expdesign import (
     LinearGaussianNuisanceLognormalBenchmark,
@@ -102,14 +99,10 @@ class TestMomentsOnLognormalBenchmark:
     def test_tensor_gauss_hermite_matches_exact(self, bkd: Backend[Array]) -> None:
         bench = self._benchmark(bkd)
         marginals = [GaussianMarginal(0.0, s, bkd) for s in self._std(bench)]
-        rules = [
-            (lambda n, m=marginal: gauss_rule_for_marginal(m, n, bkd))
-            for marginal in marginals
-        ]
         # 16 points per dimension converge the exponential moments to
         # rounding; the rule's first point is its extreme corner, which
         # also guards the accumulator against centring on an outlier.
-        rule = TensorProductQuadratureRule(bkd, rules, [16] * len(rules))
+        rule = cubature_for_marginals(marginals, [16] * len(marginals), bkd)
         for batch_size in (None, 97):
             blocks = QuadratureMoments(
                 rule, self._evaluator(bench), batch_size=batch_size

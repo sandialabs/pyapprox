@@ -26,7 +26,8 @@ from pyapprox.quadrature.pushforward import (
     PushforwardMeasure,
     ReferenceSequenceProtocol,
 )
-from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule
+from pyapprox.quadrature.tensor_reference import CommonMeasureTensorRule
+from pyapprox.quadrature.univariate_reference import ReferenceRule1D
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.protocols.sampling import QuadratureSamplerProtocol
 
@@ -37,8 +38,13 @@ class _LegendreRule(Generic[Array]):
     def __init__(self, bkd: Backend[Array], nvars: int, npoints: int) -> None:
         self._bkd = bkd
         self._nvars = nvars
-        rules = [AffineGaussRule(LegendrePolynomial1D(bkd)) for _ in range(nvars)]
-        self._rule = TensorProductQuadratureRule(bkd, rules, [npoints] * nvars)
+        factor = ReferenceRule1D(
+            AffineGaussRule(LegendrePolynomial1D(bkd)),
+            npoints,
+            UniformSymmetricCube(1),
+            bkd,
+        )
+        self._rule = CommonMeasureTensorRule([factor] * nvars)
 
     def bkd(self) -> Backend[Array]:
         return self._bkd

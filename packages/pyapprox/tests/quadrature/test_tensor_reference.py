@@ -4,11 +4,12 @@ A tensor of Gauss-Legendre factors on ``UniformSymmetricCube(1)``
 declares ``UniformSymmetricCube(d)`` and pairs with ``BoxTransform``
 under mypy; factors on different measures declare a ``ProductReference``,
 which ``BoxTransform`` rejects statically and at runtime. Points and
-weights match ``TensorProductQuadratureRule`` on the same 1-D rules
-bitwise.
+weights match a tensor product built point by point from the same 1-D
+rules, the last variable varying fastest.
 """
 
-from typing import Generic, List, Tuple
+import itertools
+from typing import Generic, List, Sequence, Tuple
 
 import pytest
 
@@ -22,7 +23,6 @@ from pyapprox.quadrature.measures import (
     UniformUnitCube,
 )
 from pyapprox.quadrature.pushforward import Cubature, ReferenceRuleProtocol
-from pyapprox.quadrature.tensor_product import TensorProductQuadratureRule
 from pyapprox.quadrature.tensor_reference import (
     CommonMeasureTensorRule,
     MixedMeasureTensorRule,
@@ -57,17 +57,34 @@ def _unit(bkd: Backend[Array], npoints: int) -> ReferenceRule1D[Array, UniformUn
     return ReferenceRule1D(_UnitIntervalGauss(bkd), npoints, UniformUnitCube(1), bkd)
 
 
+def _pointwise_tensor(
+    bkd: Backend[Array], rules_1d: Sequence[Tuple[Array, Array]]
+) -> Tuple[Array, Array]:
+    """Tensor points and weights, one index tuple at a time, last fastest."""
+    points = [bkd.flatten(p) for p, _ in rules_1d]
+    weights = [bkd.flatten(w) for _, w in rules_1d]
+    columns: List[Array] = []
+    products: List[Array] = []
+    for idx in itertools.product(*[range(p.shape[0]) for p in points]):
+        columns.append(bkd.stack([points[dd][ii] for dd, ii in enumerate(idx)]))
+        product = weights[0][idx[0]]
+        for dd in range(1, len(idx)):
+            product = product * weights[dd][idx[dd]]
+        products.append(product)
+    return bkd.stack(columns, axis=1), bkd.stack(products)
+
+
 class TestCommonMeasureTensorRule:
-    def test_matches_tensor_product_rule(self, bkd: Backend[Array]) -> None:
+    def test_matches_pointwise_tensor(self, bkd: Backend[Array]) -> None:
         npoints_1d = [2, 3, 4]
         rule = CommonMeasureTensorRule([_legendre(bkd, n) for n in npoints_1d])
-        legacy = TensorProductQuadratureRule(
-            bkd, [AffineGaussRule(LegendrePolynomial1D(bkd))] * 3, npoints_1d
+        gauss = AffineGaussRule(LegendrePolynomial1D(bkd))
+        expected_samples, expected_weights = _pointwise_tensor(
+            bkd, [gauss(n) for n in npoints_1d]
         )
         samples, weights = rule()
-        legacy_samples, legacy_weights = legacy()
-        bkd.assert_allclose(samples, legacy_samples, rtol=0.0, atol=0.0)
-        bkd.assert_allclose(weights, legacy_weights, rtol=0.0, atol=0.0)
+        bkd.assert_allclose(samples, expected_samples, rtol=0.0, atol=0.0)
+        bkd.assert_allclose(weights, expected_weights, rtol=1e-15)
 
     def test_declares_d_variate_measure(self, bkd: Backend[Array]) -> None:
         rule = CommonMeasureTensorRule([_legendre(bkd, n) for n in [2, 3, 4]])
@@ -151,17 +168,15 @@ class TestMixedMeasureTensorRule:
         assert rule.nvars() == 2
         assert rule.nsamples() == 6
 
-    def test_matches_tensor_product_rule(self, bkd: Backend[Array]) -> None:
+    def test_matches_pointwise_tensor(self, bkd: Backend[Array]) -> None:
         rule = MixedMeasureTensorRule([_legendre(bkd, 2), _unit(bkd, 3)])
-        legacy = TensorProductQuadratureRule(
+        expected_samples, expected_weights = _pointwise_tensor(
             bkd,
-            [AffineGaussRule(LegendrePolynomial1D(bkd)), _UnitIntervalGauss(bkd)],
-            [2, 3],
+            [AffineGaussRule(LegendrePolynomial1D(bkd))(2), _UnitIntervalGauss(bkd)(3)],
         )
         samples, weights = rule()
-        legacy_samples, legacy_weights = legacy()
-        bkd.assert_allclose(samples, legacy_samples, rtol=0.0, atol=0.0)
-        bkd.assert_allclose(weights, legacy_weights, rtol=0.0, atol=0.0)
+        bkd.assert_allclose(samples, expected_samples, rtol=0.0, atol=0.0)
+        bkd.assert_allclose(weights, expected_weights, rtol=1e-15)
 
     def test_integrates_product_expectation(self, bkd: Backend[Array]) -> None:
         samples, weights = MixedMeasureTensorRule([_legendre(bkd, 2), _unit(bkd, 3)])()
