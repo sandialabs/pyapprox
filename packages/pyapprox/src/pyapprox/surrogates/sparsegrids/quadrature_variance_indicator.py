@@ -27,13 +27,9 @@ from pyapprox.surrogates.sparsegrids.statistics.cache import (
     box_sum,
 )
 from pyapprox.surrogates.sparsegrids.statistics.subspace_moments import (
-    subspace_mean,
-    subspace_raw_moment,
+    mean_and_second_moment,
     variance_delta,
     variance_from_raw_moments,
-)
-from pyapprox.surrogates.sparsegrids.subspace import (
-    TensorProductSubspace,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -84,11 +80,15 @@ class QuadratureVarianceIndicator(Generic[Array]):
     bkd : Backend[Array]
         Computational backend.
     cache : SubspaceCache[Array, Array], optional
-        Supplies each subspace's stacked [mean, second raw moment].
-        Pass one to share memoized statistics across indicators.
+        Supplies each subspace's stacked [mean, second raw moment]. Pass
+        a ``SubspaceCache(mean_and_second_moment)`` to share memoized
+        statistics across indicators that read that layout.
 
     Raises
     ------
+    ValueError
+        If ``cache`` memoizes anything other than
+        ``mean_and_second_moment``.
     QuadratureRefinementStalledError
         From ``__call__``, when a candidate scores exactly zero because
         its new points carry no quadrature weight.
@@ -101,30 +101,20 @@ class QuadratureVarianceIndicator(Generic[Array]):
     ) -> None:
         self._bkd = bkd
         if cache is None:
-            cache = SubspaceCache(self._moments)
+            cache = SubspaceCache(mean_and_second_moment)
+        cache.require_statistic(mean_and_second_moment, type(self).__name__)
         self._cache = cache
         # The selected set changes only on promotion, so its combined
         # moments are computed once per round and reused by every
         # candidate scored against it.
         self._snapshots: "_SnapshotCache[Array]" = WeakKeyDictionary()
 
-    def _moments(self, subspace: TensorProductSubspace[Array]) -> Array:
-        """Stack [Q_k f, Q_k f^2] so one box sum yields both changes."""
-        return self._bkd.stack(
-            [subspace_mean(subspace), subspace_raw_moment(subspace, 2)],
-            axis=0,
-        )
-
-    def _selected_moments(
-        self, selection: SmolyakSelection[Array]
-    ) -> Array:
+    def _selected_moments(self, selection: SmolyakSelection[Array]) -> Array:
         """Return [m, M2] for the selected set, combined once per round."""
         cached = self._snapshots.get(selection)
         if cached is None:
             if len(selection.terms) == 0:
-                raise ValueError(
-                    "cannot score against an empty selected set"
-                )
+                raise ValueError("cannot score against an empty selected set")
             cached = box_sum(self._cache, selection.terms)
             self._snapshots[selection] = cached
         return cached
@@ -143,9 +133,7 @@ class QuadratureVarianceIndicator(Generic[Array]):
         variance = variance_from_raw_moments(mean, selected[1])
         delta_variance = variance_delta(mean, delta_mean, delta[1])
 
-        qstar = self._bkd.to_int(
-            self._bkd.argmax(self._bkd.abs(delta_variance))
-        )
+        qstar = self._bkd.to_int(self._bkd.argmax(self._bkd.abs(delta_variance)))
         mean_term = self._bkd.to_float(self._bkd.abs(delta_mean[qstar]))
         # abs() because Q_K is signed and can report a negative
         # variance; the standard deviation of such a value is taken

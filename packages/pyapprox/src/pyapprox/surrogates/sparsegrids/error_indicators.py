@@ -39,11 +39,7 @@ from pyapprox.surrogates.sparsegrids.statistics.cache import (
     box_sum,
 )
 from pyapprox.surrogates.sparsegrids.statistics.subspace_moments import (
-    subspace_mean,
-    subspace_variance,
-)
-from pyapprox.surrogates.sparsegrids.subspace import (
-    TensorProductSubspace,
+    mean_and_variance,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -315,12 +311,15 @@ class SummedSubspaceVarianceIndicator(Generic[Array]):
     bkd : Backend[Array]
         Computational backend.
     cache : SubspaceCache[Array, Array], optional
-        Supplies each subspace's stacked [mean, variance]. Pass one to
-        share memoized statistics across indicators; by default each
+        Supplies each subspace's stacked [mean, variance]. Pass a
+        ``SubspaceCache(mean_and_variance)`` to share memoized statistics
+        across indicators that read that layout; by default each
         indicator keeps its own.
 
     Raises
     ------
+    ValueError
+        If ``cache`` memoizes anything other than ``mean_and_variance``.
     QuadratureRefinementStalledError
         From ``__call__``, when a candidate scores exactly zero because
         its new points carry no quadrature weight.
@@ -333,14 +332,9 @@ class SummedSubspaceVarianceIndicator(Generic[Array]):
     ) -> None:
         self._bkd = bkd
         if cache is None:
-            cache = SubspaceCache(self._moments)
+            cache = SubspaceCache(mean_and_variance)
+        cache.require_statistic(mean_and_variance, type(self).__name__)
         self._cache = cache
-
-    def _moments(self, subspace: TensorProductSubspace[Array]) -> Array:
-        """Stack [mean, variance] so one box sum yields both changes."""
-        return self._bkd.stack(
-            [subspace_mean(subspace), subspace_variance(subspace)], axis=0
-        )
 
     def __call__(
         self, candidate: Candidate[Array], grid: AdaptiveGridViewProtocol[Array]

@@ -32,6 +32,7 @@ from pyapprox.surrogates.sparsegrids.combination_surrogate import (
 )
 from pyapprox.surrogates.sparsegrids.error_indicators import (
     ErrorIndicatorProtocol,
+    SummedSubspaceVarianceIndicator,
 )
 from pyapprox.surrogates.sparsegrids.quadrature_variance_indicator import (
     QuadratureVarianceIndicator,
@@ -41,8 +42,13 @@ from pyapprox.surrogates.sparsegrids.smolyak import (
     IncrementalSmolyakCoefficients,
     compute_smolyak_coefficients,
 )
+from pyapprox.surrogates.sparsegrids.statistics.cache import SubspaceCache
 from pyapprox.surrogates.sparsegrids.statistics.moments import (
     QuadratureMoments,
+)
+from pyapprox.surrogates.sparsegrids.statistics.subspace_moments import (
+    mean_and_second_moment,
+    mean_and_variance,
 )
 from pyapprox.surrogates.sparsegrids.subspace_factory import (
     TensorProductSubspaceFactory,
@@ -261,6 +267,41 @@ class TestSnapshotReuse:
         indicator = QuadratureVarianceIndicator(bkd)
         with pytest.raises(ValueError, match="empty selected set"):
             indicator._selected_moments(SmolyakSelection(terms=()))
+
+
+class TestInjectedCache:
+    """An injected cache must hold the layout the indicator reads.
+
+    Both moment indicators read a stacked pair from the cache, but not
+    the same pair: [mean, variance] for the summed indicator, [mean,
+    second raw moment] here. Before the check, this indicator scored a
+    quartic candidate at 0.00892 from the summed indicator's cache,
+    against 0.00358 from its own, with no error.
+    """
+
+    def test_cache_of_the_summed_layout_is_refused(self, bkd) -> None:
+        with pytest.raises(ValueError, match="mean_and_variance") as info:
+            QuadratureVarianceIndicator(bkd, cache=SubspaceCache(mean_and_variance))
+        assert "mean_and_second_moment" in str(info.value)
+
+    def test_summed_indicator_refuses_this_layout(self, bkd) -> None:
+        with pytest.raises(ValueError, match="mean_and_second_moment") as info:
+            SummedSubspaceVarianceIndicator(
+                bkd, cache=SubspaceCache(mean_and_second_moment)
+            )
+        assert "mean_and_variance" in str(info.value)
+
+    def test_shared_cache_of_its_layout_scores_the_same(self, bkd) -> None:
+        candidate, grid, selected, sel_plus = _build(bkd, 2, 2, (3, 0), _quartic(bkd))
+        shared = SubspaceCache(mean_and_second_moment)
+        first = QuadratureVarianceIndicator(bkd, cache=shared)
+        second = QuadratureVarianceIndicator(bkd, cache=shared)
+        expected = _expected_error(bkd, selected, sel_plus)
+        bkd.assert_allclose(
+            bkd.asarray([first(candidate, grid), second(candidate, grid)]),
+            bkd.asarray([expected, expected]),
+            rtol=1e-12,
+        )
 
 
 class TestProtocolAndIntegration:

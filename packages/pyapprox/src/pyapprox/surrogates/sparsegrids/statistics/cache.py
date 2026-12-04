@@ -43,11 +43,9 @@ class SignedSummableProtocol(Protocol):
     operation.
     """
 
-    def __rmul__(self: S, sign: int) -> S:
-        ...
+    def __rmul__(self: S, sign: int) -> S: ...
 
-    def __add__(self: S, other: S) -> S:
-        ...
+    def __add__(self: S, other: S) -> S: ...
 
 
 class SubspaceCache(Generic[Array, T]):
@@ -81,9 +79,7 @@ class SubspaceCache(Generic[Array, T]):
     >>> # cache.get(subspace) computes on first call, reuses after
     """
 
-    def __init__(
-        self, statistic: Callable[[TensorProductSubspace[Array]], T]
-    ) -> None:
+    def __init__(self, statistic: Callable[[TensorProductSubspace[Array]], T]) -> None:
         self._statistic = statistic
         self._values: "WeakKeyDictionary[TensorProductSubspace[Array], T]" = (
             WeakKeyDictionary()
@@ -107,6 +103,42 @@ class SubspaceCache(Generic[Array, T]):
             cached = self._statistic(subspace)
             self._values[subspace] = cached
         return cached
+
+    def statistic(self) -> Callable[[TensorProductSubspace[Array]], T]:
+        """Return the function this cache memoizes."""
+        return self._statistic
+
+    def require_statistic(
+        self,
+        statistic: Callable[[TensorProductSubspace[Array]], T],
+        consumer: str,
+    ) -> None:
+        """Raise unless this cache memoizes exactly ``statistic``.
+
+        A consumer reading a stacked statistic by row position would
+        take another statistic of the same shape as its own and give
+        plausible wrong numbers, so a consumer handed a cache checks it
+        once, at construction.
+
+        Parameters
+        ----------
+        statistic : Callable[[TensorProductSubspace[Array]], T]
+            The function the consumer reads.
+        consumer : str
+            The consumer's name, for the message.
+
+        Raises
+        ------
+        ValueError
+            If this cache memoizes another function, naming both.
+        """
+        if self._statistic is not statistic:
+            held = getattr(self._statistic, "__name__", repr(self._statistic))
+            raise ValueError(
+                f"{consumer} reads {statistic.__name__} from its cache, but "
+                f"the cache given memoizes {held}; build it as "
+                f"SubspaceCache({statistic.__name__}) to share it"
+            )
 
     def nentries(self) -> int:
         """Return how many subspaces are currently memoized."""

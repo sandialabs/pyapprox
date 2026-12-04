@@ -28,9 +28,7 @@ def _values_and_weights(
     """
     values = subspace.get_values()
     if values is None:
-        raise ValueError(
-            "subspace has no values; set them before computing a moment"
-        )
+        raise ValueError("subspace has no values; set them before computing a moment")
     return values, subspace.get_quadrature_weights()
 
 
@@ -78,6 +76,52 @@ def subspace_variance(subspace: TensorProductSubspace[Array]) -> Array:
     return (centered**2) @ weights
 
 
+def mean_and_variance(subspace: TensorProductSubspace[Array]) -> Array:
+    """Return [Q_k f, Var_k f] stacked, so one box sum gives both changes.
+
+    The statistic ``SummedSubspaceVarianceIndicator`` reads from its
+    cache. A cache is shared between indicators only when they read the
+    same statistic, so this is a named function: its identity is the
+    layout.
+
+    Parameters
+    ----------
+    subspace : TensorProductSubspace[Array]
+        Subspace with values set.
+
+    Returns
+    -------
+    Array
+        Shape (2, nqoi): row 0 the mean, row 1 the variance.
+    """
+    return subspace.bkd().stack(
+        [subspace_mean(subspace), subspace_variance(subspace)], axis=0
+    )
+
+
+def mean_and_second_moment(subspace: TensorProductSubspace[Array]) -> Array:
+    """Return [Q_k f, Q_k f^2] stacked, so one box sum gives both changes.
+
+    The statistic ``QuadratureVarianceIndicator`` reads from its cache.
+    Raw moments combine linearly through the Smolyak coefficients, so
+    the selected set's moments are a box sum of these. A named function
+    for the same reason as :func:`mean_and_variance`.
+
+    Parameters
+    ----------
+    subspace : TensorProductSubspace[Array]
+        Subspace with values set.
+
+    Returns
+    -------
+    Array
+        Shape (2, nqoi): row 0 the mean, row 1 the second raw moment.
+    """
+    return subspace.bkd().stack(
+        [subspace_mean(subspace), subspace_raw_moment(subspace, 2)], axis=0
+    )
+
+
 def _check_moment_shapes(**arrays: Array) -> None:
     """Raise unless every array is 1D of the same length.
 
@@ -90,8 +134,7 @@ def _check_moment_shapes(**arrays: Array) -> None:
     for name, array in items:
         if array.ndim != 1:
             raise ValueError(
-                f"{name} must be 1D of shape (nqoi,), got shape "
-                f"{tuple(array.shape)}"
+                f"{name} must be 1D of shape (nqoi,), got shape {tuple(array.shape)}"
             )
     first_name, first = items[0]
     for name, array in items[1:]:
@@ -131,9 +174,7 @@ def variance_from_raw_moments(mean: Array, second: Array) -> Array:
     return second - mean**2
 
 
-def variance_delta(
-    mean: Array, delta_mean: Array, delta_second: Array
-) -> Array:
+def variance_delta(mean: Array, delta_mean: Array, delta_second: Array) -> Array:
     """Return the change in M2 - m^2 given changes in the raw moments.
 
     Expanding (m + dm)^2 - m^2 gives
@@ -164,15 +205,11 @@ def variance_delta(
     ValueError
         If the arrays are not 1D of matching length.
     """
-    _check_moment_shapes(
-        mean=mean, delta_mean=delta_mean, delta_second=delta_second
-    )
+    _check_moment_shapes(mean=mean, delta_mean=delta_mean, delta_second=delta_second)
     return delta_second - delta_mean * (2.0 * mean + delta_mean)
 
 
-def subspace_raw_moment(
-    subspace: TensorProductSubspace[Array], order: int
-) -> Array:
+def subspace_raw_moment(subspace: TensorProductSubspace[Array], order: int) -> Array:
     """Return Q_k[f^order], the raw moment of the given order.
 
     Order 1 is ``subspace_mean``. Order 2 is the second moment about

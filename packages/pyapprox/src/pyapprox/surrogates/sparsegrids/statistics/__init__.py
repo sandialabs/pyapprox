@@ -19,6 +19,8 @@ from pyapprox.surrogates.sparsegrids.statistics.moments import (
     QuadratureMoments,
 )
 from pyapprox.surrogates.sparsegrids.statistics.subspace_moments import (
+    mean_and_second_moment,
+    mean_and_variance,
     subspace_mean,
     subspace_raw_moment,
     subspace_variance,
@@ -31,6 +33,8 @@ __all__ = [
     "QuadratureMoments",
     "SubspaceCache",
     "box_sum",
+    "mean_and_second_moment",
+    "mean_and_variance",
     "subspace_mean",
     "subspace_raw_moment",
     "subspace_variance",
