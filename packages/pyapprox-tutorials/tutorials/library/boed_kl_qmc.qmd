@@ -91,7 +91,9 @@ from pyapprox.expdesign.objective import create_kl_oed_objective_from_data
 from pyapprox.expdesign.quadrature import HaltonSampler
 from pyapprox.expdesign.quadrature.oed import build_oed_joint_distribution
 from pyapprox.probability.joint import IndependentJoint
+from pyapprox.probability.transforms import InverseCDFTransform
 from pyapprox.probability.univariate import GaussianMarginal
+from pyapprox.quadrature.pushforward import CubatureSequence
 ```
 
 We use the same linear Gaussian model as in earlier tutorials — a degree-2
@@ -115,8 +117,10 @@ true_eig = benchmark.exact_eig(weights)
 
 The Halton sequence in dimension $d$ uses the $d$-th prime as its base,
 producing a sequence that fills $[0,1]^d$ far more evenly than uniform random
-draws. `HaltonSampler` (backed by `scipy.stats.qmc`) handles scrambling,
-random shifting, and inverse-CDF transformation to any target distribution.
+draws. `HaltonSampler` (backed by `scipy.stats.qmc`) handles scrambling and
+random shifting on $[0,1]^d$; `CubatureSequence` with an
+`InverseCDFTransform` maps those points to the target distribution, keeping
+the equal weights.
 
 The figure below compares 200 points drawn by standard MC (left) vs. RQMC (right)
 for the first two dimensions (the $\theta_1$ and $\theta_2$ directions). The RQMC
@@ -193,8 +197,10 @@ for M in outer_counts:
         latent_mc = bkd.array(z_mc[D:, :])
         ests_mc.append(eig_from_samples(theta_mc, latent_mc, N_in, seed_inner=1000+s))
 
-        # RQMC outer draws via HaltonSampler with joint distribution
-        halton = HaltonSampler(dim, bkd, distribution=joint_dist, seed=s)
+        # RQMC outer draws: Halton points mapped to the joint distribution
+        halton = CubatureSequence(
+            HaltonSampler(dim, bkd, seed=s), InverseCDFTransform(joint_dist)
+        )
         z_qmc, _ = halton.sample(M)   # (dim, M) — already in prior/noise scale
         theta_qmc = z_qmc[:D, :]
         latent_qmc = z_qmc[D:, :]
@@ -263,7 +269,7 @@ MC to RQMC only changes how `HaltonSampler` generates the joint samples, not the
    MSE change? Is the estimator still unbiased across realizations?
 
 2. Replace `HaltonSampler` with `SobolSampler` (from
-   `pyapprox.expdesign.quadrature.sobol`). Does it give a steeper slope
+   `pyapprox.quadrature.sampling.sobol`). Does it give a steeper slope
    than Halton for this problem?
 
 3. Fix $M=400$ and plot MSE as a function of the inner sample count $N_\text{in}$

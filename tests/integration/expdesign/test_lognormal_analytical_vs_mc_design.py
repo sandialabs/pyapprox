@@ -6,6 +6,7 @@ lognormal benchmark, up to MC noise.
 
 import os
 import warnings
+from typing import Any, Dict, Tuple
 
 import numpy as np
 import pytest
@@ -26,17 +27,29 @@ from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
     ScipyTrustConstr,
 )
+from pyapprox.probability.transforms.inverse_cdf import InverseCDFTransform
+from pyapprox.quadrature.pushforward import CubatureSequence
 from pyapprox.quadrature.sampling.halton import HaltonSampler
+from pyapprox.util.backends.numpy import NumpyBkd
+from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox_benchmarks.expdesign.nonlinear_gaussian import (
+    NonLinearGaussianPredOEDBenchmark,
     build_nonlinear_gaussian_pred_benchmark,
 )
 
 
-def _make_halton_sampler(benchmark, bkd, start_index=0):
+def _make_halton_sampler(
+    benchmark: NonLinearGaussianPredOEDBenchmark[Array],
+    bkd: Backend[Array],
+    start_index: int = 0,
+) -> OEDQuadratureSampler[Array]:
     """Create Halton-based OEDQuadratureSampler from benchmark."""
     joint_dist = build_oed_joint_distribution(benchmark.problem(), bkd)
     ndim = benchmark.problem().nparams() + benchmark.problem().nobs()
-    halton = HaltonSampler(ndim, bkd, distribution=joint_dist, start_index=start_index)
+    halton = CubatureSequence(
+        HaltonSampler(ndim, bkd, start_index=start_index),
+        InverseCDFTransform(joint_dist),
+    )
     return OEDQuadratureSampler(halton, benchmark.problem().nparams(), bkd)
 
 
@@ -55,7 +68,9 @@ class TestAnalyticalVsMCDesign:
     _nouter = 5000
     _ninner = 500
 
-    def _build_benchmark(self, bkd):
+    def _build_benchmark(
+        self, bkd: Backend[Array]
+    ) -> NonLinearGaussianPredOEDBenchmark[Array]:
         return build_nonlinear_gaussian_pred_benchmark(
             self._nobs,
             self._degree,
@@ -65,8 +80,13 @@ class TestAnalyticalVsMCDesign:
             npred=self._npred,
         )
 
-    def _solve_analytical(self, benchmark, alpha, bkd):
-        """Optimise using the analytical objective."""
+    def _solve_analytical(
+        self,
+        benchmark: NonLinearGaussianPredOEDBenchmark[Array],
+        alpha: float,
+        bkd: Backend[Array],
+    ) -> Tuple[Array, float, LogNormalDataMeanQoIAVaRStdDevObjective[Array]]:
+        """Optimize using the analytical objective."""
         problem = benchmark.problem()
         prior_mean = problem.prior_mean().reshape(problem.nparams(), 1)
         prior_cov = problem.prior_covariance()
@@ -89,8 +109,13 @@ class TestAnalyticalVsMCDesign:
         weights, value = solver.solve()
         return weights, value, obj
 
-    def _solve_mc(self, benchmark, alpha, bkd):
-        """Optimise using MC double-loop estimator."""
+    def _solve_mc(
+        self,
+        benchmark: NonLinearGaussianPredOEDBenchmark[Array],
+        alpha: float,
+        bkd: Backend[Array],
+    ) -> Tuple[Array, float]:
+        """Optimize using MC double-loop estimator."""
         np.random.seed(42)
         outer_sampler = _make_halton_sampler(benchmark, bkd, start_index=0)
         inner_sampler = _make_halton_sampler(benchmark, bkd, start_index=10000)
@@ -103,7 +128,7 @@ class TestAnalyticalVsMCDesign:
             self._ninner,
         )
 
-        risk_kwargs = {"alpha": alpha} if alpha > 0.0 else {}
+        risk_kwargs: Dict[str, Any] = {"alpha": alpha} if alpha > 0.0 else {}
 
         weights, value = solve_prediction_oed(
             benchmark.problem().noise_variances(),
@@ -121,7 +146,7 @@ class TestAnalyticalVsMCDesign:
         return weights, value
 
     @pytest.mark.parametrize("alpha", [0.0, 0.5, 0.9])
-    def test_analytical_vs_mc_design(self, numpy_bkd, alpha):
+    def test_analytical_vs_mc_design(self, numpy_bkd: NumpyBkd, alpha: float) -> None:
         """Analytical and MC designs produce near-equal utility."""
         bkd = numpy_bkd
         benchmark = self._build_benchmark(bkd)

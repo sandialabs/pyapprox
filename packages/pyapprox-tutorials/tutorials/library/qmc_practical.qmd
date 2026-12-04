@@ -59,6 +59,8 @@ from pyapprox_benchmarks.pde.cantilever_beam_1d_analytical import (
     build_cantilever_beam_1d_analytical,
 )
 from pyapprox.expdesign.quadrature import HaltonSampler, SobolSampler
+from pyapprox.probability.transforms import InverseCDFTransform
+from pyapprox.quadrature.pushforward import CubatureSequence
 
 bkd = NumpyBkd()
 
@@ -112,9 +114,9 @@ N = 256    # samples per replicate
 
 replicate_means = []
 for seed in range(R):
-    sampler = SobolSampler(
-        model.nvars(), bkd, distribution=variable,
-        scramble=True, seed=seed,
+    sampler = CubatureSequence(
+        SobolSampler(model.nvars(), bkd, scramble=True, seed=seed),
+        InverseCDFTransform(variable),
     )
     samples, weights = sampler.sample(N)
     qoi = model(samples)[0]
@@ -155,9 +157,9 @@ for i in range(n_reps):
 # RQMC replicates (scrambled Sobol)
 rqmc_means = np.empty(n_reps)
 for i in range(n_reps):
-    sampler = SobolSampler(
-        model.nvars(), bkd, distribution=variable,
-        scramble=True, seed=i,
+    sampler = CubatureSequence(
+        SobolSampler(model.nvars(), bkd, scramble=True, seed=i),
+        InverseCDFTransform(variable),
     )
     s, w = sampler.sample(N_hist)
     q = model(s)[0]

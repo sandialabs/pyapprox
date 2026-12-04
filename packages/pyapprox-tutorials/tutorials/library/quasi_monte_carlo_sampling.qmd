@@ -209,11 +209,15 @@ plt.show()
 
 ## Transforming QMC Samples to the Prior
 
-So far the points live in $[0,1]^d$. To use them with the beam model, we need samples from the prior $\pi(\boldsymbol{\theta})$. Both samplers accept a `distribution` argument that applies the prior's inverse CDF to each uniform coordinate, producing QMC samples in the model's input space.
+So far the points live in $[0,1]^d$. To use them with the beam model, we need samples from the prior $\pi(\boldsymbol{\theta})$. An `InverseCDFTransform` applies the prior's inverse CDF to each uniform coordinate, and `CubatureSequence` pairs it with a sampler, producing QMC samples in the model's input space with the sampler's equal weights.
 
 ```{python}
-halton_beam = HaltonSampler(
-    model.nvars(), bkd, distribution=variable, scramble=False
+from pyapprox.probability.transforms import InverseCDFTransform
+from pyapprox.quadrature.pushforward import CubatureSequence
+
+halton_beam = CubatureSequence(
+    HaltonSampler(model.nvars(), bkd, scramble=False),
+    InverseCDFTransform(variable),
 )
 samples_qmc, weights_qmc = halton_beam.sample(256)
 
@@ -280,16 +284,18 @@ for N in N_values:
     errors_mc.append(np.mean(np.abs(np.array(mc_means) - true_mean)))
 
     # Halton (deterministic, single run)
-    h = HaltonSampler(
-        model.nvars(), bkd, distribution=variable, scramble=False
+    h = CubatureSequence(
+        HaltonSampler(model.nvars(), bkd, scramble=False),
+        InverseCDFTransform(variable),
     )
     sh, wh = h.sample(N)
     qh = model(sh)[0]
     errors_halton.append(abs(bkd.to_float(bkd.dot(wh, qh)) - true_mean))
 
     # Sobol (deterministic, single run)
-    sb = SobolSampler(
-        model.nvars(), bkd, distribution=variable, scramble=False
+    sb = CubatureSequence(
+        SobolSampler(model.nvars(), bkd, scramble=False),
+        InverseCDFTransform(variable),
     )
     ss, ws = sb.sample(N)
     qs = model(ss)[0]

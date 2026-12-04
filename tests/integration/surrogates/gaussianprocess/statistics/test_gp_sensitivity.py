@@ -13,7 +13,9 @@ from pyapprox.kernels.base import (
     SeparableProductKernel,
 )
 from pyapprox.kernels.matern import SquaredExponentialKernel
+from pyapprox.probability.transforms.inverse_cdf import InverseCDFTransform
 from pyapprox.probability.univariate.uniform import UniformMarginal
+from pyapprox.quadrature.pushforward import CubatureSequence
 from pyapprox.surrogates.gaussianprocess import ExactGaussianProcess
 from pyapprox.surrogates.gaussianprocess.fitters import (
     GPFixedHyperparameterFitter,
@@ -528,7 +530,9 @@ class TestIshigamiBenchmark:
         # Create training data using Sobol sequence on [-pi, pi]^3
         marginals = [UniformMarginal(-pi, pi, bkd) for _ in range(3)]
         dist = IndependentJoint(marginals, bkd)
-        sampler = SobolSampler(3, bkd, distribution=dist, seed=42)
+        sampler = CubatureSequence(
+            SobolSampler(3, bkd, seed=42), InverseCDFTransform(dist)
+        )
         n_train = 700
         X_train, _ = sampler.sample(n_train)
 
@@ -907,7 +911,9 @@ class TestSobolIndicesOfPosteriorMean:
 
         marginals = [UniformMarginal(-pi, pi, bkd) for _ in range(3)]
         dist = IndependentJoint(marginals, bkd)
-        sampler = SobolSampler(3, bkd, distribution=dist, seed=42)
+        sampler = CubatureSequence(
+            SobolSampler(3, bkd, seed=42), InverseCDFTransform(dist)
+        )
         n_train = 700
         X_train, _ = sampler.sample(n_train)
         y_train = ishigami(X_train)
