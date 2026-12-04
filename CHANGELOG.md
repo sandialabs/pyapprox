@@ -201,6 +201,14 @@ section is renamed to the version number when a release is tagged (see
   `pyapprox.surrogates.sparsegrids` or its `basis_factory` either, and
   `pyapprox.surrogates.affine.expansions.pce.get_basis_from_marginal`,
   a wrapper of `create_basis_1d`, is removed: call `create_basis_1d`.
+  Module `pyapprox.polynomials.univariate.registry` is deleted with all
+  its names (`ANALYTICAL_MARGINAL_REGISTRY`, `DISCRETE_MARGINAL_REGISTRY`,
+  `register_analytical_marginal`, `register_discrete_marginal`,
+  `get_transform_from_marginal`); the pairing is
+  `exact_polynomial_for_marginal` / `polynomial_for_marginal`, and a
+  family it does not cover is injected as a basis, not registered.
+  Importing `pyapprox.polynomials` or `pyapprox.quadrature` no longer
+  loads `pyapprox.probability`.
 - **Breaking: `pyapprox.quadrature` no longer takes marginals.**
   `gauss_quadrature_rule(marginal, npoints, bkd)` is now
   `gauss_rule_for_marginal` and, with `ProbabilityMeasureQuadratureFactory`,

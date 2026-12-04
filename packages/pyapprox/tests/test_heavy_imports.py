@@ -235,3 +235,20 @@ def test_package_import_loads_no_plotting_or_graph_library(package: str) -> None
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     ).stdout.strip()
     assert loaded == "[]", f"importing {package} loads {loaded}"
+
+
+@pytest.mark.parametrize("package", ["pyapprox.polynomials", "pyapprox.quadrature"])
+def test_building_blocks_load_no_distributions(package: str) -> None:
+    """Importing these packages in a fresh interpreter loads no module of
+    ``pyapprox.probability``. The import-linter contracts forbid the
+    direct edges; this also catches a
+    path through a lazy or dynamic import the linter cannot see."""
+    code = (
+        f"import sys; import {package}; "
+        "print(sorted(m for m in sys.modules "
+        "if m == 'pyapprox.probability' or m.startswith('pyapprox.probability.')))"
+    )
+    loaded = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert loaded == "[]", f"importing {package} loads {loaded}"

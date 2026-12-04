@@ -169,11 +169,11 @@ forbidden_modules =
 # Univariate bases, Leja sequences and induced sampling are building
 # blocks for surrogates, quadrature and PDE discretizations alike, so
 # polynomials imports only packages at or below its own level.
-# probability shares that level but is forbidden too: a marginal supplies
-# its recurrence coefficients through a protocol polynomials owns. Each
-# ignore below is an edge that exists today; the list only shrinks, and an
-# entry goes when the code it reaches moves down or the protocol becomes
-# owned by polynomials.
+# probability shares that level but is forbidden too: polynomials works
+# from recurrence coefficients, and its numeric polynomials read a
+# measure only through protocols polynomials owns (pdf, cdf, interval,
+# rvs). Pairing a distribution with its polynomial family is a UQ
+# convenience in surrogates.affine.marginal_bases.
 [importlinter:contract:polynomials-level]
 name = polynomials must not import probability or packages above it
 type = forbidden
@@ -189,9 +189,29 @@ forbidden_modules =
     pyapprox.generative
     pyapprox.expdesign
     pyapprox.sensitivity
-ignore_imports =
-    pyapprox.polynomials.univariate.registry -> pyapprox.probability
-    pyapprox.polynomials.univariate.registry -> pyapprox.probability.protocols.distribution
+
+# ── quadrature imports nothing above its level, and not probability ─────
+# A cubature integrates against a reference measure it declares, pushed
+# forward by a transform; quadrature never takes a distribution. Rules
+# for a marginal or a joint (inverse CDF, Nataf, Rosenblatt) are built a
+# level up, in surrogates or probability, and satisfy the protocols
+# quadrature owns.
+[importlinter:contract:quadrature-level]
+name = quadrature must not import probability or packages above it
+type = forbidden
+source_modules =
+    pyapprox.quadrature
+forbidden_modules =
+    pyapprox.probability
+    pyapprox.ode
+    pyapprox.statest
+    pyapprox.pde
+    pyapprox.randomfields
+    pyapprox.surrogates
+    pyapprox.inverse
+    pyapprox.generative
+    pyapprox.expdesign
+    pyapprox.sensitivity
 
 # ── Contract: the coupling is stack-neutral ──────────────────────────────
 # Subdomain responses reach the coupling through protocols it owns; only
