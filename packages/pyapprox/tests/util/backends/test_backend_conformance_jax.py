@@ -24,8 +24,11 @@ from pyapprox.util.backends.precision import Precision
 from tests._helpers.backend_conformance import (
     CASES,
     NOT_YET_ON_JAX,
+    TAIL_CASES,
     Case,
+    TailCase,
     case_id,
+    check_tail,
     run_case,
 )
 
@@ -56,6 +59,13 @@ def test_stop_gradient_drops_the_derivative(jax_bkd: JaxBkd) -> None:
         return x + jax_bkd.stop_gradient(x) ** 2
 
     jax_bkd.assert_allclose(jax.jacfwd(function)(point), jnp.eye(3))
+
+
+@pytest.mark.parametrize("case", TAIL_CASES, ids=lambda case: case.method)
+def test_tail_matches_scipy_on_jax(jax_bkd: JaxBkd, case: TailCase) -> None:
+    """The cases of ``test_special_function_tails.py``: no absolute
+    tolerance, so a tail rounded to zero fails."""
+    check_tail(jax_bkd, case)
 
 
 def _ones_sum(scale: jax.Array, *, bkd: JaxBkd, size: int) -> jax.Array:

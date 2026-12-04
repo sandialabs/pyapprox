@@ -644,11 +644,20 @@ class Backend(Protocol, Generic[Array]):
     def erf(array: Array) -> Array: ...
 
     @staticmethod
+    def erfc(array: Array) -> Array:
+        """Complementary error function ``1 - erf(x)``, accurate where it
+        is small (large positive ``x``). Equivalent to
+        scipy.special.erfc."""
+        ...
+
+    @staticmethod
     def erfinv(array: Array) -> Array: ...
 
     @staticmethod
     def ndtr(array: Array) -> Array:
-        """Standard normal CDF (Phi). Equivalent to scipy.special.ndtr."""
+        """Standard normal CDF (Phi), accurate in the lower tail.
+        Equivalent to scipy.special.ndtr. Exception: torch on MPS, which
+        lacks ``erfc``, loses the lower tail below about ``x = -5.4``."""
         ...
 
     @staticmethod

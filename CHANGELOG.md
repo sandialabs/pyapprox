@@ -44,6 +44,9 @@ section is renamed to the version number when a release is tagged (see
   the derivatives of `s` to a value `v` computed elsewhere), on the
   NumPy, torch and JAX backends. torch does not implement `ndtri` on
   MPS.
+- Backend method `erfc` (complementary error function, accurate where
+  it is small) on the NumPy, torch and JAX backends. torch does not
+  implement it on MPS.
 - 3D linear elasticity and hyperelasticity in the Galerkin module
   (hex/tet, degree 1–2): Newton solves via a new analytical neo-Hookean
   tangent, 3D manufactured solutions, component-wise Dirichlet BCs
@@ -476,6 +479,11 @@ section is renamed to the version number when a release is tagged (see
 
 ### Fixed
 
+- `TorchBkd.ndtr` rounded the lower tail of the standard normal CDF to
+  zero (0 at -10, where the value is 7.6e-24; 2% off at -8): it used
+  `torch.special.ndtr`, which is `0.5 (1 + erf(x/√2))`. It is now
+  `0.5 erfc(-x/√2)`, equal to SciPy to rounding. On MPS, which has no
+  `erfc`, it keeps `torch.special.ndtr`.
 - `GammaMarginal` and `BetaMarginal` at a support end returned NaN
   where the exponent there is zero (`GammaMarginal(1, 2).pdf(0)`, an
   exponential, was NaN instead of 0.5; `BetaMarginal(1, 3).pdf(0)` NaN

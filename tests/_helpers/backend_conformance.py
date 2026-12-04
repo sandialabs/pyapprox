@@ -519,6 +519,10 @@ def _erf(array: NDArray[Any]) -> NDArray[Any]:
     return np.asarray(scipy.special.erf(array))
 
 
+def _erfc(array: NDArray[Any]) -> NDArray[Any]:
+    return np.asarray(scipy.special.erfc(array))
+
+
 def _erfinv(array: NDArray[Any]) -> NDArray[Any]:
     return np.asarray(scipy.special.erfinv(array))
 
@@ -873,6 +877,10 @@ CASES: List[Case] = [
     *_unary("log1p", _UNIT),
     *_unary("expm1", _A),
     *_unary("erf", _A, reference=_erf),
+    # Relative accuracy where erfc is small, and ndtr's lower tail, are
+    # checked with atol = 0 in test_special_function_tails.py (the rows'
+    # absolute tolerance would pass a tail rounded to zero).
+    *_unary("erfc", _A, reference=_erfc),
     *_unary("erfinv", _UNIT, reference=_erfinv),
     *_unary("ndtr", _A, reference=_ndtr),
     *_unary("log_ndtr", _A, reference=_log_ndtr),
@@ -1205,6 +1213,7 @@ MPS_DECLINES: frozenset[str] = frozenset({
     "cholesky_solve-matrix-rhs", "cholesky_solve-vector-rhs",
     "cond-2-norm", "norm-nuc",  # SVD
     "eigh-spd", "eigvalsh-hermitian", "eigvalsh-spd",
+    "erfc-float",
     "log_ndtr-float", "logspace-default", "ndtri-float", "ndtri-tails",
     "lstsq-matrix-rhs", "lstsq-rank-deficient", "lstsq-vector-rhs",
     "lu-general", "lu_solve-matrix-rhs", "lu_solve-transpose",
@@ -1651,3 +1660,36 @@ def check_jacobian(bkd: AutodiffBackend[Array], case: Case, step: float = 1e-3) 
 def case_id(case: Case) -> str:
     """The pytest id of ``case``."""
     return f"{case.method}-{case.id}"
+
+
+@dataclass(frozen=True)
+class TailCase:
+    """A special function where its value is tiny or its argument
+    extreme, compared with SciPy relative to the value alone (``atol =
+    0``): a table row's absolute tolerance would pass a tail rounded to
+    zero. Double precision only."""
+
+    method: str
+    points: Tuple[float, ...]
+    reference: Callable[[NDArray[np.float64]], NDArray[np.float64]]
+    rtol: float
+
+
+TAIL_CASES: List[TailCase] = [
+    # erfc(26) = 5.7e-296.
+    TailCase("erfc", (0.0, 1.0, 5.0, 10.0, 26.0), _erfc, 1e-13),
+    # ndtr(-37) = 5.7e-300; torch's own ndtr is 0 below about -8.3.
+    # JAX's is good to 1.1e-13.
+    TailCase("ndtr", (-8.0, -10.0, -20.0, -37.0), _ndtr, 1e-12),
+    TailCase("ndtri", (1e-300, 1e-20, 1e-8, 1.0 - 2.0**-53), _ndtri, 1e-13),
+]
+
+
+def check_tail(bkd: ConformanceBackend[Array], case: TailCase) -> None:
+    """``bkd.<method>`` at ``case.points`` equals SciPy's to ``case.rtol``
+    relative, with no absolute tolerance."""
+    points = np.asarray(case.points)
+    actual = getattr(bkd, case.method)(bkd.asarray(points))
+    bkd.assert_allclose(
+        actual, bkd.asarray(case.reference(points)), rtol=case.rtol, atol=0.0
+    )

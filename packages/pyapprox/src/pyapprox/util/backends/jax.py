@@ -547,6 +547,11 @@ class JaxBkd:
         return result
 
     @staticmethod
+    def erfc(array: jax.Array) -> jax.Array:
+        result: jax.Array = jax.scipy.special.erfc(array)
+        return result
+
+    @staticmethod
     def erfinv(array: jax.Array) -> jax.Array:
         result: jax.Array = jax.scipy.special.erfinv(array)
         return result

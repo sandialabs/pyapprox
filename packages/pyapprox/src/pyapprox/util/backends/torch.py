@@ -745,12 +745,25 @@ class TorchBkd(Backend[torch.Tensor]):  # Specify torch.Tensor type
         return torch.erf(array)
 
     @staticmethod
+    def erfc(array: torch.Tensor) -> torch.Tensor:
+        result: torch.Tensor = torch.special.erfc(array)
+        return result
+
+    @staticmethod
     def erfinv(array: torch.Tensor) -> torch.Tensor:
         return torch.erfinv(array)
 
     @staticmethod
     def ndtr(array: torch.Tensor) -> torch.Tensor:
-        return cast(torch.Tensor, torch.special.ndtr(array))
+        # torch.special.ndtr is 0.5 * (1 + erf(x / sqrt(2))), which rounds
+        # the lower tail to zero (0 at x = -10, true 7.6e-24); erfc keeps
+        # it to the last digit. MPS has no erfc, so there the lower tail
+        # is lost below about x = -5.4 in float32 (MPS's only precision).
+        if array.device.type == "mps":
+            on_mps: torch.Tensor = torch.special.ndtr(array)
+            return on_mps
+        result: torch.Tensor = 0.5 * torch.special.erfc(-array / math.sqrt(2.0))
+        return result
 
     @staticmethod
     def log_ndtr(array: torch.Tensor) -> torch.Tensor:

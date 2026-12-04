@@ -570,6 +570,11 @@ class NumpyBkd(Backend[NDArray[Any]]):  # Specify NDArray type
         return result
 
     @staticmethod
+    def erfc(array: NDArray[Any]) -> NDArray[Any]:
+        result: NDArray[Any] = scipy.special.erfc(array)
+        return result
+
+    @staticmethod
     def erfinv(array: NDArray[Any]) -> NDArray[Any]:
         result: NDArray[Any] = scipy.special.erfinv(array)
         return result
