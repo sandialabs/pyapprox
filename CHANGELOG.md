@@ -611,6 +611,16 @@ section is renamed to the version number when a release is tagged (see
   near `y = 8.3`. The torch autodiff Jacobian of either map equals the
   returned Jacobian to 1e-12. `IndependentGaussianTransform` accepts any
   sequence of marginals.
+- `BivariateGaussianCopula` and `GaussianCopula` clipped `u` to
+  `[1e-10, 1 - 1e-10]` (zero derivative outside, values moved within
+  1e-10 of the ends) and formed `Phi^{-1}(u)` as `sqrt(2) erfinv(2u - 1)`,
+  which loses the lower tail and is `-inf` below about 1e-16. They now
+  use `bkd.ndtri`/`bkd.ndtr` with nothing clipped (`logpdf` to 1e-12 at
+  u = 1e-300 and 1 - 1e-12). At 0 or 1 `h_function` and `h_inverse`
+  return their one-sided limits; `logpdf` returns the limit on an edge
+  and, at a corner, where the density has no limit, the limit along
+  the ray on which the infinite normal scores grow at equal rates. No
+  NaN enters a gradient from a point at an end.
 - `BetaMarginal.cdf` was wrong for shapes below 1 (off by up to 1.8e-2
   for Beta(0.4, 0.6)), from the same quadrature. It is now the
   regularized incomplete beta function computed in backend operations

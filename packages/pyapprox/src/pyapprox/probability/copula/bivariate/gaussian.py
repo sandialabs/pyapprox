@@ -7,8 +7,9 @@ The bivariate Gaussian copula with correlation rho has density:
 where z_i = Phi^{-1}(u_i).
 
 The parameter is stored as arctanh(rho) for unbounded optimization.
-All normal CDF/inverse CDF operations use erf/erfinv for autograd
-compatibility (no scipy).
+The normal CDF and quantile are backend operations (``bkd.ndtr``,
+``bkd.ndtri``), accurate in both tails and differentiable. Arguments
+exactly 0 or 1 give the one-sided limits; nothing is clipped.
 """
 
 import math
@@ -16,13 +17,16 @@ from typing import Generic
 
 import numpy as np
 
+from pyapprox.probability.copula._normal_scores import (
+    gaussian_copula_logpdf,
+    normal_scores,
+)
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
     HyperParameter,
     HyperParameterList,
 )
 
-_SQRT2 = math.sqrt(2.0)
 _TWO_OVER_PI = 2.0 / math.pi
 
 
@@ -90,14 +94,6 @@ class BivariateGaussianCopula(Generic[Array]):
         if u2.ndim != 2 or u2.shape[0] != 1:
             raise ValueError(f"u2 must have shape (1, nsamples), got {u2.shape}")
 
-    def _standard_normal_invcdf(self, u: Array) -> Array:
-        """Compute Phi^{-1}(u) using erfinv (autograd-safe)."""
-        return _SQRT2 * self._bkd.erfinv(2.0 * u - 1.0)
-
-    def _standard_normal_cdf(self, z: Array) -> Array:
-        """Compute Phi(z) using erf (autograd-safe)."""
-        return 0.5 * (1.0 + self._bkd.erf(z / _SQRT2))
-
     def logpdf(self, u: Array) -> Array:
         """
         Evaluate the log copula density.
@@ -105,10 +101,16 @@ class BivariateGaussianCopula(Generic[Array]):
         log c(u1,u2) = -0.5*log(1-rho^2)
                        - (rho^2*(z1^2+z2^2) - 2*rho*z1*z2) / (2*(1-rho^2))
 
+        On an edge of the square (one coordinate 0 or 1) the value is the
+        limit, ``-inf`` unless rho = 0. At a corner the density has no
+        limit; the value is the limit along the diagonal through it
+        (``+inf`` where rho and the corner's orientation agree, ``-inf``
+        where they disagree).
+
         Parameters
         ----------
         u : Array
-            Points in (0,1)^2. Shape: (2, nsamples)
+            Points in [0,1]^2. Shape: (2, nsamples)
 
         Returns
         -------
@@ -116,25 +118,26 @@ class BivariateGaussianCopula(Generic[Array]):
             Log copula density values. Shape: (1, nsamples)
         """
         self._validate_input(u)
-        # TODO: Do we need clip it degrades derivatives
-        u_clipped = self._bkd.clip(u, 1e-10, 1.0 - 1e-10)
-        z = self._standard_normal_invcdf(u_clipped)
-        z1 = z[0:1, :]
-        z2 = z[1:2, :]
-
         rho = self._rho()
         rho2 = rho * rho
         one_minus_rho2 = 1.0 - rho2
 
-        log_term = -0.5 * self._bkd.log(one_minus_rho2)
-        quad_term = -(rho2 * (z1 * z1 + z2 * z2) - 2.0 * rho * z1 * z2) / (
-            2.0 * one_minus_rho2
+        def quad_form(z: Array) -> Array:
+            z1, z2 = z[0], z[1]
+            return (rho2 * (z1 * z1 + z2 * z2) - 2.0 * rho * z1 * z2) / one_minus_rho2
+
+        result = gaussian_copula_logpdf(
+            self._bkd, quad_form, self._bkd.log(one_minus_rho2), u
         )
-        return log_term + quad_term
+        return self._bkd.reshape(result, (1, -1))
 
     def h_function(self, u1: Array, u2: Array) -> Array:
         """
         Conditional CDF: h(u1|u2) = Phi((z1 - rho*z2) / sqrt(1-rho^2)).
+
+        At u1 = 0 or 1 it is u1. At u2 = 0 or 1 (u1 inside) it is the
+        limit: 1 where ``-rho * (2*u2 - 1) > 0``, 0 where it is negative,
+        and u1 for rho = 0.
 
         Parameters
         ----------
@@ -146,27 +149,39 @@ class BivariateGaussianCopula(Generic[Array]):
         Returns
         -------
         Array
-            Conditional CDF values in (0, 1). Shape: (1, nsamples)
+            Conditional CDF values in [0, 1]. Shape: (1, nsamples)
         """
-        # TODO: Do we need clip it degrades derivatives
         self._validate_h_input(u1, u2)
-        u1_c = self._bkd.clip(u1, 1e-10, 1.0 - 1e-10)
-        u2_c = self._bkd.clip(u2, 1e-10, 1.0 - 1e-10)
-        z1 = self._standard_normal_invcdf(u1_c)
-        z2 = self._standard_normal_invcdf(u2_c)
+        bkd = self._bkd
+        z1, end1 = normal_scores(bkd, u1)
+        z2, end2 = normal_scores(bkd, u2)
 
         rho = self._rho()
-        arg = (z1 - rho * z2) / self._bkd.sqrt(1.0 - rho * rho)
-        return self._standard_normal_cdf(arg)
+        interior = bkd.ndtr((z1 - rho * z2) / bkd.sqrt(1.0 - rho * rho))
+        direction = -rho * end2
+        u2_end = bkd.where(
+            direction > 0.0,
+            1.0,
+            bkd.where(direction < 0.0, 0.0, bkd.ndtr(z1)),
+        )
+        return bkd.where(
+            bkd.equal(end1, 0.0),
+            bkd.where(bkd.equal(end2, 0.0), interior, u2_end),
+            0.5 * (1.0 + end1),
+        )
 
     def h_inverse(self, v: Array, u2: Array) -> Array:
         """
         Inverse of h-function: u1 = Phi(sqrt(1-rho^2)*Phi^{-1}(v) + rho*z2).
 
+        At v = 0 or 1 it is v. At u2 = 0 or 1 (v inside) it is the limit:
+        1 where ``rho * (2*u2 - 1) > 0``, 0 where it is negative, and v
+        for rho = 0.
+
         Parameters
         ----------
         v : Array
-            Target values in (0, 1). Shape: (1, nsamples)
+            Target values in [0, 1]. Shape: (1, nsamples)
         u2 : Array
             Conditioning variable values. Shape: (1, nsamples)
 
@@ -176,15 +191,23 @@ class BivariateGaussianCopula(Generic[Array]):
             Recovered u1 values. Shape: (1, nsamples)
         """
         self._validate_h_input(v, u2)
-        # TODO: Do we need clip it degrades derivatives
-        v_c = self._bkd.clip(v, 1e-10, 1.0 - 1e-10)
-        u2_c = self._bkd.clip(u2, 1e-10, 1.0 - 1e-10)
-        z_v = self._standard_normal_invcdf(v_c)
-        z2 = self._standard_normal_invcdf(u2_c)
+        bkd = self._bkd
+        z_v, end_v = normal_scores(bkd, v)
+        z2, end2 = normal_scores(bkd, u2)
 
         rho = self._rho()
-        z1 = self._bkd.sqrt(1.0 - rho * rho) * z_v + rho * z2
-        return self._standard_normal_cdf(z1)
+        interior = bkd.ndtr(bkd.sqrt(1.0 - rho * rho) * z_v + rho * z2)
+        direction = rho * end2
+        u2_end = bkd.where(
+            direction > 0.0,
+            1.0,
+            bkd.where(direction < 0.0, 0.0, bkd.ndtr(z_v)),
+        )
+        return bkd.where(
+            bkd.equal(end_v, 0.0),
+            bkd.where(bkd.equal(end2, 0.0), interior, u2_end),
+            0.5 * (1.0 + end_v),
+        )
 
     def sample(self, nsamples: int) -> Array:
         """
@@ -203,9 +226,7 @@ class BivariateGaussianCopula(Generic[Array]):
         Array
             Samples in (0,1)^2. Shape: (2, nsamples)
         """
-        # TODO: do not use astype, this will break if we want to use float32
-        # use 0., 1. so floats are created and let abckend do correct conversion
-        w = self._bkd.asarray(np.random.uniform(0, 1, (2, nsamples)).astype(np.float64))
+        w = self._bkd.asarray(np.random.uniform(0.0, 1.0, (2, nsamples)))
         u1 = w[0:1, :]
         w2 = w[1:2, :]
         u2 = self.h_inverse(w2, u1)
