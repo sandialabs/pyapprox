@@ -8,10 +8,15 @@ only measures on [-1, 1]^d without a mypy error.
 
 The hierarchy groups measures by support, because an affine map onto a
 box needs only the support, while an inverse-CDF map needs the uniform
-measure itself.
+measure itself. Measures with a Lebesgue density derive from
+:class:`ContinuousReferenceMeasure`, which a change of measure requires.
 """
 
+import math
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
+
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 @dataclass(frozen=True)
@@ -37,20 +42,42 @@ class ReferenceMeasure:
 
 
 @dataclass(frozen=True)
-class SymmetricCubeMeasure(ReferenceMeasure):
-    """A probability measure supported on [-1, 1]^d."""
+class ContinuousReferenceMeasure(ReferenceMeasure, ABC):
+    """A reference measure with a density with respect to Lebesgue measure.
+
+    A change of measure divides by this density, so only measures that
+    have one can be reweighted to another target.
+    """
+
+    @abstractmethod
+    def log_density(self, samples: Array, bkd: Backend[Array]) -> Array:
+        """Return the log density at reference points (nvars, n); shape (1, n)."""
+        ...
+
+
+@dataclass(frozen=True)
+class SymmetricCubeMeasure(ContinuousReferenceMeasure):
+    """A probability measure with a density, supported on [-1, 1]^d."""
 
 
 @dataclass(frozen=True)
 class UniformSymmetricCube(SymmetricCubeMeasure):
-    """The uniform probability measure on [-1, 1]^d."""
+    """The uniform probability measure on [-1, 1]^d, density 2^-d."""
+
+    def log_density(self, samples: Array, bkd: Backend[Array]) -> Array:
+        """Return -nvars log 2 at each point; shape (1, n)."""
+        return bkd.full((1, samples.shape[1]), -self.nvars * math.log(2.0))
 
 
 @dataclass(frozen=True)
-class UnitCubeMeasure(ReferenceMeasure):
-    """A probability measure supported on [0, 1]^d."""
+class UnitCubeMeasure(ContinuousReferenceMeasure):
+    """A probability measure with a density, supported on [0, 1]^d."""
 
 
 @dataclass(frozen=True)
 class UniformUnitCube(UnitCubeMeasure):
-    """The uniform probability measure on [0, 1]^d."""
+    """The uniform probability measure on [0, 1]^d, density 1."""
+
+    def log_density(self, samples: Array, bkd: Backend[Array]) -> Array:
+        """Return 0 at each point; shape (1, n)."""
+        return bkd.zeros((1, samples.shape[1]))

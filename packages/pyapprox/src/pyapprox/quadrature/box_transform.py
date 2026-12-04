@@ -82,5 +82,14 @@ class BoxTransform(Generic[Array]):
             )
         return self._midpoint + self._half_width * samples
 
+    def log_abs_det_jacobian(self, samples: Array) -> Array:
+        """Return log |det| of the map at reference points (nvars, n).
+
+        The map is affine, so this is the constant sum of the log
+        half-widths. Shape: (1, n)
+        """
+        log_det = self._bkd.sum(self._bkd.log(self._half_width))
+        return log_det * self._bkd.ones((1, samples.shape[1]))
+
     def __repr__(self) -> str:
         return f"BoxTransform(nvars={self._nvars})"

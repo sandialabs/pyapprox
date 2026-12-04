@@ -20,6 +20,7 @@ import pytest
 from pyapprox.pde.collocation.mesh.transforms.polar import PolarTransform
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
+from pyapprox.quadrature.change_of_measure import ChangeOfMeasure, Lebesgue
 from pyapprox.quadrature.cubature import StroudCdD2
 from pyapprox.quadrature.measures import (
     SymmetricCubeMeasure,
@@ -88,6 +89,8 @@ class _MeshTransform(Protocol, Generic[Array]):
 
     def map_to_physical(self, reference_pts: Array) -> Array: ...
 
+    def jacobian_determinant(self, reference_pts: Array) -> Array: ...
+
 
 class _MeshTransformAdapter(Generic[Array]):
     """Presents a collocation mesh transform as a cubature transform."""
@@ -107,6 +110,11 @@ class _MeshTransformAdapter(Generic[Array]):
 
     def map_from_reference(self, samples: Array) -> Array:
         return self._transform.map_to_physical(samples)
+
+    def log_abs_det_jacobian(self, samples: Array) -> Array:
+        bkd = self._transform.bkd()
+        det = self._transform.jacobian_determinant(samples)
+        return bkd.log(bkd.abs(det))[None, :]
 
 
 def _polar(bkd: Backend[Array]) -> PolarTransform[Array]:
@@ -155,6 +163,22 @@ class TestCurvedDomain:
             )
         )
         bkd.assert_allclose(area, bkd.asarray([[3.0 * math.pi / 4.0]]), rtol=1e-13)
+
+    def test_change_of_measure_gives_area(self, bkd: Backend[Array]) -> None:
+        # Lebesgue target: w = |det J| / 2^-2; the rule's weights then sum
+        # to the area, with no hand-written ratio in the integrand.
+        rule = ChangeOfMeasure(
+            _LegendreRule(bkd, 2, 20),
+            _MeshTransformAdapter(_polar(bkd)),
+            Lebesgue(bkd),
+        )
+        bkd.assert_allclose(
+            rule.integrate(
+                lambda x: bkd.stack([bkd.ones((x.shape[1],)), x[0]], axis=0)
+            ),
+            bkd.asarray([[3.0 * math.pi / 4.0], [7.0 / 3.0]]),
+            rtol=1e-13,
+        )
 
     def test_rejects_unit_cube_rule(self, bkd: Backend[Array]) -> None:
         adapter = _MeshTransformAdapter(_polar(bkd))

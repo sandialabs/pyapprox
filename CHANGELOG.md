@@ -22,6 +22,15 @@ section is renamed to the version number when a release is tagged (see
   `pyapprox.quadrature.measures`; `pyapprox.quadrature.box_transform.
   BoxTransform` maps [-1, 1]^d onto a box. Integrate against another
   measure by multiplying the integrand by the density ratio.
+- `pyapprox.quadrature.change_of_measure.ChangeOfMeasure(rule, transform,
+  target)`: integrates against a target measure with a Lebesgue
+  density (`TargetDensityProtocol.log_density`) by reweighting a
+  pushed-forward reference rule with w = q(T(u)) |det DT(u)| / rho(u).
+  The transform states `log_abs_det_jacobian` (`BoxTransform` does) and
+  the reference measure its `log_density` (`ContinuousReferenceMeasure`;
+  the uniform cube measures do); both are checked by mypy and at
+  construction. `Lebesgue(bkd)` is the target for volume and area
+  integrals.
 - `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals
   (marginals, npoints_1d, bkd)`: a `Cubature` for independent marginals.
   It tensorizes each marginal's orthonormal-polynomial Gauss rule on the
