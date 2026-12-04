@@ -583,10 +583,7 @@ def plot_ft_vs_mc(model, prior, marginals, bkd, axes):
 
     FT vs MC efficiency: relative error in mean and variance vs budget.
     """
-    from pyapprox.quadrature import (
-        TensorProductQuadratureRule,
-    )
-    from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
+    from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals
     from pyapprox.surrogates.functiontrain import (
         ALSFitter,
         PCEFunctionTrain,
@@ -600,12 +597,7 @@ def plot_ft_vs_mc(model, prior, marginals, bkd, axes):
 
     # True moments via tensor-product Gauss quadrature
     nquad = 20
-    quad_rules = [lambda n, m=m: gauss_rule_for_marginal(m, n, bkd) for m in marginals]
-    quad_rule = TensorProductQuadratureRule(
-        bkd,
-        quad_rules,
-        [nquad] * nvars,
-    )
+    quad_rule = cubature_for_marginals(marginals, [nquad] * nvars, bkd)
     quad_pts, quad_wts = quad_rule()
     qoi_quad = bkd.to_numpy(model(quad_pts))[0]
     quad_wts_np = bkd.to_numpy(quad_wts)

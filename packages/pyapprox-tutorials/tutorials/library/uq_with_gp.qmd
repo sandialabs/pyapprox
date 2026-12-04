@@ -242,18 +242,11 @@ tensor product Gauss-Hermite rule (5 points per dimension = 125 model
 evaluations). These serve as ground truth for the GP-based estimates.
 
 ```{python}
-from pyapprox.quadrature import (
-    TensorProductQuadratureRule,
-)
-from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
+from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals
 
 # Reference: true model evaluated on TP Gauss-Hermite quadrature
 nquad_ref = 5
-univariate_rules = [
-    lambda n, m=marginals[d]: gauss_rule_for_marginal(m, n, bkd)
-    for d in range(nvars)
-]
-tp_rule = TensorProductQuadratureRule(bkd, univariate_rules, [nquad_ref] * nvars)
+tp_rule = cubature_for_marginals(marginals, [nquad_ref] * nvars, bkd)
 X_quad, w_quad = tp_rule()                    # (nvars, 125), (125,)
 y_quad = model(X_quad)[:1, :]                 # true model at quad pts
 

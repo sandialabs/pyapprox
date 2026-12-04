@@ -84,16 +84,11 @@ We also compute a high-accuracy reference mean via quadrature, so we can measure
 
 ```{python}
 #| echo: false
-from pyapprox.quadrature import (
-    TensorProductQuadratureRule,
-)
-from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
+from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals
 
 nquad = 20
 marginals = variable.marginals()
-quad_rules = [lambda n, m=m: gauss_rule_for_marginal(m, n, bkd) for m in marginals]
-
-quad_rule = TensorProductQuadratureRule(bkd, quad_rules, [nquad] * len(marginals))
+quad_rule = cubature_for_marginals(marginals, [nquad] * len(marginals), bkd)
 quad_pts, quad_wts = quad_rule()
 
 qoi_quad = model(quad_pts)[0]
