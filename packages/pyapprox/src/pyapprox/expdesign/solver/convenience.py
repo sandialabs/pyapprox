@@ -3,7 +3,7 @@
 from typing import Any, Dict, Optional, Tuple
 
 from pyapprox.expdesign.deviation import DeviationMeasure
-from pyapprox.expdesign.objective.factory import (
+from pyapprox.expdesign.objective.kl_factory import (
     create_kl_oed_objective_from_data,
 )
 from pyapprox.expdesign.objective.prediction_factory import (

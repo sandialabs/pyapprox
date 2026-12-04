@@ -155,7 +155,9 @@ section is renamed to the version number when a release is tagged (see
   with `GaussStrategy()`, `MCStrategy()`, `HaltonStrategy()`,
   `SobolStrategy()` from `pyapprox.expdesign.quadrature`; a user-defined
   `SamplerStrategy` works without registration. A non-strategy raises
-  `TypeError`.
+  `TypeError`. The module `pyapprox.expdesign.objective.factory` is
+  renamed `pyapprox.expdesign.objective.kl_factory`; imports from
+  `pyapprox.expdesign` and `pyapprox.expdesign.objective` are unchanged.
 - **Breaking: `GammaMarginal` takes `max_shape` in place of
   `quadrature_rule` and `nquad_samples`.** Its CDF no longer integrates
   by quadrature (see Fixed); `max_shape` (default 100) is the largest

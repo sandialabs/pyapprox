@@ -116,7 +116,7 @@ from .likelihood.gaussian import (
     GaussianOEDOuterLoopLikelihood,
 )
 from .objective.d_optimal_linear import DOptimalLinearModelObjective
-from .objective.factory import (
+from .objective.kl_factory import (
     create_kl_oed_objective,
     create_kl_oed_objective_from_data,
 )

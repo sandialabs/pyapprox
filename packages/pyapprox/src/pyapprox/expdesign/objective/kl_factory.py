@@ -1,14 +1,13 @@
 """
-Factory functions for creating OED objectives.
+Constructors for KL-divergence (expected information gain) OED objectives.
 
-This module provides factory functions that simplify the creation of
-KLOEDObjective instances with proper quadrature setup. The factory
-supports any forward model satisfying FunctionProtocol, enabling
-both linear and nonlinear models.
+``create_kl_oed_objective`` draws the outer and inner quadrature with the
+sampling strategies it is given and evaluates the forward model on them;
+``create_kl_oed_objective_from_data`` builds the objective from
+precomputed model outputs. Any forward model satisfying FunctionProtocol
+works, linear or nonlinear. Prediction OED objectives are built in
+``prediction_factory``.
 """
-
-# TODO: This factory is only for KL based OED; modify the module docstring
-# and rename the file.
 
 from typing import List, Optional
 

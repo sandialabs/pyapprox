@@ -10,7 +10,7 @@ from pyapprox.expdesign.analytical.lognormal_avar_objective import (
 )
 
 from .d_optimal_linear import DOptimalLinearModelObjective
-from .factory import (
+from .kl_factory import (
     create_kl_oed_objective,
     create_kl_oed_objective_from_data,
 )
