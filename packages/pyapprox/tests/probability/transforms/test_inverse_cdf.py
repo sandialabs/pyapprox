@@ -1,12 +1,12 @@
 """Quasi-Monte Carlo points mapped to a joint by its inverse CDF.
 
 A sequence on [0, 1]^d composed with :class:`InverseCDFTransform` gives the
-points the samplers' ``distribution=`` argument gives, and the standard
-normal ``transform_to_normal=True`` points wherever those were not
-clipped.
+joint's inverse CDF of the sequence's points, with the sequence's weights,
+batch after batch; nothing is clipped.
 """
 
 import pytest
+from scipy.stats import norm
 
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.transforms.inverse_cdf import InverseCDFTransform
@@ -31,41 +31,39 @@ def _standard_normal(bkd: Backend[Array], nvars: int) -> IndependentJoint[Array]
 
 
 class TestInverseCDFTransform:
-    def test_halton_matches_distribution_argument(self, bkd: Backend[Array]) -> None:
+    def test_halton_is_invcdf_of_sequence(self, bkd: Backend[Array]) -> None:
         joint = _joint(bkd)
-        old = HaltonSampler(2, bkd, distribution=joint, seed=3)
-        new = CubatureSequence(
+        raw = HaltonSampler(2, bkd, seed=3)
+        mapped = CubatureSequence(
             HaltonSampler(2, bkd, seed=3), InverseCDFTransform(joint)
         )
         for nsamples in (16, 9):
-            old_samples, old_weights = old.sample(nsamples)
-            new_samples, new_weights = new.sample(nsamples)
-            bkd.assert_allclose(new_samples, old_samples, rtol=0.0)
-            bkd.assert_allclose(new_weights, old_weights, rtol=0.0)
+            raw_samples, raw_weights = raw.sample(nsamples)
+            samples, weights = mapped.sample(nsamples)
+            bkd.assert_allclose(samples, joint.invcdf(raw_samples), rtol=0.0)
+            bkd.assert_allclose(weights, raw_weights, rtol=0.0)
 
-    def test_latin_hypercube_matches_distribution_argument(
-        self, bkd: Backend[Array]
-    ) -> None:
-        joint = _joint(bkd)
-        old_samples, _ = LatinHypercubeSampler(
-            2, bkd, distribution=joint, seed=5
-        ).sample(12)
-        new_samples, _ = CubatureSequence(
-            LatinHypercubeSampler(2, bkd, seed=5), InverseCDFTransform(joint)
-        ).sample(12)
-        bkd.assert_allclose(new_samples, old_samples, rtol=0.0)
+    def test_latin_hypercube_keeps_strata(self, bkd: Backend[Array]) -> None:
+        # Through U(-1, 1)^2, each row mapped back to [0, 1] still has one
+        # point per stratum.
+        nsamples = 12
+        uniform = IndependentJoint([UniformMarginal(-1.0, 1.0, bkd)] * 2, bkd)
+        samples, _ = CubatureSequence(
+            LatinHypercubeSampler(2, bkd, seed=5), InverseCDFTransform(uniform)
+        ).sample(nsamples)
+        strata = bkd.floor((samples + 1.0) / 2.0 * nsamples)
+        expected = bkd.asarray([float(kk) for kk in range(nsamples)])
+        for dd in range(2):
+            bkd.assert_allclose(bkd.sort(strata[dd]), expected, rtol=0.0)
 
-    def test_sobol_matches_transform_to_normal(self, bkd: Backend[Array]) -> None:
-        # Unscrambled from index 1, no point is within 1e-10 of 0 or 1, so
-        # the old path's clipping changes nothing.
-        old_samples, _ = SobolSampler(
-            3, bkd, start_index=1, scramble=False, transform_to_normal=True
-        ).sample(32)
-        new_samples, _ = CubatureSequence(
+    def test_sobol_standard_normal_matches_scipy(self, bkd: Backend[Array]) -> None:
+        raw_samples, _ = SobolSampler(3, bkd, start_index=1, scramble=False).sample(32)
+        samples, _ = CubatureSequence(
             SobolSampler(3, bkd, start_index=1, scramble=False),
             InverseCDFTransform(_standard_normal(bkd, 3)),
         ).sample(32)
-        bkd.assert_allclose(new_samples, old_samples, rtol=1e-15, atol=1e-15)
+        expected = bkd.asarray(norm.ppf(bkd.to_numpy(raw_samples)))
+        bkd.assert_allclose(samples, expected, rtol=1e-15, atol=1e-15)
 
     def test_point_at_zero_maps_to_minus_infinity(self, bkd: Backend[Array]) -> None:
         # Unscrambled Sobol starts at the origin; nothing is clipped.
@@ -101,12 +99,3 @@ class TestInverseCDFTransform:
         transform = InverseCDFTransform(_joint(bkd))
         with pytest.raises(ValueError, match=r"\(2, n\)"):
             transform.map_from_reference(bkd.full((3, 4), 0.5))
-
-    def test_rejects_sampler_that_transforms_its_points(
-        self, bkd: Backend[Array]
-    ) -> None:
-        joint = _joint(bkd)
-        with pytest.raises(ValueError, match="no reference measure"):
-            CubatureSequence(
-                SobolSampler(2, bkd, distribution=joint), InverseCDFTransform(joint)
-            )

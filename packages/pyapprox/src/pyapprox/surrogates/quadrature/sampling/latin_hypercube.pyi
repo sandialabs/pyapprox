@@ -4,11 +4,7 @@ from typing import Generic
 from typing import Literal
 from typing import Optional
 from typing import Tuple
-import numpy as np
 from pyapprox.quadrature.measures import UniformUnitCube
-from pyapprox.quadrature.sampling.halton import DistributionWithInvCDF
-from pyapprox.quadrature.sampling.halton import _unit_cube_measure
-from pyapprox.quadrature.sampling.halton import _validate_distribution
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.quadrature.sampling.latin_hypercube import LatinHypercubeSampler as LatinHypercubeSampler

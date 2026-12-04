@@ -1,20 +1,16 @@
 """
 Sobol quasi-Monte Carlo sampler.
 
-This module provides a Sobol sequence sampler using scipy.stats.qmc,
-with optional transformation to arbitrary distributions via inverse CDF.
+This module provides a Sobol sequence sampler on [0, 1]^d using
+scipy.stats.qmc. To sample a distribution, map its points with
+:class:`~pyapprox.quadrature.pushforward.CubatureSequence` and a
+transform such as
+:class:`~pyapprox.probability.transforms.inverse_cdf.InverseCDFTransform`.
 """
 
 from typing import Generic, Optional, Tuple
 
-import numpy as np
-
 from pyapprox.quadrature.measures import UniformUnitCube
-from pyapprox.quadrature.sampling.halton import (
-    DistributionWithInvCDF,
-    _unit_cube_measure,
-    _validate_distribution,
-)
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -22,13 +18,12 @@ class SobolSampler(Generic[Array]):
     """
     Sobol quasi-Monte Carlo sampler.
 
-    Generates low-discrepancy samples using the Sobol sequence via scipy.
-    Provides better coverage than random sampling for numerical integration.
+    Generates low-discrepancy samples on [0, 1]^d using the Sobol sequence
+    via scipy, with equal weights. Provides better coverage than random
+    sampling for numerical integration.
 
-    Supports optional transformation to arbitrary distributions via the
-    distribution's `invcdf()` method.
-
-    Implements QuadratureSamplerProtocol.
+    Implements ReferenceSequenceProtocol on the uniform measure of the
+    unit cube, and QuadratureSamplerProtocol.
 
     Parameters
     ----------
@@ -36,18 +31,11 @@ class SobolSampler(Generic[Array]):
         Number of random variables.
     bkd : Backend[Array]
         Computational backend.
-    distribution : DistributionWithInvCDF[Array], optional
-        Distribution with `invcdf()` method for transforming uniform samples.
-        If provided, samples are transformed via `distribution.invcdf()`.
-        If None, returns uniform [0, 1] samples (or standard normal if
-        transform_to_normal=True).
     start_index : int, optional
         Starting index in the Sobol sequence. Default is 0.
-        If > 0, the first `start_index` samples are skipped.
-    transform_to_normal : bool, optional
-        If True and no distribution is provided, transform uniform samples
-        to standard normal via inverse CDF. Default is False.
-        Ignored if distribution is provided.
+        If > 0, the first `start_index` samples are skipped. Unscrambled,
+        point 0 is the origin, which an unbounded inverse CDF maps to
+        -inf.
     scramble : bool, optional
         If True, use Owen scrambling for improved uniformity. Default is True.
     seed : int, optional
@@ -60,31 +48,30 @@ class SobolSampler(Generic[Array]):
     >>> # Uniform samples in [0, 1]^3
     >>> sampler = SobolSampler(3, bkd, scramble=False)
     >>> samples, weights = sampler.sample(100)
-    >>> # Transform to custom distribution
+    >>> # Map to a distribution through its inverse CDF
     >>> from pyapprox.probability.joint import IndependentJoint
+    >>> from pyapprox.probability.transforms import InverseCDFTransform
     >>> from pyapprox.probability.univariate import UniformMarginal
+    >>> from pyapprox.quadrature.pushforward import CubatureSequence
     >>> marginals = [UniformMarginal(-1, 1, bkd) for _ in range(3)]
     >>> dist = IndependentJoint(marginals, bkd)
-    >>> sampler = SobolSampler(3, bkd, distribution=dist)
-    >>> samples, weights = sampler.sample(100)  # samples in [-1, 1]^3
+    >>> sequence = CubatureSequence(
+    ...     SobolSampler(3, bkd), InverseCDFTransform(dist)
+    ... )
+    >>> samples, weights = sequence.sample(100)  # samples in [-1, 1]^3
     """
 
     def __init__(
         self,
         nvars: int,
         bkd: Backend[Array],
-        distribution: Optional[DistributionWithInvCDF[Array]] = None,
         start_index: int = 0,
-        transform_to_normal: bool = False,
         scramble: bool = True,
         seed: Optional[int] = None,
     ):
-        _validate_distribution(distribution, nvars)
         self._bkd = bkd
         self._nvars = nvars
-        self._distribution = distribution
         self._start_index = start_index
-        self._transform_to_normal = transform_to_normal
         self._scramble = scramble
         self._seed = seed
         self._reset_engine()
@@ -119,17 +106,8 @@ class SobolSampler(Generic[Array]):
         return self._nvars
 
     def reference_measure(self) -> UniformUnitCube:
-        """Return the uniform measure on [0, 1]^nvars that the points approximate.
-
-        Raises
-        ------
-        ValueError
-            If the sampler was built with ``distribution`` or
-            ``transform_to_normal=True``.
-        """
-        return _unit_cube_measure(
-            self._nvars, self._distribution, self._transform_to_normal
-        )
+        """Return the uniform measure on [0, 1]^nvars that the points approximate."""
+        return UniformUnitCube(self._nvars)
 
     def reset(self) -> None:
         """Reset to starting index."""
@@ -147,42 +125,16 @@ class SobolSampler(Generic[Array]):
         Returns
         -------
         samples : Array
-            Quadrature points. Shape: (nvars, nsamples)
+            Quadrature points on [0, 1]^nvars. Shape: (nvars, nsamples)
         weights : Array
             Uniform quadrature weights. Shape: (nsamples,)
             Each weight is 1/nsamples.
         """
-        # Imported where used, so importing the sampling package does not
-        # load scipy.stats.
-        from scipy import stats
-
         # Generate samples: scipy returns (nsamples, nvars)
         samples_np = self._engine.random(n=nsamples)
-        # Transpose to (nvars, nsamples) to match convention
-        samples_np = samples_np.T
-
         self._current_index += nsamples
-
-        # Transform samples
-        if self._distribution is not None:
-            # Transform via distribution's inverse CDF
-            uniform_samples = self._bkd.asarray(samples_np)
-            samples = self._distribution.invcdf(uniform_samples)
-        elif self._transform_to_normal:
-            # TODO replace this with validation that start index is setting
-            # so that 0 and 1 are not part of sequence, e.g. avoid start index 0
-            # which corresponds to (0,...,0)
-            # remove _self._transform_to_normal for arg list and as member variable
-
-            # Transform uniform to standard normal via inverse CDF
-            # Clip to avoid infinities at 0 and 1
-            samples_np = np.clip(samples_np, 1e-10, 1 - 1e-10)
-            samples_np = stats.norm.ppf(samples_np)
-            samples = self._bkd.asarray(samples_np)
-        else:
-            # Return uniform samples
-            samples = self._bkd.asarray(samples_np)
-
+        # Transpose to (nvars, nsamples) to match convention
+        samples = self._bkd.asarray(samples_np.T)
         weights = self._bkd.ones((nsamples,)) / nsamples
 
         return samples, weights

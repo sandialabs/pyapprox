@@ -1,8 +1,11 @@
 """
 Latin hypercube design sampler.
 
-This module provides a Latin hypercube sampler using scipy.stats.qmc,
-with optional transformation to arbitrary distributions via inverse CDF.
+This module provides a Latin hypercube sampler on [0, 1]^d using
+scipy.stats.qmc. To sample a distribution, map its points with
+:class:`~pyapprox.quadrature.pushforward.CubatureSequence` and a
+transform such as
+:class:`~pyapprox.probability.transforms.inverse_cdf.InverseCDFTransform`.
 
 Unlike the Sobol and Halton sequences, a Latin hypercube design is not
 extensible: an n-point design is only a valid Latin hypercube for exactly
@@ -16,14 +19,7 @@ sampling is required.
 
 from typing import Generic, Literal, Optional, Tuple
 
-import numpy as np
-
 from pyapprox.quadrature.measures import UniformUnitCube
-from pyapprox.quadrature.sampling.halton import (
-    DistributionWithInvCDF,
-    _unit_cube_measure,
-    _validate_distribution,
-)
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -33,14 +29,12 @@ class LatinHypercubeSampler(Generic[Array]):
 
     Generates a Latin hypercube design using scipy.stats.qmc: each of the
     nvars one-dimensional projections of the n-point design places exactly
-    one point in each of the n equal-probability strata. Provides better
-    coverage than random sampling for numerical integration and
+    one point in each of the n equal-probability strata of [0, 1]. Provides
+    better coverage than random sampling for numerical integration and
     space-filling designs for surrogate construction.
 
-    Supports optional transformation to arbitrary distributions via the
-    distribution's `invcdf()` method.
-
-    Implements QuadratureSamplerProtocol, with the restriction that
+    Implements ReferenceSequenceProtocol on the uniform measure of the
+    unit cube, and QuadratureSamplerProtocol, with the restriction that
     `sample()` may only be called once per design (see Notes).
 
     Parameters
@@ -49,15 +43,6 @@ class LatinHypercubeSampler(Generic[Array]):
         Number of random variables.
     bkd : Backend[Array]
         Computational backend.
-    distribution : DistributionWithInvCDF[Array], optional
-        Distribution with `invcdf()` method for transforming uniform samples.
-        If provided, samples are transformed via `distribution.invcdf()`.
-        If None, returns uniform [0, 1] samples (or standard normal if
-        transform_to_normal=True).
-    transform_to_normal : bool, optional
-        If True and no distribution is provided, transform uniform samples
-        to standard normal via inverse CDF. Default is False.
-        Ignored if distribution is provided.
     scramble : bool, optional
         If True (default), place each point uniformly at random within its
         stratum (classic LHS of McKay, Beckman and Conover 1979). If False,
@@ -94,31 +79,30 @@ class LatinHypercubeSampler(Generic[Array]):
     >>> # Discrepancy-optimized design
     >>> sampler = LatinHypercubeSampler(3, bkd, optimization="random-cd")
     >>> samples, weights = sampler.sample(100)
-    >>> # Transform to custom distribution
+    >>> # Map to a distribution through its inverse CDF
     >>> from pyapprox.probability.joint import IndependentJoint
+    >>> from pyapprox.probability.transforms import InverseCDFTransform
     >>> from pyapprox.probability.univariate import UniformMarginal
+    >>> from pyapprox.quadrature.pushforward import CubatureSequence
     >>> marginals = [UniformMarginal(-1, 1, bkd) for _ in range(3)]
     >>> dist = IndependentJoint(marginals, bkd)
-    >>> sampler = LatinHypercubeSampler(3, bkd, distribution=dist)
-    >>> samples, weights = sampler.sample(100)  # samples in [-1, 1]^3
+    >>> sequence = CubatureSequence(
+    ...     LatinHypercubeSampler(3, bkd), InverseCDFTransform(dist)
+    ... )
+    >>> samples, weights = sequence.sample(100)  # samples in [-1, 1]^3
     """
 
     def __init__(
         self,
         nvars: int,
         bkd: Backend[Array],
-        distribution: Optional[DistributionWithInvCDF[Array]] = None,
-        transform_to_normal: bool = False,
         scramble: bool = True,
         strength: Literal[1, 2] = 1,
         optimization: Optional[Literal["random-cd", "lloyd"]] = None,
         seed: Optional[int] = None,
     ):
-        _validate_distribution(distribution, nvars)
         self._bkd = bkd
         self._nvars = nvars
-        self._distribution = distribution
-        self._transform_to_normal = transform_to_normal
         self._scramble = scramble
         self._strength = strength
         self._optimization = optimization
@@ -159,17 +143,8 @@ class LatinHypercubeSampler(Generic[Array]):
         return self._nvars
 
     def reference_measure(self) -> UniformUnitCube:
-        """Return the uniform measure on [0, 1]^nvars that the points approximate.
-
-        Raises
-        ------
-        ValueError
-            If the sampler was built with ``distribution`` or
-            ``transform_to_normal=True``.
-        """
-        return _unit_cube_measure(
-            self._nvars, self._distribution, self._transform_to_normal
-        )
+        """Return the uniform measure on [0, 1]^nvars that the points approximate."""
+        return UniformUnitCube(self._nvars)
 
     def reset(self) -> None:
         """Reset the sampler so a new design can be generated.
@@ -195,7 +170,7 @@ class LatinHypercubeSampler(Generic[Array]):
         Returns
         -------
         samples : Array
-            Quadrature points. Shape: (nvars, nsamples)
+            Quadrature points on [0, 1]^nvars. Shape: (nvars, nsamples)
         weights : Array
             Uniform quadrature weights. Shape: (nsamples,)
             Each weight is 1/nsamples.
@@ -216,28 +191,9 @@ class LatinHypercubeSampler(Generic[Array]):
 
         # Generate samples: scipy returns (nsamples, nvars)
         samples_np = self._engine.random(n=nsamples)
-        # Transpose to (nvars, nsamples) to match convention
-        samples_np = samples_np.T
-
         self._sampled = True
-
-        # Transform samples
-        if self._distribution is not None:
-            # Transform via distribution's inverse CDF
-            uniform_samples = self._bkd.asarray(samples_np)
-            samples = self._distribution.invcdf(uniform_samples)
-        elif self._transform_to_normal:
-            # Transform uniform to standard normal via inverse CDF
-            # Clip to avoid infinities at 0 and 1
-            from scipy import stats
-
-            samples_np = np.clip(samples_np, 1e-10, 1 - 1e-10)
-            samples_np = stats.norm.ppf(samples_np)
-            samples = self._bkd.asarray(samples_np)
-        else:
-            # Return uniform samples
-            samples = self._bkd.asarray(samples_np)
-
+        # Transpose to (nvars, nsamples) to match convention
+        samples = self._bkd.asarray(samples_np.T)
         weights = self._bkd.ones((nsamples,)) / nsamples
 
         return samples, weights
