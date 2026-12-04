@@ -1,6 +1,6 @@
 """Reference values of the regularized lower incomplete gamma
 function P(k, x) = gammainc(k, x) and its first two derivatives in
-the shape k, computed with mpmath at 60 digits (generated, not
+the shape k, computed with mpmath at 150 digits (generated, not
 written by hand; rows that underflow float64 are left out)."""
 
 from typing import Tuple

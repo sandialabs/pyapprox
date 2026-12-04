@@ -13,7 +13,11 @@ import numpy as np
 from pyapprox.linalg.rootfinding.newton import (
     NewtonSolver,
 )
-from pyapprox.probability.protocols import UniformQuadratureRule01Protocol
+from pyapprox.probability.univariate._incomplete_beta import (
+    iterations_for_max_shape,
+    log_beta,
+    regularized_incomplete_beta,
+)
 from pyapprox.probability.univariate._support_ends import (
     log_slope_limit,
     power_log,
@@ -24,66 +28,6 @@ from pyapprox.util.hyperparameter import (
     HyperParameterList,
     LogHyperParameter,
 )
-
-
-class ScipyGaussLegendreQuadrature01(Generic[Array]):
-    """Gauss-Legendre quadrature on [0, 1] with Lebesgue measure.
-
-    This uses scipy.special.roots_legendre which returns points and weights
-    for integrating on [-1, 1] with the Lebesgue measure (not probability
-    measure). The weights sum to 2 (length of interval). We transform to
-    [0, 1] and normalize weights to sum to 1.
-
-    Parameters
-    ----------
-    bkd : Backend[Array]
-        Computational backend.
-
-    Examples
-    --------
-    >>> from pyapprox.util.backends.numpy import NumpyBkd
-    >>> bkd = NumpyBkd()
-    >>> quad = ScipyGaussLegendreQuadrature01(bkd)
-    >>> points, weights = quad(5)
-    >>> # Points are in [0, 1], weights sum to 1
-    """
-
-    def __init__(self, bkd: Backend[Array]) -> None:
-        self._bkd = bkd
-
-    def bkd(self) -> Backend[Array]:
-        return self._bkd
-
-    def __call__(self, npoints: int) -> Tuple[Array, Array]:
-        """Get quadrature points and weights.
-
-        Parameters
-        ----------
-        npoints : int
-            Number of quadrature points.
-
-        Returns
-        -------
-        points : Array
-            Quadrature points in [0, 1], shape (npoints,).
-        weights : Array
-            Quadrature weights summing to 1, shape (npoints,).
-        """
-        from scipy.special import roots_legendre
-
-        # scipy returns points in [-1, 1] and weights that sum to 2
-        points_11, weights_11 = roots_legendre(npoints)
-
-        # Transform points from [-1, 1] to [0, 1]
-        points_01 = (points_11 + 1.0) / 2.0
-
-        # Scale weights: integral on [0,1] = (1/2) * integral on [-1,1]
-        # scipy weights sum to 2, so divide by 2 to get weights summing to 1
-        weights_01 = weights_11 / 2.0
-
-        return self._bkd.asarray(points_01.tolist()), self._bkd.asarray(
-            weights_01.tolist()
-        )
 
 
 def _boundary_split(probs: Array, bkd: Backend[Array]) -> Tuple[Array, Array, Array]:
@@ -113,7 +57,7 @@ class _BetaCDFNewtonResidual(Generic[Array]):
     def __init__(self, marginal: "BetaMarginal[Array]") -> None:
         self._marginal = marginal
         self._bkd = marginal.bkd()
-        self._usamples: Array = None  # type: ignore
+        self._usamples: Optional[Array] = None
 
     def bkd(self) -> Backend[Array]:
         return self._bkd
@@ -126,6 +70,8 @@ class _BetaCDFNewtonResidual(Generic[Array]):
 
     def __call__(self, iterate: Array) -> Array:
         """Compute residual: CDF(x) - p."""
+        if self._usamples is None:
+            raise RuntimeError("set_usamples must be called before the residual")
         # Convert 1D iterate to 2D for marginal.cdf
         iterate_2d = self._bkd.reshape(iterate, (1, -1))
         cdf_vals = self._marginal.cdf(iterate_2d)
@@ -147,7 +93,12 @@ class BetaMarginal(Generic[Array]):
     Beta distribution on [lb, ub] with autograd support.
 
     Implements MarginalWithJacobianProtocol with analytical formulas for
-    PDF and logpdf, and numerical quadrature for CDF (autograd-compatible).
+    PDF and logpdf. The CDF is the regularized incomplete beta function
+    computed in backend operations (a continued fraction), exact to
+    rounding, so its derivatives in the sample and in both shapes, of
+    every order, come from automatic differentiation; the NumPy backend
+    gets values only. For speed without derivatives use
+    ``ScipyContinuousMarginal(scipy.stats.beta(...), bkd)``.
 
     The Beta distribution has PDF:
         f(x; a, b) = x^{a-1} (1-x)^{b-1} / B(a, b)
@@ -167,11 +118,12 @@ class BetaMarginal(Generic[Array]):
         Lower bound of the distribution support. Default is 0.0.
     ub : float, optional
         Upper bound of the distribution support. Default is 1.0.
-    quadrature_rule : UniformQuadratureRule01Protocol[Array], optional
-        Quadrature rule on [0, 1] with Lebesgue measure for CDF computation.
-        If not provided, uses ScipyGaussLegendreQuadrature01.
-    nquad_samples : int, optional
-        Number of quadrature samples for CDF computation. Default is 50.
+    max_shape : float, optional
+        The largest alpha and beta the CDF computes to full accuracy, and
+        the upper bound of both shape hyperparameters. The CDF runs a
+        fixed number of iterations (so it never waits on the device), 128
+        at the default 1000. A shape set above it through the
+        hyperparameters gives an inaccurate CDF. Default is 1000.
 
     Examples
     --------
@@ -194,8 +146,7 @@ class BetaMarginal(Generic[Array]):
         bkd: Backend[Array],
         lb: float = 0.0,
         ub: float = 1.0,
-        quadrature_rule: Optional[UniformQuadratureRule01Protocol[Array]] = None,
-        nquad_samples: int = 50,
+        max_shape: float = 1000.0,
     ):
         # Validate parameters
         alpha_val = float(alpha)
@@ -207,6 +158,12 @@ class BetaMarginal(Generic[Array]):
             raise ValueError(f"beta must be positive, got {beta_val}")
         if lb >= ub:
             raise ValueError(f"lb must be < ub, got lb={lb}, ub={ub}")
+        if max(alpha_val, beta_val) > max_shape:
+            raise ValueError(
+                f"alpha {alpha_val} or beta {beta_val} exceeds max_shape "
+                f"{max_shape}; raise max_shape (the CDF's cost grows with it)"
+            )
+        self._niterations = iterations_for_max_shape(max_shape)
 
         self._bkd = bkd
 
@@ -221,31 +178,28 @@ class BetaMarginal(Generic[Array]):
             name="alpha",
             nparams=1,
             user_values=alpha_val,
-            user_bounds=(1e-10, 1e10),
+            user_bounds=(1e-10, max_shape),
             bkd=bkd,
         )
         self._beta_hyp = LogHyperParameter(
             name="beta",
             nparams=1,
             user_values=beta_val,
-            user_bounds=(1e-10, 1e10),
+            user_bounds=(1e-10, max_shape),
             bkd=bkd,
         )
         self._hyp_list = HyperParameterList([self._alpha_hyp, self._beta_hyp])
 
-        # Setup quadrature for CDF (autograd-compatible)
-        # Use default GaussLegendreQuadrature01 if none provided
-        if quadrature_rule is None:
-            quadrature_rule = ScipyGaussLegendreQuadrature01(bkd)
-        self._quadrature_rule = quadrature_rule
-        self._quadx_01: Optional[Array] = None
-        self._quadw_01: Optional[Array] = None
-        self._newton_solver: Optional[NewtonSolver[Array]] = None
-        self._newton_residual: Optional[_BetaCDFNewtonResidual[Array]] = None
-
-        self._setup_quadrature(quadrature_rule, nquad_samples)
-        # Setup Newton solver for inverse CDF
-        self._setup_newton_solver()
+        # Newton solver for the inverse CDF: one step from SciPy's quantile
+        # (only 1 iteration since the initial guess is good).
+        self._newton_residual = _BetaCDFNewtonResidual(self)
+        self._newton_solver = NewtonSolver(self._newton_residual)
+        self._newton_solver.set_options(
+            maxiters=1,
+            verbosity=0,
+            atol=10.0,
+            rtol=10.0,
+        )
 
         from scipy import stats
 
@@ -256,58 +210,6 @@ class BetaMarginal(Generic[Array]):
             beta_val,
             loc=self._lb,
             scale=self._scale,
-        )
-
-    def _setup_quadrature(
-        self,
-        quadrature_rule: UniformQuadratureRule01Protocol[Array],
-        nquad_samples: int,
-    ) -> None:
-        """Setup quadrature for Beta CDF.
-
-        The quadrature rule must be on [0, 1] with the Lebesgue measure.
-        For Beta(a, b), we compute the CDF by integrating the unnormalized
-        PDF against this uniform measure.
-
-        Raises
-        ------
-        ValueError
-            If the quadrature rule does not integrate the Lebesgue measure
-            on [0, 1] (validated by integrating f(x)=x^2 which should be 1/3).
-        """
-        points, weights = quadrature_rule(nquad_samples)
-        self._quadx_01 = self._bkd.flatten(points)
-        self._quadw_01 = self._bkd.flatten(weights)
-
-        # Validate: integral of f(x)=x^2 on [0,1] should be 1/3
-        x_squared = self._quadx_01**2
-        integral = self._bkd.sum(x_squared * self._quadw_01)
-        expected = 1.0 / 3.0
-        if not self._bkd.allclose(
-            self._bkd.atleast_1d(integral),
-            self._bkd.atleast_1d(self._bkd.asarray(expected)),
-            rtol=1e-6,
-            atol=1e-8,
-        ):
-            integral_val = self._bkd.to_float(integral)
-            raise ValueError(
-                f"Quadrature rule does not integrate Lebesgue measure on [0, 1]. "
-                f"Expected integral of x^2 to be "
-                f"{expected:.10f}, got {integral_val:.10f}. "
-                "Ensure the quadrature rule has points "
-                "in [0, 1] and weights sum to 1."
-            )
-
-    def _setup_newton_solver(self) -> None:
-        """Setup Newton solver for inverse CDF computation."""
-        self._newton_residual = _BetaCDFNewtonResidual(self)
-        self._newton_solver = NewtonSolver(self._newton_residual)
-        # Only 1 iteration since initial guess is good (from scipy)
-        self._newton_solver.set_options(
-            maxiters=1,
-            verbosity=0,
-            atol=10.0,
-            rtol=10.0,
         )
 
     def bkd(self) -> Backend[Array]:
@@ -424,15 +326,13 @@ class BetaMarginal(Generic[Array]):
         return self._bkd.reshape(result, (1, -1))
 
     def _log_prefactor(self) -> Array:
-        """``-log(B(a, b)) - log(scale)``, the log density's constant."""
-        alpha = self._get_alpha()
-        beta = self._get_beta()
-        log_beta_func = (
-            self._bkd.gammaln(alpha)
-            + self._bkd.gammaln(beta)
-            - self._bkd.gammaln(alpha + beta)
+        """``-log(B(a, b)) - log(scale)``, the log density's constant.
+
+        ``log B`` is formed without cancelling large ``lgamma`` values
+        (:func:`._incomplete_beta.log_beta`), as the CDF forms it."""
+        return -log_beta(self._get_alpha(), self._get_beta(), self._bkd) - math.log(
+            self._scale
         )
-        return -log_beta_func - math.log(self._scale)
 
     def _ends(self, samples_01: Array) -> Tuple[Array, Array]:
         """Masks of the points at t = 0 and at t = 1."""
@@ -460,59 +360,14 @@ class BetaMarginal(Generic[Array]):
         """``value`` outside the support, ``inside`` within it."""
         return self._bkd.where(below, value, self._bkd.where(above, value, inside))
 
-    def _require_quadrature(self) -> None:
-        """Raise RuntimeError if quadrature rule was not provided."""
-        if self._quadx_01 is None or self._quadw_01 is None:
-            raise RuntimeError(
-                "CDF/invcdf methods require a quadrature rule. "
-                "Pass a UniformQuadratureRule01Protocol to the constructor."
-            )
-
-    def _betainc(self, samples_1d: Array) -> Array:
-        """
-        Compute regularized incomplete beta function via quadrature.
-
-        I_x(a, b) = (1/B(a,b)) * integral_0^x t^{a-1} (1-t)^{b-1} dt
-
-        This is autograd-compatible since it uses backend operations only.
-
-        Parameters
-        ----------
-        samples_1d : Array
-            1D array of sample points (already validated and extracted).
-        """
-        self._require_quadrature()
-        assert self._quadx_01 is not None  # for type checker
-        assert self._quadw_01 is not None
-
-        alpha = self._get_alpha()
-        beta = self._get_beta()
-
-        # Transform integral_0^x to integral_0^1 with substitution t = x*u
-        # integral_0^x t^{a-1}(1-t)^{b-1} dt
-        # = x^a * integral_0^1 u^{a-1}(1-x*u)^{b-1} du
-        # Note: simpler is just evaluating the integrand at quadrature points
-        # scaled by x
-        quadx = samples_1d[:, None] * self._quadx_01[None, :]
-        quadw = samples_1d[:, None] * self._quadw_01[None, :]
-
-        # Integrand: t^{a-1} (1-t)^{b-1}
-        integrand_vals = quadx ** (alpha - 1.0) * (1.0 - quadx) ** (beta - 1.0)
-        integral = self._bkd.sum(integrand_vals * quadw, axis=1)
-
-        # Normalize by B(a, b)
-        log_beta_func = (
-            self._bkd.gammaln(alpha)
-            + self._bkd.gammaln(beta)
-            - self._bkd.gammaln(alpha + beta)
-        )
-        return integral / self._bkd.exp(log_beta_func)
-
     def cdf(self, samples: Array) -> Array:
         """
         Evaluate the cumulative distribution function.
 
-        Uses numerical quadrature for autograd compatibility.
+        The regularized incomplete beta function ``I_t(alpha, beta)``,
+        ``t = (x - lb) / (ub - lb)``, in backend operations: exact to
+        rounding for shapes up to ``max_shape``, and differentiable in the
+        samples and both shapes by autodiff.
 
         Parameters
         ----------
@@ -529,23 +384,25 @@ class BetaMarginal(Generic[Array]):
         ------
         ValueError
             If input is not 2D or has wrong first dimension
-        RuntimeError
-            If quadrature rule was not provided at construction
         """
         samples_1d = self._validate_input(samples)
         # Transform from [lb, ub] to [0, 1]
         samples_01 = (samples_1d - self._lb) / self._scale
-        # Exactly 0 at and below lb and 1 at and above ub, for every shape:
-        # the quadrature's t^(a-1) is infinite at t = 0 when a < 1.
+        # Exactly 0 at and below lb and 1 at and above ub, for every shape;
+        # evaluated at t = 1/2 there, so the discarded branch's log(t) puts
+        # no NaN in the gradient.
         at_or_below = samples_01 <= 0.0
         at_or_above = samples_01 >= 1.0
         safe = self._bkd.where(
             at_or_below, 0.5, self._bkd.where(at_or_above, 0.5, samples_01)
         )
+        probability = regularized_incomplete_beta(
+            self._get_alpha(), self._get_beta(), safe, self._bkd, self._niterations
+        )
         result = self._bkd.where(
             at_or_below,
             0.0,
-            self._bkd.where(at_or_above, 1.0, self._betainc(safe)),
+            self._bkd.where(at_or_above, 1.0, probability),
         )
         return self._bkd.reshape(result, (1, -1))
 
@@ -570,13 +427,7 @@ class BetaMarginal(Generic[Array]):
         ------
         ValueError
             If input is not 2D or has wrong first dimension
-        RuntimeError
-            If quadrature rule was not provided at construction
         """
-        self._require_quadrature()
-        assert self._newton_solver is not None  # for type checker
-        assert self._newton_residual is not None
-
         probs_1d = self._validate_input(probs)
         probs_flat = self._bkd.flatten(probs_1d)
 

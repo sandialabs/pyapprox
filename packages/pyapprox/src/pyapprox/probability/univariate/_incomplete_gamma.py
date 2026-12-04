@@ -39,7 +39,19 @@ _STIRLING = (
     -3617.0 / 122400.0,
 )
 # Below this shape the plain log-prefactor has no large terms to cancel.
-_STIRLING_FROM = 10.0
+STIRLING_FROM = 10.0
+
+
+def stirling_correction(k: Array, bkd: Backend[Array]) -> Array:
+    """``lgamma(k) - ((k - 1/2) log k - k + log(2π)/2)`` for
+    ``k >= STIRLING_FROM``, from its series, accurate to rounding there.
+    Small where ``lgamma`` is large, so differences of ``lgamma`` at
+    large arguments can be formed without cancelling large terms."""
+    inv_k2 = 1.0 / (k * k)
+    correction = bkd.zeros_like(k)
+    for coefficient in reversed(_STIRLING):
+        correction = correction * inv_k2 + coefficient
+    return correction / k
 
 
 def iterations_for_max_shape(max_shape: float) -> int:
@@ -67,14 +79,10 @@ def _log_prefactor(shape: Array, x: Array, bkd: Backend[Array]) -> Array:
     ``k >= 10``.
     """
     plain = shape * bkd.log(x) - x - bkd.gammaln(shape)
-    large = shape >= _STIRLING_FROM
+    large = shape >= STIRLING_FROM
     # A shape the large-k form can take, wherever the element uses plain.
-    k = bkd.where(large, shape, _STIRLING_FROM)
-    inv_k2 = 1.0 / (k * k)
-    correction = bkd.zeros_like(k)
-    for coefficient in reversed(_STIRLING):
-        correction = correction * inv_k2 + coefficient
-    correction = correction / k
+    k = bkd.where(large, shape, STIRLING_FROM)
+    correction = stirling_correction(k, bkd)
     ratio = x / k
     s = ratio - 1.0
     # log(x/k): log1p(s) is exact near s = 0, where log(ratio) would lose

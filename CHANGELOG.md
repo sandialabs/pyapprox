@@ -136,6 +136,13 @@ section is renamed to the version number when a release is tagged (see
   construction raises `ValueError`. The CDF's cost grows like
   `sqrt(max_shape)`. For speed without derivatives, use
   `ScipyContinuousMarginal(scipy.stats.gamma(...), bkd)`.
+- **Breaking: `BetaMarginal` takes `max_shape` in place of
+  `quadrature_rule` and `nquad_samples`**, and
+  `ScipyGaussLegendreQuadrature01` is removed (it served only that
+  argument). `max_shape` (default 1000) bounds both shapes as in
+  `GammaMarginal`; the CDF's cost grows slowly with it (128 iterations
+  at 1000). For speed without derivatives, use
+  `ScipyContinuousMarginal(scipy.stats.beta(...), bkd)`.
 - **Breaking: `FunctionMarginalizer` integrates against a measure its
   rules state.** `FunctionMarginalizer(function, rule_provider)` no
   longer takes `bkd` (it uses the function's) and takes a
@@ -516,6 +523,15 @@ section is renamed to the version number when a release is tagged (see
   1e-12 relative, with derivatives of every order in the sample and
   both parameters by autodiff (first in the shape to 1e-11, second to
   1e-8 of the first). `invcdf`'s Newton step now runs on this CDF.
+- `BetaMarginal.cdf` was wrong for shapes below 1 (off by up to 1.8e-2
+  for Beta(0.4, 0.6)), from the same quadrature. It is now the
+  regularized incomplete beta function computed in backend operations
+  (a continued fraction), equal to mpmath to 1e-12 relative for shapes
+  up to 1000, with derivatives of every order in the sample and both
+  shapes by autodiff (first to 1e-11, second to 1e-8 of the first).
+  Its log-density constant `log B(alpha, beta)` is now formed without
+  cancelling large `lgamma` values, which cost up to 4.4e-11 relative
+  at shapes near 1000.
 - `TorchBkd.ndtr` rounded the lower tail of the standard normal CDF to
   zero (0 at -10, where the value is 7.6e-24; 2% off at -8): it used
   `torch.special.ndtr`, which is `0.5 (1 + erf(x/√2))`. It is now

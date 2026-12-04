@@ -2,7 +2,7 @@
 Tests for BetaMarginal distribution.
 """
 
-from typing import Tuple
+from typing import Callable
 
 import numpy as np
 import pytest
@@ -14,12 +14,15 @@ from pyapprox.functions.derivative_checks.derivative_checker import (
 from pyapprox.functions.fromcallable.jacobian import (
     FunctionWithJacobianFromCallable,
 )
-from pyapprox.polynomials.univariate.globalpoly import (
-    GaussQuadratureRule,
-    LegendrePolynomial1D,
-)
 from pyapprox.probability.univariate import BetaMarginal
+from pyapprox.probability.univariate._incomplete_beta import (
+    iterations_for_max_shape,
+    regularized_incomplete_beta,
+)
+from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.numpy import NumpyBkd
+from pyapprox.util.backends.protocols import Array, Backend
+from tests._helpers.beta_cdf_reference import BETA_CDF_REFERENCE
 
 # Test configurations: (name, alpha, beta, lb, ub)
 BETA_CONFIGS = [
@@ -37,29 +40,6 @@ BETA_CONFIGS = [
 # TODO: Is TestBetaMarginalBoundsValidation needed
 
 
-class GaussLegendreQuadratureScaled:
-    """Gauss-Legendre quadrature on [lb, ub] with Lebesgue measure for tests."""
-
-    def __init__(self, bkd, lb: float = 0.0, ub: float = 1.0) -> None:
-        self._bkd = bkd
-        self._lb = lb
-        self._ub = ub
-        self._scale = ub - lb
-        self._legendre = LegendrePolynomial1D(bkd)
-        self._quad_rule = GaussQuadratureRule(self._legendre, store=True)
-
-    def bkd(self):
-        return self._bkd
-
-    def __call__(self, npoints: int) -> Tuple:
-        points_11, weights_11 = self._quad_rule(npoints)
-        # Map from [-1, 1] to [lb, ub]
-        # GaussQuadratureRule integrates uniform probability measure on [-1,1]
-        # (weights sum to 1). For [lb, ub] we shift/scale points; weights stay same.
-        points_scaled = self._lb + (points_11 + 1.0) / 2.0 * self._scale
-        return points_scaled, weights_11
-
-
 class TestBetaMarginal:
     """Tests for BetaMarginal."""
 
@@ -68,11 +48,7 @@ class TestBetaMarginal:
         self._bkd = bkd
         self._alpha = 2.0
         self._beta = 5.0
-        # Create quadrature rule on [0, 1] for CDF/invcdf tests
-        self._quad_rule = GaussLegendreQuadratureScaled(self._bkd)
-        self._dist = BetaMarginal(
-            self._alpha, self._beta, self._bkd, quadrature_rule=self._quad_rule
-        )
+        self._dist = BetaMarginal(self._alpha, self._beta, self._bkd)
         self._scipy_dist = stats.beta(self._alpha, self._beta)
 
     def test_nvars(self) -> None:
@@ -260,10 +236,7 @@ class TestBetaMarginalParametrized:
     def _create_dist(self, bkd, alpha: float, beta: float, lb: float, ub: float):
         """Create BetaMarginal and scipy reference distribution."""
         scale = ub - lb
-        # BetaMarginal expects a quadrature rule on [0, 1] for internal CDF
-        # computation. The class handles the transformation to [lb, ub] internally.
-        quad_rule = GaussLegendreQuadratureScaled(bkd, 0.0, 1.0)
-        dist = BetaMarginal(alpha, beta, bkd, lb=lb, ub=ub, quadrature_rule=quad_rule)
+        dist = BetaMarginal(alpha, beta, bkd, lb=lb, ub=ub)
         scipy_dist = stats.beta(alpha, beta, loc=lb, scale=scale)
         return dist, scipy_dist
 
@@ -478,3 +451,171 @@ class TestBetaMarginalBoundsValidation:
         dist3 = BetaMarginal(2.0, 5.0, bkd, lb=0.0, ub=1.0)
         assert dist1 == dist2
         assert dist1 != dist3
+
+
+def _reference_columns(bkd: Backend[Array]) -> tuple[Array, ...]:
+    """The mpmath table as backend columns: a, b, x, I, dI/da, dI/db,
+    d2I/da2."""
+    return tuple(bkd.asarray(list(column)) for column in zip(*BETA_CDF_REFERENCE))
+
+
+def _grad_of_sum(
+    bkd: AutodiffBackend[Array], fun: Callable[[Array], Array], samples: Array
+) -> Array:
+    """Autodiff gradient of ``sum(fun(samples))`` for ``samples`` of shape
+    ``(1, nsamples)``, shaped like ``samples``."""
+    nsamples = samples.shape[1]
+
+    def total(flat: Array) -> Array:
+        return bkd.reshape(bkd.sum(fun(bkd.reshape(flat, (1, nsamples)))), (1,))
+
+    return bkd.reshape(bkd.jacobian(total, bkd.flatten(samples)), (1, nsamples))
+
+
+class TestBetaCDF:
+    """The CDF, the regularized incomplete beta function I_x(a, b),
+    against mpmath (150 digits) on shapes 0.2 to 1000 with x from 1e-3 to
+    0.999, at the switch point of the continued fraction and two standard
+    deviations either side of the mean. The quadrature this replaced was
+    off by up to 1.8e-2 for shapes below 1 (Beta(0.4, 0.6))."""
+
+    NITERATIONS = iterations_for_max_shape(1000.0)
+
+    def test_values_match_mpmath(self, bkd: Backend[Array]) -> None:
+        """I to 1e-12 relative to I."""
+        a, b, x, value, _, _, _ = _reference_columns(bkd)
+        bkd.assert_allclose(
+            regularized_incomplete_beta(a, b, x, bkd, self.NITERATIONS),
+            value,
+            rtol=1e-12,
+            atol=0.0,
+        )
+
+    def test_shape_derivatives_match_mpmath(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """dI/da and dI/db by autodiff to 1e-11 relative."""
+        bkd = autodiff_bkd
+        a, b, x, _, in_a, in_b, _ = _reference_columns(bkd)
+
+        def cdf_in_a(s: Array) -> Array:
+            return regularized_incomplete_beta(s, b, x, bkd, self.NITERATIONS)
+
+        def cdf_in_b(s: Array) -> Array:
+            return regularized_incomplete_beta(a, s, x, bkd, self.NITERATIONS)
+
+        bkd.assert_allclose(
+            bkd.diag(bkd.jacobian(cdf_in_a, a)), in_a, rtol=1e-11, atol=0.0
+        )
+        bkd.assert_allclose(
+            bkd.diag(bkd.jacobian(cdf_in_b, b)), in_b, rtol=1e-11, atol=0.0
+        )
+
+    def test_second_shape_derivative_matches_mpmath(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """d2I/da2 by autodiff to 1e-8 of |dI/da| (torch's trigamma is
+        accurate to about 5e-10 relative, and d2I/da2 passes near zero)."""
+        bkd = autodiff_bkd
+        a, b, x, _, first, _, second = _reference_columns(bkd)
+
+        def total(s: Array) -> Array:
+            # Each I depends on its own a only: the Hessian is diagonal.
+            return bkd.sum(regularized_incomplete_beta(s, b, x, bkd, self.NITERATIONS))
+
+        computed = bkd.hvp(total, a, bkd.ones_like(a))
+        scaled_error = bkd.abs(computed - second) / bkd.abs(first)
+        bkd.assert_allclose(scaled_error, bkd.zeros_like(scaled_error), atol=1e-8)
+
+    def test_sample_derivative_is_pdf(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """d cdf / dx is the pdf, to 1e-12, for shapes below and above
+        one and a large/small pair, on [0, 1] and on [-1, 3]."""
+        bkd = autodiff_bkd
+        for alpha, beta in ((0.4, 0.6), (2.0, 3.0), (20.0, 30.0), (1000.0, 0.5)):
+            for lb, ub in ((0.0, 1.0), (-1.0, 3.0)):
+                dist = BetaMarginal(alpha, beta, bkd, lb=lb, ub=ub)
+                mean = alpha / (alpha + beta)
+                t = bkd.asarray([[0.01, 0.3, mean, 0.7, 0.995]])
+                samples = lb + (ub - lb) * t
+                bkd.assert_allclose(
+                    _grad_of_sum(bkd, dist.cdf, samples),
+                    dist.pdf(samples),
+                    rtol=1e-12,
+                )
+
+    def test_parameter_derivatives_through_the_marginal(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """The hyperparameters are log(alpha) and log(beta), so
+        d cdf / d log(alpha) = a dI/da and d cdf / d log(beta) = b dI/db,
+        against the mpmath table, for shapes 0.2 and 20 (the quadrature
+        failed below 1)."""
+        bkd = autodiff_bkd
+        rows = [
+            row
+            for row in BETA_CDF_REFERENCE
+            if row[0] in (0.2, 20.0) and row[1] in (0.5, 20.0)
+        ]
+        assert rows
+        for alpha, beta, x, _, in_a, in_b, _ in rows:
+            dist = BetaMarginal(alpha, beta, bkd)
+            sample = bkd.asarray([[x]])
+
+            def cdf(params: Array, dist: BetaMarginal[Array] = dist) -> Array:
+                dist.hyp_list().set_active_values(params)
+                return bkd.flatten(dist.cdf(sample))
+
+            params = dist.hyp_list().get_active_values()
+            jacobian = bkd.jacobian(cdf, params)
+            dist.hyp_list().set_active_values(params)
+            bkd.assert_allclose(
+                jacobian, bkd.asarray([[alpha * in_a, beta * in_b]]), rtol=1e-11
+            )
+
+    def test_gradients_finite_at_switch_and_ends(
+        self, autodiff_bkd: AutodiffBackend[Array]
+    ) -> None:
+        """No NaN or inf in the gradient at the support ends (where the CDF
+        is 0 and 1 and its unused branch runs at a safe point), at the
+        continued fraction's switch point (a + 1) / (a + b + 2) and on
+        either side of it."""
+        bkd = autodiff_bkd
+        for alpha, beta in ((0.3, 0.7), (2.0, 5.0), (50.0, 0.4)):
+            dist = BetaMarginal(alpha, beta, bkd)
+            switch = (alpha + 1.0) / (alpha + beta + 2.0)
+            samples = bkd.asarray([[0.0, switch - 1e-12, switch, switch + 1e-12, 1.0]])
+            in_x = _grad_of_sum(bkd, dist.cdf, samples)
+
+            def total(params: Array, dist: BetaMarginal[Array] = dist) -> Array:
+                dist.hyp_list().set_active_values(params)
+                return bkd.reshape(bkd.sum(dist.cdf(samples)), (1,))
+
+            params = dist.hyp_list().get_active_values()
+            in_params = bkd.jacobian(total, params)
+            dist.hyp_list().set_active_values(params)
+            assert bkd.to_bool(bkd.all(bkd.isfinite(in_x)))
+            assert bkd.to_bool(bkd.all(bkd.isfinite(in_params)))
+
+    def test_max_shape(self, bkd: Backend[Array]) -> None:
+        """A shape above max_shape (default 1000) raises, for either
+        shape; raising max_shape admits it."""
+        with pytest.raises(ValueError, match="max_shape"):
+            BetaMarginal(1500.0, 2.0, bkd)
+        with pytest.raises(ValueError, match="max_shape"):
+            BetaMarginal(2.0, 50.0, bkd, max_shape=10.0)
+        dist = BetaMarginal(1500.0, 2.0, bkd, max_shape=2000.0)
+        x = [0.995, 0.999]
+        bkd.assert_allclose(
+            dist.cdf(bkd.asarray([x])),
+            bkd.asarray([stats.beta(1500.0, 2.0).cdf(x)]),
+            rtol=1e-11,
+        )
+
+    def test_iterations_for_max_shape(self) -> None:
+        """73 at 100, 128 at the default 1000; positive only."""
+        assert iterations_for_max_shape(100.0) == 73
+        assert iterations_for_max_shape(1000.0) == 128
+        with pytest.raises(ValueError):
+            iterations_for_max_shape(0.0)
