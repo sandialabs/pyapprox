@@ -4,6 +4,7 @@ import math
 from abc import ABC
 from abc import abstractmethod
 from dataclasses import dataclass
+from typing import Tuple
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.quadrature.measures import ReferenceMeasure as ReferenceMeasure
@@ -12,4 +13,5 @@ from pyapprox.quadrature.measures import SymmetricCubeMeasure as SymmetricCubeMe
 from pyapprox.quadrature.measures import UniformSymmetricCube as UniformSymmetricCube
 from pyapprox.quadrature.measures import UnitCubeMeasure as UnitCubeMeasure
 from pyapprox.quadrature.measures import UniformUnitCube as UniformUnitCube
-__all__ = ['ReferenceMeasure', 'ContinuousReferenceMeasure', 'SymmetricCubeMeasure', 'UniformSymmetricCube', 'UnitCubeMeasure', 'UniformUnitCube']
+from pyapprox.quadrature.measures import ProductReference as ProductReference
+__all__ = ['ReferenceMeasure', 'ContinuousReferenceMeasure', 'SymmetricCubeMeasure', 'UniformSymmetricCube', 'UnitCubeMeasure', 'UniformUnitCube', 'ProductReference']

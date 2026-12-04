@@ -15,6 +15,7 @@ measure itself. Measures with a Lebesgue density derive from
 import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Tuple
 
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -81,3 +82,35 @@ class UniformUnitCube(UnitCubeMeasure):
     def log_density(self, samples: Array, bkd: Backend[Array]) -> Array:
         """Return 0 at each point; shape (1, n)."""
         return bkd.zeros((1, samples.shape[1]))
+
+
+@dataclass(frozen=True)
+class ProductReference(ReferenceMeasure):
+    """The product of reference measures of possibly different kinds.
+
+    Factor i covers the next ``factors[i].nvars`` variables, in order.
+    Its kind is not part of the type, so a transform accepting a
+    ``ProductReference`` checks the factors in ``check_reference``.
+
+    Parameters
+    ----------
+    nvars : int
+        Number of variables; the sum of the factors'.
+    factors : Tuple[ReferenceMeasure, ...]
+        The factor measures, in variable order.
+
+    Raises
+    ------
+    ValueError
+        If there are no factors or ``nvars`` is not the factors' total.
+    """
+
+    factors: Tuple[ReferenceMeasure, ...]
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if len(self.factors) == 0:
+            raise ValueError("factors must not be empty")
+        total = sum(factor.nvars for factor in self.factors)
+        if self.nvars != total:
+            raise ValueError(f"nvars is {self.nvars} but the factors have {total}")

@@ -7,6 +7,6 @@ from pyapprox.quadrature.measures import ReferenceMeasure
 from pyapprox.quadrature.tensor_product import UnivariateRule
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.quadrature.univariate_reference import M as M
+from pyapprox.quadrature.univariate_reference import M_co as M_co
 from pyapprox.quadrature.univariate_reference import ReferenceRule1D as ReferenceRule1D
-__all__ = ['M', 'ReferenceRule1D']
+__all__ = ['M_co', 'ReferenceRule1D']
