@@ -228,6 +228,33 @@ class UniformMarginal(Generic[Array]):
         result = (clamped - lower) / width
         return self._bkd.reshape(result, (1, -1))
 
+    def sf(self, samples: Array) -> Array:
+        """
+        Evaluate the survival function ``1 - cdf``, as
+        ``(upper - x) / width``, so it keeps its relative accuracy near
+        ``upper`` where :meth:`cdf` rounds to 1.
+
+        Parameters
+        ----------
+        samples : Array
+            Points at which to evaluate. Shape: (1, nsamples) - must be 2D
+
+        Returns
+        -------
+        Array
+            Survival values in [0, 1]. Shape: (1, nsamples)
+        """
+        samples_1d = self._validate_input(samples)
+        upper = self._get_upper()
+        clamped = self._bkd.minimum(
+            self._bkd.maximum(
+                samples_1d, self._get_lower() * self._bkd.ones_like(samples_1d)
+            ),
+            upper * self._bkd.ones_like(samples_1d),
+        )
+        result = (upper - clamped) / self._get_width()
+        return self._bkd.reshape(result, (1, -1))
+
     def invcdf(self, probs: Array) -> Array:
         """
         Evaluate the inverse CDF (quantile function).
@@ -282,9 +309,7 @@ class UniformMarginal(Generic[Array]):
         result = self._bkd.ones_like(probs_1d) * width
         return self._bkd.reshape(result, (1, -1))
 
-    def rvs(
-        self, nsamples: int, *, rng: Optional[np.random.Generator] = None
-    ) -> Array:
+    def rvs(self, nsamples: int, *, rng: Optional[np.random.Generator] = None) -> Array:
         """
         Generate random samples from the distribution.
 
@@ -490,14 +515,10 @@ class UniformMarginal(Generic[Array]):
         outside = self._outside(samples_1d)
 
         # d(logpdf)/d(lower) = 1 / (upper - lower)
-        d_lower = self._bkd.where(
-            outside, 0.0, self._bkd.ones((nsamples,)) / width
-        )
+        d_lower = self._bkd.where(outside, 0.0, self._bkd.ones((nsamples,)) / width)
 
         # d(logpdf)/d(upper) = -1 / (upper - lower)
-        d_upper = self._bkd.where(
-            outside, 0.0, -self._bkd.ones((nsamples,)) / width
-        )
+        d_upper = self._bkd.where(outside, 0.0, -self._bkd.ones((nsamples,)) / width)
 
         # Stack columns: shape (nsamples, 2)
         return self._bkd.stack([d_lower, d_upper], axis=1)

@@ -240,7 +240,26 @@ class SASNormalMarginal(Generic[Array]):
         """
         s_1d = self._validate_input(samples)
         x = self._sas_inverse(s_1d)
-        result = 0.5 * (1.0 + self._bkd.erf(x / math.sqrt(2.0)))
+        result = self._bkd.ndtr(x)
+        return self._bkd.reshape(result, (1, -1))
+
+    def sf(self, samples: Array) -> Array:
+        """
+        Evaluate the survival function ``1 - cdf``, as ``Phi(-x)``, so it
+        keeps its relative accuracy where :meth:`cdf` rounds to 1.
+
+        Parameters
+        ----------
+        samples : Array
+            Shape: (1, nsamples)
+
+        Returns
+        -------
+        Array
+            Shape: (1, nsamples)
+        """
+        s_1d = self._validate_input(samples)
+        result = self._bkd.ndtr(-self._sas_inverse(s_1d))
         return self._bkd.reshape(result, (1, -1))
 
     def invcdf(self, probs: Array) -> Array:
@@ -260,8 +279,7 @@ class SASNormalMarginal(Generic[Array]):
             Shape: (1, nsamples)
         """
         p_1d = self._validate_input(probs)
-        # Phi^{-1}(u) = sqrt(2) * erfinv(2*u - 1)
-        n = math.sqrt(2.0) * self._bkd.erfinv(2.0 * p_1d - 1.0)
+        n = self._bkd.ndtri(p_1d)
         result = self._sas_forward(n)
         return self._bkd.reshape(result, (1, -1))
 

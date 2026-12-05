@@ -6,12 +6,30 @@ probability integral transform (CDF/inverse CDF).
 """
 
 import math
-from typing import Generic, List, Sequence, Tuple
+from typing import Generic, List, Protocol, Sequence, Tuple, runtime_checkable
 
-from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 
 _HALF_LOG_2PI = 0.5 * math.log(2.0 * math.pi)
+
+
+@runtime_checkable
+class GaussianTransformMarginalProtocol(Protocol, Generic[Array]):
+    """What a Gaussian transform needs from a univariate marginal.
+
+    ``sf`` is ``1 - cdf`` computed directly, so the transform keeps its
+    accuracy in the upper tail, where ``cdf`` rounds to 1.
+    """
+
+    def nvars(self) -> int: ...
+
+    def cdf(self, samples: Array) -> Array: ...
+
+    def sf(self, samples: Array) -> Array: ...
+
+    def invcdf(self, probs: Array) -> Array: ...
+
+    def logpdf(self, samples: Array) -> Array: ...
 
 
 # TODO: Name should reflect it applies to a Univariate Gaussian
@@ -28,13 +46,13 @@ class GaussianTransform(Generic[Array]):
     Phi, its inverse and the normal density are backend operations, so
     both maps carry the marginal's derivatives through automatic
     differentiation. Nothing is clipped: F(x) = 0 maps to -inf and
-    F(x) = 1 to +inf. The lower tail is accurate as far as F(x) is; in
-    the upper tail y is limited by the rounding of F(x) near 1, which
-    reaches 1 near y = 8.3.
+    F(x) = 1 to +inf. Above the median ``map_to_canonical`` uses the
+    survival function, ``y = -Phi^{-1}(S(x))``, so both tails are as
+    accurate as the marginal's ``cdf`` and ``sf``.
 
     Parameters
     ----------
-    marginal : MarginalProtocol[Array]
+    marginal : GaussianTransformMarginalProtocol[Array]
         The marginal distribution.
     bkd : Backend[Array]
         Computational backend.
@@ -56,9 +74,14 @@ class GaussianTransform(Generic[Array]):
 
     def __init__(
         self,
-        marginal: MarginalProtocol[Array],
+        marginal: GaussianTransformMarginalProtocol[Array],
         bkd: Backend[Array],
     ):
+        if not isinstance(marginal, GaussianTransformMarginalProtocol):
+            raise TypeError(
+                "marginal must satisfy GaussianTransformMarginalProtocol "
+                f"(cdf, sf, invcdf, logpdf), got {type(marginal).__name__}"
+            )
         if marginal.nvars() != 1:
             raise ValueError(
                 f"GaussianTransform requires univariate marginal (nvars=1), "
@@ -79,7 +102,7 @@ class GaussianTransform(Generic[Array]):
         """Log of the standard normal density."""
         return -0.5 * canonical_samples * canonical_samples - _HALF_LOG_2PI
 
-    def marginal(self) -> MarginalProtocol[Array]:
+    def marginal(self) -> GaussianTransformMarginalProtocol[Array]:
         """Return the marginal distribution."""
         return self._marginal
 
@@ -96,7 +119,7 @@ class GaussianTransform(Generic[Array]):
         """
         Transform samples to standard normal space.
 
-        y = Phi^{-1}(F(x))
+        y = Phi^{-1}(F(x)) where F(x) <= 1/2, -Phi^{-1}(S(x)) above.
 
         Parameters
         ----------
@@ -114,12 +137,15 @@ class GaussianTransform(Generic[Array]):
             If input is not 2D with shape (1, nsamples)
         """
         self._validate_input(samples)
-
-        # Get uniform samples via CDF - marginal.cdf expects (1, nsamples)
+        bkd = self._bkd
         probs = self._marginal.cdf(samples)
-
-        # Transform to standard normal
-        return self._bkd.reshape(self._bkd.ndtri(probs), (1, -1))
+        survival = self._marginal.sf(samples)
+        lower = probs <= 0.5
+        # Each branch sees 1/2 where unused, so the other tail's end
+        # (ndtri(0) = -inf) sends no NaN into the gradient.
+        from_lower = bkd.ndtri(bkd.where(lower, probs, 0.5))
+        from_upper = -bkd.ndtri(bkd.where(lower, 0.5, survival))
+        return bkd.reshape(bkd.where(lower, from_lower, from_upper), (1, -1))
 
     def map_from_canonical(self, canonical_samples: Array) -> Array:
         """
@@ -237,7 +263,7 @@ class IndependentGaussianTransform(Generic[Array]):
 
     Parameters
     ----------
-    marginals : Sequence[MarginalProtocol[Array]]
+    marginals : Sequence[GaussianTransformMarginalProtocol[Array]]
         The marginal distributions, one per variable.
     bkd : Backend[Array]
         Computational backend.
@@ -262,7 +288,7 @@ class IndependentGaussianTransform(Generic[Array]):
 
     def __init__(
         self,
-        marginals: Sequence[MarginalProtocol[Array]],
+        marginals: Sequence[GaussianTransformMarginalProtocol[Array]],
         bkd: Backend[Array],
     ):
         self._bkd = bkd
@@ -278,7 +304,7 @@ class IndependentGaussianTransform(Generic[Array]):
         """Return the number of variables."""
         return self._nvars
 
-    def marginals(self) -> List[MarginalProtocol[Array]]:
+    def marginals(self) -> List[GaussianTransformMarginalProtocol[Array]]:
         """Return list of marginal distributions."""
         return self._marginals
 

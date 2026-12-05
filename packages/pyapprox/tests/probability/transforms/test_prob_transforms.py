@@ -143,6 +143,49 @@ class TestGaussianTransform:
         y_recovered = transform.map_to_canonical(transform.map_from_canonical(y))
         self._bkd.assert_allclose(y_recovered, y, rtol=1e-13, atol=1e-13)
 
+    @pytest.mark.parametrize(
+        "shape, x, expected",
+        [
+            (0.5, 50.0, 9.9311259580572164453),
+            (20.0, 100.0, 9.8405502515742100421),
+            (2.0, 700.0, 37.11909744373050931),
+        ],
+    )
+    def test_upper_tail_to_canonical(
+        self, shape: float, x: float, expected: float
+    ) -> None:
+        """y = -Phi^{-1}(Q(k, x)) far past where F(x) rounds to 1.
+
+        mpmath references; before the survival function was used, every
+        y above about 8.3 came out +inf.
+        """
+        transform = GaussianTransform(GammaMarginal(shape, 1.0, self._bkd), self._bkd)
+        y = transform.map_to_canonical(self._bkd.asarray([[x]]))
+        self._bkd.assert_allclose(y, self._bkd.asarray([[expected]]), rtol=1e-13)
+
+    def test_gaussian_identity_in_both_tails(self) -> None:
+        """A standard normal marginal maps to itself out to |y| = 37."""
+        transform = GaussianTransform(GaussianMarginal(0.0, 1.0, self._bkd), self._bkd)
+        y = self._bkd.asarray([[-37.0, -10.0, 0.0, 10.0, 20.0, 37.0]])
+        self._bkd.assert_allclose(transform.map_to_canonical(y), y, rtol=1e-14)
+
+    def test_marginal_without_sf_rejected(self) -> None:
+        class _CdfOnly:
+            def nvars(self) -> int:
+                return 1
+
+            def cdf(self, samples: Array) -> Array:
+                return samples
+
+            def invcdf(self, probs: Array) -> Array:
+                return probs
+
+            def logpdf(self, samples: Array) -> Array:
+                return samples
+
+        with pytest.raises(TypeError, match="sf"):
+            GaussianTransform(_CdfOnly(), self._bkd)  # type: ignore[arg-type]
+
 
 def _grad_of_sum(
     bkd: AutodiffBackend[Array], fun: Callable[[Array], Array], samples: Array
@@ -164,7 +207,7 @@ class TestGaussianTransformAutograd:
         """Autodiff dy/dx equals the returned Jacobian for Gamma(0.5)."""
         bkd = torch_bkd
         transform = GaussianTransform(GammaMarginal(0.5, 1.0, bkd), bkd)
-        x = bkd.asarray([[1e-6, 0.01, 0.3, 1.0, 4.0]])
+        x = bkd.asarray([[1e-6, 0.01, 0.3, 1.0, 4.0, 50.0]])
         _, jacobian = transform.map_to_canonical_with_jacobian(x)
         bkd.assert_allclose(
             _grad_of_sum(bkd, transform.map_to_canonical, x), jacobian, rtol=1e-12

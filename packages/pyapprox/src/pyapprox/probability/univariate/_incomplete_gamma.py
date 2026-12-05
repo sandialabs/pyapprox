@@ -133,6 +133,17 @@ def regularized_lower_gamma(
     return _regularized_gamma_pair(shape, x, bkd, niterations)[0]
 
 
+def regularized_upper_gamma(
+    shape: Array, x: Array, bkd: Backend[Array], niterations: int
+) -> Array:
+    """``Q(k, x) = 1 - P(k, x)``, to full relative accuracy where ``P``
+    rounds to 1: the survival function of a unit-rate Gamma(k).
+
+    Arguments and result as for :func:`regularized_lower_gamma`.
+    """
+    return _regularized_gamma_pair(shape, x, bkd, niterations)[1]
+
+
 def inverse_regularized_lower_gamma(
     shape: Array, probs: Array, bkd: Backend[Array], niterations: int
 ) -> Array:

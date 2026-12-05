@@ -14,6 +14,7 @@ from pyapprox.probability.univariate._incomplete_gamma import (
     inverse_regularized_lower_gamma,
     iterations_for_max_shape,
     regularized_lower_gamma,
+    regularized_upper_gamma,
 )
 from pyapprox.probability.univariate._support_ends import (
     log_slope_limit,
@@ -287,6 +288,34 @@ class GammaMarginal(Generic[Array]):
             self._get_shape(), self._get_rate() * safe, self._bkd, self._niterations
         )
         result = self._bkd.where(nonpositive, 0.0, probability)
+        return self._bkd.reshape(result, (1, -1))
+
+    def sf(self, samples: Array) -> Array:
+        """
+        Evaluate the survival function ``1 - cdf``.
+
+        The regularized upper incomplete gamma function
+        ``Q(shape, x / scale)``, computed directly, so it keeps its
+        relative accuracy where :meth:`cdf` rounds to 1; differentiable as
+        :meth:`cdf` is.
+
+        Parameters
+        ----------
+        samples : Array
+            Points at which to evaluate. Shape: (1, nsamples) - must be 2D
+
+        Returns
+        -------
+        Array
+            Survival values in [0, 1]. Shape: (1, nsamples)
+        """
+        samples_1d = self._validate_input(samples)
+        nonpositive = samples_1d <= 0.0
+        safe = self._bkd.where(nonpositive, 1.0, samples_1d)
+        survival = regularized_upper_gamma(
+            self._get_shape(), self._get_rate() * safe, self._bkd, self._niterations
+        )
+        result = self._bkd.where(nonpositive, 1.0, survival)
         return self._bkd.reshape(result, (1, -1))
 
     def invcdf(self, probs: Array) -> Array:

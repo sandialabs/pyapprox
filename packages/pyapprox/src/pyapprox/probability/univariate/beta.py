@@ -15,6 +15,7 @@ from pyapprox.probability.univariate._incomplete_beta import (
     iterations_for_max_shape,
     log_beta,
     regularized_incomplete_beta,
+    regularized_incomplete_beta_complement,
 )
 from pyapprox.probability.univariate._support_ends import (
     log_slope_limit,
@@ -327,6 +328,42 @@ class BetaMarginal(Generic[Array]):
             at_or_below,
             0.0,
             self._bkd.where(at_or_above, 1.0, probability),
+        )
+        return self._bkd.reshape(result, (1, -1))
+
+    def sf(self, samples: Array) -> Array:
+        """
+        Evaluate the survival function ``1 - cdf``.
+
+        ``1 - I_t(alpha, beta)`` computed directly (the continued fraction
+        an element runs gives one tail or the other to full relative
+        accuracy), so it keeps its digits where :meth:`cdf` rounds to 1;
+        differentiable as :meth:`cdf` is. Near ``ub`` the accuracy is
+        that of ``t`` itself, whose distance to 1 a float holds only to
+        ``eps / (1 - t)`` relative.
+
+        Parameters
+        ----------
+        samples : Array
+            Points at which to evaluate. Shape: (1, nsamples) - must be 2D.
+
+        Returns
+        -------
+        Array
+            Survival values in [0, 1]. Shape: (1, nsamples)
+        """
+        samples_1d = self._validate_input(samples)
+        samples_01 = (samples_1d - self._lb) / self._scale
+        at_or_below = samples_01 <= 0.0
+        at_or_above = samples_01 >= 1.0
+        safe = self._bkd.where(
+            at_or_below, 0.5, self._bkd.where(at_or_above, 0.5, samples_01)
+        )
+        survival = regularized_incomplete_beta_complement(
+            self._get_alpha(), self._get_beta(), safe, self._bkd, self._niterations
+        )
+        result = self._bkd.where(
+            at_or_below, 1.0, self._bkd.where(at_or_above, 0.0, survival)
         )
         return self._bkd.reshape(result, (1, -1))
 

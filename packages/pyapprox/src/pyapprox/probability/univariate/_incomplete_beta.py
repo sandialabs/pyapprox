@@ -71,6 +71,17 @@ def regularized_incomplete_beta(
     return _regularized_incomplete_beta_pair(a, b, x, bkd, niterations)[0]
 
 
+def regularized_incomplete_beta_complement(
+    a: Array, b: Array, x: Array, bkd: Backend[Array], niterations: int
+) -> Array:
+    """``1 - I_x(a, b)``, to full relative accuracy where ``I`` rounds
+    to 1: the survival function of a Beta(a, b) on ``[0, 1]``.
+
+    Arguments and result as for :func:`regularized_incomplete_beta`.
+    """
+    return _regularized_incomplete_beta_pair(a, b, x, bkd, niterations)[1]
+
+
 def inverse_regularized_incomplete_beta(
     a: Array, b: Array, probs: Array, bkd: Backend[Array], niterations: int
 ) -> Array:

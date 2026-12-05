@@ -189,6 +189,25 @@ class GaussianMarginal(Generic[Array]):
         result = self._bkd.ndtr((samples_1d - mean) / stdev)
         return self._bkd.reshape(result, (1, -1))
 
+    def sf(self, samples: Array) -> Array:
+        """
+        Evaluate the survival function ``1 - cdf``, as ``Phi(-z)``, so it
+        keeps its relative accuracy where :meth:`cdf` rounds to 1.
+
+        Parameters
+        ----------
+        samples : Array
+            Points at which to evaluate. Shape: (1, nsamples) - must be 2D
+
+        Returns
+        -------
+        Array
+            Survival values in [0, 1]. Shape: (1, nsamples)
+        """
+        samples_1d = self._validate_input(samples)
+        result = self._bkd.ndtr((self._get_mean() - samples_1d) / self._get_stdev())
+        return self._bkd.reshape(result, (1, -1))
+
     def invcdf(self, probs: Array) -> Array:
         """
         Evaluate the inverse CDF (quantile function).

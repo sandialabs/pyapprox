@@ -14,11 +14,11 @@ section is renamed to the version number when a release is tagged (see
 - `pyapprox.quadrature.pushforward.Cubature(rule, transform)`: a
   reference rule (points and probability weights for a declared
   reference measure, `ReferenceRuleProtocol`) whose points a transform
-  (`CubatureTransformProtocol`) maps to the physical domain. The weights
-  are unchanged, so the rule integrates against the pushforward measure,
-  returned by `measure()`. The reference measure is a type parameter:
-  pairing a rule with a transform that cannot map its measure fails
-  mypy and raises `TypeError`. Reference measures are in
+  (`CubatureTransformProtocol`, `map_from_canonical(samples)`) maps to
+  the physical domain. The weights are unchanged, so the rule integrates
+  against the pushforward measure, returned by `measure()`. A transform
+  maps whatever points it is given; pairing it with a suitable rule is
+  the caller's. Reference measures are in
   `pyapprox.quadrature.measures`; `pyapprox.quadrature.box_transform.
   BoxTransform` maps [-1, 1]^d onto a box. Integrate against another
   measure by multiplying the integrand by the density ratio.
@@ -53,10 +53,9 @@ section is renamed to the version number when a release is tagged (see
   `MixedMeasureTensorRule(factors)`: tensor products of 1-D reference
   rules (e.g. `pyapprox.quadrature.univariate_reference.ReferenceRule1D`).
   The first requires one measure for every factor and declares its
-  d-variate version (mypy checks its pairing with a transform); the
+  d-variate version; the
   second accepts factors on any measures and declares their
-  `pyapprox.quadrature.ProductReference`, which a transform checks at
-  runtime.
+  `pyapprox.quadrature.ProductReference`.
 - Backend methods `ndtri` (standard normal quantile, accurate in the
   tails), `xlogy` (`x log y` with `0 log 0 = 0`) and `stop_gradient`
   (the value with no derivative: `v + (s - stop_gradient(s))` attaches
@@ -143,9 +142,19 @@ section is renamed to the version number when a release is tagged (see
   evaluates any vectorized log-likelihood over chunks of observation
   samples through an injected mapper (any `pyapprox.evaluation.parallel`
   backend, e.g. `SequentialBackend` or `FuturesBackend`).
+- `sf(samples)`, the survival function `1 - cdf` computed directly, on
+  `GammaMarginal` (`Q(k, x)`), `BetaMarginal`, `GaussianMarginal`,
+  `UniformMarginal`, `SASNormalMarginal` and `ScipyContinuousMarginal`.
+  It keeps its relative accuracy where `cdf` rounds to 1 (Gamma(2) at
+  x = 700: 6.9e-302), and is differentiable as `cdf` is.
 
 ### Changed
 
+- **Breaking: `GaussianTransform` and `IndependentGaussianTransform`
+  take marginals with `sf`.** They declare
+  `GaussianTransformMarginalProtocol` (`nvars`, `cdf`, `sf`, `invcdf`,
+  `logpdf`) and raise `TypeError` for a marginal without `sf`; every
+  continuous marginal in `pyapprox.probability.univariate` has one.
 - **Breaking: OED sampling strategies are passed as objects, not
   names.** `create_kl_oed_objective` takes `outer_strategy=` and
   `inner_strategy=` (default `GaussStrategy()`) in place of
@@ -635,6 +644,12 @@ section is renamed to the version number when a release is tagged (see
   for p below about 1e-16. They now use `bkd.ndtr` and `bkd.ndtri`:
   `Phi(-20)` to 1e-13 relative, and a copula distribution built on
   Gaussian marginals no longer sees `u = 0` in the lower tail.
+- `GaussianTransform.map_to_canonical` lost the upper tail: `F(x)` rounds
+  to 1 there, so every `y` above about 8.3 came out `+inf`. Above the
+  median it now uses the survival function, `y = -Phi^{-1}(S(x))`, exact
+  to 1e-13 out to y = 37 (Gamma(2) at x = 700). `SASNormalMarginal`'s
+  `cdf` and `invcdf` used `erf`/`erfinv` and lost the lower tail as
+  `GaussianMarginal` did; they now use `bkd.ndtr`/`bkd.ndtri`.
 - `BetaMarginal.cdf` was wrong for shapes below 1 (off by up to 1.8e-2
   for Beta(0.4, 0.6)), from the same quadrature. It is now the
   regularized incomplete beta function computed in backend operations

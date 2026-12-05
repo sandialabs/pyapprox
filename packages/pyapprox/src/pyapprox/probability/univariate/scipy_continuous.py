@@ -146,6 +146,26 @@ class ScipyContinuousMarginal(Generic[Array]):
         result = self._bkd.asarray(self._scipy_rv.cdf(self._bkd.to_numpy(samples_1d)))
         return self._bkd.reshape(result, (1, -1))
 
+    def sf(self, samples: Array) -> Array:
+        """
+        Evaluate the survival function ``1 - cdf``, from the wrapped
+        distribution's ``sf``, which keeps its accuracy where ``cdf``
+        rounds to 1 for the distributions SciPy computes it for directly.
+
+        Parameters
+        ----------
+        samples : Array
+            Points at which to evaluate. Shape: (1, nsamples) - must be 2D
+
+        Returns
+        -------
+        Array
+            Survival values in [0, 1]. Shape: (1, nsamples)
+        """
+        samples_1d = self._validate_input(samples)
+        result = self._bkd.asarray(self._scipy_rv.sf(self._bkd.to_numpy(samples_1d)))
+        return self._bkd.reshape(result, (1, -1))
+
     def invcdf(self, probs: Array) -> Array:
         """
         Evaluate the inverse CDF (quantile function).
