@@ -30,12 +30,14 @@ shapes of the next step. That dependence is why the factorization as a
 whole is eager: under ``jit`` every panel would have a new shape.
 """
 
+import copy
 from dataclasses import dataclass
 from typing import (
     Generic,
     List,
     Optional,
     Protocol,
+    Self,
     Sequence,
     Tuple,
     Union,
@@ -731,6 +733,18 @@ class BlockPivotedLU(Generic[Array]):
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
         return self._bkd
+
+    def copy(self) -> Self:
+        """Return an independent factorization in the same state.
+
+        Every update replaces its arrays and operators rather than writing
+        into them, so the copy shares them and duplicates only the block
+        bookkeeping; changing either object leaves the other as it was.
+        """
+        twin = copy.copy(self)
+        twin._widths = None if self._widths is None else list(self._widths)
+        twin._blocks = [list(block) for block in self._blocks]
+        return twin
 
     def npivots(self) -> int:
         """Return number of completed pivots."""

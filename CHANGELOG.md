@@ -29,6 +29,17 @@ section is renamed to the version number when a release is tagged (see
   `log_abs_det_jacobian` (`JacobianTransformProtocol`; `BoxTransform`
   does); the caller passes log rho at the points, shape (1, nsamples).
   `Lebesgue(bkd)` is the target for volume and area integrals.
+- `pyapprox.polynomials.leja.interpolation_system.PivotedInterpolationSystem`:
+  the weighted points-by-basis matrix and its `BlockPivotedLU` as an
+  immutable value. `selected(n)`, `with_candidates`, `with_nodes`,
+  `with_basis` (new functions as one column block) and `with_weighting`
+  each return a new system, weights recomputed on every row and applied
+  by rescaling; `coefficients(values)` solves for the interpolant at the
+  pivots and `quadrature_weights(moments)` gives the interpolatory
+  quadrature weights there (two triangular solves). Column blockings: `TotalDegreeBlocking(basis)`,
+  `FixedBlocking(widths)`, `SingleColumnBlocking()`.
+  `BlockPivotedLU.copy()` returns an independent factorization sharing
+  its arrays.
 - `BlockPivotedLU(..., block_widths=, pivot_rule=RankRevealingQR(bkd))`
   (`pyapprox.linalg.pivoted_lu`): pivots chosen per column block by a
   column-pivoted QR of the transposed block, in backend operations, the
