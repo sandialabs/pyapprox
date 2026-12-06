@@ -504,6 +504,23 @@ class TestInsertPivotRows:
             atol=1e-10,
         )
 
+    def test_rows_past_the_columns_stop_insertion(self, bkd: Backend[Array]) -> None:
+        """Four nodes inserted into a degree-2 factorization with four
+        pivots: two fill the six columns, the third finds no block, so it
+        and the fourth stay candidates, as an update that runs short."""
+        points = np.random.default_rng(55).uniform(-1.0, 1.0, (2, 8))
+        matrix, widths = legendre_by_degree(points, 2)
+        factorizer = qr_factorizer(bkd, matrix[:4], widths, rtol=1e-12)
+        factorizer.factorize(4)
+        factorizer.insert_pivot_rows(bkd.asarray(matrix[4:]))
+        assert not factorizer.success() and factorizer.npivots() == 6
+        assert "new row 2" in factorizer.termination_message()
+        bkd.assert_allclose(
+            bkd.sort(factorizer.pivots()), bkd.arange(6, dtype=bkd.index_dtype())
+        )
+        with pytest.raises(ValueError, match="6 of 8"):
+            factorizer.insert_pivot_rows(bkd.asarray(matrix[:1]))
+
     def test_rejects_unsupported_states(self, bkd: Backend[Array]) -> None:
         matrix = graded(10, 6, 53)
         row = bkd.asarray(graded(1, 6, 54))

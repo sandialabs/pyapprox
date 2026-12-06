@@ -1160,8 +1160,9 @@ class BlockPivotedLU(Generic[Array]):
         eliminating the pivots before that block's end, passes the stopping
         test; ``L``, ``U`` and ``H`` are extended in place and later blocks
         are not refactored. A row no factored block takes is factored into
-        the next blocks, as the only candidate, until one takes it; if none
-        does, :meth:`success` is False and the row stays a candidate.
+        the next blocks, as the only candidate, until one takes it. If none
+        does, insertion stops as :meth:`update` does: :meth:`success` is
+        False, and that row and the rows after it stay candidates.
 
         Unlike :meth:`add_rows`, which adds candidates a later
         :meth:`update` may or may not choose, every row inserted here is a
@@ -1189,8 +1190,20 @@ class BlockPivotedLU(Generic[Array]):
             )
         if self._stale_block:
             self.update(self.npivots())
-        for ii in range(int(new_rows.shape[0])):
+        nnew, nold = int(new_rows.shape[0]), self.npivots()
+        for ii in range(nnew):
             self._insert_pivot_row(new_rows[ii : ii + 1])
+            # update caps its target at the columns, so with every column
+            # consumed it reports success without a new pivot: count them.
+            if self.npivots() < nold + ii + 1:
+                if ii + 1 < nnew:
+                    self.add_rows(new_rows[ii + 1 :])
+                self._termination_flag = 1
+                self._termination_msg = (
+                    f"new row {ii} has no free direction in any column block; "
+                    f"it and the {nnew - ii - 1} rows after it are candidates"
+                )
+                return
 
     def _insert_pivot_row(self, row: Array) -> None:
         k = self.npivots()
