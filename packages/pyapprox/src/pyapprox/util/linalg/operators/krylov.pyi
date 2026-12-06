@@ -5,8 +5,6 @@ from abc import abstractmethod
 from typing import Generic
 from typing import Optional
 from typing import TypeVar
-from pyapprox.util.backends.protocols import ArrayProtocol
-from pyapprox.util.backends.protocols import Backend
 from pyapprox.linalg.operators.algebra import Transposed
 from pyapprox.linalg.operators.formats import FormatProtocol
 from pyapprox.linalg.operators.protocols import ActionOperatorProtocol
@@ -16,6 +14,8 @@ from pyapprox.linalg.operators.solvers import SolverHandleBase
 from pyapprox.linalg.operators.solvers import SolverHandleProtocol
 from pyapprox.linalg.operators.solvers import merge_column_reports
 from pyapprox.linalg.operators.solvers import require_square
+from pyapprox.util.backends.protocols import ArrayProtocol
+from pyapprox.util.backends.protocols import Backend
 from pyapprox.linalg.operators.krylov import V as V
 from pyapprox.linalg.operators.krylov import A as A
 from pyapprox.linalg.operators.krylov import G as G

@@ -5,8 +5,6 @@ from typing import Generic
 from typing import Optional
 from typing import Sequence
 from typing import TypeVar
-from pyapprox.util.backends.protocols import Array
-from pyapprox.util.backends.protocols import Backend
 from pyapprox.linalg.operators.algebra import Transposed
 from pyapprox.linalg.operators.descriptor import SpaceDescriptor
 from pyapprox.linalg.operators.descriptor import check_column
@@ -18,6 +16,8 @@ from pyapprox.linalg.operators.solvers import SolverHandleBase
 from pyapprox.linalg.operators.solvers import SolverHandleProtocol
 from pyapprox.linalg.operators.solvers import require_format
 from pyapprox.linalg.operators.solvers import require_square
+from pyapprox.util.backends.protocols import Array
+from pyapprox.util.backends.protocols import Backend
 from pyapprox.linalg.backend_dense import _SYMMETRY_RTOL as _SYMMETRY_RTOL
 from pyapprox.linalg.backend_dense import W as W
 from pyapprox.linalg.backend_dense import _all_finite as _all_finite

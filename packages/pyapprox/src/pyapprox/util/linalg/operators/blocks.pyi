@@ -5,7 +5,6 @@ from typing import Generic
 from typing import Optional
 from typing import Sequence
 from typing import TypeVar
-from pyapprox.util.backends.protocols import ArrayProtocol
 from pyapprox.linalg.operators.descriptor import SpaceDescriptor
 from pyapprox.linalg.operators.formats import MatrixFree
 from pyapprox.linalg.operators.protocols import InnerProductSpaceProtocol
@@ -15,6 +14,7 @@ from pyapprox.linalg.operators.protocols import VectorSpaceProtocol
 from pyapprox.linalg.operators.solvers import SolveInfo
 from pyapprox.linalg.operators.solvers import SolverHandleBase
 from pyapprox.linalg.operators.solvers import SolverHandleProtocol
+from pyapprox.util.backends.protocols import ArrayProtocol
 from pyapprox.linalg.operators.blocks import V as V
 from pyapprox.linalg.operators.blocks import A as A
 from pyapprox.linalg.operators.blocks import BlockVector as BlockVector

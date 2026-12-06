@@ -13,7 +13,6 @@ from typing import Optional
 from typing import Sequence
 from typing import Tuple
 from typing import TypeVar
-from pyapprox.functions.derivatives import Derivatives
 from pyapprox.evaluation.protocols import DispatcherProtocol
 from pyapprox.evaluation.protocols import JobHandle
 from pyapprox.evaluation.protocols import MarshalError
@@ -29,6 +28,7 @@ from pyapprox.evaluation.records import EvalResult
 from pyapprox.evaluation.records import JobStatus
 from pyapprox.evaluation.records import Outcome
 from pyapprox.evaluation.records import Request
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.evaluation.evaluator import Task as Task

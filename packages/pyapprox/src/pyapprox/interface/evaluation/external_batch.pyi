@@ -7,10 +7,10 @@ from typing import List
 from typing import Set
 from typing import Tuple
 import numpy as np
-from pyapprox.functions.derivatives import Derivatives
 from pyapprox.evaluation.caching import CachedObjective
 from pyapprox.evaluation.protocols import SampleLookup
 from pyapprox.evaluation.stores import save_npz_atomically
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.evaluation.external_batch import _BATCH_PREFIX as _BATCH_PREFIX

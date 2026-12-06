@@ -2,11 +2,11 @@
 # ruff: noqa
 from typing import Generic
 from typing import Optional
-from pyapprox.functions.derivatives import Derivatives
 from pyapprox.evaluation.protocols import EvaluatorProtocol
 from pyapprox.evaluation.records import EvalResult
 from pyapprox.evaluation.records import JobStatus
 from pyapprox.evaluation.records import Request
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.evaluation.adapters import EvaluationFailure as EvaluationFailure

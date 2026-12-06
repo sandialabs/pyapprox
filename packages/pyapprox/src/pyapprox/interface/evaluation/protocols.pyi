@@ -8,7 +8,6 @@ from typing import Sequence
 from typing import Tuple
 from typing import TypeVar
 from typing import runtime_checkable
-from pyapprox.functions.derivatives import Derivatives
 from pyapprox.evaluation.records import ComputeProvenance
 from pyapprox.evaluation.records import Cost
 from pyapprox.evaluation.records import Decoded
@@ -16,6 +15,7 @@ from pyapprox.evaluation.records import EvalProgress
 from pyapprox.evaluation.records import EvalResult
 from pyapprox.evaluation.records import Outcome
 from pyapprox.evaluation.records import Request
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import ArrayProtocol
 from pyapprox.util.backends.protocols import Backend

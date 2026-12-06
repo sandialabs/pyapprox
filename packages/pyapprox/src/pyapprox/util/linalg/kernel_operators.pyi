@@ -2,9 +2,9 @@
 # ruff: noqa
 from __future__ import annotations
 from typing import Optional
-from pyapprox.util.backends.protocols import Array
-from pyapprox.util.backends.protocols import Backend
 from pyapprox.linalg.pivoted_cholesky import KernelLike
 from pyapprox.linalg.randomized import SymmetricMatVecOperator
+from pyapprox.util.backends.protocols import Array
+from pyapprox.util.backends.protocols import Backend
 from pyapprox.linalg.kernel_operators import KernelMatVecOperator as KernelMatVecOperator
 __all__ = ['KernelMatVecOperator']

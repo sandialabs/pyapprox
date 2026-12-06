@@ -18,7 +18,6 @@ from typing import Optional
 from typing import Sequence
 from typing import Set
 from typing import Tuple
-from pyapprox.functions.derivatives import Derivatives
 from pyapprox.evaluation.collection import EagerCollector
 from pyapprox.evaluation.collection import TransferResult
 from pyapprox.evaluation.manifest import RUN_DONE_FILENAME
@@ -37,6 +36,7 @@ from pyapprox.evaluation.records import Request
 from pyapprox.evaluation.records import Resources
 from pyapprox.evaluation.subprocess_dispatcher import ShellPayload
 from pyapprox.evaluation.subprocess_dispatcher import ShellTask
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.evaluation.textfile_marshaller import DEFAULT_PARAMS_FILENAME as DEFAULT_PARAMS_FILENAME

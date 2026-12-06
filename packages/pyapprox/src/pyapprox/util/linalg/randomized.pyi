@@ -8,10 +8,10 @@ from typing import Generic
 from typing import Optional
 from typing import Tuple
 import numpy as np
-from pyapprox.util.backends.protocols import Array
-from pyapprox.util.backends.protocols import Backend
 from pyapprox.linalg.orthonormalize import HouseholderQR
 from pyapprox.linalg.orthonormalize import OrthonormalizerProtocol
+from pyapprox.util.backends.protocols import Array
+from pyapprox.util.backends.protocols import Backend
 from pyapprox.linalg.randomized import MatVecOperator as MatVecOperator
 from pyapprox.linalg.randomized import SymmetricMatVecOperator as SymmetricMatVecOperator
 from pyapprox.linalg.randomized import DenseMatVecOperator as DenseMatVecOperator

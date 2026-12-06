@@ -6,11 +6,11 @@ from typing import Callable
 from typing import Generic
 from typing import Optional
 from typing import Sequence
-from pyapprox.functions.derivatives import Derivatives
 from pyapprox.evaluation.protocols import MarshalError
 from pyapprox.evaluation.records import Decoded
 from pyapprox.evaluation.records import Outcome
 from pyapprox.evaluation.records import Request
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.evaluation.callable_marshaller import UNBOUNDED_SAMPLES_PER_TASK as UNBOUNDED_SAMPLES_PER_TASK

@@ -7,13 +7,13 @@ from typing import Protocol
 from typing import runtime_checkable
 import numpy as np
 from pyapprox.linalg.pivoted_cholesky import NumbaScalarKernelFn as NumbaScalarKernelFn
+from pyapprox.linalg.row_blocking import NoBlocking
+from pyapprox.linalg.row_blocking import RowBlockingProtocol
+from pyapprox.linalg.row_blocking import row_block_ranges
 from pyapprox.util.backends.numpy import NumpyBkd
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Array_co
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.linalg.row_blocking import NoBlocking
-from pyapprox.linalg.row_blocking import RowBlockingProtocol
-from pyapprox.linalg.row_blocking import row_block_ranges
 from pyapprox.util.optional_deps import package_available
 from pyapprox.linalg.pivoted_cholesky import _DIAG_FLOOR as _DIAG_FLOOR
 from pyapprox.linalg.pivoted_cholesky import KernelLike as KernelLike

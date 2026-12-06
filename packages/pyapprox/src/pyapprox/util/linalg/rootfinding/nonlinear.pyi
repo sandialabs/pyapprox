@@ -6,9 +6,9 @@ from typing import Optional
 from typing import Protocol
 from typing import TypeVar
 from typing import runtime_checkable
-from pyapprox.util.backends.protocols import ArrayProtocol
 from pyapprox.linalg.operators import InnerProductSpaceProtocol
 from pyapprox.linalg.operators import SolverHandleProtocol
+from pyapprox.util.backends.protocols import ArrayProtocol
 from pyapprox.linalg.rootfinding.nonlinear import V as V
 from pyapprox.linalg.rootfinding.nonlinear import A as A
 from pyapprox.linalg.rootfinding.nonlinear import A_co as A_co

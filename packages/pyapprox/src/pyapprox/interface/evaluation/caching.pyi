@@ -7,13 +7,13 @@ from typing import Dict
 from typing import Generic
 from typing import Optional
 import numpy as np
-from pyapprox.functions.derivatives import Derivatives
-from pyapprox.functions.protocols.objective import ObjectiveProtocol
 from pyapprox.evaluation.protocols import ResultStore
 from pyapprox.evaluation.protocols import SampleLookup
 from pyapprox.evaluation.records import ComputeProvenance
 from pyapprox.evaluation.records import Cost
 from pyapprox.evaluation.records import Decoded
+from pyapprox.functions.derivatives import Derivatives
+from pyapprox.functions.protocols.objective import ObjectiveProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.evaluation.caching import _Quantity as _Quantity
