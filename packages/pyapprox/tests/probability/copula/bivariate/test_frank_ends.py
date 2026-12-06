@@ -18,7 +18,9 @@ from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 from tests._helpers.copula_reference import KENDALL_TAU
 
-_THETAS = [-10.0, 0.5, 10.0, 50.0]
+# -1 is the last theta of the reflected form, -0.999 the signed form
+# beside it.
+_THETAS = [-10.0, -1.0, -0.999, 0.5, 10.0, 50.0]
 
 
 def _log_edge_density(theta: float, u2: float) -> float:

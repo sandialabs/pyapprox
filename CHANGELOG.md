@@ -171,6 +171,16 @@ section is renamed to the version number when a release is tagged (see
   above 100. `theta = 1` is exact independence, the corner u = (1, 1)
   included. Values set through `hyp_list()` are `theta`, not its log
   excess.
+- **Breaking: `ClaytonCopula` stores `theta` itself, and Clayton and
+  Frank accept `theta = 0`.** Clayton's hyperparameter was `log theta`
+  with `theta` in [1e-6, 100]; it is now `theta` in [0, 100].
+  `FrankCopula` refused `theta = 0` although its bounds (-50, 50)
+  contained it, and every method gave 0/0 there; its constructor now
+  takes [-50, 50] and refuses values outside. Both are the independence
+  copula at `theta = 0`, exactly, and their methods are analytic
+  through it (the `1/theta` terms are formed with `theta` factored out),
+  so derivatives in `theta` there are the right ones and a fit started
+  at independence moves off it.
 - **Breaking: OED sampling strategies are passed as objects, not
   names.** `create_kl_oed_objective` takes `outer_strategy=` and
   `inner_strategy=` (default `GaussStrategy()`) in place of

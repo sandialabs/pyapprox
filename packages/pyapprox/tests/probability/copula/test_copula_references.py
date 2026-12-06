@@ -133,8 +133,12 @@ class TestFromCDF:
         param: float,
         rows: List[Tuple[float, float, float, float, float]],
     ) -> None:
-        """A parameter 1e-3 off fails the comparison the right one passes."""
-        copula = _copula(family, param * (1.0 + 1e-3), bkd)
+        """A parameter 1e-3 off fails the comparison the right one passes.
+
+        Inward at |param| = 50, which is the bound of Frank's (and within
+        Gumbel's) parameter."""
+        factor = 1.0 - 1e-3 if abs(param) >= 50.0 else 1.0 + 1e-3
+        copula = _copula(family, param * factor, bkd)
         u = bkd.asarray([[r[0] for r in rows], [r[1] for r in rows]])
         expected = bkd.asarray([[r[3] for r in rows]])
         with pytest.raises(AssertionError):

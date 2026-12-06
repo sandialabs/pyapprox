@@ -1,13 +1,13 @@
 """
 Frank copula.
 
-The Frank copula with parameter theta != 0 has CDF:
+The Frank copula with parameter theta has CDF:
     C(u1, u2) = -1/theta * log(1 + (e^{-theta u1}-1)(e^{-theta u2}-1)
                 / (e^{-theta}-1))
 
-The parameter theta can be any nonzero real number (positive for
-positive dependence, negative for negative dependence). It is stored
-directly as a HyperParameter with wide bounds.
+and is the independence copula at theta = 0, its limit. The parameter
+is stored itself, bounded to [-THETA_MAX, THETA_MAX] (positive for
+positive dependence, negative for negative dependence).
 
 The textbook forms divide by ``(e^{-theta} - 1) + (e^{-theta u1} - 1)
 (e^{-theta u2} - 1)``, whose terms are both near 1 in size when
@@ -22,19 +22,35 @@ denominator is ``-2 exp(-theta (u1 + u2) / 2 - theta / 4) G`` with
 whose two terms never cancel by more than a small factor, for small and
 large ``t`` alike. The density is bounded and positive on the closed
 square, so nothing is clipped and no end needs a limit.
+
+``t = |theta|`` has no derivative at 0, so for theta > -1 the methods
+use the same G with theta itself in place of t and no reflection (its
+terms are bounded there), divided through by theta: ``G / theta`` and
+the other ratios that are 1 at 0 (``_small_argument``) are analytic
+through theta = 0, where every method is the independence copula and
+its derivative in theta is the right one. The reflection is used only
+for theta <= -1, where the signed form would cancel.
 """
 
 import math
 from fractions import Fraction
-from typing import Generic
+from typing import Generic, Tuple
 
 import numpy as np
 
+from pyapprox.probability.copula.bivariate._small_argument import (
+    exprel,
+    log1p_ratio,
+    sinhc,
+)
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
     HyperParameter,
     HyperParameterList,
 )
+
+# Bound on |theta| (Kendall's tau 0.92).
+THETA_MAX = 50.0
 
 # Gauss-Legendre quadrature for Debye function
 # Use np to avoid cicular imports with pyapprox gauss quadrature module
@@ -74,29 +90,50 @@ def _scaled_denominator(bkd: Backend[Array], t: Array, u1: Array, u2: Array) -> 
     ) * bkd.sinh(quarter * (1.0 - 2.0 * u2)) * bkd.sinh(quarter * (2.0 * u1 - 1.0))
 
 
+def _denominator_over_theta(
+    bkd: Backend[Array], theta: Array, u1: Array, u2: Array
+) -> Array:
+    """``G(theta; u1, u2) / theta`` with theta factored out, for
+    theta > -1 of either sign: 1/2 at theta = 0, analytic through it.
+
+    ``2 sinh(theta/4) / theta = sinhc(theta/4) / 2`` and
+    ``2 sinh(theta p/4) sinh(theta q/4) / theta
+    = theta p q sinhc(theta p/4) sinhc(theta q/4) / 8``.
+    """
+    quarter = 0.25 * theta
+    p = 1.0 - 2.0 * u2
+    q = 2.0 * u1 - 1.0
+    return 0.5 * sinhc(bkd, quarter) * bkd.cosh(0.5 * theta * (u1 - u2)) + bkd.exp(
+        -quarter
+    ) * (0.125 * theta * p * q) * sinhc(bkd, quarter * p) * sinhc(bkd, quarter * q)
+
+
 class FrankCopula(Generic[Array]):
     """
-    Frank copula with parameter theta != 0.
+    Frank copula with parameter -THETA_MAX <= theta <= THETA_MAX.
 
-    No tail dependence (symmetric copula).
+    No tail dependence (symmetric copula). theta = 0 is independence,
+    exactly.
 
     Parameters
     ----------
     theta : float
-        Dependence parameter, must be != 0.
+        Dependence parameter, in [-THETA_MAX, THETA_MAX].
     bkd : Backend[Array]
         Computational backend.
     """
 
     def __init__(self, theta: float, bkd: Backend[Array]):
-        if theta == 0.0:
-            raise ValueError("theta must be != 0 for Frank copula")
+        if not -THETA_MAX <= theta <= THETA_MAX:
+            raise ValueError(
+                f"theta must be in [-{THETA_MAX}, {THETA_MAX}], got {theta}"
+            )
         self._bkd = bkd
         self._hyp = HyperParameter(
             name="theta",
             nparams=1,
             values=bkd.asarray([theta]),
-            bounds=(-50.0, 50.0),
+            bounds=(-THETA_MAX, THETA_MAX),
             bkd=bkd,
         )
         self._hyp_list = HyperParameterList([self._hyp])
@@ -136,9 +173,15 @@ class FrankCopula(Generic[Array]):
         if u2.ndim != 2 or u2.shape[0] != 1:
             raise ValueError(f"u2 must have shape (1, nsamples), got {u2.shape}")
 
-    def _reflected(self, theta: Array, u1: Array) -> Array:
-        """``u1`` for positive theta, ``1 - u1`` for negative."""
-        return self._bkd.where(theta > 0.0, u1, 1.0 - u1)
+    def _forms(self) -> Tuple[Array, Array, Array]:
+        """``(signed, theta_signed, t)``: whether theta > -1 (the signed
+        form), theta where it is used (0 elsewhere), and ``t = -theta``
+        for the reflected form (2 elsewhere), so neither form sees a
+        parameter it is not built for."""
+        bkd = self._bkd
+        theta = self._theta()
+        signed = theta > -1.0
+        return signed, bkd.where(signed, theta, 0.0), bkd.where(signed, 2.0, -theta)
 
     def logpdf(self, u: Array) -> Array:
         """
@@ -147,7 +190,9 @@ class FrankCopula(Generic[Array]):
         c(u1,u2) = -theta*(e^{-theta}-1)*e^{-theta*(u1+u2)}
                    / ((e^{-theta}-1) + (e^{-theta*u1}-1)(e^{-theta*u2}-1))^2
 
-        computed as ``t sinh(t/2) / (2 G^2)`` (module docstring).
+        computed as ``t sinh(t/2) / (2 G^2)`` (module docstring); for
+        theta > -1 as ``sinhc(theta/2) / (4 (G/theta)^2)``, 1 at
+        theta = 0.
 
         Parameters
         ----------
@@ -161,11 +206,15 @@ class FrankCopula(Generic[Array]):
         """
         self._validate_input(u)
         bkd = self._bkd
-        theta = self._theta()
-        t = bkd.abs(theta)
-        u1 = self._reflected(theta, u[0:1, :])
-        log_scale = bkd.log(0.5 * t * bkd.sinh(0.5 * t))
-        return log_scale - 2.0 * bkd.log(_scaled_denominator(bkd, t, u1, u[1:2, :]))
+        signed, theta, t = self._forms()
+        u1, u2 = u[0:1, :], u[1:2, :]
+        near = bkd.log(0.25 * sinhc(bkd, 0.5 * theta)) - 2.0 * bkd.log(
+            _denominator_over_theta(bkd, theta, u1, u2)
+        )
+        far = bkd.log(0.5 * t * bkd.sinh(0.5 * t)) - 2.0 * bkd.log(
+            _scaled_denominator(bkd, t, 1.0 - u1, u2)
+        )
+        return bkd.where(signed, near, far)
 
     def h_function(self, u1: Array, u2: Array) -> Array:
         """
@@ -175,7 +224,10 @@ class FrankCopula(Generic[Array]):
                    / ((e^{-theta} - 1) + (e^{-theta u1} - 1)(e^{-theta u2} - 1))
 
         computed as ``exp(theta (1 - 2 u2) / 4) sinh(t u1 / 2) / G``
-        (module docstring), which keeps its relative accuracy as u1 -> 0.
+        (module docstring), which keeps its relative accuracy as u1 -> 0;
+        for theta > -1 as
+        ``exp(theta (1 - 2 u2) / 4) (u1/2) sinhc(theta u1 / 2) / (G/theta)``,
+        u1 at theta = 0.
 
         Parameters
         ----------
@@ -191,10 +243,20 @@ class FrankCopula(Generic[Array]):
         """
         self._validate_h_input(u1, u2)
         bkd = self._bkd
-        theta = self._theta()
-        t = bkd.abs(theta)
-        numer = bkd.exp(0.25 * theta * (1.0 - 2.0 * u2)) * bkd.sinh(0.5 * t * u1)
-        return numer / _scaled_denominator(bkd, t, self._reflected(theta, u1), u2)
+        signed, theta, t = self._forms()
+        tilt = 1.0 - 2.0 * u2
+        near = (
+            bkd.exp(0.25 * theta * tilt)
+            * (0.5 * u1)
+            * sinhc(bkd, 0.5 * theta * u1)
+            / _denominator_over_theta(bkd, theta, u1, u2)
+        )
+        far = (
+            bkd.exp(-0.25 * t * tilt)
+            * bkd.sinh(0.5 * t * u1)
+            / _scaled_denominator(bkd, t, 1.0 - u1, u2)
+        )
+        return bkd.where(signed, near, far)
 
     def h_inverse(self, v: Array, u2: Array) -> Array:
         """
@@ -209,8 +271,11 @@ class FrankCopula(Generic[Array]):
         theta u1), ``1 + E`` would cancel; there
         ``theta u1 = log((1-v) e^{-theta u2} + v)
         - log((1-v) e^{-theta u2} + v e^{-theta})``, sums of positive
-        terms, whose difference is at least log 2. v = 0 and 1 give 0
-        and 1.
+        terms, whose difference is at least log 2. In the log1p form
+        theta is factored out (``-log1p(E)/theta
+        = v exprel(-theta) / (e^{-theta u2}(1-v) + v) log1p_ratio(E)``),
+        so it is analytic through theta = 0, where u1 = v. v = 0 and 1
+        give 0 and 1.
 
         Parameters
         ----------
@@ -230,12 +295,19 @@ class FrankCopula(Generic[Array]):
         weighted = (1.0 - v) * bkd.exp(-theta * u2)
         e = v * bkd.expm1(-theta) / (weighted + v)
         direct = e >= -0.5
-        # log1p sees 0 where unused: e rounds to -1 at large theta, and
-        # log1p(-1) = -inf would send NaN into the gradient.
-        from_log1p = -bkd.log1p(bkd.where(direct, e, 0.0)) / theta
+        # log1p_ratio sees 0 where unused: e rounds to -1 at large theta,
+        # and log1p(-1) = -inf would send NaN into the gradient.
+        from_log1p = (
+            v
+            * exprel(bkd, -theta)
+            / (weighted + v)
+            * log1p_ratio(bkd, bkd.where(direct, e, 0.0))
+        )
+        # The log form is used only where theta u1 >= log 2, so theta > 0;
+        # elsewhere it divides by 1.
         from_logs = (
             bkd.log(weighted + v) - bkd.log(weighted + v * bkd.exp(-theta))
-        ) / theta
+        ) / bkd.where(direct, 1.0, theta)
         inside = bkd.where(direct, from_log1p, from_logs)
         return bkd.where(v <= 0.0, 0.0, bkd.where(v >= 1.0, 1.0, inside))
 
@@ -271,8 +343,12 @@ class FrankCopula(Generic[Array]):
         ``k(t) = (t/2) coth(t/2) - 1``, it equals
         ``(4/theta^2) integral_0^theta k(t) dt`` exactly, and k (even,
         about t^2/12 near 0) is summed from its Bernoulli series below
-        |t| = 1, so tau keeps its relative accuracy as theta -> 0.
-        Computed via Gauss-Legendre quadrature.
+        |t| = 1, so tau keeps its relative accuracy as theta -> 0. With
+        ``k(t) = t^2 kappa(t)`` and the nodes ``t_i = theta (x_i + 1)/2``
+        the 1/theta^2 cancels exactly:
+        ``tau = (theta/2) sum_i w_i (x_i + 1)^2 kappa(t_i)``, 0 at
+        theta = 0 with derivative 1/9 there. Computed via Gauss-Legendre
+        quadrature.
 
         Returns
         -------
@@ -285,22 +361,23 @@ class FrankCopula(Generic[Array]):
         # Map GL nodes from [-1, 1] to [0, theta] (signed)
         # For negative theta this integrates from 0 to theta < 0
         half_t = theta / 2.0
-        t = half_t * (self._gl_nodes + 1.0)  # (32,)
+        shifted = self._gl_nodes + 1.0
+        t = half_t * shifted  # (32,)
 
-        # Each form sees only arguments where it is accurate and finite.
+        # kappa(t) = k(t) / t^2; each form sees only arguments where it is
+        # accurate and finite.
         small = bkd.abs(t) < 1.0
         t_small = bkd.where(small, t, 0.0)
         t_large = bkd.where(small, 1.0, t)
         t2 = t_small * t_small
         series = bkd.zeros_like(t2)
         for coefficient in reversed(_COTH_SERIES):
-            series = (series + coefficient) * t2
+            series = series * t2 + coefficient
         half_large = 0.5 * t_large
-        direct = half_large / bkd.tanh(half_large) - 1.0
-        k = bkd.where(small, series, direct)
+        direct = (half_large / bkd.tanh(half_large) - 1.0) / (t_large * t_large)
+        kappa = bkd.where(small, series, direct)
 
-        integral = bkd.sum(self._gl_weights * k) * half_t
-        return 4.0 * integral / (theta * theta)
+        return half_t * bkd.sum(self._gl_weights * shifted * shifted * kappa)
 
     def __repr__(self) -> str:
         """Return string representation."""
