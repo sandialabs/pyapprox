@@ -44,6 +44,8 @@ moved:pyapprox.optimization.minimize=268
 moved:pyapprox.optimization.minimize.multistart_runs=1
 moved:pyapprox.polynomials.univariate.factory=0
 moved:pyapprox.quadrature.probability_measure_factory=0
+moved:pyapprox.surrogates.affine.marginal_bases=95
+moved:pyapprox.surrogates.affine.marginal_quadrature=22
 superseded:pyapprox.pde.manufactured=29
 superseded:pyapprox.pde.galerkin.manufactured=11
 # Calls to superseded backend methods (pyapprox._superseded_ratchet).
@@ -59,6 +61,33 @@ optional-test-import:numba=0
 optional-test-import-in-function:torch=0
 optional-test-import-in-function:jax=0
 optional-test-import-in-function:numba=0
+# Test files importing a package above their own or on its level
+# (pyapprox._test_level_ratchet).
+test-level:bayesopt=0
+test-level:coupling=28
+test-level:evaluation=0
+test-level:expdesign=4
+test-level:functions=5
+test-level:generative=2
+test-level:implicitfunction=3
+test-level:inverse=8
+test-level:kernels=6
+test-level:linalg=3
+test-level:multiindex=1
+test-level:ode=2
+test-level:optimization=17
+test-level:pde=10
+test-level:polynomials=11
+test-level:probability=11
+test-level:quadrature=5
+test-level:randomfields=8
+test-level:risk=3
+test-level:riskopt=1
+test-level:sensitivity=0
+test-level:statest=0
+test-level:surrogates=2
+test-level:sysid=0
+test-level:util=0
 # Backend protocol methods without a conformance row
 # (NOT_YET_COVERED in tests/util/backends/test_backend_conformance.py).
 conformance_uncovered=0
