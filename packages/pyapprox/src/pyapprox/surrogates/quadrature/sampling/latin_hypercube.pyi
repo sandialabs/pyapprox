@@ -4,7 +4,6 @@ from typing import Generic
 from typing import Literal
 from typing import Optional
 from typing import Tuple
-from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
 from pyapprox.quadrature.sampling.latin_hypercube import LatinHypercubeSampler as LatinHypercubeSampler

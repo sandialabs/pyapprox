@@ -18,12 +18,13 @@ from typing import Generic, Protocol, Tuple
 from pyapprox.pde.collocation.mesh.transforms.polar import PolarTransform
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
-from pyapprox.quadrature.change_of_measure import ChangeOfMeasure, Lebesgue
+from pyapprox.quadrature.change_of_measure import Lebesgue, change_of_measure
 from pyapprox.quadrature.cubature import StroudCdD2
 from pyapprox.quadrature.measures import UniformSymmetricCube
 from pyapprox.quadrature.pushforward import Cubature
 from pyapprox.quadrature.tensor_reference import CommonMeasureTensorRule
 from pyapprox.quadrature.univariate_reference import ReferenceRule1D
+from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -140,14 +141,19 @@ class TestCurvedDomain:
     def test_change_of_measure_gives_area(self, bkd: Backend[Array]) -> None:
         # Lebesgue target: w = |det J| / 2^-2; the rule's weights then sum
         # to the area, with no hand-written ratio in the integrand.
-        rule = ChangeOfMeasure(
-            _LegendreRule(bkd, 2, 20),
+        points, weights = _LegendreRule(bkd, 2, 20)()
+        samples, area_weights = change_of_measure(
+            points,
+            weights,
+            bkd.full((1, points.shape[1]), -2.0 * math.log(2.0)),
             _MeshTransformAdapter(_polar(bkd)),
             Lebesgue(bkd),
         )
         bkd.assert_allclose(
-            rule.integrate(
-                lambda x: bkd.stack([bkd.ones((x.shape[1],)), x[0]], axis=0)
+            quadrature_sum(
+                bkd.stack([bkd.ones((samples.shape[1],)), samples[0]], axis=0),
+                area_weights,
+                bkd,
             ),
             bkd.asarray([[3.0 * math.pi / 4.0], [7.0 / 3.0]]),
             rtol=1e-13,

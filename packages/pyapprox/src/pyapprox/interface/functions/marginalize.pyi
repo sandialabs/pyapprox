@@ -8,7 +8,6 @@ from typing import Mapping
 from typing import Optional
 from typing import Protocol
 from typing import Sequence
-from typing import TypeVar
 from typing import runtime_checkable
 from pyapprox.functions.derivatives import Derivatives
 from pyapprox.functions.derivatives import HVPFn
@@ -18,9 +17,7 @@ from pyapprox.functions.protocols.function import FunctionProtocol
 from pyapprox.functions.protocols.objective import ObjectiveProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.functions.marginalize import M as M
-from pyapprox.functions.marginalize import M_co as M_co
-from pyapprox.functions.marginalize import MeasuredIntegratorProtocol as MeasuredIntegratorProtocol
+from pyapprox.functions.marginalize import IntegratorProtocol as IntegratorProtocol
 from pyapprox.functions.marginalize import SubsetRuleProviderProtocol as SubsetRuleProviderProtocol
 from pyapprox.functions.marginalize import FixedSubsetRules as FixedSubsetRules
 from pyapprox.functions.marginalize import _stack_rows as _stack_rows
@@ -33,4 +30,4 @@ from pyapprox.functions.marginalize import _MarginalizedEvaluator as _Marginaliz
 from pyapprox.functions.marginalize import _CrossSectionEvaluator as _CrossSectionEvaluator
 from pyapprox.functions.marginalize import CrossSectionReducer as CrossSectionReducer
 from pyapprox.functions.marginalize import ActiveSetFunction as ActiveSetFunction
-__all__ = ['M', 'M_co', 'MeasuredIntegratorProtocol', 'SubsetRuleProviderProtocol', 'FixedSubsetRules', '_stack_rows', 'DimensionReducerProtocol', 'ReducedFunction', 'MarginalizedFunction', 'FunctionMarginalizer', '_BatchedIntegrand', '_MarginalizedEvaluator', '_CrossSectionEvaluator', 'CrossSectionReducer', 'ActiveSetFunction']
+__all__ = ['IntegratorProtocol', 'SubsetRuleProviderProtocol', 'FixedSubsetRules', '_stack_rows', 'DimensionReducerProtocol', 'ReducedFunction', 'MarginalizedFunction', 'FunctionMarginalizer', '_BatchedIntegrand', '_MarginalizedEvaluator', '_CrossSectionEvaluator', 'CrossSectionReducer', 'ActiveSetFunction']

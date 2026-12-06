@@ -8,35 +8,24 @@ change variables in reference coordinates::
     ∫ f dν = ∫ f(T(u)) w(u) dμ(u),   w(u) = q(T(u)) |det DT(u)| / ρ(u)
 
 Each factor comes from the one object that knows it: the target's
-density, the transform's Jacobian, the reference measure's density.
-:class:`ChangeOfMeasure` evaluates ``w`` at the reference points and
-returns an ordinary rule with points T(uᵢ) and weights wᵢ w(uᵢ), whose
-weights sum to about ν(Ω) (the area, for the Lebesgue measure).
+density, the transform's Jacobian, and the reference density, which the
+caller evaluates at the points because the caller chose the rule.
+:func:`change_of_measure` returns the points T(uᵢ) and weights
+wᵢ w(uᵢ), whose weights sum to about ν(Ω) (the area, for the Lebesgue
+measure).
 
 Accuracy: when ``w`` is constant (an affine map of a uniform reference)
 the rule keeps its polynomial exactness and the reweighting is a scaling
 by the volume. Otherwise accuracy depends on the smoothness of f·w. The
 target must be supported inside T(support of μ); that is not checked.
-
-The reference measure must derive from
-:class:`~pyapprox.quadrature.measures.ContinuousReferenceMeasure` and the
-transform must provide ``log_abs_det_jacobian``; both are checked by
-mypy and at construction. A measure without a Lebesgue density cannot be
-reweighted this way. Whether the transform suits the rule's points is
-the caller's choice; it is not checked.
+Whether the transform suits the rule's points is the caller's choice; it
+is not checked either.
 """
 
-from typing import Callable, Generic, Protocol, Tuple, TypeVar, runtime_checkable
+from typing import Generic, Protocol, Tuple, runtime_checkable
 
-from pyapprox.quadrature.measures import ContinuousReferenceMeasure
-from pyapprox.quadrature.pushforward import (
-    CubatureTransformProtocol,
-    ReferenceRuleProtocol,
-)
-from pyapprox.quadrature.weighted_sum import quadrature_sum
+from pyapprox.quadrature.pushforward import CubatureTransformProtocol
 from pyapprox.util.backends.protocols import Array, Backend
-
-MC = TypeVar("MC", bound=ContinuousReferenceMeasure)
 
 
 @runtime_checkable
@@ -79,112 +68,74 @@ class Lebesgue(Generic[Array]):
         return "Lebesgue()"
 
 
-class ChangeOfMeasure(Generic[Array, MC]):
-    """A pushed-forward reference rule reweighted to integrate against a target.
+def change_of_measure(
+    points: Array,
+    weights: Array,
+    reference_log_density: Array,
+    transform: JacobianTransformProtocol[Array],
+    target: TargetDensityProtocol[Array],
+) -> Tuple[Array, Array]:
+    """Map a reference rule by ``transform`` and reweight it for ``target``.
 
     Parameters
     ----------
-    rule : ReferenceRuleProtocol[Array, MC]
-        Reference points and probability weights for a measure with a
-        Lebesgue density.
+    points : Array
+        Reference points uᵢ. Shape: (nvars, nsamples)
+    weights : Array
+        Probability weights wᵢ for the reference measure. Shape: (nsamples,)
+    reference_log_density : Array
+        log ρ(uᵢ), the reference measure's Lebesgue log density at the
+        points. Shape: (1, nsamples)
     transform : JacobianTransformProtocol[Array]
         Maps reference points to the physical domain and states its
         Jacobian.
     target : TargetDensityProtocol[Array]
         The measure to integrate against.
 
+    Returns
+    -------
+    points : Array
+        Physical points T(uᵢ). Shape: (nvars, nsamples)
+    weights : Array
+        wᵢ q(T(uᵢ)) |det DT(uᵢ)| / ρ(uᵢ). Shape: (nsamples,)
+
     Raises
     ------
     TypeError
-        If an argument does not satisfy its protocol, or the rule's
-        reference measure has no Lebesgue density.
+        If ``transform`` or ``target`` does not satisfy its protocol.
     ValueError
-        If the rule and the transform differ in their number of variables.
+        If the arrays' shapes disagree with each other or with the
+        transform's number of variables.
     """
-
-    def __init__(
-        self,
-        rule: ReferenceRuleProtocol[Array, MC],
-        transform: JacobianTransformProtocol[Array],
-        target: TargetDensityProtocol[Array],
-    ) -> None:
-        if not isinstance(rule, ReferenceRuleProtocol):
-            raise TypeError(
-                f"rule must satisfy ReferenceRuleProtocol, got {type(rule).__name__}"
-            )
-        if not isinstance(transform, JacobianTransformProtocol):
-            raise TypeError(
-                "transform must satisfy JacobianTransformProtocol, "
-                f"got {type(transform).__name__}"
-            )
-        if not isinstance(target, TargetDensityProtocol):
-            raise TypeError(
-                "target must satisfy TargetDensityProtocol, "
-                f"got {type(target).__name__}"
-            )
-        if rule.nvars() != transform.nvars():
-            raise ValueError(
-                f"rule has {rule.nvars()} variables, transform has {transform.nvars()}"
-            )
-        reference = rule.reference_measure()
-        if not isinstance(reference, ContinuousReferenceMeasure):
-            raise TypeError(
-                "the reference measure must have a Lebesgue density "
-                f"(ContinuousReferenceMeasure), got {type(reference).__name__}"
-            )
-        bkd = rule.bkd()
-        reference_samples, reference_weights = rule()
-        samples = transform.map_from_canonical(reference_samples)
-        log_ratio = (
-            target.log_density(samples)
-            + transform.log_abs_det_jacobian(reference_samples)
-            - reference.log_density(reference_samples, bkd)
+    if not isinstance(transform, JacobianTransformProtocol):
+        raise TypeError(
+            "transform must satisfy JacobianTransformProtocol, "
+            f"got {type(transform).__name__}"
         )
-        self._bkd = bkd
-        self._target = target
-        self._samples = samples
-        self._weights = reference_weights * bkd.exp(bkd.flatten(log_ratio))
-
-    def bkd(self) -> Backend[Array]:
-        """Return the computational backend."""
-        return self._bkd
-
-    def measure(self) -> TargetDensityProtocol[Array]:
-        """Return the target the rule integrates against."""
-        return self._target
-
-    def nvars(self) -> int:
-        """Return the number of variables."""
-        return self._samples.shape[0]
-
-    def nsamples(self) -> int:
-        """Return the number of points."""
-        return self._samples.shape[1]
-
-    def __call__(self) -> Tuple[Array, Array]:
-        """Return physical points (nvars, nsamples) and weights (nsamples,)."""
-        return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
-
-    def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate ``func`` against the target.
-
-        Parameters
-        ----------
-        func : Callable[[Array], Array]
-            Maps physical points (nvars, nsamples) to values
-            (nqoi, nsamples).
-
-        Returns
-        -------
-        Array
-            The estimate. Shape: (nqoi, 1)
-
-        Raises
-        ------
-        ValueError
-            If the values are not (nqoi, nsamples).
-        """
-        return quadrature_sum(func(self._samples), self._weights, self._bkd)
-
-    def __repr__(self) -> str:
-        return f"ChangeOfMeasure(target={self._target!r}, nsamples={self.nsamples()})"
+    if not isinstance(target, TargetDensityProtocol):
+        raise TypeError(
+            f"target must satisfy TargetDensityProtocol, got {type(target).__name__}"
+        )
+    if points.ndim != 2 or points.shape[0] != transform.nvars():
+        raise ValueError(
+            f"points must have shape ({transform.nvars()}, n), "
+            f"got {tuple(points.shape)}"
+        )
+    nsamples = points.shape[1]
+    if weights.shape != (nsamples,):
+        raise ValueError(
+            f"weights must have shape ({nsamples},), got {tuple(weights.shape)}"
+        )
+    if reference_log_density.shape != (1, nsamples):
+        raise ValueError(
+            f"reference_log_density must have shape (1, {nsamples}), "
+            f"got {tuple(reference_log_density.shape)}"
+        )
+    bkd = transform.bkd()
+    samples = transform.map_from_canonical(points)
+    log_ratio = (
+        target.log_density(samples)
+        + transform.log_abs_det_jacobian(points)
+        - reference_log_density
+    )
+    return samples, weights * bkd.exp(bkd.flatten(log_ratio))

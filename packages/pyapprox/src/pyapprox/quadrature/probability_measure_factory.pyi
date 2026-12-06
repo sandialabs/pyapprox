@@ -10,7 +10,6 @@ from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.quadrature.measures import ProductReference
 from pyapprox.quadrature.measures import ReferenceMeasure
 from pyapprox.quadrature.pushforward import Cubature
-from pyapprox.quadrature.pushforward import PushforwardMeasure
 from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
 from pyapprox.quadrature.tensor_reference import MixedMeasureTensorRule
 from pyapprox.quadrature.univariate_reference import ReferenceRule1D
