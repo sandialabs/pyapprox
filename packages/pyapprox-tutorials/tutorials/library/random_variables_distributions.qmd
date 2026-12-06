@@ -280,14 +280,22 @@ print(f"Empirical correlation matrix:")
 print(np.round(np.corrcoef(bkd.to_numpy(samples_3d)), 2))
 ```
 
-To visualize a 3D distribution, we plot all pairwise 2D marginals on the lower triangle and the 1D marginals on the diagonal. The `PairPlotter` automates this using a **dimension reducer** --- here we use `FunctionMarginalizer` to integrate out variables from the joint PDF. A marginal density is an integral of the PDF against the **Lebesgue measure** (length, area), so the rules must integrate against that measure: `lebesgue_box_subset_rules` gives, for any subset of variables, a Gauss-Legendre rule on the box whose weights sum to the subset's volume.
+To visualize a 3D distribution, we plot all pairwise 2D marginals on the lower triangle and the 1D marginals on the diagonal. The `PairPlotter` automates this using a **dimension reducer** --- here we use `FunctionMarginalizer` to integrate out variables from the joint PDF. A marginal density is an integral of the PDF against the **Lebesgue measure** (length, area), so the rules must integrate against that measure: `lebesgue_gauss_legendre` gives a Gauss-Legendre rule on an interval whose weights sum to its length, and `TensorProductSubsetRules` tensorizes one per variable for any subset of variables, with weights summing to the subset's volume.
 
 ```{python}
-from pyapprox.quadrature.subset_rules import lebesgue_box_subset_rules
+from pyapprox.polynomials.univariate.gauss_rule import lebesgue_gauss_legendre
+from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
 
 # Gauss-Legendre rules for the Lebesgue measure on the distribution's box
-rule_provider = lebesgue_box_subset_rules(
-    variable_3d.domain(), [20, 20, 20], bkd
+domain = variable_3d.domain()
+rule_provider = TensorProductSubsetRules(
+    [
+        lebesgue_gauss_legendre(
+            bkd.to_float(domain[ii, 0]), bkd.to_float(domain[ii, 1]), 20, bkd
+        )
+        for ii in range(domain.shape[0])
+    ],
+    bkd,
 )
 ```
 

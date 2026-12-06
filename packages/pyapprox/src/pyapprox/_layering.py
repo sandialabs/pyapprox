@@ -151,13 +151,6 @@ LEVEL_EXCEPTIONS: tuple[tuple[str, str], ...] = (
         "pyapprox.linalg.operators",
     ),
     ("pyapprox.functions.derivative_checks.space_checks", "pyapprox.linalg.operators"),
-    # Lebesgue box rules built from Legendre Gauss rules; callers will pass
-    # the rules in.
-    ("pyapprox.quadrature.subset_rules", "pyapprox.polynomials.univariate.gauss_rule"),
-    (
-        "pyapprox.quadrature.subset_rules",
-        "pyapprox.polynomials.univariate.globalpoly.jacobi",
-    ),
     # expdesign builds its Gauss rules from marginals; it will take points
     # and weights through a protocol it owns.
     (

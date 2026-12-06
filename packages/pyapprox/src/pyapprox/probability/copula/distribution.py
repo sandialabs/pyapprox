@@ -7,7 +7,7 @@ Composes a copula with marginal distributions to form a joint distribution:
 where u_i = F_i(x_i) is the probability integral transform.
 """
 
-from typing import Generic, List, Optional, TypeVar
+from typing import Generic, List, Optional
 
 import numpy as np
 
@@ -19,8 +19,6 @@ from pyapprox.probability.copula.protocols import CopulaProtocol
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import HyperParameterList
-
-M = TypeVar("M")
 
 
 class CopulaDistribution(Generic[Array]):
@@ -254,7 +252,7 @@ class CopulaDistribution(Generic[Array]):
         self,
         plot_limits: Optional[Array] = None,
         reducer: Optional[DimensionReducerProtocol[Array]] = None,
-        rule_provider: Optional[SubsetRuleProviderProtocol[Array, M]] = None,
+        rule_provider: Optional[SubsetRuleProviderProtocol[Array]] = None,
         variable_names: Optional[List[str]] = None,
     ) -> object:
         """
@@ -268,8 +266,9 @@ class CopulaDistribution(Generic[Array]):
         ``nvars > 2``.  If *rule_provider* is given, a
         ``FunctionMarginalizer`` is built from it; its rules must
         integrate against the Lebesgue measure for the panels to be
-        marginal densities (e.g. ``lebesgue_box_subset_rules`` of
-        :mod:`pyapprox.quadrature.subset_rules`).  If *reducer* is
+        marginal densities (e.g. a
+        :class:`~pyapprox.quadrature.subset_rules.TensorProductSubsetRules`
+        of ``lebesgue_gauss_legendre`` rules).  If *reducer* is
         given it is used directly (e.g. a ``CrossSectionReducer``).
 
         Parameters
@@ -282,7 +281,7 @@ class CopulaDistribution(Generic[Array]):
         reducer : Optional[DimensionReducerProtocol[Array]]
             Dimension reducer for pair-plot panels.  Takes priority
             over *rule_provider*.
-        rule_provider : Optional[SubsetRuleProviderProtocol[Array, M]]
+        rule_provider : Optional[SubsetRuleProviderProtocol[Array]]
             Rules for integrating out variables of the joint PDF.
             Ignored if *reducer* is provided.
         variable_names : Optional[List[str]]

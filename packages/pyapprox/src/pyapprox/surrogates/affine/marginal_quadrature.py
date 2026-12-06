@@ -18,7 +18,7 @@ from typing import Generic, Optional, Sequence, Tuple
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.quadrature.measures import ProductReference, ReferenceMeasure
-from pyapprox.quadrature.pushforward import Cubature, PushforwardMeasure
+from pyapprox.quadrature.pushforward import Cubature
 from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
 from pyapprox.quadrature.tensor_reference import MixedMeasureTensorRule
 from pyapprox.quadrature.univariate_reference import ReferenceRule1D
@@ -254,15 +254,15 @@ def marginal_subset_rules(
     npoints_1d: Sequence[int],
     bkd: Backend[Array],
     pairing: Optional[MarginalPairingProtocol[Array]] = None,
-) -> TensorProductSubsetRules[Array, PushforwardMeasure[Array, ProductReference]]:
+) -> TensorProductSubsetRules[Array]:
     """Return subset rules for the product of independent marginals.
 
     Factor i is the 1-D :func:`cubature_for_marginals` of ``marginals[i]``
     with ``npoints_1d[i]`` Gauss points and the same ``pairing``, so the
     rule for any subset integrates against the product of those
-    marginals (weights sum to 1) and reports it through ``measure()``.
-    Use it to integrate out input variables of a function, e.g. for main
-    effects in sensitivity analysis.
+    marginals (weights sum to 1). Use it to integrate out input
+    variables of a function, e.g. for main effects in sensitivity
+    analysis.
 
     Raises
     ------
@@ -279,7 +279,8 @@ def marginal_subset_rules(
     checked = _checked_pairing(pairing)
     return TensorProductSubsetRules(
         [
-            cubature_for_marginals([marginal], [npoints], bkd, checked)
+            cubature_for_marginals([marginal], [npoints], bkd, checked)()
             for marginal, npoints in zip(marginals, npoints_1d)
-        ]
+        ],
+        bkd,
     )

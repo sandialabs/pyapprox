@@ -38,8 +38,6 @@ ignore_imports =
     pyapprox.polynomials.leja.univariate -> pyapprox.optimization.backend_objective
     pyapprox.polynomials.leja.univariate -> pyapprox.optimization.formulation
     pyapprox.polynomials.leja.univariate -> pyapprox.optimization.iterate
-    pyapprox.quadrature.subset_rules -> pyapprox.polynomials.univariate.gauss_rule
-    pyapprox.quadrature.subset_rules -> pyapprox.polynomials.univariate.globalpoly.jacobi
 
 [importlinter:contract:distribution-core]
 name = pyapprox-core imports only the distributions it depends on

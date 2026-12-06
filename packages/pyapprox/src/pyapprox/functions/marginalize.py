@@ -7,8 +7,8 @@ nominal values).  Works with any FunctionProtocol.
 Two concrete reducers are provided:
 
 * ``FunctionMarginalizer`` – integrates out variables with rules from a
-  user-supplied provider (``SubsetRuleProviderProtocol``); each rule
-  states the measure it integrates against.
+  user-supplied provider (``SubsetRuleProviderProtocol``); the provider
+  decides the measure its rules integrate against.
 * ``CrossSectionReducer`` – fixes non-kept variables at user-defined
   nominal values (no quadrature required).
 
@@ -28,7 +28,6 @@ from typing import (
     Optional,
     Protocol,
     Sequence,
-    TypeVar,
     runtime_checkable,
 )
 
@@ -46,27 +45,20 @@ from pyapprox.util.backends.protocols import Array, Backend
 
 # TODO: This file is quite log. Consider spliting it up
 
-M = TypeVar("M")
-M_co = TypeVar("M_co", covariant=True)
-
 # ------------------------------------------------------------------ #
 # Protocols                                                          #
 # ------------------------------------------------------------------ #
 
 
 @runtime_checkable
-class MeasuredIntegratorProtocol(Protocol, Generic[Array, M_co]):
-    """Integrates a batched integrand against a measure it states.
+class IntegratorProtocol(Protocol, Generic[Array]):
+    """Integrates a batched integrand.
 
-    A fixed rule (``Cubature``, ``ChangeOfMeasure``, ``TensorProductRule``)
-    evaluates the integrand once at its points; an adaptive integrator
-    may refine until each row meets its tolerance. Either is passed in
-    configured; the marginalizer does not distinguish them.
+    A fixed rule (``TensorProductRule``) evaluates the integrand once at
+    its points; an adaptive integrator may refine until each row meets
+    its tolerance. Either is passed in configured; the marginalizer does
+    not distinguish them.
     """
-
-    def measure(self) -> M_co:
-        """Return the measure integrated against."""
-        ...
 
     def integrate(self, func: Callable[[Array], Array]) -> Array:
         """Integrate ``func``, mapping (nvars, n) to (nrows, n); shape (nrows, 1)."""
@@ -74,12 +66,12 @@ class MeasuredIntegratorProtocol(Protocol, Generic[Array, M_co]):
 
 
 @runtime_checkable
-class SubsetRuleProviderProtocol(Protocol, Generic[Array, M_co]):
+class SubsetRuleProviderProtocol(Protocol, Generic[Array]):
     """Provides a rule for integrating out any subset of the variables.
 
     The rule for ``integrate_indices`` integrates against a measure ν on
-    those variables, which the rule reports through ``measure()``. For a
-    product measure ν = ⊗ νᵢ,
+    those variables, chosen by whoever built the provider. For a product
+    measure ν = ⊗ νᵢ,
     :class:`~pyapprox.quadrature.subset_rules.TensorProductSubsetRules`
     builds the rule from one 1-D rule per variable; for a single subset
     of any measure, :class:`FixedSubsetRules` returns one given rule.
@@ -89,9 +81,7 @@ class SubsetRuleProviderProtocol(Protocol, Generic[Array, M_co]):
         """Return the computational backend."""
         ...
 
-    def __call__(
-        self, integrate_indices: Sequence[int]
-    ) -> MeasuredIntegratorProtocol[Array, M_co]:
+    def __call__(self, integrate_indices: Sequence[int]) -> IntegratorProtocol[Array]:
         """Return the integrator over the variables ``integrate_indices``.
 
         It evaluates integrands at points with one row per index, in the
@@ -100,7 +90,7 @@ class SubsetRuleProviderProtocol(Protocol, Generic[Array, M_co]):
         ...
 
 
-class FixedSubsetRules(Generic[Array, M]):
+class FixedSubsetRules(Generic[Array]):
     """A provider holding one rule for one subset of the variables.
 
     The rule may integrate against any measure on that subset, a
@@ -110,7 +100,7 @@ class FixedSubsetRules(Generic[Array, M]):
     ----------
     integrate_indices : Sequence[int]
         The variables the rule covers, in the order of its sample rows.
-    rule : MeasuredIntegratorProtocol[Array, M]
+    rule : IntegratorProtocol[Array]
         The rule.
     bkd : Backend[Array]
         Computational backend.
@@ -118,19 +108,18 @@ class FixedSubsetRules(Generic[Array, M]):
     Raises
     ------
     TypeError
-        If ``rule`` does not satisfy ``MeasuredIntegratorProtocol``.
+        If ``rule`` does not satisfy ``IntegratorProtocol``.
     """
 
     def __init__(
         self,
         integrate_indices: Sequence[int],
-        rule: MeasuredIntegratorProtocol[Array, M],
+        rule: IntegratorProtocol[Array],
         bkd: Backend[Array],
     ) -> None:
-        if not isinstance(rule, MeasuredIntegratorProtocol):
+        if not isinstance(rule, IntegratorProtocol):
             raise TypeError(
-                "rule must satisfy MeasuredIntegratorProtocol, "
-                f"got {type(rule).__name__}"
+                f"rule must satisfy IntegratorProtocol, got {type(rule).__name__}"
             )
         self._indices = list(integrate_indices)
         self._rule = rule
@@ -140,9 +129,7 @@ class FixedSubsetRules(Generic[Array, M]):
         """Return the computational backend."""
         return self._bkd
 
-    def __call__(
-        self, integrate_indices: Sequence[int]
-    ) -> MeasuredIntegratorProtocol[Array, M]:
+    def __call__(self, integrate_indices: Sequence[int]) -> IntegratorProtocol[Array]:
         """Return the rule if ``integrate_indices`` is its subset.
 
         Raises
@@ -272,14 +259,14 @@ MarginalizedFunction = ReducedFunction
 # ------------------------------------------------------------------ #
 
 
-class FunctionMarginalizer(Generic[Array, M]):
-    """Integrates out variables from any function against a declared measure.
+class FunctionMarginalizer(Generic[Array]):
+    """Integrates out variables from any function.
 
     ``marginalize(keep_indices)`` returns g(x_keep) = ∫ f(x_keep, x_int)
-    dν(x_int), where ν is the measure of the rule the provider returns
-    for the integrated variables (see :meth:`integrated_measure`). For a
-    dependent ν this integrates against the marginal of the integrated
-    block, not the conditional given x_keep.
+    dν(x_int), where ν is the measure the provider's rule for the
+    integrated variables integrates against. For a dependent ν this
+    integrates against the marginal of the integrated block, not the
+    conditional given x_keep.
 
     Satisfies ``DimensionReducerProtocol``.
 
@@ -287,7 +274,7 @@ class FunctionMarginalizer(Generic[Array, M]):
     ----------
     function : FunctionProtocol[Array]
         A d-dimensional function; its backend is used.
-    rule_provider : SubsetRuleProviderProtocol[Array, M]
+    rule_provider : SubsetRuleProviderProtocol[Array]
         Returns a rule for any subset of variables to integrate out.
 
     Raises
@@ -300,7 +287,7 @@ class FunctionMarginalizer(Generic[Array, M]):
     def __init__(
         self,
         function: FunctionProtocol[Array],
-        rule_provider: SubsetRuleProviderProtocol[Array, M],
+        rule_provider: SubsetRuleProviderProtocol[Array],
     ) -> None:
         if not isinstance(rule_provider, SubsetRuleProviderProtocol):
             raise TypeError(
@@ -331,20 +318,6 @@ class FunctionMarginalizer(Generic[Array, M]):
         Alias for :meth:`marginalize`.
         """
         return self.marginalize(keep_indices)
-
-    def integrated_measure(self, keep_indices: List[int]) -> M:
-        """Return the measure the variables outside *keep_indices* are
-        integrated against.
-
-        Raises
-        ------
-        ValueError
-            If no variable is integrated out.
-        """
-        integrate_indices = sorted(set(range(self._nvars)) - set(keep_indices))
-        if not integrate_indices:
-            raise ValueError("keep_indices keeps every variable; nothing integrated")
-        return self._rule_provider(integrate_indices).measure()
 
     def marginalize(self, keep_indices: List[int]) -> ReducedFunction[Array]:
         """Integrate out all variables except keep_indices.
@@ -415,13 +388,13 @@ class _BatchedIntegrand(Generic[Array]):
         return bkd.reshape(vals, (self._function.nqoi() * nsamples, nquad))
 
 
-class _MarginalizedEvaluator(Generic[Array, M]):
+class _MarginalizedEvaluator(Generic[Array]):
     """Evaluates g(x_keep) = ∫ f(x_keep, x_int) dν(x_int) with an integrator."""
 
     def __init__(
         self,
         function: FunctionProtocol[Array],
-        integrator: MeasuredIntegratorProtocol[Array, M],
+        integrator: IntegratorProtocol[Array],
         keep_indices: List[int],
         integrate_indices: List[int],
     ) -> None:

@@ -31,8 +31,8 @@ from pyapprox.util.backends.protocols import Array, Backend
 class _AffineRule(Generic[Array]):
     """Wraps a [-1,1] tensor product rule with affine mapping to [lb, ub].
 
-    Used only for testing. Satisfies MeasuredRuleProtocol (Lebesgue on
-    the box).
+    Used only for testing. Satisfies IntegratorProtocol (Lebesgue on the
+    box).
     """
 
     def __init__(
@@ -68,9 +68,6 @@ class _AffineRule(Generic[Array]):
 
     def __call__(self) -> Tuple[Array, Array]:
         return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
-
-    def measure(self) -> str:
-        return "lebesgue on box"
 
     def integrate(self, func: Callable[[Array], Array]) -> Array:
         values = func(self._samples)
@@ -262,15 +259,6 @@ class TestFunctionMarginalizer:
         expected = 3.0 * test_pts
         bkd.assert_allclose(result, expected, rtol=1e-12)
 
-    def test_integrated_measure_comes_from_the_rule(self, bkd: Backend[Array]) -> None:
-        domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
-        marginalizer = FunctionMarginalizer(
-            _PolynomialFunction3D(bkd), _TestQuadratureFactory([3, 3, 3], domain, bkd)
-        )
-        assert marginalizer.integrated_measure([0]) == "lebesgue on box"
-        with pytest.raises(ValueError, match="nothing integrated"):
-            marginalizer.integrated_measure([0, 1, 2])
-
     def test_fixed_subset_rules(self, bkd: Backend[Array]) -> None:
         domain = bkd.asarray([[0.0, 1.0], [0.0, 1.0], [2.0, 4.0]])
         rule = _TestQuadratureFactory([5, 5, 5], domain, bkd)([2])
@@ -305,7 +293,7 @@ class TestFunctionMarginalizer:
             )
 
     def test_fixed_subset_rules_rejects_non_rule(self, bkd: Backend[Array]) -> None:
-        with pytest.raises(TypeError, match="MeasuredIntegratorProtocol"):
+        with pytest.raises(TypeError, match="IntegratorProtocol"):
             FixedSubsetRules([0], object(), bkd)  # type: ignore[arg-type]
 
 

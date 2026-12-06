@@ -15,7 +15,6 @@ from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.quadrature.measures import ProductReference
 from pyapprox.quadrature.pushforward import PushforwardMeasure
-from pyapprox.quadrature.subset_rules import ProductMeasure
 from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal
 from pyapprox.surrogates.affine.marginal_quadrature import (
     CanonicalMarginalReference,
@@ -83,14 +82,12 @@ class TestCubatureForMarginals:
 
 
 class TestMarginalSubsetRules:
-    def test_subset_measure_is_product_of_chosen_marginals(
+    def test_subset_integrates_product_of_chosen_marginals(
         self, bkd: Backend[Array]
     ) -> None:
         provider = marginal_subset_rules(_marginals(bkd), [5, 5, 5], bkd)
         rule = provider([2, 0])
-        measure = rule.measure()
-        assert isinstance(measure, ProductMeasure)
-        assert len(measure.factors) == 2
+        assert rule.nvars() == 2
         # E[x2 * x0] = E[x2] E[x0] = 0.5 * (0.5 + 2/7)
         bkd.assert_allclose(
             rule.integrate(lambda s: s[0:1] * s[1:2]),

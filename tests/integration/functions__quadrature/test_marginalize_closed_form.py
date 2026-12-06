@@ -11,16 +11,8 @@ import math
 from typing import Generic
 
 from pyapprox.functions.marginalize import FunctionMarginalizer
-from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
-from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
-from pyapprox.quadrature.box_transform import BoxTransform
-from pyapprox.quadrature.measures import UniformSymmetricCube
-from pyapprox.quadrature.pushforward import Cubature
-from pyapprox.quadrature.subset_rules import (
-    TensorProductSubsetRules,
-    lebesgue_box_subset_rules,
-)
-from pyapprox.quadrature.univariate_reference import ReferenceRule1D
+from pyapprox.polynomials.univariate.gauss_rule import lebesgue_gauss_legendre
+from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -85,14 +77,19 @@ def bkd_sum_rows(samples: Array, bkd: Backend[Array]) -> Array:
     return bkd.sum(samples, axis=0, keepdims=True)
 
 
-def _unit_box(bkd: Backend[Array], nvars: int) -> Array:
-    return bkd.asarray([[0.0, 1.0]] * nvars)
+def _unit_box(
+    bkd: Backend[Array], nvars: int, npoints: int
+) -> TensorProductSubsetRules[Array]:
+    """Lebesgue Gauss-Legendre subset rules on [0, 1]^nvars."""
+    return TensorProductSubsetRules(
+        [lebesgue_gauss_legendre(0.0, 1.0, npoints, bkd)] * nvars, bkd
+    )
 
 
 class TestLebesgueClosedForm:
     def test_one_variable_out(self, bkd: Backend[Array]) -> None:
         # int_0^1 exp(x y z) dz = (exp(x y) - 1) / (x y)
-        provider = lebesgue_box_subset_rules(_unit_box(bkd, 3), [12, 12, 12], bkd)
+        provider = _unit_box(bkd, 3, 12)
         reduced = FunctionMarginalizer(_ExpProduct(bkd), provider).marginalize([0, 1])
         pts = bkd.asarray([[0.2, 0.5, 0.9], [0.3, 0.7, 0.8]])
         xy = pts[0:1] * pts[1:2]
@@ -101,7 +98,7 @@ class TestLebesgueClosedForm:
     def test_two_variables_out(self, bkd: Backend[Array]) -> None:
         # with a = 1 + x: int_0^1 int_0^1 dy dz / (a + y + z)
         #   = (a+2) ln(a+2) - 2 (a+1) ln(a+1) + a ln a
-        provider = lebesgue_box_subset_rules(_unit_box(bkd, 3), [20, 20, 20], bkd)
+        provider = _unit_box(bkd, 3, 20)
         reduced = FunctionMarginalizer(_Reciprocal(bkd), provider).marginalize([0])
         xs = [0.1, 0.4, 0.95]
         expected = []
@@ -119,21 +116,10 @@ class TestLebesgueClosedForm:
 
 class TestProbabilityClosedForm:
     def test_uniform_expectation(self, bkd: Backend[Array]) -> None:
-        # y ~ U[0, 1]: E_y[1 / (1 + x y)] = ln(1 + x) / x
-        factors = [
-            Cubature(
-                ReferenceRule1D(
-                    AffineGaussRule(LegendrePolynomial1D(bkd)),
-                    15,
-                    UniformSymmetricCube(1),
-                    bkd,
-                ),
-                BoxTransform(bkd.asarray([[0.0, 1.0]]), bkd),
-            )
-            for _ in range(2)
-        ]
+        # y ~ U[0, 1]: E_y[1 / (1 + x y)] = ln(1 + x) / x. On [0, 1] the
+        # Lebesgue weights are also the uniform probability weights.
         reduced = FunctionMarginalizer(
-            _RationalProduct(bkd), TensorProductSubsetRules(factors)
+            _RationalProduct(bkd), _unit_box(bkd, 2, 15)
         ).marginalize([0])
         xs = bkd.asarray([[0.25, 0.5, 1.0]])
         bkd.assert_allclose(reduced(xs), bkd.log(1.0 + xs) / xs, rtol=1e-12)

@@ -9,6 +9,7 @@ import numpy as np
 from pyapprox.functions.marginalize import (
     FunctionMarginalizer,
 )
+from pyapprox.polynomials.univariate.gauss_rule import lebesgue_gauss_legendre
 from pyapprox.probability.copula.correlation.cholesky import (
     CholeskyCorrelationParameterization,
 )
@@ -18,7 +19,7 @@ from pyapprox.probability.copula.distribution import (
 from pyapprox.probability.copula.gaussian import GaussianCopula
 from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.univariate.beta import BetaMarginal
-from pyapprox.quadrature.subset_rules import lebesgue_box_subset_rules
+from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
 from tests._helpers.markers import slow_test
 
 # TODO: the module is empty and only contains a test file. Should
@@ -49,8 +50,15 @@ def _make_3d_copula_distribution(bkd):
 
 def _make_quadrature_factory(domain, bkd, npoints=20):
     """Create Lebesgue Gauss-Legendre subset rules for the given domain."""
-    nvars = domain.shape[0]
-    return lebesgue_box_subset_rules(domain, [npoints] * nvars, bkd)
+    return TensorProductSubsetRules(
+        [
+            lebesgue_gauss_legendre(
+                bkd.to_float(domain[ii, 0]), bkd.to_float(domain[ii, 1]), npoints, bkd
+            )
+            for ii in range(domain.shape[0])
+        ],
+        bkd,
+    )
 
 
 class TestMarginalizeDistributions:

@@ -10,7 +10,8 @@ from pyapprox.functions.marginalize import (
     ReducedFunction,
 )
 from pyapprox.functions.plot.pair_plot import PairPlotter
-from pyapprox.quadrature.subset_rules import lebesgue_box_subset_rules
+from pyapprox.polynomials.univariate.gauss_rule import lebesgue_gauss_legendre
+from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -34,8 +35,16 @@ def _make_polynomial_3d(bkd: Backend[Array]):
 
 
 def _make_factory(domain, bkd, npoints=5):
-    nvars = domain.shape[0]
-    return lebesgue_box_subset_rules(domain, [npoints] * nvars, bkd)
+    """Lebesgue Gauss-Legendre subset rules on the box ``domain``."""
+    return TensorProductSubsetRules(
+        [
+            lebesgue_gauss_legendre(
+                bkd.to_float(domain[ii, 0]), bkd.to_float(domain[ii, 1]), npoints, bkd
+            )
+            for ii in range(domain.shape[0])
+        ],
+        bkd,
+    )
 
 
 class TestPairPlotter:

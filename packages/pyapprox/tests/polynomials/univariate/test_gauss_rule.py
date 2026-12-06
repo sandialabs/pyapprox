@@ -5,7 +5,10 @@ import pickle
 
 import pytest
 
-from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
+from pyapprox.polynomials.univariate.gauss_rule import (
+    AffineGaussRule,
+    lebesgue_gauss_legendre,
+)
 from pyapprox.polynomials.univariate.globalpoly import (
     HermitePolynomial1D,
     LegendrePolynomial1D,
@@ -15,6 +18,32 @@ from pyapprox.polynomials.univariate.transforms import (
     UnboundedAffineTransform1D,
 )
 from pyapprox.util.backends.protocols import Array, Backend
+
+
+class TestLebesgueGaussLegendre:
+    def test_integrates_polynomials_over_interval(self, bkd: Backend[Array]) -> None:
+        # int_1^4 x^5 dx = (4^6 - 1) / 6 = 682.5, exact with 3 points.
+        points, weights = lebesgue_gauss_legendre(1.0, 4.0, 3, bkd)
+        assert points.shape == (1, 3)
+        assert weights.shape == (3,)
+        integral = bkd.sum(weights * points[0] ** 5, keepdims=True)
+        bkd.assert_allclose(integral, bkd.asarray([682.5]), rtol=1e-13)
+        bkd.assert_allclose(
+            bkd.sum(weights, keepdims=True), bkd.asarray([3.0]), rtol=1e-14
+        )
+
+    def test_points_inside_interval(self, bkd: Backend[Array]) -> None:
+        points, _ = lebesgue_gauss_legendre(-2.0, 0.5, 6, bkd)
+        assert bkd.to_bool(bkd.all(points > -2.0))
+        assert bkd.to_bool(bkd.all(points < 0.5))
+
+    def test_rejects_empty_interval(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(ValueError, match="below"):
+            lebesgue_gauss_legendre(1.0, 1.0, 3, bkd)
+
+    def test_rejects_nonpositive_npoints(self, bkd: Backend[Array]) -> None:
+        with pytest.raises(ValueError, match="positive"):
+            lebesgue_gauss_legendre(0.0, 1.0, 0, bkd)
 
 
 class TestAffineGaussRule:
