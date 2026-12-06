@@ -42,6 +42,7 @@ from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
 from pyapprox.util.backends.protocols import Array, Backend
 
+from .interpolation_system import PivotedInterpolationSystem
 from .protocols import (
     LejaBasis1DProtocol,
     LejaOptimizationResultProtocol,
@@ -670,7 +671,17 @@ class LejaSequence1D(Generic[Array]):
         return samples, weights
 
     def _compute_quadrature_weights(self, sequence: Array) -> Array:
-        """Compute quadrature weights for the sequence.
+        """Compute the interpolatory quadrature weights of the sequence.
+
+        The points come from the optimization; here they are the pivots,
+        forced in order, of the weighted square system on the first
+        ``npoints`` basis functions, and the weights integrate its
+        interpolant exactly (:meth:`~pyapprox.polynomials.leja.
+        interpolation_system.PivotedInterpolationSystem.
+        quadrature_weights`). The basis is orthonormal for a probability
+        measure with a constant first function, so the moments are the
+        first unit vector. The row weights condition the factors and do
+        not change the result.
 
         Parameters
         ----------
@@ -681,26 +692,42 @@ class LejaSequence1D(Generic[Array]):
         -------
         Array
             Quadrature weights. Shape: (npoints, 1)
+
+        Raises
+        ------
+        ValueError
+            If the basis matrix at the sequence is singular.
         """
-        npoints = sequence.shape[1]
-
+        bkd = self._bkd
+        npoints = int(sequence.shape[1])
         # The basis is shared with the objective, which sets its own
-        # number of terms before each use
+        # number of terms before each use; the system evaluates it once,
+        # at construction.
         self._basis.set_nterms(npoints)
-        basis_mat = self._basis(sequence)
-
-        # Get weights for preconditioning
-        sqrt_weights = self._bkd.sqrt(self._weighting(sequence, basis_mat))
-
-        # Solve for quadrature weights
-        # weights @ basis_mat = [1, 0, 0, ...] (integrate first basis = 1)
-        precond_mat = sqrt_weights * basis_mat
-        basis_mat_inv = self._bkd.inv(precond_mat)
-
-        # First row gives quadrature weights (adjusted for preconditioning)
-        quad_weights = (basis_mat_inv[0, :] * sqrt_weights[:, 0])[:, None]
-
-        return quad_weights
+        # No stopping test: like a direct solve, only an exactly zero
+        # pivot stops.
+        system = PivotedInterpolationSystem(
+            bkd,
+            self._basis,
+            sequence,
+            weighting=self._weighting,
+            atol=0.0,
+            rtol=0.0,
+            init_pivots=bkd.arange(npoints, dtype=bkd.index_dtype()),
+        ).selected(npoints)
+        if system.npivots() < npoints:
+            raise ValueError(
+                f"the basis matrix at the {npoints} Leja points is singular: "
+                f"{system.termination_message()}"
+            )
+        moments = bkd.concatenate(
+            [
+                bkd.ones((1, 1), dtype=sequence.dtype),
+                bkd.zeros((npoints - 1, 1), dtype=sequence.dtype),
+            ],
+            axis=0,
+        )
+        return system.quadrature_weights(moments)
 
     def clear_cache(self) -> None:
         """Clear cached sequence and weights (reset to initial point)."""
