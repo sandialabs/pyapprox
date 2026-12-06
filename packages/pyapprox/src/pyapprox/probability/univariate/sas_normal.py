@@ -285,6 +285,26 @@ class SASNormalMarginal(Generic[Array]):
 
     ppf = invcdf
 
+    def isf(self, survival: Array) -> Array:
+        """
+        Evaluate the inverse survival function, the ``x`` with
+        ``sf(x) = q``, as the SAS map of ``-Phi^{-1}(q)``, so it keeps its
+        accuracy where ``q`` is far below ``eps``.
+
+        Parameters
+        ----------
+        survival : Array
+            Shape: (1, nsamples)
+
+        Returns
+        -------
+        Array
+            Shape: (1, nsamples)
+        """
+        q_1d = self._validate_input(survival)
+        result = self._sas_forward(-self._bkd.ndtri(q_1d))
+        return self._bkd.reshape(result, (1, -1))
+
     def reparameterize(self, base_samples: Array) -> Array:
         """Transform standard normal base samples to SAS samples.
 

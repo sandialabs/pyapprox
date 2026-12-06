@@ -236,6 +236,27 @@ class GaussianMarginal(Generic[Array]):
     # Alias for compatibility
     ppf = invcdf
 
+    def isf(self, survival: Array) -> Array:
+        """
+        Evaluate the inverse survival function, the ``x`` with
+        ``sf(x) = q``, as ``mean - stdev * Phi^{-1}(q)``, so it keeps its
+        accuracy where ``q`` is far below ``eps``.
+
+        Parameters
+        ----------
+        survival : Array
+            Survival probabilities in [0, 1]. Shape: (1, nsamples) - must
+            be 2D
+
+        Returns
+        -------
+        Array
+            Points. Shape: (1, nsamples)
+        """
+        survival_1d = self._validate_input(survival)
+        result = self._get_mean() - self._bkd.ndtri(survival_1d) * self._get_stdev()
+        return self._bkd.reshape(result, (1, -1))
+
     def invcdf_jacobian(self, probs: Array) -> Array:
         """
         Compute Jacobian of inverse CDF.

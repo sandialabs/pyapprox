@@ -12,6 +12,7 @@ import numpy as np
 
 from pyapprox.probability.univariate._incomplete_gamma import (
     inverse_regularized_lower_gamma,
+    inverse_regularized_upper_gamma,
     iterations_for_max_shape,
     regularized_lower_gamma,
     regularized_upper_gamma,
@@ -351,6 +352,33 @@ class GammaMarginal(Generic[Array]):
 
     # Alias for compatibility
     ppf = invcdf
+
+    def isf(self, survival: Array) -> Array:
+        """
+        Evaluate the inverse survival function, the ``x`` with
+        ``sf(x) = q``.
+
+        As :meth:`invcdf`, from SciPy's ``gammainccinv`` moved by one
+        Halley step on :meth:`sf`, so ``x`` keeps its relative accuracy
+        where ``q`` is far below ``eps`` and :meth:`invcdf` of ``1 - q``
+        would give ``inf``. ``q = 1`` gives 0 and ``q = 0`` gives ``inf``.
+
+        Parameters
+        ----------
+        survival : Array
+            Survival probabilities in [0, 1]. Shape: (1, nsamples) - must
+            be 2D
+
+        Returns
+        -------
+        Array
+            Points in [0, infinity). Shape: (1, nsamples)
+        """
+        survival_1d = self._validate_input(survival)
+        standard = inverse_regularized_upper_gamma(
+            self._get_shape(), survival_1d, self._bkd, self._niterations
+        )
+        return self._bkd.reshape(standard * self._get_scale(), (1, -1))
 
     def invcdf_jacobian(self, probs: Array) -> Array:
         """

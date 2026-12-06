@@ -137,9 +137,11 @@ class TestGaussianTransform:
         )
 
     def test_gamma_roundtrip(self) -> None:
-        """Gamma(0.5) round trip from canonical, lower tail included."""
+        """Gamma(0.5) round trip from canonical, both tails included."""
         transform = GaussianTransform(GammaMarginal(0.5, 1.0, self._bkd), self._bkd)
-        y = self._bkd.asarray([[-20.0, -8.0, -1.0, 0.0, 1.0, 2.0]])
+        y = self._bkd.asarray(
+            [[-20.0, -8.0, -1.0, 0.0, 1.0, 2.0, 8.5, 10.0, 20.0, 37.0]]
+        )
         y_recovered = transform.map_to_canonical(transform.map_from_canonical(y))
         self._bkd.assert_allclose(y_recovered, y, rtol=1e-13, atol=1e-13)
 
@@ -163,11 +165,30 @@ class TestGaussianTransform:
         y = transform.map_to_canonical(self._bkd.asarray([[x]]))
         self._bkd.assert_allclose(y, self._bkd.asarray([[expected]]), rtol=1e-13)
 
+    @pytest.mark.parametrize(
+        "shape, x, y",
+        [
+            (0.5, 50.0, 9.9311259580572164453),
+            (20.0, 100.0, 9.8405502515742100421),
+            (2.0, 700.0, 37.11909744373050931),
+        ],
+    )
+    def test_upper_tail_from_canonical(self, shape: float, x: float, y: float) -> None:
+        """x = S^{-1}(Phi(-y)) at the mpmath y of the forward test.
+
+        Before the inverse survival function was used, every y above
+        about 8.3 gave x = inf.
+        """
+        transform = GaussianTransform(GammaMarginal(shape, 1.0, self._bkd), self._bkd)
+        x_mapped = transform.map_from_canonical(self._bkd.asarray([[y]]))
+        self._bkd.assert_allclose(x_mapped, self._bkd.asarray([[x]]), rtol=1e-13)
+
     def test_gaussian_identity_in_both_tails(self) -> None:
         """A standard normal marginal maps to itself out to |y| = 37."""
         transform = GaussianTransform(GaussianMarginal(0.0, 1.0, self._bkd), self._bkd)
         y = self._bkd.asarray([[-37.0, -10.0, 0.0, 10.0, 20.0, 37.0]])
         self._bkd.assert_allclose(transform.map_to_canonical(y), y, rtol=1e-14)
+        self._bkd.assert_allclose(transform.map_from_canonical(y), y, rtol=1e-14)
 
     def test_marginal_without_sf_rejected(self) -> None:
         class _CdfOnly:
@@ -217,7 +238,7 @@ class TestGaussianTransformAutograd:
         """Autodiff dx/dy equals the returned Jacobian for Gamma(0.5)."""
         bkd = torch_bkd
         transform = GaussianTransform(GammaMarginal(0.5, 1.0, bkd), bkd)
-        y = bkd.asarray([[-8.0, -1.0, 0.0, 1.0, 2.0]])
+        y = bkd.asarray([[-8.0, -1.0, 0.0, 1.0, 2.0, 9.0, 20.0]])
         _, jacobian = transform.map_from_canonical_with_jacobian(y)
         bkd.assert_allclose(
             _grad_of_sum(bkd, transform.map_from_canonical, y), jacobian, rtol=1e-12

@@ -192,6 +192,26 @@ class ScipyContinuousMarginal(Generic[Array]):
     # Alias for compatibility
     ppf = invcdf
 
+    def isf(self, survival: Array) -> Array:
+        """
+        Evaluate the inverse survival function, the ``x`` with
+        ``sf(x) = q``, from the wrapped distribution's ``isf``.
+
+        Parameters
+        ----------
+        survival : Array
+            Survival probabilities in [0, 1]. Shape: (1, nsamples) - must
+            be 2D
+
+        Returns
+        -------
+        Array
+            Points. Shape: (1, nsamples)
+        """
+        survival_1d = self._validate_input(survival)
+        result = self._bkd.asarray(self._scipy_rv.isf(self._bkd.to_numpy(survival_1d)))
+        return self._bkd.reshape(result, (1, -1))
+
     def rvs(self, nsamples: int, *, rng: Optional[np.random.Generator] = None) -> Array:
         """
         Generate random samples from the distribution.

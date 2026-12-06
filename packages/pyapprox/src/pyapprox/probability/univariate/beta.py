@@ -12,6 +12,7 @@ import numpy as np
 
 from pyapprox.probability.univariate._incomplete_beta import (
     inverse_regularized_incomplete_beta,
+    inverse_regularized_incomplete_beta_complement,
     iterations_for_max_shape,
     log_beta,
     regularized_incomplete_beta,
@@ -400,6 +401,38 @@ class BetaMarginal(Generic[Array]):
 
     # Alias for compatibility
     ppf = invcdf
+
+    def isf(self, survival: Array) -> Array:
+        """
+        Evaluate the inverse survival function, the ``x`` with
+        ``sf(x) = q``.
+
+        As :meth:`invcdf`, from SciPy's ``betainccinv`` moved by one
+        Halley step on :meth:`sf`, so it keeps the digits of ``q`` far
+        below ``eps``; near ``ub`` the result holds its distance to
+        ``ub`` only as well as a float there can. ``q = 1`` gives ``lb``
+        and ``q = 0`` gives ``ub``.
+
+        Parameters
+        ----------
+        survival : Array
+            Survival probabilities in [0, 1]. Shape: (1, nsamples) - must
+            be 2D.
+
+        Returns
+        -------
+        Array
+            Points in [lb, ub]. Shape: (1, nsamples)
+        """
+        survival_1d = self._validate_input(survival)
+        standard = inverse_regularized_incomplete_beta_complement(
+            self._get_alpha(),
+            self._get_beta(),
+            survival_1d,
+            self._bkd,
+            self._niterations,
+        )
+        return self._bkd.reshape(self._lb + self._scale * standard, (1, -1))
 
     def invcdf_jacobian(self, probs: Array) -> Array:
         """

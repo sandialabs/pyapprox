@@ -14,8 +14,9 @@ on the device and the function can be traced by ``jit``. The number of
 iterations sets the largest shapes computed to full accuracy
 (:func:`iterations_for_max_shape`).
 
-The inverse, :func:`inverse_regularized_incomplete_beta`, takes SciPy's
-value as a constant and attaches the exact derivatives with one Halley
+The inverses, :func:`inverse_regularized_incomplete_beta` and
+:func:`inverse_regularized_incomplete_beta_complement`, take SciPy's
+value as a constant and attach the exact derivatives with one Halley
 step on this module's ``I``.
 """
 
@@ -131,15 +132,74 @@ def inverse_regularized_incomplete_beta(
     residual = bkd.where(
         safe_probs > 0.5, (1.0 - safe_probs) - upper, lower - safe_probs
     )
+    quantile = _halley_step(a, b, x, residual, bkd)
+
+    quantile = bkd.where(at_zero | collapsed_low, 0.0, quantile)
+    return bkd.where(at_one | collapsed_high, 1.0, quantile)
+
+
+def inverse_regularized_incomplete_beta_complement(
+    a: Array, b: Array, survival: Array, bkd: Backend[Array], niterations: int
+) -> Array:
+    """``x`` with ``1 - I_x(a, b) = q``: the inverse survival function of
+    the Beta(a, b) on ``[0, 1]``.
+
+    As :func:`inverse_regularized_incomplete_beta`, from SciPy's
+    ``betainccinv``, with the residual ``I_x(a, b) - (1 - q)`` formed
+    from the tail that holds its digits: ``q - (1 - I_x(a, b))`` below
+    ``q = 1/2``. ``dx/dq = -1/f``. Near 1 the root is as accurate as a
+    float near 1 can be: its distance to 1 holds only ``eps / (1 - x)``
+    relative.
+
+    Parameters
+    ----------
+    a, b : Array
+        Shapes ``a, b > 0``, broadcastable against ``survival``.
+    survival : Array
+        ``0 <= q <= 1``; ``q = 1`` gives 0 and ``q = 0`` gives 1, with
+        zero derivatives.
+    bkd : Backend[Array]
+        Backend for the computation.
+    niterations : int
+        As for :func:`regularized_incomplete_beta`.
+
+    Returns
+    -------
+    Array
+        The points, the broadcast shape of ``a``, ``b`` and ``survival``.
+    """
+    at_zero = survival <= 0.0
+    at_one = survival >= 1.0
+    # A probability with an interior root at the ends, whose results are
+    # replaced, so their discarded branch stays finite.
+    safe_survival = bkd.where(at_zero | at_one, 0.5, survival)
+    host = bkd.host_call(scipy.special.betainccinv, a, b, safe_survival)
+    collapsed_low = host <= 0.0
+    collapsed_high = host >= 1.0
+    x = bkd.where(collapsed_low | collapsed_high, 0.5, host)
+
+    lower, upper = _regularized_incomplete_beta_pair(a, b, x, bkd, niterations)
+    # I_x(a, b) - (1 - q); 1 - q is exact for q >= 1/2.
+    residual = bkd.where(
+        safe_survival < 0.5, safe_survival - upper, lower - (1.0 - safe_survival)
+    )
+    root = _halley_step(a, b, x, residual, bkd)
+
+    root = bkd.where(at_one | collapsed_low, 0.0, root)
+    return bkd.where(at_zero | collapsed_high, 1.0, root)
+
+
+def _halley_step(
+    a: Array, b: Array, x: Array, residual: Array, bkd: Backend[Array]
+) -> Array:
+    """One Halley step from ``x`` towards the root of ``I_x(a, b) - p``,
+    given ``residual = I_x(a, b) - p`` however it was formed."""
     log_density = (
         (a - 1.0) * bkd.log(x) + (b - 1.0) * bkd.log1p(-x) - log_beta(a, b, bkd)
     )
     step = residual * bkd.exp(-log_density)
     log_density_slope = (a - 1.0) / x - (b - 1.0) / (1.0 - x)
-    quantile = x - step - 0.5 * log_density_slope * step * step
-
-    quantile = bkd.where(at_zero | collapsed_low, 0.0, quantile)
-    return bkd.where(at_one | collapsed_high, 1.0, quantile)
+    return x - step - 0.5 * log_density_slope * step * step
 
 
 def _regularized_incomplete_beta_pair(

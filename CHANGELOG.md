@@ -147,14 +147,23 @@ section is renamed to the version number when a release is tagged (see
   `UniformMarginal`, `SASNormalMarginal` and `ScipyContinuousMarginal`.
   It keeps its relative accuracy where `cdf` rounds to 1 (Gamma(2) at
   x = 700: 6.9e-302), and is differentiable as `cdf` is.
+- `isf(survival)`, the inverse survival function, on the same six
+  marginals: the `x` with `sf(x) = q`, accurate where `q` is far below
+  machine epsilon and `invcdf(1 - q)` would give `inf`. Gamma and Beta
+  take SciPy's `gammainccinv`/`betainccinv` as a constant and attach the
+  exact first and second derivatives in `q` and the shapes with one
+  Halley step, as `invcdf` does; `dx/dq = -1/pdf`. The backing functions
+  are `inverse_regularized_upper_gamma` and
+  `inverse_regularized_incomplete_beta_complement`.
 
 ### Changed
 
 - **Breaking: `GaussianTransform` and `IndependentGaussianTransform`
-  take marginals with `sf`.** They declare
+  take marginals with `sf` and `isf`.** They declare
   `GaussianTransformMarginalProtocol` (`nvars`, `cdf`, `sf`, `invcdf`,
-  `logpdf`) and raise `TypeError` for a marginal without `sf`; every
-  continuous marginal in `pyapprox.probability.univariate` has one.
+  `isf`, `logpdf`) and raise `TypeError` for a marginal without them;
+  every continuous marginal in `pyapprox.probability.univariate` has
+  both.
 - **Breaking: OED sampling strategies are passed as objects, not
   names.** `create_kl_oed_objective` takes `outer_strategy=` and
   `inner_strategy=` (default `GaussStrategy()`) in place of
@@ -647,7 +656,11 @@ section is renamed to the version number when a release is tagged (see
 - `GaussianTransform.map_to_canonical` lost the upper tail: `F(x)` rounds
   to 1 there, so every `y` above about 8.3 came out `+inf`. Above the
   median it now uses the survival function, `y = -Phi^{-1}(S(x))`, exact
-  to 1e-13 out to y = 37 (Gamma(2) at x = 700). `SASNormalMarginal`'s
+  to 1e-13 out to y = 37 (Gamma(2) at x = 700). `map_from_canonical`,
+  `x = F^{-1}(Phi(y))`, gave `inf` above y ≈ 8.3 for the same reason;
+  above 0 it now uses the inverse survival function,
+  `x = S^{-1}(Phi(-y))`, giving back x = 700 from y = 37.12 to 1e-13.
+  `SASNormalMarginal`'s
   `cdf` and `invcdf` used `erf`/`erfinv` and lost the lower tail as
   `GaussianMarginal` did; they now use `bkd.ndtr`/`bkd.ndtri`.
 - `BetaMarginal.cdf` was wrong for shapes below 1 (off by up to 1.8e-2

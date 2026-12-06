@@ -17,8 +17,9 @@ _HALF_LOG_2PI = 0.5 * math.log(2.0 * math.pi)
 class GaussianTransformMarginalProtocol(Protocol, Generic[Array]):
     """What a Gaussian transform needs from a univariate marginal.
 
-    ``sf`` is ``1 - cdf`` computed directly, so the transform keeps its
-    accuracy in the upper tail, where ``cdf`` rounds to 1.
+    ``sf`` is ``1 - cdf`` computed directly and ``isf`` its inverse, so
+    the transform keeps its accuracy in the upper tail, where ``cdf``
+    rounds to 1.
     """
 
     def nvars(self) -> int: ...
@@ -28,6 +29,8 @@ class GaussianTransformMarginalProtocol(Protocol, Generic[Array]):
     def sf(self, samples: Array) -> Array: ...
 
     def invcdf(self, probs: Array) -> Array: ...
+
+    def isf(self, survival: Array) -> Array: ...
 
     def logpdf(self, samples: Array) -> Array: ...
 
@@ -46,9 +49,10 @@ class GaussianTransform(Generic[Array]):
     Phi, its inverse and the normal density are backend operations, so
     both maps carry the marginal's derivatives through automatic
     differentiation. Nothing is clipped: F(x) = 0 maps to -inf and
-    F(x) = 1 to +inf. Above the median ``map_to_canonical`` uses the
-    survival function, ``y = -Phi^{-1}(S(x))``, so both tails are as
-    accurate as the marginal's ``cdf`` and ``sf``.
+    F(x) = 1 to +inf. Above the median both maps use the survival
+    function, ``y = -Phi^{-1}(S(x))`` and ``x = S^{-1}(Phi(-y))``, so
+    both tails are as accurate as the marginal's ``cdf``, ``sf``,
+    ``invcdf`` and ``isf``.
 
     Parameters
     ----------
@@ -80,7 +84,7 @@ class GaussianTransform(Generic[Array]):
         if not isinstance(marginal, GaussianTransformMarginalProtocol):
             raise TypeError(
                 "marginal must satisfy GaussianTransformMarginalProtocol "
-                f"(cdf, sf, invcdf, logpdf), got {type(marginal).__name__}"
+                f"(cdf, sf, invcdf, isf, logpdf), got {type(marginal).__name__}"
             )
         if marginal.nvars() != 1:
             raise ValueError(
@@ -151,7 +155,7 @@ class GaussianTransform(Generic[Array]):
         """
         Transform from standard normal space to marginal space.
 
-        x = F^{-1}(Phi(y))
+        x = F^{-1}(Phi(y)) where y <= 0, S^{-1}(Phi(-y)) above.
 
         Parameters
         ----------
@@ -169,12 +173,17 @@ class GaussianTransform(Generic[Array]):
             If input is not 2D with shape (1, nsamples)
         """
         self._validate_input(canonical_samples)
-
-        # Get uniform samples via standard normal CDF
-        probs = self._bkd.ndtr(canonical_samples)
-
-        # Transform to marginal space - marginal.invcdf expects (1, nsamples)
-        return self._marginal.invcdf(probs)
+        bkd = self._bkd
+        lower = canonical_samples <= 0.0
+        # Each branch sees y = 0 where unused, so the other tail's end
+        # (an infinite quantile) sends no NaN into the gradient.
+        from_lower = self._marginal.invcdf(
+            bkd.ndtr(bkd.where(lower, canonical_samples, 0.0))
+        )
+        from_upper = self._marginal.isf(
+            bkd.ndtr(-bkd.where(lower, 0.0, canonical_samples))
+        )
+        return bkd.where(lower, from_lower, from_upper)
 
     def map_to_canonical_with_jacobian(self, samples: Array) -> Tuple[Array, Array]:
         """
