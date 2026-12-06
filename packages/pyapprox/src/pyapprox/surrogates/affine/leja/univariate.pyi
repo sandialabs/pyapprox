@@ -14,6 +14,7 @@ from pyapprox.optimization.formulation import Formulation
 from pyapprox.optimization.iterate import Iterate
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
+from pyapprox.polynomials.leja.interpolation_system import PivotedInterpolationSystem
 from pyapprox.polynomials.leja.protocols import LejaBasis1DProtocol
 from pyapprox.polynomials.leja.protocols import LejaOptimizationResultProtocol
 from pyapprox.polynomials.leja.protocols import LejaOptimizerProtocol

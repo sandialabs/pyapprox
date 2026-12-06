@@ -29,7 +29,7 @@ TARGET: dict[str, tuple[str, ...]] = {
     "risk": (),
     "kernels": (),
     "implicitfunction": ("functions", "linalg"),
-    "polynomials": ("functions",),
+    "polynomials": ("functions", "linalg"),
     "optimization": ("functions",),
     "riskopt": ("optimization", "functions"),
     "probability": ("functions", "linalg"),

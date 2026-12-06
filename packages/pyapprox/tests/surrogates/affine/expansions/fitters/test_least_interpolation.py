@@ -28,7 +28,7 @@ from pyapprox.surrogates.affine.expansions.fitters.least_interpolation import (
     LeastInterpolant,
     LeastInterpolationFitter,
 )
-from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
+from pyapprox.surrogates.pairing.marginal_bases import create_bases_1d
 from pyapprox.util.backends.autodiff import AutodiffBackend
 from pyapprox.util.backends.protocols import Array, Backend
 
