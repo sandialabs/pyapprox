@@ -19,7 +19,6 @@ from pyapprox.quadrature.change_of_measure import ChangeOfMeasure, Lebesgue
 from pyapprox.quadrature.cubature import StroudCdD5
 from pyapprox.quadrature.measures import (
     ReferenceMeasure,
-    UniformSymmetricCube,
     UniformUnitCube,
 )
 from pyapprox.quadrature.pushforward import Cubature
@@ -66,11 +65,7 @@ class _ExponentialInverseCDF(Generic[Array]):
     def nvars(self) -> int:
         return 1
 
-    def check_reference(self, reference: UniformUnitCube) -> None:
-        if not isinstance(reference, UniformUnitCube):
-            raise TypeError(f"expected UniformUnitCube, got {reference!r}")
-
-    def map_from_reference(self, samples: Array) -> Array:
+    def map_from_canonical(self, samples: Array) -> Array:
         return -self._bkd.log(1.0 - samples) / self._rate
 
     def log_abs_det_jacobian(self, samples: Array) -> Array:
@@ -178,7 +173,7 @@ class TestRejections:
         with pytest.raises(TypeError, match="Lebesgue density"):
             # The ignore is the static half: mypy --strict reports an
             # unused ignore if a density-free reference ever type-checks.
-            ChangeOfMeasure(  # type: ignore[misc]
+            ChangeOfMeasure(  # type: ignore[type-var]
                 _NoDensityRule(bkd),
                 _box(bkd),
                 Lebesgue(bkd),
@@ -192,10 +187,7 @@ class TestRejections:
             def nvars(self) -> int:
                 return 2
 
-            def check_reference(self, reference: UniformSymmetricCube) -> None:
-                return None
-
-            def map_from_reference(self, samples: Array) -> Array:
+            def map_from_canonical(self, samples: Array) -> Array:
                 return samples
 
         with pytest.raises(TypeError, match="JacobianTransformProtocol"):

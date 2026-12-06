@@ -12,7 +12,7 @@ from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.transforms.inverse_cdf import InverseCDFTransform
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
-from pyapprox.quadrature.measures import UniformSymmetricCube, UniformUnitCube
+from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.quadrature.pushforward import CubatureSequence
 from pyapprox.quadrature.sampling.halton import HaltonSampler
 from pyapprox.quadrature.sampling.latin_hypercube import LatinHypercubeSampler
@@ -83,19 +83,12 @@ class TestInverseCDFTransform:
         with pytest.raises(TypeError, match="JointInvCDFProtocol"):
             InverseCDFTransform(object())  # type: ignore[arg-type]
 
-    def test_rejects_other_reference_kind(self, bkd: Backend[Array]) -> None:
-        transform = InverseCDFTransform(_joint(bkd))
-        with pytest.raises(TypeError, match="UniformSymmetricCube"):
-            transform.check_reference(UniformSymmetricCube(2))  # type: ignore[arg-type]
-
     def test_rejects_nvars_mismatch(self, bkd: Backend[Array]) -> None:
         transform = InverseCDFTransform(_joint(bkd))
-        with pytest.raises(ValueError, match="joint has 2"):
-            transform.check_reference(UniformUnitCube(3))
         with pytest.raises(ValueError, match="transform has 2"):
             CubatureSequence(HaltonSampler(3, bkd), transform)
 
     def test_rejects_wrong_shape_samples(self, bkd: Backend[Array]) -> None:
         transform = InverseCDFTransform(_joint(bkd))
         with pytest.raises(ValueError, match=r"\(2, n\)"):
-            transform.map_from_reference(bkd.full((3, 4), 0.5))
+            transform.map_from_canonical(bkd.full((3, 4), 0.5))

@@ -2,9 +2,8 @@
 
 The weights of a pushforward are the reference rule's, unchanged: a
 Gauss-Legendre tensor rule on [-1, 1]^2 mapped onto a box integrates
-against the uniform probability measure on that box. A rule whose
-reference measure the transform does not accept is rejected by mypy and,
-at runtime, by ``check_reference``.
+against the uniform probability measure on that box. A transform maps
+any points it is given; pairing it with a suitable rule is the caller's.
 """
 
 from typing import Generic, Tuple
@@ -187,13 +186,12 @@ class TestCubature:
         with pytest.raises(TypeError, match="CubatureTransformProtocol"):
             Cubature(_LegendreRule(bkd, 2, 2), object())  # type: ignore[arg-type]
 
-    def test_rejects_measure_the_transform_cannot_map(
-        self, bkd: Backend[Array]
-    ) -> None:
-        # The ignore is the static half of this test: mypy --strict
-        # reports an unused ignore if the pairing ever type-checks.
-        with pytest.raises(TypeError, match="UniformUnitCube"):
-            Cubature(_UnitCubeRule(bkd, 2), _box(bkd))  # type: ignore[misc]
+    def test_maps_points_from_any_reference(self, bkd: Backend[Array]) -> None:
+        # The box map u + 1, 2.5 + 1.5 u applies to any points, here the
+        # unit-cube midpoint 0.5.
+        samples, weights = Cubature(_UnitCubeRule(bkd, 2), _box(bkd))()
+        bkd.assert_allclose(samples, bkd.asarray([[1.5], [3.25]]), rtol=1e-15)
+        bkd.assert_allclose(weights, bkd.ones((1,)), rtol=0.0)
 
 
 class TestCubatureSequence:
@@ -242,13 +240,11 @@ class TestCubatureSequence:
         with pytest.raises(TypeError, match="CubatureTransformProtocol"):
             CubatureSequence(_grid(bkd, 2), object())  # type: ignore[arg-type]
 
-    def test_rejects_measure_the_transform_cannot_map(
-        self, bkd: Backend[Array]
-    ) -> None:
-        # The ignore is the static half of this test, as for Cubature.
+    def test_maps_points_from_any_reference(self, bkd: Backend[Array]) -> None:
         unit = _GridSequence(bkd, UniformUnitCube(2))
-        with pytest.raises(TypeError, match="UniformUnitCube"):
-            CubatureSequence(unit, _box(bkd))  # type: ignore[misc]
+        reference_samples, _ = _GridSequence(bkd, UniformUnitCube(2)).sample(3)
+        samples, _ = CubatureSequence(unit, _box(bkd)).sample(3)
+        bkd.assert_allclose(samples[0], reference_samples[0] + 1.0, rtol=1e-15)
 
 
 class TestBoxTransform:
@@ -262,11 +258,7 @@ class TestBoxTransform:
 
     def test_rejects_wrong_nvars_samples(self, bkd: Backend[Array]) -> None:
         with pytest.raises(ValueError, match=r"\(2, n\)"):
-            _box(bkd).map_from_reference(bkd.zeros((3, 4)))
-
-    def test_rejects_wrong_nvars_reference(self, bkd: Backend[Array]) -> None:
-        with pytest.raises(ValueError, match="box has 2"):
-            _box(bkd).check_reference(UniformSymmetricCube(3))
+            _box(bkd).map_from_canonical(bkd.zeros((3, 4)))
 
 
 class TestReferenceMeasure:

@@ -2,7 +2,6 @@
 
 from typing import Generic
 
-from pyapprox.quadrature.measures import SymmetricCubeMeasure
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -47,27 +46,7 @@ class BoxTransform(Generic[Array]):
         """Return the number of variables."""
         return self._nvars
 
-    def check_reference(self, reference: SymmetricCubeMeasure) -> None:
-        """Raise unless ``reference`` is on [-1, 1]^nvars.
-
-        Raises
-        ------
-        TypeError
-            If ``reference`` is not a :class:`SymmetricCubeMeasure`.
-        ValueError
-            If its number of variables differs from the box's.
-        """
-        if not isinstance(reference, SymmetricCubeMeasure):
-            raise TypeError(
-                "BoxTransform maps measures on [-1, 1]^d, "
-                f"got {type(reference).__name__}"
-            )
-        if reference.nvars != self._nvars:
-            raise ValueError(
-                f"reference has {reference.nvars} variables, box has {self._nvars}"
-            )
-
-    def map_from_reference(self, samples: Array) -> Array:
+    def map_from_canonical(self, samples: Array) -> Array:
         """Map points (nvars, n) in [-1, 1]^d onto the box.
 
         Raises

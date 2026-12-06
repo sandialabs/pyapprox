@@ -1,12 +1,16 @@
 """Cubature as a reference rule pushed forward by a transform.
 
 A reference rule supplies points on a reference domain and probability
-weights for a declared reference measure mu. A transform T maps those
-points to the physical domain. Because the weights of a pushforward are
-unchanged, the mapped points with the same weights integrate against
-T#mu::
+weights for a reference measure mu. A transform T maps those points to
+the physical domain. Because the weights of a pushforward are unchanged,
+the mapped points with the same weights integrate against T#mu::
 
     sum_i w_i f(T(x_i)) ~ int f d(T#mu)
+
+Any measurable map gives a valid pushforward, so a transform takes
+points only and checks no measure. Which distribution T#mu is follows
+from how the caller built the rule and the map; constructors that pair a
+distribution with its rule derive both from one owner.
 
 The weights are never rescaled here. An integral against another measure
 nu is the caller's: wrap the integrand with the density ratio dnu/d(T#mu)
@@ -14,11 +18,9 @@ nu is the caller's: wrap the integrand with the density ratio dnu/d(T#mu)
 
 A sequence that grows on request (quasi-Monte Carlo points, a Latin
 hypercube design) is mapped the same way by :class:`CubatureSequence`.
+For a joint distribution with an inverse CDF::
 
-The reference measure is a type parameter of every seam. A rule or
-sequence returns it (covariant) and a transform accepts it
-(contravariant), so mypy rejects a rule whose measure the transform does
-not accept.
+    CubatureSequence(SobolSampler(nvars, bkd), InverseCDFTransform(joint))
 """
 
 from dataclasses import dataclass
@@ -30,7 +32,6 @@ from pyapprox.util.backends.protocols import Array, Backend
 
 M = TypeVar("M", bound=ReferenceMeasure)
 M_co = TypeVar("M_co", bound=ReferenceMeasure, covariant=True)
-M_contra = TypeVar("M_contra", bound=ReferenceMeasure, contravariant=True)
 
 
 @runtime_checkable
@@ -88,7 +89,7 @@ class ReferenceSequenceProtocol(Protocol, Generic[Array, M_co]):
 
 
 @runtime_checkable
-class CubatureTransformProtocol(Protocol, Generic[Array, M_contra]):
+class CubatureTransformProtocol(Protocol, Generic[Array]):
     """Maps reference points to the physical domain."""
 
     def bkd(self) -> Backend[Array]:
@@ -99,19 +100,7 @@ class CubatureTransformProtocol(Protocol, Generic[Array, M_contra]):
         """Return the number of variables."""
         ...
 
-    def check_reference(self, reference: M_contra) -> None:
-        """Raise if this transform cannot push ``reference`` forward.
-
-        Raises
-        ------
-        TypeError
-            If the measure is of a kind the transform does not accept.
-        ValueError
-            If its number of variables differs from the transform's.
-        """
-        ...
-
-    def map_from_reference(self, samples: Array) -> Array:
+    def map_from_canonical(self, samples: Array) -> Array:
         """Map reference points (nvars, n) to physical points (nvars, n)."""
         ...
 
@@ -121,7 +110,7 @@ class PushforwardMeasure(Generic[Array, M]):
     """The measure T#mu: ``reference`` mapped by ``transform``."""
 
     reference: M
-    transform: CubatureTransformProtocol[Array, M]
+    transform: CubatureTransformProtocol[Array]
 
 
 class Cubature(Generic[Array, M]):
@@ -135,15 +124,13 @@ class Cubature(Generic[Array, M]):
     ----------
     rule : ReferenceRuleProtocol[Array, M]
         Points and probability weights for the reference measure.
-    transform : CubatureTransformProtocol[Array, M]
-        Map from the reference domain to the physical domain; it must
-        accept the rule's reference measure.
+    transform : CubatureTransformProtocol[Array]
+        Map from the reference domain to the physical domain.
 
     Raises
     ------
     TypeError
-        If an argument does not satisfy its protocol, or the transform
-        does not accept the rule's reference measure.
+        If an argument does not satisfy its protocol.
     ValueError
         If the rule and the transform differ in their number of variables.
     """
@@ -151,7 +138,7 @@ class Cubature(Generic[Array, M]):
     def __init__(
         self,
         rule: ReferenceRuleProtocol[Array, M],
-        transform: CubatureTransformProtocol[Array, M],
+        transform: CubatureTransformProtocol[Array],
     ) -> None:
         if not isinstance(rule, ReferenceRuleProtocol):
             raise TypeError(
@@ -166,12 +153,10 @@ class Cubature(Generic[Array, M]):
             raise ValueError(
                 f"rule has {rule.nvars()} variables, transform has {transform.nvars()}"
             )
-        reference = rule.reference_measure()
-        transform.check_reference(reference)
         self._bkd = rule.bkd()
-        self._measure = PushforwardMeasure(reference, transform)
+        self._measure = PushforwardMeasure(rule.reference_measure(), transform)
         reference_samples, self._weights = rule()
-        self._samples = transform.map_from_reference(reference_samples)
+        self._samples = transform.map_from_canonical(reference_samples)
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
@@ -232,15 +217,13 @@ class CubatureSequence(Generic[Array, M]):
     ----------
     sequence : ReferenceSequenceProtocol[Array, M]
         Points and probability weights for the reference measure.
-    transform : CubatureTransformProtocol[Array, M]
-        Map from the reference domain to the physical domain; it must
-        accept the sequence's reference measure.
+    transform : CubatureTransformProtocol[Array]
+        Map from the reference domain to the physical domain.
 
     Raises
     ------
     TypeError
-        If an argument does not satisfy its protocol, or the transform
-        does not accept the sequence's reference measure.
+        If an argument does not satisfy its protocol.
     ValueError
         If the sequence and the transform differ in their number of
         variables.
@@ -249,7 +232,7 @@ class CubatureSequence(Generic[Array, M]):
     def __init__(
         self,
         sequence: ReferenceSequenceProtocol[Array, M],
-        transform: CubatureTransformProtocol[Array, M],
+        transform: CubatureTransformProtocol[Array],
     ) -> None:
         if not isinstance(sequence, ReferenceSequenceProtocol):
             raise TypeError(
@@ -266,11 +249,9 @@ class CubatureSequence(Generic[Array, M]):
                 f"sequence has {sequence.nvars()} variables, "
                 f"transform has {transform.nvars()}"
             )
-        reference = sequence.reference_measure()
-        transform.check_reference(reference)
         self._sequence = sequence
         self._transform = transform
-        self._measure = PushforwardMeasure(reference, transform)
+        self._measure = PushforwardMeasure(sequence.reference_measure(), transform)
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
@@ -287,7 +268,7 @@ class CubatureSequence(Generic[Array, M]):
     def sample(self, nsamples: int) -> Tuple[Array, Array]:
         """Return the next physical points (nvars, nsamples) and weights (nsamples,)."""
         reference_samples, weights = self._sequence.sample(nsamples)
-        return self._transform.map_from_reference(reference_samples), weights
+        return self._transform.map_from_canonical(reference_samples), weights
 
     def reset(self) -> None:
         """Return the sequence to its first point."""

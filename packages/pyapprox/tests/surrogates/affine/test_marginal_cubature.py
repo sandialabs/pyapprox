@@ -13,7 +13,7 @@ from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.probability.univariate.beta import BetaMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
-from pyapprox.quadrature.measures import ProductReference, UniformSymmetricCube
+from pyapprox.quadrature.measures import ProductReference
 from pyapprox.quadrature.pushforward import PushforwardMeasure
 from pyapprox.quadrature.subset_rules import ProductMeasure
 from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal
@@ -104,40 +104,22 @@ class TestMarginalSubsetRules:
 
 
 class TestMarginalCanonicalTransform:
-    def test_rejects_reference_from_other_pairings(self, bkd: Backend[Array]) -> None:
-        marginals = _marginals(bkd)
+    def test_maps_canonical_points_to_marginal_domains(
+        self, bkd: Backend[Array]
+    ) -> None:
+        # Uniform(-2, 3) is Legendre on [-1, 1] mapped by 0.5 + 2.5 u;
+        # Gaussian(1, 2) is Hermite mapped by 1 + 2 u.
+        marginals = _marginals(bkd)[1:]
         pairings = [polynomial_for_marginal(m, bkd) for m in marginals]
-        others = [polynomial_for_marginal(m, bkd) for m in marginals]
-        rule = marginal_canonical_rule(pairings, [2, 2, 2], bkd)
-        with pytest.raises(ValueError, match="different pairings"):
-            MarginalCanonicalTransform(others, bkd).check_reference(
-                rule.reference_measure()
-            )
-
-    def test_rejects_other_factor_count(self, bkd: Backend[Array]) -> None:
-        pairings = [polynomial_for_marginal(m, bkd) for m in _marginals(bkd)]
-        rule = marginal_canonical_rule(pairings[:2], [2, 2], bkd)
-        with pytest.raises(ValueError, match="2 factors"):
-            MarginalCanonicalTransform(pairings, bkd).check_reference(
-                rule.reference_measure()
-            )
-
-    def test_rejects_non_product_reference(self, bkd: Backend[Array]) -> None:
-        pairings = [polynomial_for_marginal(m, bkd) for m in _marginals(bkd)]
-        transform = MarginalCanonicalTransform(pairings, bkd)
-        with pytest.raises(TypeError, match="UniformSymmetricCube"):
-            transform.check_reference(UniformSymmetricCube(3))  # type: ignore[arg-type]
-
-    def test_rejects_foreign_factor(self, bkd: Backend[Array]) -> None:
-        pairing = polynomial_for_marginal(UniformMarginal(0.0, 1.0, bkd), bkd)
-        reference = ProductReference(1, (UniformSymmetricCube(1),))
-        with pytest.raises(TypeError, match="factor 0"):
-            MarginalCanonicalTransform([pairing], bkd).check_reference(reference)
+        canonical = bkd.asarray([[-1.0, 0.0, 1.0], [-1.0, 0.0, 1.0]])
+        mapped = MarginalCanonicalTransform(pairings, bkd).map_from_canonical(canonical)
+        expected = bkd.asarray([[-1.0, 1.0, 3.0], [-2.0, 0.5, 3.0]])
+        bkd.assert_allclose(mapped, expected, rtol=1e-15)
 
     def test_rejects_wrong_nvars_samples(self, bkd: Backend[Array]) -> None:
         pairings = [polynomial_for_marginal(m, bkd) for m in _marginals(bkd)]
         with pytest.raises(ValueError, match=r"\(3, n\)"):
-            MarginalCanonicalTransform(pairings, bkd).map_from_reference(
+            MarginalCanonicalTransform(pairings, bkd).map_from_canonical(
                 bkd.zeros((2, 4))
             )
 

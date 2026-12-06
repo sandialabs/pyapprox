@@ -9,7 +9,6 @@ weights unchanged.
 
 from typing import Generic, Protocol, runtime_checkable
 
-from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -33,9 +32,10 @@ class JointInvCDFProtocol(Protocol, Generic[Array]):
 class InverseCDFTransform(Generic[Array]):
     """Maps points on [0, 1]^d to a joint distribution by its inverse CDF.
 
-    Accepts only the uniform measure on the unit cube, the measure whose
-    pushforward under the inverse CDF of independent marginals is their
-    joint. No probabilities are clipped: a reference point at exactly 0 or
+    Points uniform on the unit cube map to the joint of independent
+    marginals; points from another measure map to some other
+    distribution, which is the caller's choice. No probabilities are
+    clipped: a reference point at exactly 0 or
     1 maps to the end of the marginal's support, which is infinite for an
     unbounded marginal. Scrambled sequences, or a start index of at least
     one, avoid those points.
@@ -67,27 +67,7 @@ class InverseCDFTransform(Generic[Array]):
         """Return the number of variables."""
         return self._joint.nvars()
 
-    def check_reference(self, reference: UniformUnitCube) -> None:
-        """Raise unless ``reference`` is the uniform measure on [0, 1]^nvars.
-
-        Raises
-        ------
-        TypeError
-            If ``reference`` is not a :class:`UniformUnitCube`.
-        ValueError
-            If its number of variables differs from the joint's.
-        """
-        if not isinstance(reference, UniformUnitCube):
-            raise TypeError(
-                "InverseCDFTransform maps a UniformUnitCube, "
-                f"got {type(reference).__name__}"
-            )
-        if reference.nvars != self.nvars():
-            raise ValueError(
-                f"reference has {reference.nvars} variables, joint has {self.nvars()}"
-            )
-
-    def map_from_reference(self, samples: Array) -> Array:
+    def map_from_canonical(self, samples: Array) -> Array:
         """Map points (nvars, n) on [0, 1]^nvars to the joint's quantiles.
 
         Raises

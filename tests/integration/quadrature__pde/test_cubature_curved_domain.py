@@ -15,18 +15,12 @@ point, recovered here through ``map_to_reference``.
 import math
 from typing import Generic, Protocol, Tuple
 
-import pytest
-
 from pyapprox.pde.collocation.mesh.transforms.polar import PolarTransform
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
 from pyapprox.quadrature.change_of_measure import ChangeOfMeasure, Lebesgue
 from pyapprox.quadrature.cubature import StroudCdD2
-from pyapprox.quadrature.measures import (
-    SymmetricCubeMeasure,
-    UniformSymmetricCube,
-    UniformUnitCube,
-)
+from pyapprox.quadrature.measures import UniformSymmetricCube
 from pyapprox.quadrature.pushforward import Cubature
 from pyapprox.quadrature.tensor_reference import CommonMeasureTensorRule
 from pyapprox.quadrature.univariate_reference import ReferenceRule1D
@@ -63,29 +57,6 @@ class _LegendreRule(Generic[Array]):
         return self._rule()
 
 
-class _UnitCubeRule(Generic[Array]):
-    """Midpoint of [0, 1]^nvars with weight 1."""
-
-    def __init__(self, bkd: Backend[Array], nvars: int) -> None:
-        self._bkd = bkd
-        self._nvars = nvars
-
-    def bkd(self) -> Backend[Array]:
-        return self._bkd
-
-    def reference_measure(self) -> UniformUnitCube:
-        return UniformUnitCube(self._nvars)
-
-    def nvars(self) -> int:
-        return self._nvars
-
-    def nsamples(self) -> int:
-        return 1
-
-    def __call__(self) -> Tuple[Array, Array]:
-        return self._bkd.full((self._nvars, 1), 0.5), self._bkd.ones((1,))
-
-
 class _MeshTransform(Protocol, Generic[Array]):
     """A collocation mesh transform, as the adapter below uses it."""
 
@@ -110,11 +81,7 @@ class _MeshTransformAdapter(Generic[Array]):
     def nvars(self) -> int:
         return self._transform.ndim()
 
-    def check_reference(self, reference: SymmetricCubeMeasure) -> None:
-        if not isinstance(reference, SymmetricCubeMeasure):
-            raise TypeError(f"expected a measure on [-1, 1]^d, got {reference!r}")
-
-    def map_from_reference(self, samples: Array) -> Array:
+    def map_from_canonical(self, samples: Array) -> Array:
         return self._transform.map_to_physical(samples)
 
     def log_abs_det_jacobian(self, samples: Array) -> Array:
@@ -185,10 +152,3 @@ class TestCurvedDomain:
             bkd.asarray([[3.0 * math.pi / 4.0], [7.0 / 3.0]]),
             rtol=1e-13,
         )
-
-    def test_rejects_unit_cube_rule(self, bkd: Backend[Array]) -> None:
-        adapter = _MeshTransformAdapter(_polar(bkd))
-        # The ignore is the static half: mypy --strict reports an unused
-        # ignore if this pairing ever type-checks.
-        with pytest.raises(TypeError, match="UniformUnitCube"):
-            Cubature(_UnitCubeRule(bkd, 2), adapter)  # type: ignore[misc]

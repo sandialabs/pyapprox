@@ -128,8 +128,7 @@ class MixedMeasureTensorRule(Generic[Array]):
     """Tensor product of 1-D reference rules on any measures.
 
     Declares the :class:`~pyapprox.quadrature.measures.ProductReference`
-    of the factors' measures. Its factors are not part of its type, so a
-    transform accepting it checks them in ``check_reference``.
+    of the factors' measures.
 
     Parameters
     ----------

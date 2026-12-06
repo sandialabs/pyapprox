@@ -157,9 +157,9 @@ def marginal_canonical_rule(
 class MarginalCanonicalTransform(Generic[Array]):
     """Maps each variable from its polynomial's canonical domain to its marginal's.
 
-    Accepts only a :class:`~pyapprox.quadrature.measures.ProductReference`
-    whose factor i is the :class:`CanonicalMarginalReference` of this
-    transform's pairing i, so the map and the measure cannot disagree.
+    :func:`cubature_for_marginals` builds it from the same pairings as
+    the canonical rule, so the map and the rule's points agree by
+    construction.
 
     Parameters
     ----------
@@ -184,38 +184,7 @@ class MarginalCanonicalTransform(Generic[Array]):
         """Return the number of variables."""
         return len(self._pairings)
 
-    def check_reference(self, reference: ProductReference) -> None:
-        """Raise unless ``reference`` was built from this transform's pairings.
-
-        Raises
-        ------
-        TypeError
-            If ``reference`` is not a ``ProductReference`` or a factor is
-            not a :class:`CanonicalMarginalReference`.
-        ValueError
-            If it has another number of factors or pairs other
-            polynomials or transforms.
-        """
-        if not isinstance(reference, ProductReference):
-            raise TypeError(
-                "MarginalCanonicalTransform maps a ProductReference, "
-                f"got {type(reference).__name__}"
-            )
-        if len(reference.factors) != len(self._pairings):
-            raise ValueError(
-                f"reference has {len(reference.factors)} factors, "
-                f"transform has {len(self._pairings)} pairings"
-            )
-        for ii, (ours, factor) in enumerate(zip(self._pairings, reference.factors)):
-            if not isinstance(factor, CanonicalMarginalReference):
-                raise TypeError(
-                    f"factor {ii} must be a CanonicalMarginalReference, "
-                    f"got {type(factor).__name__}"
-                )
-            if factor.pairing is not ours:
-                raise ValueError("reference was built from different pairings")
-
-    def map_from_reference(self, samples: Array) -> Array:
+    def map_from_canonical(self, samples: Array) -> Array:
         """Map canonical points (nvars, n) onto the marginals' domains.
 
         Raises

@@ -126,13 +126,16 @@ class TestCommonMeasureTensorRule:
         # E[x] E[y^2] = 1 * 7 under U[0, 2] x U[1, 4]
         bkd.assert_allclose(cubature.integrate(fun), bkd.asarray([[7.0]]), rtol=1e-14)
 
-    def test_box_rejects_unit_cube_measure(self, bkd: Backend[Array]) -> None:
+    def test_box_maps_unit_cube_points(self, bkd: Backend[Array]) -> None:
+        # The box map x = u + 1 applies to any points: with u ~ U[0, 1],
+        # E[x] = 1.5.
         rule = CommonMeasureTensorRule([_unit(bkd, 2) for _ in range(2)])
         box = BoxTransform(bkd.asarray([[0.0, 2.0], [1.0, 4.0]]), bkd)
-        # The ignore is the static half of this test: mypy --strict
-        # reports an unused ignore if the pairing ever type-checks.
-        with pytest.raises(TypeError, match="UniformUnitCube"):
-            Cubature(rule, box)  # type: ignore[misc]
+        bkd.assert_allclose(
+            Cubature(rule, box).integrate(lambda s: s[0:1]),
+            bkd.asarray([[1.5]]),
+            rtol=1e-14,
+        )
 
     def test_rejects_different_measures(self, bkd: Backend[Array]) -> None:
         # Both measures are continuous, so mypy accepts the pair and the
@@ -188,11 +191,15 @@ class TestMixedMeasureTensorRule:
             rtol=1e-14,
         )
 
-    def test_box_rejects_product_reference(self, bkd: Backend[Array]) -> None:
-        rule = MixedMeasureTensorRule([_legendre(bkd, 2), _legendre(bkd, 2)])
+    def test_cubature_on_box(self, bkd: Backend[Array]) -> None:
+        rule = MixedMeasureTensorRule([_legendre(bkd, 3), _legendre(bkd, 3)])
         box = BoxTransform(bkd.asarray([[0.0, 2.0], [1.0, 4.0]]), bkd)
-        with pytest.raises(TypeError, match="ProductReference"):
-            Cubature(rule, box)  # type: ignore[misc]
+        # E[x] E[y^2] = 1 * 7 under U[0, 2] x U[1, 4]
+        bkd.assert_allclose(
+            Cubature(rule, box).integrate(lambda s: s[0:1] * s[1:2] ** 2),
+            bkd.asarray([[7.0]]),
+            rtol=1e-14,
+        )
 
     def test_rejects_empty(self, bkd: Backend[Array]) -> None:
         factors: List[ReferenceRuleProtocol[Array, ReferenceMeasure]] = []

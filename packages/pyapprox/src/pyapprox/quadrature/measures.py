@@ -89,8 +89,6 @@ class ProductReference(ReferenceMeasure):
     """The product of reference measures of possibly different kinds.
 
     Factor i covers the next ``factors[i].nvars`` variables, in order.
-    Its kind is not part of the type, so a transform accepting a
-    ``ProductReference`` checks the factors in ``check_reference``.
 
     Parameters
     ----------

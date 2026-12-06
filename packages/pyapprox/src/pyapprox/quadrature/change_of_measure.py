@@ -22,7 +22,8 @@ The reference measure must derive from
 :class:`~pyapprox.quadrature.measures.ContinuousReferenceMeasure` and the
 transform must provide ``log_abs_det_jacobian``; both are checked by
 mypy and at construction. A measure without a Lebesgue density cannot be
-reweighted this way.
+reweighted this way. Whether the transform suits the rule's points is
+the caller's choice; it is not checked.
 """
 
 from typing import Callable, Generic, Protocol, Tuple, TypeVar, runtime_checkable
@@ -36,7 +37,6 @@ from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 
 MC = TypeVar("MC", bound=ContinuousReferenceMeasure)
-MC_contra = TypeVar("MC_contra", bound=ContinuousReferenceMeasure, contravariant=True)
 
 
 @runtime_checkable
@@ -50,7 +50,7 @@ class TargetDensityProtocol(Protocol, Generic[Array]):
 
 @runtime_checkable
 class JacobianTransformProtocol(
-    CubatureTransformProtocol[Array, MC_contra], Protocol, Generic[Array, MC_contra]
+    CubatureTransformProtocol[Array], Protocol, Generic[Array]
 ):
     """A cubature transform that also states its Jacobian determinant."""
 
@@ -87,9 +87,9 @@ class ChangeOfMeasure(Generic[Array, MC]):
     rule : ReferenceRuleProtocol[Array, MC]
         Reference points and probability weights for a measure with a
         Lebesgue density.
-    transform : JacobianTransformProtocol[Array, MC]
+    transform : JacobianTransformProtocol[Array]
         Maps reference points to the physical domain and states its
-        Jacobian; must accept the rule's reference measure.
+        Jacobian.
     target : TargetDensityProtocol[Array]
         The measure to integrate against.
 
@@ -97,8 +97,7 @@ class ChangeOfMeasure(Generic[Array, MC]):
     ------
     TypeError
         If an argument does not satisfy its protocol, or the rule's
-        reference measure has no Lebesgue density or is not accepted by
-        the transform.
+        reference measure has no Lebesgue density.
     ValueError
         If the rule and the transform differ in their number of variables.
     """
@@ -106,7 +105,7 @@ class ChangeOfMeasure(Generic[Array, MC]):
     def __init__(
         self,
         rule: ReferenceRuleProtocol[Array, MC],
-        transform: JacobianTransformProtocol[Array, MC],
+        transform: JacobianTransformProtocol[Array],
         target: TargetDensityProtocol[Array],
     ) -> None:
         if not isinstance(rule, ReferenceRuleProtocol):
@@ -133,10 +132,9 @@ class ChangeOfMeasure(Generic[Array, MC]):
                 "the reference measure must have a Lebesgue density "
                 f"(ContinuousReferenceMeasure), got {type(reference).__name__}"
             )
-        transform.check_reference(reference)
         bkd = rule.bkd()
         reference_samples, reference_weights = rule()
-        samples = transform.map_from_reference(reference_samples)
+        samples = transform.map_from_canonical(reference_samples)
         log_ratio = (
             target.log_density(samples)
             + transform.log_abs_det_jacobian(reference_samples)
