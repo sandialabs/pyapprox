@@ -647,6 +647,23 @@ section is renamed to the version number when a release is tagged (see
   with mpmath to 1e-11 for `theta` in {0.1, 2, 20} down to u = 1e-300.
   At u = 0 the methods return their one-sided limits (the density's
   corner (0, 0) takes the limit along the diagonal, `+inf`).
+- `FrankCopula` clipped `u` and its h-function outputs to
+  `[1e-10, 1 - 1e-10]`, floored the `h_inverse` argument at 1e-30, and
+  divided by `(e^-theta - 1) + (e^-theta u1 - 1)(e^-theta u2 - 1)`,
+  whose terms cancel at large positive `theta`: at `theta = 50` log c was
+  5e-11 off at u = (0.3, 0.7) and `+inf` at (0.8, 0.9), where the
+  denominator rounded to 0. It now uses a hyperbolic form of that
+  denominator that never cancels, and an `h_inverse` that switches to a
+  difference of logarithms of positive sums where `log1p` would cancel;
+  nothing is clipped, and the density is finite at the ends, so no
+  limits are needed. `logpdf`, `h_function`
+  and `h_inverse` agree with references derived from the CDF to 1e-11
+  for `theta` in {-50, -10, 0.5, 10, 50} down to u = 1e-300.
+  `kendall_tau` was `1 - 4 (1 - D_1) / theta` with the Debye integrand
+  `t / (e^t - 1 + 1e-30)`, which cancels for small `theta` (3e-6
+  relative at 1e-3, meaningless at 1e-6); it is now
+  `(4 / theta^2) int_0^theta ((t/2) coth(t/2) - 1) dt`, exact to
+  1e-14 there.
 - `GaussianMarginal.cdf` was `0.5 (1 + erf(z / sqrt 2))`, which loses
   relative accuracy in the lower tail (2e-8 near z = -6) and is exactly
   0 below about z = -8.3; `invcdf` was `sqrt 2 erfinv(2p - 1)`, -inf

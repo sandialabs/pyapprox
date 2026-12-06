@@ -17,6 +17,7 @@ import pytest
 from scipy import stats
 
 from pyapprox.probability.copula.bivariate.clayton import ClaytonCopula
+from pyapprox.probability.copula.bivariate.frank import FrankCopula
 from pyapprox.probability.copula.bivariate.gaussian import (
     BivariateGaussianCopula,
 )
@@ -39,12 +40,14 @@ class _Bivariate(Protocol[Array]):
     def h_inverse(self, v: Array, u2: Array) -> Array: ...
 
 
-_FAMILIES = ("gaussian", "clayton")
+_FAMILIES = ("gaussian", "clayton", "frank")
 
 
 def _copula(family: str, param: float, bkd: Backend[Array]) -> _Bivariate[Array]:
     if family == "gaussian":
         return BivariateGaussianCopula(param, bkd)
+    if family == "frank":
+        return FrankCopula(param, bkd)
     return ClaytonCopula(param, bkd)
 
 
@@ -146,6 +149,9 @@ class TestTailDependence:
             ("clayton", 0.1, 2.0 ** (-1.0 / 0.1), 0.0),
             ("clayton", 2.0, 2.0 ** (-1.0 / 2.0), 0.0),
             ("clayton", 20.0, 2.0 ** (-1.0 / 20.0), 0.0),
+            ("frank", -10.0, 0.0, 0.0),
+            ("frank", 0.5, 0.0, 0.0),
+            ("frank", 50.0, 0.0, 0.0),
         ],
     )
     def test_coefficients(
@@ -178,7 +184,15 @@ class TestKendallTau:
 
     @pytest.mark.parametrize(
         "family, param",
-        [("gaussian", -0.6), ("gaussian", 0.6), ("clayton", 0.1), ("clayton", 2.0)],
+        [
+            ("gaussian", -0.6),
+            ("gaussian", 0.6),
+            ("clayton", 0.1),
+            ("clayton", 2.0),
+            ("frank", -10.0),
+            ("frank", 0.5),
+            ("frank", 10.0),
+        ],
     )
     def test_against_closed_form(
         self, bkd: Backend[Array], family: str, param: float
