@@ -141,13 +141,12 @@ def _parse(path: Path) -> ast.Module:
     return ast.parse(path.read_text(errors="ignore"))
 
 
-def _reached(names: Iterable[str], helpers: Mapping[str, frozenset[str]]) -> set[str]:
-    """TARGET packages reached by ``names``, through helpers included."""
-    reached: set[str] = set()
+def _through_helpers(
+    names: Iterable[str], helpers: Mapping[str, frozenset[str]]
+) -> set[str]:
+    """``names`` and everything the helpers among them import."""
+    reached = set(names)
     for name in names:
-        package = package_of(name)
-        if package is not None:
-            reached.add(package)
         helper = _helper(name)
         if helper is not None:
             # "tests._helpers.m.f" may name module m or its attribute f.
@@ -157,11 +156,10 @@ def _reached(names: Iterable[str], helpers: Mapping[str, frozenset[str]]) -> set
     return reached
 
 
-def helper_packages(root: Path) -> dict[str, frozenset[str]]:
-    """Each ``tests/_helpers`` module (dotted) -> the TARGET packages it
-    reaches, directly or through other helpers."""
-    direct: dict[str, set[str]] = {}
-    links: dict[str, set[str]] = {}
+def helper_imports(root: Path) -> dict[str, frozenset[str]]:
+    """Each ``tests/_helpers`` module (dotted) -> the names it imports, old
+    paths resolved, directly or through other helpers."""
+    reach: dict[str, set[str]] = {}
     base = root / HELPERS
     for path in sorted(base.rglob("*.py")):
         parts = list(path.relative_to(base).with_suffix("").parts)
@@ -170,20 +168,35 @@ def helper_packages(root: Path) -> dict[str, frozenset[str]]:
         if parts[-1] == "__init__":
             parts = parts[:-1]
         name = ".".join([HELPER_PREFIX, *parts])
-        names = imported_names(_parse(path))
-        direct[name] = {p for p in map(package_of, names) if p is not None}
-        links[name] = {h for h in map(_helper, names) if h is not None}
-    reach = {name: set(packages) for name, packages in direct.items()}
+        reach[name] = set(map(_resolve_moved, imported_names(_parse(path))))
     changed = True
     while changed:
         changed = False
-        for name, linked in links.items():
-            for other in linked:
-                extra = reach.get(other, reach.get(other.rpartition(".")[0], set()))
-                if not extra <= reach[name]:
-                    reach[name] |= extra
-                    changed = True
-    return {name: frozenset(packages) for name, packages in reach.items()}
+        for name, names in reach.items():
+            grown = _through_helpers(
+                list(names), {k: frozenset(v) for k, v in reach.items()}
+            )
+            if not grown <= names:
+                names |= grown
+                changed = True
+    return {name: frozenset(names) for name, names in reach.items()}
+
+
+def file_imports(path: Path, helpers: Mapping[str, frozenset[str]]) -> set[str]:
+    """The names a test file imports, old paths resolved, through the
+    ``tests/_helpers`` modules it uses (``helpers`` from
+    :func:`helper_imports`)."""
+    names = map(_resolve_moved, imported_names(_parse(path)))
+    return _through_helpers(list(names), helpers)
+
+
+def helper_packages(root: Path) -> dict[str, frozenset[str]]:
+    """Each ``tests/_helpers`` module (dotted) -> the TARGET packages it
+    reaches, directly or through other helpers."""
+    return {
+        name: frozenset(p for p in map(package_of, names) if p is not None)
+        for name, names in helper_imports(root).items()
+    }
 
 
 def directory_package(directories: Sequence[str]) -> str | None:
@@ -195,7 +208,7 @@ def scan(root: Path) -> tuple[dict[str, list[str]], list[str]]:
     """Per package with tests under ``root``, its test files that import a
     forbidden package (``path: pkg, ...``), and the test files in a
     directory naming no TARGET package."""
-    helpers = helper_packages(root)
+    helpers = helper_imports(root)
     found: dict[str, list[str]] = {}
     unassigned: list[str] = []
     tests = root / TESTS
@@ -210,7 +223,9 @@ def scan(root: Path) -> tuple[dict[str, list[str]], list[str]]:
             unassigned.append(name)
             continue
         files = found.setdefault(package, [])
-        reached = _reached(imported_names(_parse(path)), helpers)
+        reached = {
+            p for n in file_imports(path, helpers) if (p := _located(n)) is not None
+        }
         forbidden = sorted(reached - allowed(package))
         if forbidden:
             files.append(f"{name}: {', '.join(forbidden)}")

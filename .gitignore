@@ -36,6 +36,7 @@ scripts/*
 !scripts/check_prompt_injection.py
 !scripts/mypy_diff.sh
 !scripts/generate_layering.py
+!scripts/affected_tests.py
 
 # Design spikes
 scratch/
