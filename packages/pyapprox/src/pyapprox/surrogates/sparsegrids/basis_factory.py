@@ -66,16 +66,16 @@ from pyapprox.polynomials.univariate.transforms import (
 )
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.quadrature.clenshaw_curtis import ClenshawCurtisQuadratureRule
-from pyapprox.surrogates.affine.marginal_bases import (
-    DefaultPairing,
-    MarginalPolynomial,
-    transform_for_marginal,
-)
-from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal
 from pyapprox.surrogates.affine.protocols import (
     Basis1DProtocol,
     InterpolationBasis1DProtocol,
 )
+from pyapprox.surrogates.pairing.marginal_bases import (
+    DefaultPairing,
+    MarginalPolynomial,
+    transform_for_marginal,
+)
+from pyapprox.surrogates.pairing.marginal_quadrature import gauss_rule_for_marginal
 from pyapprox.surrogates.sparsegrids.basis_setup import get_quadrature_rule
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -130,7 +130,7 @@ class MarginalPairingProtocol(Protocol, Generic[Array]):
 
     The factories here take one to choose the polynomial (Gauss, Leja)
     or the map (Clenshaw-Curtis) for their marginal; the default is
-    :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`.
+    :class:`~pyapprox.surrogates.pairing.marginal_bases.DefaultPairing`.
     """
 
     def pair(
@@ -163,9 +163,10 @@ def _checked_pairing(
 class GaussLagrangeFactory(Generic[Array]):
     """Factory that creates Lagrange basis with Gauss quadrature from marginal.
 
-    Uses :func:`~pyapprox.surrogates.affine.marginal_quadrature.gauss_rule_for_marginal`
-    to compute distribution-specific Gauss quadrature points in the
-    marginal's physical domain with probability-measure weights.
+    Uses ``gauss_rule_for_marginal``
+    (:mod:`pyapprox.surrogates.pairing.marginal_quadrature`) to compute
+    distribution-specific Gauss quadrature points in the marginal's
+    physical domain with probability-measure weights.
 
     Parameters
     ----------

@@ -22,15 +22,15 @@ from pyapprox.polynomials.univariate.transforms import Univariate1DTransformProt
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.surrogates.affine.marginal_bases import MarginalPolynomial as MarginalPolynomial
-from pyapprox.surrogates.affine.marginal_bases import exact_polynomial_for_marginal as exact_polynomial_for_marginal
-from pyapprox.surrogates.affine.marginal_bases import _closed_form_discrete_family as _closed_form_discrete_family
-from pyapprox.surrogates.affine.marginal_bases import polynomial_for_marginal as polynomial_for_marginal
-from pyapprox.surrogates.affine.marginal_bases import canonical_transform as canonical_transform
-from pyapprox.surrogates.affine.marginal_bases import MarginalPairingProtocol as MarginalPairingProtocol
-from pyapprox.surrogates.affine.marginal_bases import DefaultPairing as DefaultPairing
-from pyapprox.surrogates.affine.marginal_bases import _checked_pairing as _checked_pairing
-from pyapprox.surrogates.affine.marginal_bases import transform_for_marginal as transform_for_marginal
-from pyapprox.surrogates.affine.marginal_bases import create_basis_1d as create_basis_1d
-from pyapprox.surrogates.affine.marginal_bases import create_bases_1d as create_bases_1d
+from pyapprox.surrogates.pairing.marginal_bases import MarginalPolynomial as MarginalPolynomial
+from pyapprox.surrogates.pairing.marginal_bases import exact_polynomial_for_marginal as exact_polynomial_for_marginal
+from pyapprox.surrogates.pairing.marginal_bases import _closed_form_discrete_family as _closed_form_discrete_family
+from pyapprox.surrogates.pairing.marginal_bases import polynomial_for_marginal as polynomial_for_marginal
+from pyapprox.surrogates.pairing.marginal_bases import canonical_transform as canonical_transform
+from pyapprox.surrogates.pairing.marginal_bases import MarginalPairingProtocol as MarginalPairingProtocol
+from pyapprox.surrogates.pairing.marginal_bases import DefaultPairing as DefaultPairing
+from pyapprox.surrogates.pairing.marginal_bases import _checked_pairing as _checked_pairing
+from pyapprox.surrogates.pairing.marginal_bases import transform_for_marginal as transform_for_marginal
+from pyapprox.surrogates.pairing.marginal_bases import create_basis_1d as create_basis_1d
+from pyapprox.surrogates.pairing.marginal_bases import create_bases_1d as create_bases_1d
 __all__ = ['MarginalPolynomial', 'exact_polynomial_for_marginal', '_closed_form_discrete_family', 'polynomial_for_marginal', 'canonical_transform', 'MarginalPairingProtocol', 'DefaultPairing', '_checked_pairing', 'transform_for_marginal', 'create_basis_1d', 'create_bases_1d']

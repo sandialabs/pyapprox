@@ -126,7 +126,7 @@ class TensorProductSubspaceToPCEConverter(Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability import UniformMarginal
-    >>> from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
+    >>> from pyapprox.surrogates.pairing.marginal_bases import create_bases_1d
     >>> bkd = NumpyBkd()
     >>> marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
     >>> bases_1d = create_bases_1d(marginals, bkd)
@@ -383,7 +383,7 @@ class SparseGridToPCEConverter(Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability import UniformMarginal
-    >>> from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
+    >>> from pyapprox.surrogates.pairing.marginal_bases import create_bases_1d
     >>> from pyapprox.surrogates.sparsegrids.isotropic_fitter import (
     ...     IsotropicSparseGridFitter,
     ... )

@@ -20,8 +20,8 @@ layers =
     pyapprox.functions | pyapprox.kernels | pyapprox.linalg | pyapprox.multiindex | pyapprox.risk
     pyapprox.util
 ignore_imports =
-    pyapprox.expdesign.quadrature.gaussian -> pyapprox.surrogates.affine.marginal_quadrature
-    pyapprox.expdesign.quadrature.strategies -> pyapprox.surrogates.affine.marginal_quadrature
+    pyapprox.expdesign.quadrature.gaussian -> pyapprox.surrogates.pairing.marginal_quadrature
+    pyapprox.expdesign.quadrature.strategies -> pyapprox.surrogates.pairing.marginal_quadrature
     pyapprox.functions.derivative_checks.bundle_checks -> pyapprox.linalg.backend_dense
     pyapprox.functions.derivative_checks.bundle_checks -> pyapprox.linalg.operators
     pyapprox.functions.derivative_checks.space_checks -> pyapprox.linalg.operators
@@ -323,3 +323,31 @@ source_modules =
     pyapprox.pde.models
 forbidden_modules =
     pyapprox.pde.coupling
+
+# ── surrogates methods do not import the pairing glue ──────────────────
+# surrogates.pairing derives each marginal's polynomial, map and Gauss rule
+# from the marginal. Methods take the bases, maps and rules it builds and
+# never import it, so a method works for any basis or rule passed in. The
+# ignores are today's edges, each a constructor that takes marginals; they
+# only shrink.
+[importlinter:contract:methods-independent-of-pairing]
+name = surrogates method subpackages do not import surrogates.pairing
+type = forbidden
+source_modules =
+    pyapprox.surrogates.affine
+    pyapprox.surrogates.functiontrain
+    pyapprox.surrogates.gaussianprocess
+    pyapprox.surrogates.kerneloperator
+    pyapprox.surrogates.mfnets
+    pyapprox.surrogates.operatorlearning
+    pyapprox.surrogates.reduction
+    pyapprox.surrogates.sparsegrids
+    pyapprox.surrogates.supn
+    pyapprox.surrogates.tensorproduct
+forbidden_modules =
+    pyapprox.surrogates.pairing
+ignore_imports =
+    pyapprox.surrogates.affine.expansions.pce -> pyapprox.surrogates.pairing.marginal_bases
+    pyapprox.surrogates.functiontrain.pce_functiontrain -> pyapprox.surrogates.pairing.marginal_bases
+    pyapprox.surrogates.sparsegrids.basis_factory -> pyapprox.surrogates.pairing.marginal_bases
+    pyapprox.surrogates.sparsegrids.basis_factory -> pyapprox.surrogates.pairing.marginal_quadrature

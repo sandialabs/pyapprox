@@ -7,7 +7,7 @@ polynomials already built. Three pieces are injected, none chosen here:
 - the measure, any :class:`ContinuousMeasureProtocol`. It must already
   live on the polynomial's canonical domain: compose a marginal with an
   affine map through :class:`AffineImageMeasure` (the pairing in
-  ``pyapprox.surrogates.affine.marginal_bases`` does this with the same
+  ``pyapprox.surrogates.pairing.marginal_bases`` does this with the same
   transform it uses to map samples);
 - the integrator, any stateless :class:`IntegratorProtocol`;
 - the algorithm, by which recurrence is passed to
@@ -533,7 +533,7 @@ class ContinuousNumericOrthonormalPolynomial1D(
     For a marginal, pass its canonical image,
     ``AffineImageMeasure(marginal, transform)``, and map samples with
     the same ``transform`` (``polynomial_for_marginal`` in
-    ``pyapprox.surrogates.affine.marginal_bases`` does both).
+    ``pyapprox.surrogates.pairing.marginal_bases`` does both).
 
     Parameters
     ----------

@@ -57,7 +57,7 @@ from pyapprox.probability.univariate.scipy_continuous import (
 from pyapprox.probability.univariate.scipy_discrete import ScipyDiscreteMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.surrogates.affine import marginal_bases
-from pyapprox.surrogates.affine.marginal_bases import (
+from pyapprox.surrogates.pairing.marginal_bases import (
     create_basis_1d,
     exact_polynomial_for_marginal,
     polynomial_for_marginal,

@@ -155,11 +155,11 @@ LEVEL_EXCEPTIONS: tuple[tuple[str, str], ...] = (
     # and weights through a protocol it owns.
     (
         "pyapprox.expdesign.quadrature.gaussian",
-        "pyapprox.surrogates.affine.marginal_quadrature",
+        "pyapprox.surrogates.pairing.marginal_quadrature",
     ),
     (
         "pyapprox.expdesign.quadrature.strategies",
-        "pyapprox.surrogates.affine.marginal_quadrature",
+        "pyapprox.surrogates.pairing.marginal_quadrature",
     ),
 )
 

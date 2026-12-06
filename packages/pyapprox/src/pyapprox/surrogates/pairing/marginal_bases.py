@@ -34,6 +34,17 @@ same transform object: the pairing builds the canonical measure,
 ``AffineImageMeasure(marginal, transform)``, and returns that transform
 in the pair, so the density and the samples cannot use different maps.
 
+Limits
+------
+A pair snapshots the marginal's parameters when it is built: changing
+the marginal afterwards (for example its hyperparameters during a fit)
+does not change a polynomial, map or rule already built from it; pair it
+again. Some maps are built from floats, so no gradient reaches the
+marginal through them: the Gamma scale, the location of a shifted
+discrete family, and the interval end points ``canonical_transform``
+reads, all pass through ``bkd.to_float``. Shape parameters (Beta,
+Gamma) stay arrays and do carry gradients through the recurrence.
+
 Example
 -------
 >>> from pyapprox.util.backends.numpy import NumpyBkd

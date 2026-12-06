@@ -4,7 +4,7 @@
 the :class:`~pyapprox.quadrature.subset_rules.TensorProductRule` of
 univariate rules with a growth rule's number of points per dimension; for
 expectations under marginals,
-:func:`~pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals`.
+:func:`~pyapprox.surrogates.pairing.marginal_quadrature.cubature_for_marginals`.
 """
 
 from typing import (

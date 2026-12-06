@@ -20,7 +20,7 @@ from pyapprox.probability.univariate.gamma import GammaMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.surrogates.affine.expansions.pce import create_pce_from_marginals
-from pyapprox.surrogates.affine.marginal_bases import (
+from pyapprox.surrogates.pairing.marginal_bases import (
     DefaultPairing,
     MarginalPolynomial,
     create_bases_1d,
@@ -28,7 +28,7 @@ from pyapprox.surrogates.affine.marginal_bases import (
     exact_polynomial_for_marginal,
     transform_for_marginal,
 )
-from pyapprox.surrogates.affine.marginal_quadrature import (
+from pyapprox.surrogates.pairing.marginal_quadrature import (
     cubature_for_marginals,
     gauss_rule_for_marginal,
     marginal_subset_rules,

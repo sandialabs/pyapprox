@@ -122,7 +122,7 @@ class GaussStrategy(Generic[Array]):
         nvars = distribution.nvars()
         npoints_1d = max(1, int(n_approx ** (1.0 / nvars)))
 
-        from pyapprox.surrogates.affine.marginal_quadrature import (
+        from pyapprox.surrogates.pairing.marginal_quadrature import (
             cubature_for_marginals,
         )
 

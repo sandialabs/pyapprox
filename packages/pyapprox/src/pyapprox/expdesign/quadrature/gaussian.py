@@ -3,13 +3,13 @@ Gaussian quadrature sampler for OED.
 
 This module provides a sampler with the tensor product Gauss-Hermite rule
 for independent standard normal variables, built by
-:func:`~pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals`.
+:func:`~pyapprox.surrogates.pairing.marginal_quadrature.cubature_for_marginals`.
 """
 
 from typing import Generic, Tuple
 
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
-from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals
+from pyapprox.surrogates.pairing.marginal_quadrature import cubature_for_marginals
 from pyapprox.util.backends.protocols import Array, Backend
 
 

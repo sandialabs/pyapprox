@@ -13,7 +13,7 @@ from pyapprox.functions.marginalize import (
 from pyapprox.probability.univariate.beta import BetaMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.surrogates.affine import marginal_quadrature
-from pyapprox.surrogates.affine.marginal_quadrature import (
+from pyapprox.surrogates.pairing.marginal_quadrature import (
     gauss_rule_for_marginal,
     marginal_subset_rules,
 )

@@ -1,7 +1,7 @@
 """Gauss quadrature for expectations under marginal distributions.
 
 Pairs each marginal with its orthonormal polynomial
-(:mod:`pyapprox.surrogates.affine.marginal_bases`) and maps that
+(:mod:`pyapprox.surrogates.pairing.marginal_bases`) and maps that
 polynomial's Gauss rule onto the marginal's domain. Weights sum to 1
 (probability measure).
 
@@ -16,7 +16,7 @@ from typing import Optional, Sequence, Tuple
 
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.quadrature.subset_rules import TensorProductRule, TensorProductSubsetRules
-from pyapprox.surrogates.affine.marginal_bases import (
+from pyapprox.surrogates.pairing.marginal_bases import (
     MarginalPairingProtocol,
     _checked_pairing,
     create_basis_1d,
@@ -35,7 +35,7 @@ def gauss_rule_for_marginal(
     Returns quadrature points in the marginal's physical domain and
     probability-measure weights (summing to 1), for computing
     expectations E[f(X)]: the Gauss rule of the marginal's
-    :func:`~pyapprox.surrogates.affine.marginal_bases.create_basis_1d`
+    :func:`~pyapprox.surrogates.pairing.marginal_bases.create_basis_1d`
     basis, whose polynomial and map come from ``pairing``.
 
     Parameters
@@ -91,7 +91,7 @@ def cubature_for_marginals(
 
     Each marginal is paired with its orthonormal polynomial by
     ``pairing`` (default
-    :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`),
+    :class:`~pyapprox.surrogates.pairing.marginal_bases.DefaultPairing`),
     and factor i is that polynomial's ``npoints_1d[i]``-point Gauss rule
     mapped onto the marginal's domain. The tensor product of the factors
     integrates against the product of the marginals:

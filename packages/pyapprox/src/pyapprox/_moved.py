@@ -64,10 +64,16 @@ MOVED: dict[str, str] = {
         "pyapprox.optimization.multistart"
     ),
     "pyapprox.polynomials.univariate.factory": (
-        "pyapprox.surrogates.affine.marginal_bases"
+        "pyapprox.surrogates.pairing.marginal_bases"
     ),
     "pyapprox.quadrature.probability_measure_factory": (
-        "pyapprox.surrogates.affine.marginal_quadrature"
+        "pyapprox.surrogates.pairing.marginal_quadrature"
+    ),
+    "pyapprox.surrogates.affine.marginal_bases": (
+        "pyapprox.surrogates.pairing.marginal_bases"
+    ),
+    "pyapprox.surrogates.affine.marginal_quadrature": (
+        "pyapprox.surrogates.pairing.marginal_quadrature"
     ),
 }
 """Old prefix -> new prefix, one entry per moved directory."""

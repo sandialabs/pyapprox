@@ -13,7 +13,7 @@ from pyapprox.probability.univariate.beta import BetaMarginal
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.quadrature.weighted_sum import quadrature_sum
-from pyapprox.surrogates.affine.marginal_quadrature import (
+from pyapprox.surrogates.pairing.marginal_quadrature import (
     cubature_for_marginals,
     gauss_rule_for_marginal,
     marginal_subset_rules,

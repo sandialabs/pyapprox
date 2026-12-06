@@ -25,12 +25,12 @@ from pyapprox.surrogates.affine.expansions.pce_arithmetic import (
     _compute_product_coeffs_1d,
     _multiply_multivariate_orthonormal_polynomial_expansions,
 )
-from pyapprox.surrogates.affine.marginal_bases import (
-    MarginalPairingProtocol,
-    create_bases_1d,
-)
 from pyapprox.surrogates.affine.protocols import (
     PhysicalDomainBasis1DProtocol,
+)
+from pyapprox.surrogates.pairing.marginal_bases import (
+    MarginalPairingProtocol,
+    create_bases_1d,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -89,7 +89,7 @@ class PolynomialChaosExpansion(BasisExpansion[Array], Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.probability import UniformMarginal
-    >>> from pyapprox.surrogates.affine.marginal_bases import create_basis_1d
+    >>> from pyapprox.surrogates.pairing.marginal_bases import create_basis_1d
     >>> from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
     >>> from pyapprox.multiindex import compute_hyperbolic_indices
     >>> bkd = NumpyBkd()
@@ -538,7 +538,7 @@ def create_pce_from_marginals(
         Number of quantities of interest. Default: 1
     pairing : MarginalPairingProtocol[Array], optional
         Chooses each polynomial and map. Default:
-        :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`.
+        :class:`~pyapprox.surrogates.pairing.marginal_bases.DefaultPairing`.
 
     Returns
     -------

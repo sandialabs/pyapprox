@@ -7,7 +7,7 @@ This module provides quadrature rules for numerical integration including:
 
 Rules take 1-D rules and never a marginal distribution; Gauss rules for
 a marginal are built by
-:func:`pyapprox.surrogates.affine.marginal_quadrature.gauss_rule_for_marginal`.
+:func:`pyapprox.surrogates.pairing.marginal_quadrature.gauss_rule_for_marginal`.
 
 Key classes:
 - TensorProductRule: Tensor product of 1-D (points, weights) rules

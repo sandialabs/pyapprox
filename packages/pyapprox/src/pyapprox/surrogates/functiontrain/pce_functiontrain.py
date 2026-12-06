@@ -146,7 +146,7 @@ def create_uniform_pce_functiontrain(
     Examples
     --------
     >>> # Create a rank-2 FT for 3 variables
-    >>> from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
+    >>> from pyapprox.surrogates.pairing.marginal_bases import create_bases_1d
     >>> from pyapprox.multiindex import compute_hyperbolic_indices
     >>> from pyapprox.surrogates.affine.basis import OrthonormalPolynomialBasis
     >>> from pyapprox.surrogates.affine.expansions import BasisExpansion
@@ -271,7 +271,7 @@ def create_pce_functiontrain(
         OrthonormalPolynomialBasis,
     )
     from pyapprox.surrogates.affine.expansions import BasisExpansion
-    from pyapprox.surrogates.affine.marginal_bases import create_bases_1d
+    from pyapprox.surrogates.pairing.marginal_bases import create_bases_1d
 
     nvars = len(marginals)
     if nvars == 0:
