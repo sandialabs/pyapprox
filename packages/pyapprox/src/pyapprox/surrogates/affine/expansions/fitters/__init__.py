@@ -35,6 +35,10 @@ from pyapprox.surrogates.affine.expansions.fitters.entropic import (
 from pyapprox.surrogates.affine.expansions.fitters.gradient_enhanced import (
     GradientEnhancedPCEFitter,
 )
+from pyapprox.surrogates.affine.expansions.fitters.least_interpolation import (
+    LeastInterpolant,
+    LeastInterpolationFitter,
+)
 from pyapprox.surrogates.affine.expansions.fitters.least_squares import (
     LeastSquaresFitter,
 )
@@ -71,6 +75,8 @@ __all__ = [
     "SparseResult",
     "OMPResult",
     "LeastSquaresFitter",
+    "LeastInterpolationFitter",
+    "LeastInterpolant",
     "RidgeFitter",
     "BPDNFitter",
     "OMPFitter",

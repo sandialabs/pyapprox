@@ -29,6 +29,19 @@ section is renamed to the version number when a release is tagged (see
   `log_abs_det_jacobian` (`JacobianTransformProtocol`; `BoxTransform`
   does); the caller passes log rho at the points, shape (1, nsamples).
   `Lebesgue(bkd)` is the target for volume and area integrals.
+- `pyapprox.surrogates.affine.expansions.fitters.LeastInterpolationFitter`
+  and `LeastInterpolant`: least orthogonal interpolation of data at given
+  points (Narayan and Xiu). The interpolant lies in the lowest-degree
+  space the points determine, so the expansion's basis may be larger than
+  the number of points. `LeastInterpolationFitter(bkd, blocking,
+  weighting=None).fit(expansion, samples, values)` factors all points at
+  once and returns a `DirectSolverResult`; `LeastInterpolant(expansion,
+  blocking)` grows by `add_samples(samples, values)` (nodes inserted
+  without refactoring later blocks) and `extend_basis(expansion)` (one
+  new column block), and `surrogate()` returns the interpolant. The
+  blocking (e.g. `TotalDegreeBlocking(basis)`) is the only choice of
+  variant; row weights do not change the interpolant. Both raise
+  `ValueError` when the basis cannot interpolate at every point.
 - `pyapprox.polynomials.leja.interpolation_system.PivotedInterpolationSystem`:
   the weighted points-by-basis matrix and its `BlockPivotedLU` as an
   immutable value. `selected(n)`, `with_candidates`, `with_nodes`,
@@ -52,7 +65,9 @@ section is renamed to the version number when a release is tagged (see
   with the rows already chosen kept first. `insert_pivot_rows(rows)` adds
   interpolation nodes that must become pivots: each joins the first block
   with a free direction where its residual does not vanish, without
-  refactoring later blocks (`add_rows` still adds candidates).
+  refactoring later blocks (`add_rows` still adds candidates); at the
+  first row no block takes, it stops as `update` does, `success()`
+  False and that row and the rest kept as candidates.
   `PartialPivoting` now also factors a panel holding both forced and free
   rows.
 - `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals
