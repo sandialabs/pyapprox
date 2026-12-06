@@ -38,6 +38,8 @@ jobs:
           packages/
           tests/
           scripts/check_prompt_injection.py
+          scripts/generate_layering.py
+          scripts/affected_tests.py
           conftest.py
 
   mypy:
@@ -85,3 +87,8 @@ jobs:
       # baselines in ratchet_baselines.txt.
       - name: optional-import ratchet
         run: python -m pyapprox._optional_import_ratchet
+      # Test files importing a package outside their own package's
+      # dependency closure must not exceed their test-level:<package>
+      # baselines in ratchet_baselines.txt.
+      - name: test-level ratchet
+        run: python -m pyapprox._test_level_ratchet
