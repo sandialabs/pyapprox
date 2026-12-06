@@ -173,6 +173,17 @@ section is renamed to the version number when a release is tagged (see
   through it (the `1/theta` terms are formed with `theta` factored out),
   so derivatives in `theta` there are the right ones and a fit started
   at independence moves off it.
+- **Breaking: `CholeskyCorrelationParameterization` optimizes unit-row
+  coordinates.** Its hyperparameter, formerly `chol_lower` (the strict
+  lower elements of L in [-1, 1], with the diagonal
+  `sqrt(max(1 - sum L_ij^2, 1e-15))`), is now `chol_lower_ratio`,
+  `x_ij = L_ij / L_ii`, unbounded: row i of L is
+  `(x_i1, ..., 1) / sqrt(1 + sum x_ij^2)`. Every parameter value is a
+  correlation matrix; before, a row past `sum L_ij^2 = 1` gave a
+  diagonal of 3e-8, a matrix whose diagonal exceeded 1, and a zero
+  gradient. The constructor still takes the strict lower elements of L
+  and now raises `ValueError` for a row whose squares sum to 1 or more.
+  `log_det` is `-sum log1p(sum x_ij^2)`.
 - **Breaking: OED sampling strategies are passed as objects, not
   names.** `create_kl_oed_objective` takes `outer_strategy=` and
   `inner_strategy=` (default `GaussStrategy()`) in place of

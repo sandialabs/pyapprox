@@ -2,12 +2,15 @@
 Cholesky-based correlation matrix parameterization.
 
 Parameterizes a correlation matrix via its Cholesky factor L where
-Sigma = L L^T. The strict lower-triangular elements of L are free
-parameters, while the diagonal is derived from the unit-diagonal
-constraint: L_ii = sqrt(1 - sum_{j<i} L_ij^2).
+Sigma = L L^T. Row i of L is the unit vector
+``(x_i1, ..., x_i,i-1, 1) / sqrt(1 + sum_j x_ij^2)``, so every real
+value of the free parameters ``x`` (``x_ij = L_ij / L_ii``) gives unit
+rows (a correlation matrix) with a positive diagonal, smoothly, with no
+floor: the matrix is positive definite for every parameter value.
 """
 
-from typing import Generic
+import math
+from typing import Generic, List
 
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.util.hyperparameter import (
@@ -21,14 +24,16 @@ class CholeskyCorrelationParameterization(Generic[Array]):
     Correlation matrix parameterized by a Cholesky factor.
 
     For a d-dimensional correlation matrix, there are d*(d-1)/2 free
-    parameters: the strict lower-triangular elements of L. The diagonal
-    is derived from the constraint diag(L L^T) = 1.
+    parameters, ``x_ij = L_ij / L_ii`` for j < i, unbounded; row i of L
+    is ``(x_i1, ..., x_i,i-1, 1) / sqrt(1 + sum_j x_ij^2)``. The
+    constructor takes the strict lower-triangular elements of L itself
+    and converts them; ``hyp_list()`` holds ``x``.
 
     Parameters
     ----------
     chol_lower_values : Array
-        Strict lower-triangular elements of L, stored row-by-row.
-        Shape: (d*(d-1)/2,)
+        Strict lower-triangular elements of L, stored row-by-row, each
+        row's squares summing to less than 1. Shape: (d*(d-1)/2,)
         For d=3, the elements are [L_{10}, L_{20}, L_{21}].
     nvars : int
         Dimension of the correlation matrix.
@@ -38,7 +43,8 @@ class CholeskyCorrelationParameterization(Generic[Array]):
     Raises
     ------
     ValueError
-        If chol_lower_values has wrong length for the given nvars.
+        If chol_lower_values has wrong length for the given nvars, or a
+        row's squares sum to 1 or more (no positive diagonal).
     """
 
     def __init__(
@@ -58,10 +64,10 @@ class CholeskyCorrelationParameterization(Generic[Array]):
             )
 
         self._hyp = HyperParameter(
-            name="chol_lower",
+            name="chol_lower_ratio",
             nparams=expected_nparams,
-            values=chol_lower_values,
-            bounds=(-1.0, 1.0),
+            values=self._ratios_from_lower(chol_lower_values),
+            bounds=(-math.inf, math.inf),
             bkd=bkd,
         )
         self._hyp_list = HyperParameterList([self._hyp])
@@ -82,11 +88,42 @@ class CholeskyCorrelationParameterization(Generic[Array]):
         """Return the hyperparameter list for optimization."""
         return self._hyp_list
 
+    def _ratios_from_lower(self, chol_lower_values: Array) -> Array:
+        """``x_ij = L_ij / L_ii`` from the strict lower elements of L,
+        ``L_ii = sqrt(1 - sum_j L_ij^2)``; raises where a row has no
+        positive diagonal."""
+        bkd = self._bkd
+        pieces: List[Array] = []
+        start = 0
+        for i in range(1, self._nvars):
+            row = chol_lower_values[start : start + i]
+            start += i
+            remaining = 1.0 - bkd.sum(row * row)
+            if not bkd.to_bool(remaining > 0.0):
+                raise ValueError(
+                    f"row {i} of chol_lower_values has squares summing to "
+                    f"{bkd.to_float(1.0 - remaining)} >= 1: no positive diagonal"
+                )
+            pieces.append(row / bkd.sqrt(remaining))
+        if not pieces:
+            return bkd.zeros((0,))
+        return bkd.concatenate(pieces)
+
+    def _row_ratios(self) -> List[Array]:
+        """The parameters of each row i >= 1, ``x_i1 ... x_i,i-1``."""
+        values = self._hyp.get_values()
+        rows: List[Array] = []
+        start = 0
+        for i in range(1, self._nvars):
+            rows.append(values[start : start + i])
+            start += i
+        return rows
+
     def _build_cholesky_factor(self) -> Array:
         """
         Build the full Cholesky factor L from free parameters.
 
-        The diagonal is derived: L_ii = sqrt(1 - sum_{j<i} L_ij^2).
+        Row i is ``(x_i1, ..., x_i,i-1, 1) / sqrt(1 + sum_j x_ij^2)``.
         Uses stack-based construction (no in-place mutation) to preserve
         the PyTorch autograd computation graph.
 
@@ -97,27 +134,19 @@ class CholeskyCorrelationParameterization(Generic[Array]):
         """
         bkd = self._bkd
         d = self._nvars
-        values = self._hyp.get_values()
-
-        rows = []
-        idx = 0
-        for i in range(d):
-            elems = []
-            for j in range(d):
-                if j < i:
-                    elems.append(values[idx : idx + 1])
-                    idx += 1
-                elif j == i:
-                    if elems:
-                        row_sum = sum(e**2 for e in elems)
-                    else:
-                        row_sum = bkd.asarray(0.0)
-                    diag = bkd.sqrt(bkd.clip(1.0 - row_sum, 1e-15, 1.0))
-                    diag = bkd.reshape(diag, (1,))
-                    elems.append(diag)
-                else:
-                    elems.append(bkd.zeros((1,)))
-            rows.append(bkd.concatenate(elems))
+        first = bkd.concatenate([bkd.ones((1,)), bkd.zeros((d - 1,))])
+        rows = [first]
+        for i, ratios in enumerate(self._row_ratios(), start=1):
+            inverse_norm = 1.0 / bkd.sqrt(1.0 + bkd.sum(ratios * ratios))
+            rows.append(
+                bkd.concatenate(
+                    [
+                        ratios * inverse_norm,
+                        bkd.reshape(inverse_norm, (1,)),
+                        bkd.zeros((d - 1 - i,)),
+                    ]
+                )
+            )
         return bkd.stack(rows, axis=0)
 
     def correlation_matrix(self) -> Array:
@@ -136,14 +165,19 @@ class CholeskyCorrelationParameterization(Generic[Array]):
         """
         Compute log|Sigma| = 2 * sum(log(L_ii)).
 
+        With ``L_ii = 1 / sqrt(1 + sum_j x_ij^2)`` this is
+        ``-sum_i log1p(sum_j x_ij^2)``, formed so.
+
         Returns
         -------
         Array
             Log determinant as a scalar Array (preserves autograd).
         """
-        L = self._build_cholesky_factor()
-        diag_L = self._bkd.get_diagonal(L)
-        return 2.0 * self._bkd.sum(self._bkd.log(diag_L))
+        bkd = self._bkd
+        total = bkd.zeros(())
+        for ratios in self._row_ratios():
+            total = total - bkd.log1p(bkd.sum(ratios * ratios))
+        return total
 
     def quad_form(self, z: Array) -> Array:
         """
