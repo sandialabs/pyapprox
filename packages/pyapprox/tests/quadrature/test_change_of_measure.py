@@ -11,8 +11,8 @@ from typing import Generic, Tuple
 
 import pytest
 
-from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
+from pyapprox.polynomials.univariate.transformed import TransformedBasis1D
 from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.quadrature.box_transform import BoxTransform
 from pyapprox.quadrature.change_of_measure import Lebesgue, change_of_measure
@@ -23,9 +23,11 @@ from pyapprox.util.backends.protocols import Array, Backend
 
 def _unit_legendre(bkd: Backend[Array], npoints: int) -> Tuple[Array, Array]:
     """Gauss-Legendre on [0, 1], probability weights."""
-    points, weights = AffineGaussRule(
+    basis = TransformedBasis1D(
         LegendrePolynomial1D(bkd), BoundedAffineTransform1D(bkd, 0.0, 1.0)
-    )(npoints)
+    )
+    basis.set_nterms(npoints)
+    points, weights = basis.gauss_quadrature_rule(npoints)
     return points, bkd.flatten(weights)
 
 

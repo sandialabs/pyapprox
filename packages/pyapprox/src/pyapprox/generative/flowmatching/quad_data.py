@@ -14,9 +14,9 @@ from typing import Callable, Generic, Optional, Tuple
 
 import numpy as np
 
-from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.polynomials.univariate.globalpoly.hermite import HermitePolynomial1D
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
+from pyapprox.polynomials.univariate.transformed import TransformedBasis1D
 from pyapprox.polynomials.univariate.transforms import BoundedAffineTransform1D
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -140,12 +140,14 @@ def gauss_legendre_rule(bkd: Backend[Array]) -> QuadRule1D[Array]:
     Returns a callable ``(n) -> (nodes, weights)`` where nodes has
     shape ``(n,)`` and weights has shape ``(n,)``, summing to 1.
     """
-    gauss = AffineGaussRule(
+    basis = TransformedBasis1D(
         LegendrePolynomial1D(bkd), BoundedAffineTransform1D(bkd, 0.0, 1.0)
     )
 
     def rule(n: int) -> Tuple[Array, Array]:
-        pts, wts = gauss(n)
+        if basis.nterms() < n:
+            basis.set_nterms(n)
+        pts, wts = basis.gauss_quadrature_rule(n)
         return pts[0, :], bkd.flatten(wts)
 
     return rule
@@ -157,10 +159,12 @@ def gauss_hermite_rule(bkd: Backend[Array]) -> QuadRule1D[Array]:
     Returns a callable ``(n) -> (nodes, weights)`` where nodes has
     shape ``(n,)`` and weights has shape ``(n,)``, summing to 1.
     """
-    gauss = AffineGaussRule(HermitePolynomial1D(bkd, rho=0.0, prob_meas=True))
+    polynomial = HermitePolynomial1D(bkd, rho=0.0, prob_meas=True)
 
     def rule(n: int) -> Tuple[Array, Array]:
-        pts, wts = gauss(n)
+        if polynomial.nterms() < n:
+            polynomial.set_nterms(n)
+        pts, wts = polynomial.gauss_quadrature_rule(n)
         return pts[0, :], bkd.flatten(wts)
 
     return rule

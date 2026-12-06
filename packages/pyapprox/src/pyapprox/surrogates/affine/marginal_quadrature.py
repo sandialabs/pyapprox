@@ -14,35 +14,14 @@ integrating out input variables of a function
 
 from typing import Optional, Sequence, Tuple
 
-from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.quadrature.subset_rules import TensorProductRule, TensorProductSubsetRules
 from pyapprox.surrogates.affine.marginal_bases import (
     MarginalPairingProtocol,
     _checked_pairing,
+    create_basis_1d,
 )
 from pyapprox.util.backends.protocols import Array, Backend
-
-
-def marginal_gauss_rule(
-    marginal: MarginalProtocol[Array],
-    bkd: Backend[Array],
-    pairing: Optional[MarginalPairingProtocol[Array]] = None,
-) -> AffineGaussRule[Array]:
-    """Return the Gauss rule of a marginal's orthonormal polynomial.
-
-    The polynomial and its map come from ``pairing`` (default
-    :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`);
-    the rule's points lie in the marginal's domain and its weights sum
-    to 1. The rule pickles, so factories may hold it.
-
-    Raises
-    ------
-    TypeError
-        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
-    """
-    pair = _checked_pairing(pairing).pair(marginal, bkd)
-    return AffineGaussRule(pair.polynomial, pair.transform)
 
 
 def gauss_rule_for_marginal(
@@ -55,7 +34,9 @@ def gauss_rule_for_marginal(
 
     Returns quadrature points in the marginal's physical domain and
     probability-measure weights (summing to 1), for computing
-    expectations E[f(X)].
+    expectations E[f(X)]: the Gauss rule of the marginal's
+    :func:`~pyapprox.surrogates.affine.marginal_bases.create_basis_1d`
+    basis, whose polynomial and map come from ``pairing``.
 
     Parameters
     ----------
@@ -74,8 +55,19 @@ def gauss_rule_for_marginal(
         Quadrature points in physical domain. Shape: (1, npoints)
     weights : Array
         Probability-measure weights summing to 1. Shape: (npoints, 1)
+
+    Raises
+    ------
+    TypeError
+        If ``pairing`` does not satisfy ``MarginalPairingProtocol``.
+    ValueError
+        If ``npoints`` is not positive.
     """
-    return marginal_gauss_rule(marginal, bkd, pairing)(npoints)
+    if npoints < 1:
+        raise ValueError(f"npoints must be positive, got {npoints}")
+    basis = create_basis_1d(marginal, bkd, pairing)
+    basis.set_nterms(npoints)
+    return basis.gauss_quadrature_rule(npoints)
 
 
 def _gauss_rule_1d(
@@ -85,7 +77,7 @@ def _gauss_rule_1d(
     pairing: MarginalPairingProtocol[Array],
 ) -> Tuple[Array, Array]:
     """Return a marginal's Gauss rule as points (1, n) and weights (n,)."""
-    points, weights = marginal_gauss_rule(marginal, bkd, pairing)(npoints)
+    points, weights = gauss_rule_for_marginal(marginal, npoints, bkd, pairing)
     return points, bkd.flatten(weights)
 
 

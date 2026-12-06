@@ -1,18 +1,15 @@
-"""Tests for AffineGaussRule."""
+"""Gauss rules on intervals: Lebesgue weights, and affine images by basis."""
 
 import math
-import pickle
 
 import pytest
 
-from pyapprox.polynomials.univariate.gauss_rule import (
-    AffineGaussRule,
-    lebesgue_gauss_legendre,
-)
+from pyapprox.polynomials.univariate.gauss_rule import lebesgue_gauss_legendre
 from pyapprox.polynomials.univariate.globalpoly import (
     HermitePolynomial1D,
     LegendrePolynomial1D,
 )
+from pyapprox.polynomials.univariate.transformed import TransformedBasis1D
 from pyapprox.polynomials.univariate.transforms import (
     BoundedAffineTransform1D,
     UnboundedAffineTransform1D,
@@ -46,13 +43,16 @@ class TestLebesgueGaussLegendre:
             lebesgue_gauss_legendre(0.0, 1.0, 0, bkd)
 
 
-class TestAffineGaussRule:
+class TestTransformedBasisGaussRule:
+    """Gauss rules on an affine image come from the transformed basis."""
+
     def test_legendre_on_interval(self, bkd: Backend[Array]) -> None:
         """3-point Gauss-Legendre on [2, 6]: 4 and 4 +- 2 sqrt(3/5)."""
-        rule = AffineGaussRule(
+        basis = TransformedBasis1D(
             LegendrePolynomial1D(bkd), BoundedAffineTransform1D(bkd, 2.0, 6.0)
         )
-        points, weights = rule(3)
+        basis.set_nterms(3)
+        points, weights = basis.gauss_quadrature_rule(3)
         offset = 2.0 * math.sqrt(3.0 / 5.0)
         bkd.assert_allclose(points, bkd.asarray([[4.0 - offset, 4.0, 4.0 + offset]]))
         bkd.assert_allclose(
@@ -61,46 +61,13 @@ class TestAffineGaussRule:
 
     def test_mapped_hermite_moments(self, bkd: Backend[Array]) -> None:
         """Hermite mapped by loc 1.5, scale 0.5 has mean 1.5, variance 0.25."""
-        rule = AffineGaussRule(
+        basis = TransformedBasis1D(
             HermitePolynomial1D(bkd, rho=0.0, prob_meas=True),
             UnboundedAffineTransform1D(bkd, loc=1.5, scale=0.5),
         )
-        points, weights = rule(5)
+        basis.set_nterms(5)
+        points, weights = basis.gauss_quadrature_rule(5)
         first = bkd.dot(points, weights)[0]
         second = bkd.dot(points**2, weights)[0]
         bkd.assert_allclose(first, bkd.asarray([1.5]), rtol=1e-14)
         bkd.assert_allclose(second - first**2, bkd.asarray([0.25]), rtol=1e-13)
-
-    def test_without_transform_is_canonical(self, bkd: Backend[Array]) -> None:
-        poly = LegendrePolynomial1D(bkd)
-        poly.set_nterms(4)
-        expected = poly.gauss_quadrature_rule(4)
-        points, weights = AffineGaussRule(LegendrePolynomial1D(bkd))(4)
-        bkd.assert_allclose(points, expected[0])
-        bkd.assert_allclose(weights, expected[1])
-
-    def test_grows_with_npoints(self, bkd: Backend[Array]) -> None:
-        rule = AffineGaussRule(LegendrePolynomial1D(bkd))
-        assert rule(2)[0].shape == (1, 2)
-        assert rule(7)[0].shape == (1, 7)
-        assert rule(3)[0].shape == (1, 3)
-
-    def test_pickle_round_trip(self, numpy_bkd: Backend[Array]) -> None:
-        rule = AffineGaussRule(
-            LegendrePolynomial1D(numpy_bkd),
-            BoundedAffineTransform1D(numpy_bkd, -1.0, 4.0),
-        )
-        restored = pickle.loads(pickle.dumps(rule))
-        numpy_bkd.assert_allclose(restored(5)[0], rule(5)[0])
-        numpy_bkd.assert_allclose(restored(5)[1], rule(5)[1])
-
-    def test_rejects_bad_arguments(self, numpy_bkd: Backend[Array]) -> None:
-        with pytest.raises(TypeError, match="GaussPolynomialProtocol"):
-            AffineGaussRule("not a polynomial")  # type: ignore[arg-type]
-        with pytest.raises(TypeError, match="Univariate1DTransformProtocol"):
-            AffineGaussRule(
-                LegendrePolynomial1D(numpy_bkd),
-                "not a transform",  # type: ignore[arg-type]
-            )
-        with pytest.raises(ValueError, match="positive"):
-            AffineGaussRule(LegendrePolynomial1D(numpy_bkd))(0)

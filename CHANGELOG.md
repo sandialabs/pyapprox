@@ -37,7 +37,7 @@ section is renamed to the version number when a release is tagged (see
 - A `pairing` argument, satisfying
   `pyapprox.surrogates.affine.marginal_bases.MarginalPairingProtocol`
   (`pair(marginal, bkd) -> MarginalPolynomial`), on `create_basis_1d`,
-  `create_bases_1d`, `transform_for_marginal`, `marginal_gauss_rule`,
+  `create_bases_1d`, `transform_for_marginal`,
   `gauss_rule_for_marginal`, `cubature_for_marginals`,
   `marginal_subset_rules` and `create_pce_from_marginals`, and on the
   sparse-grid `GaussLagrangeFactory`, `LejaLagrangeFactory`,
@@ -315,15 +315,10 @@ section is renamed to the version number when a release is tagged (see
   `gauss_rule_for_marginal` and, with `ProbabilityMeasureQuadratureFactory`,
   lives in `pyapprox.surrogates.affine.marginal_quadrature` (the old
   factory module path still resolves, with a deprecation warning).
-  `marginal_gauss_rule(marginal, bkd)` returns the rule as an object.
-- `AffineGaussRule(polynomial, transform=None)` in
-  `pyapprox.polynomials.univariate.gauss_rule`: the Gauss rule of any
-  orthonormal polynomial mapped by an affine transform (e.g.
-  Gauss-Legendre on [a, b]), with no distribution object. It pickles, so
-  `TensorProductQuadratureFactory` and
-  `ProbabilityMeasureQuadratureFactory` now build picklable rules (they
-  held lambdas before). `TensorProductQuadratureRule` accepts any
-  callable `rule(npoints) -> (points, weights)`.
+  A Gauss rule on an affine image of a polynomial's domain, with no
+  distribution object, is the basis's own:
+  `TransformedBasis1D(polynomial, transform).gauss_quadrature_rule(n)`
+  after `set_nterms(n)`.
 - **Breaking: `OrthonormalPolynomial1D` is one concrete class taking a
   recurrence.** `OrthonormalPolynomial1D(recurrence)` accepts any object
   satisfying `RecurrenceProtocol` (`bkd()`, `extend(ab, nterms)`,

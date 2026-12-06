@@ -15,7 +15,7 @@ from pyapprox.probability.univariate.uniform import UniformMarginal
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.surrogates.affine.marginal_quadrature import (
     cubature_for_marginals,
-    marginal_gauss_rule,
+    gauss_rule_for_marginal,
     marginal_subset_rules,
 )
 from pyapprox.util.backends.protocols import Array, Backend
@@ -44,7 +44,7 @@ class TestCubatureForMarginals:
         npoints_1d = [3, 4, 2]
         samples, weights = cubature_for_marginals(marginals, npoints_1d, bkd)
         rules_1d = [
-            marginal_gauss_rule(m, bkd)(n) for m, n in zip(marginals, npoints_1d)
+            gauss_rule_for_marginal(m, n, bkd) for m, n in zip(marginals, npoints_1d)
         ]
         expected_samples = cartesian_product_samples(
             [bkd.flatten(points) for points, _ in rules_1d], bkd

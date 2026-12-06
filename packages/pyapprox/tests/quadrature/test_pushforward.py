@@ -10,7 +10,6 @@ from typing import Generic, Tuple
 
 import pytest
 
-from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
 from pyapprox.quadrature.box_transform import BoxTransform
 from pyapprox.quadrature.pushforward import (
@@ -26,7 +25,9 @@ from pyapprox.util.protocols.sampling import QuadratureSamplerProtocol
 
 def _legendre(bkd: Backend[Array], nvars: int, npoints: int) -> Tuple[Array, Array]:
     """Gauss-Legendre tensor rule on [-1, 1]^nvars, probability weights."""
-    points, weights = AffineGaussRule(LegendrePolynomial1D(bkd))(npoints)
+    polynomial = LegendrePolynomial1D(bkd)
+    polynomial.set_nterms(npoints)
+    points, weights = polynomial.gauss_quadrature_rule(npoints)
     return TensorProductRule([(points, bkd.flatten(weights))] * nvars, bkd)()
 
 

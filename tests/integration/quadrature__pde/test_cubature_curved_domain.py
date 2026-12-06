@@ -16,7 +16,6 @@ import math
 from typing import Generic, Protocol, Tuple
 
 from pyapprox.pde.collocation.mesh.transforms.polar import PolarTransform
-from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
 from pyapprox.quadrature.change_of_measure import Lebesgue, change_of_measure
 from pyapprox.quadrature.cubature import StroudCdD2
@@ -28,7 +27,9 @@ from pyapprox.util.backends.protocols import Array, Backend
 
 def _legendre(bkd: Backend[Array], nvars: int, npoints: int) -> Tuple[Array, Array]:
     """Gauss-Legendre tensor rule on [-1, 1]^nvars, probability weights."""
-    points, weights = AffineGaussRule(LegendrePolynomial1D(bkd))(npoints)
+    polynomial = LegendrePolynomial1D(bkd)
+    polynomial.set_nterms(npoints)
+    points, weights = polynomial.gauss_quadrature_rule(npoints)
     return TensorProductRule([(points, bkd.flatten(weights))] * nvars, bkd)()
 
 
