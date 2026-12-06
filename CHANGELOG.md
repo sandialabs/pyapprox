@@ -215,19 +215,20 @@ section is renamed to the version number when a release is tagged (see
   `(1,)` instead of Python floats**, so derivatives with respect to the
   hyperparameters flow through them. Callers that need a float convert
   with `bkd.to_float(...)`.
-- **Breaking: `FunctionMarginalizer` integrates against a measure its
-  rules state.** `FunctionMarginalizer(function, rule_provider)` no
-  longer takes `bkd` (it uses the function's) and takes a
-  `SubsetRuleProviderProtocol` in place of `QuadratureFactoryProtocol`:
-  for any subset of variables it returns an integrator with
-  `integrate(func)` and `measure()` (`MeasuredIntegratorProtocol`), so a
-  fixed rule and an adaptive integrator are both passed in configured.
-  `integrated_measure(keep_indices)` reports what a reduction
-  integrates against. Providers: `quadrature.subset_rules.
-  TensorProductSubsetRules` (product measures, from one 1-D rule per
-  variable, each declaring its measure), `lebesgue_box_subset_rules
-  (domain, npoints_1d, bkd)` (replaces `TensorProductQuadratureFactory`;
-  for marginal densities), `surrogates.affine.marginal_quadrature.
+- **Breaking: `FunctionMarginalizer` takes rule providers.**
+  `FunctionMarginalizer(function, rule_provider)` no longer takes `bkd`
+  (it uses the function's) and takes a `SubsetRuleProviderProtocol` in
+  place of `QuadratureFactoryProtocol`: for any subset of variables it
+  returns an integrator with `integrate(func)` (`IntegratorProtocol`), so
+  a fixed rule and an adaptive integrator are both passed in configured.
+  What the rules integrate against is fixed by how the provider was
+  built. Providers: `quadrature.subset_rules.TensorProductSubsetRules
+  (factors, bkd)` (product measures, from one 1-D rule per variable
+  given as points `(1, n)` and weights `(n,)`); for marginal densities
+  (replacing `TensorProductQuadratureFactory`), its factors are
+  `polynomials.univariate.gauss_rule.lebesgue_gauss_legendre(lb, ub,
+  npoints, bkd)`, Gauss-Legendre with weights summing to the interval's
+  length; `surrogates.affine.marginal_quadrature.
   marginal_subset_rules(marginals, npoints_1d, bkd)` (replaces
   `ProbabilityMeasureQuadratureFactory`; for expectations), and
   `FixedSubsetRules(indices, rule, bkd)` (one rule for one subset, any
@@ -237,7 +238,7 @@ section is renamed to the version number when a release is tagged (see
 - **Removed: `TensorProductQuadratureFactory` and
   `ProbabilityMeasureQuadratureFactory`.** Their weights meant Lebesgue
   or probability depending on which was picked; use the providers
-  above, whose rules state their measure.
+  above.
 - **Breaking: `StroudCdD2/3/5` integrate against the uniform probability
   measure on [-1, 1]^d.** Their weights sum to 1, so `integrate` returns
   the mean of the integrand over the cube; it used to return the
