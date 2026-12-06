@@ -21,6 +21,7 @@ from pyapprox.probability.copula.bivariate.frank import FrankCopula
 from pyapprox.probability.copula.bivariate.gaussian import (
     BivariateGaussianCopula,
 )
+from pyapprox.probability.copula.bivariate.gumbel import GumbelCopula
 from pyapprox.probability.copula.correlation.cholesky import (
     CholeskyCorrelationParameterization,
 )
@@ -40,7 +41,7 @@ class _Bivariate(Protocol[Array]):
     def h_inverse(self, v: Array, u2: Array) -> Array: ...
 
 
-_FAMILIES = ("gaussian", "clayton", "frank")
+_FAMILIES = ("gaussian", "clayton", "frank", "gumbel")
 
 
 def _copula(family: str, param: float, bkd: Backend[Array]) -> _Bivariate[Array]:
@@ -48,6 +49,8 @@ def _copula(family: str, param: float, bkd: Backend[Array]) -> _Bivariate[Array]
         return BivariateGaussianCopula(param, bkd)
     if family == "frank":
         return FrankCopula(param, bkd)
+    if family == "gumbel":
+        return GumbelCopula(param, bkd)
     return ClaytonCopula(param, bkd)
 
 
@@ -108,14 +111,18 @@ class TestFromCDF:
         """h_inverse(h_ref, u2) recovers the known u1 to its conditioning.
 
         Rows whose h rounds to 0 or 1, or where u1 given h is worse
-        conditioned than 1e3, cannot determine u1 and are left out.
+        conditioned than 1e3, cannot determine u1 and are left out. A
+        family that forms u1 = exp(-x1) (Clayton, Gumbel) carries x1's
+        rounding, eps |log u1| / 2 relative (7.7e-14 at u1 = 1e-300), so
+        two of those are allowed on top.
         """
         kept = [r for r in rows if 0.0 < r[2] < 1.0 and r[4] < math.log(1e3)]
         copula = _copula(family, param, bkd)
         u1 = copula.h_inverse(
             bkd.asarray([[r[2] for r in kept]]), bkd.asarray([[r[1] for r in kept]])
         )
-        tol = 1e-13 * max(1.0, max(math.exp(r[4]) for r in kept))
+        log_floor = max(abs(math.log(r[0])) for r in kept) * 2.2e-16
+        tol = 1e-13 * max(1.0, max(math.exp(r[4]) for r in kept)) + log_floor
         bkd.assert_allclose(u1, bkd.asarray([[r[0] for r in kept]]), rtol=tol)
 
     @pytest.mark.parametrize("family, param, rows", _CASES, ids=_IDS)
@@ -152,6 +159,12 @@ class TestTailDependence:
             ("frank", -10.0, 0.0, 0.0),
             ("frank", 0.5, 0.0, 0.0),
             ("frank", 50.0, 0.0, 0.0),
+            # Gumbel's lower limit 0 is approached like
+            # u^(2^(1/theta) - 1): e^-33 at theta = 10, u = 1e-200, but
+            # only 2e-3 at theta = 50, so 50 is left out.
+            ("gumbel", 1.5, 0.0, 2.0 - 2.0 ** (1.0 / 1.5)),
+            ("gumbel", 3.0, 0.0, 2.0 - 2.0 ** (1.0 / 3.0)),
+            ("gumbel", 10.0, 0.0, 2.0 - 2.0 ** (1.0 / 10.0)),
         ],
     )
     def test_coefficients(
@@ -192,6 +205,8 @@ class TestKendallTau:
             ("frank", -10.0),
             ("frank", 0.5),
             ("frank", 10.0),
+            ("gumbel", 1.5),
+            ("gumbel", 3.0),
         ],
     )
     def test_against_closed_form(
@@ -279,4 +294,33 @@ class TestKnownJointDistributions:
         actual = copula.logpdf(bkd.asarray(survival)) + bkd.asarray(
             log_marginals[None, :]
         )
+        bkd.assert_allclose(actual, bkd.asarray(expected[None, :]), rtol=1e-12)
+
+    @pytest.mark.parametrize("theta", [1.0, 1.5, 3.0, 10.0, 50.0])
+    def test_gumbel_is_copula_of_logistic_extreme_value(
+        self, bkd: Backend[Array], theta: float
+    ) -> None:
+        """Bivariate logistic extreme-value law with standard Gumbel
+        marginals: F(x, y) = exp(-z), z = (e^(-theta x) + e^(-theta y))^(1/theta),
+        so f(x, y) = F e^(-theta (x + y)) z^(1 - 2 theta) (z + theta - 1).
+
+        Its copula is Gumbel(theta), so c(F(x), F(y)) f(x) f(y) = f(x, y)
+        with scipy's gumbel_r marginals. x = -6 is u = e^(-e^6) = 1e-175,
+        Gumbel's lower tail. The upper points stay at x <= 4 (u = 1 - 0.018):
+        through u near 1 the density loses eps / (1 - u), as elsewhere.
+        """
+        x = np.array([0.0, -6.0, 1.0, -2.0, 4.0, -6.0])
+        y = np.array([0.3, -5.0, -6.0, 3.0, 4.0, 2.0])
+        log_z = np.logaddexp(-theta * x, -theta * y) / theta
+        expected = (
+            -np.exp(log_z)
+            - theta * (x + y)
+            + (1.0 - 2.0 * theta) * log_z
+            + np.log(np.exp(log_z) + theta - 1.0)
+        )
+        marginal = stats.gumbel_r()
+        u = np.vstack([marginal.cdf(x), marginal.cdf(y)])
+        log_marginals = marginal.logpdf(x) + marginal.logpdf(y)
+        copula = GumbelCopula(theta, bkd)
+        actual = copula.logpdf(bkd.asarray(u)) + bkd.asarray(log_marginals[None, :])
         bkd.assert_allclose(actual, bkd.asarray(expected[None, :]), rtol=1e-12)

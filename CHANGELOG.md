@@ -164,6 +164,13 @@ section is renamed to the version number when a release is tagged (see
   `isf`, `logpdf`) and raise `TypeError` for a marginal without them;
   every continuous marginal in `pyapprox.probability.univariate` has
   both.
+- **Breaking: `GumbelCopula` stores `theta` itself.** Its
+  hyperparameter, formerly `log_theta_minus_1` (`theta = 1 + exp(s)`,
+  `s` in [-50, 10], so `theta = 1` was stored as `1 + 9e-14`), is now
+  `theta` with bounds [1, 100], and the constructor refuses `theta`
+  above 100. `theta = 1` is exact independence, the corner u = (1, 1)
+  included. Values set through `hyp_list()` are `theta`, not its log
+  excess.
 - **Breaking: OED sampling strategies are passed as objects, not
   names.** `create_kl_oed_objective` takes `outer_strategy=` and
   `inner_strategy=` (default `GaussStrategy()`) in place of
@@ -667,6 +674,19 @@ section is renamed to the version number when a release is tagged (see
   relative at 1e-3, meaningless at 1e-6); it is now
   `(4 / theta^2) int_0^theta ((t/2) coth(t/2) - 1) dt`, exact to
   1e-14 there.
+- `GumbelCopula` clipped `u` and the h-function output to
+  `[1e-10, 1 - 1e-10]` and inverted the h-function by 60 bisection steps
+  on that interval, with no derivative in `v`, `u2` or `theta`: against
+  references derived from the CDF, `logpdf` was off by up to 0.78
+  relative and `h_function`/`h_inverse` by factors up to 1e294 in the
+  tails. It now works in `x = -log u` and `log x` without overflow or
+  rounding `a = A^(1/theta)` itself (to 1e-13 for `theta` from
+  1 + 1e-6 to 50, down to u = 1e-300). `h_inverse` is closed form
+  through the Wright omega function: SciPy's `wrightomega` as a
+  constant, moved by one Halley step in backend operations, so its
+  first and second derivatives in `v`, `u2` and `theta` are exact. At
+  u = 0 or 1 the methods return their one-sided limits; the density's
+  corners (0, 0) and (1, 1) take the limit along the diagonal, `+inf`.
 - `GaussianMarginal.cdf` was `0.5 (1 + erf(z / sqrt 2))`, which loses
   relative accuracy in the lower tail (2e-8 near z = -6) and is exactly
   0 below about z = -8.3; `invcdf` was `sqrt 2 erfinv(2p - 1)`, -inf
