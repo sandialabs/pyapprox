@@ -11,17 +11,15 @@ section is renamed to the version number when a release is tagged (see
 
 ### Added
 
-- `pyapprox.quadrature.pushforward.Cubature(rule, transform)`: a
-  reference rule (points and probability weights for a declared
-  reference measure, `ReferenceRuleProtocol`) whose points a transform
-  (`CubatureTransformProtocol`, `map_from_canonical(samples)`) maps to
-  the physical domain. The weights are unchanged, so the rule integrates
-  against the pushforward measure, returned by `measure()`. A transform
-  maps whatever points it is given; pairing it with a suitable rule is
-  the caller's. Reference measures are in
-  `pyapprox.quadrature.measures`; `pyapprox.quadrature.box_transform.
-  BoxTransform` maps [-1, 1]^d onto a box. Integrate against another
-  measure by multiplying the integrand by the density ratio.
+- `pyapprox.quadrature.pushforward.pushforward(points, weights,
+  transform) -> (points, weights)`: maps a reference rule's points by a
+  transform (`CubatureTransformProtocol`, `map_from_canonical(samples)`)
+  and keeps its probability weights, so the result integrates against
+  the pushforward of the reference measure. No measure is declared or
+  checked: a transform maps whatever points it is given, and pairing it
+  with a suitable rule is the caller's.
+  `pyapprox.quadrature.box_transform.BoxTransform` maps [-1, 1]^d onto a
+  box. Integrate against another measure with `change_of_measure`.
 - `pyapprox.quadrature.change_of_measure.change_of_measure(points,
   weights, reference_log_density, transform, target) -> (points,
   weights)`: maps reference points by the transform and reweights their
@@ -32,12 +30,10 @@ section is renamed to the version number when a release is tagged (see
   does); the caller passes log rho at the points, shape (1, nsamples).
   `Lebesgue(bkd)` is the target for volume and area integrals.
 - `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals
-  (marginals, npoints_1d, bkd)`: a `Cubature` for independent marginals.
-  It tensorizes each marginal's orthonormal-polynomial Gauss rule on the
-  canonical domain (`marginal_canonical_rule`, reference measure the
-  `ProductReference` of one `CanonicalMarginalReference` per variable)
-  and maps each variable onto its marginal's domain
-  (`MarginalCanonicalTransform`); `integrate(f)` returns E[f(X)].
+  (marginals, npoints_1d, bkd) -> (points, weights)`: the tensor product
+  of each marginal's orthonormal-polynomial Gauss rule mapped onto the
+  marginal's domain, with probability weights, so
+  `quadrature_sum(f(points), weights, bkd)` is E[f(X)].
 - A `pairing` argument, satisfying
   `pyapprox.surrogates.affine.marginal_bases.MarginalPairingProtocol`
   (`pair(marginal, bkd) -> MarginalPolynomial`), on `create_basis_1d`,
@@ -49,13 +45,9 @@ section is renamed to the version number when a release is tagged (see
   polynomial and map for each marginal; the default, `DefaultPairing`,
   is the library's choice (`polynomial_for_marginal`), so omitting it
   changes nothing.
-- `pyapprox.quadrature.CommonMeasureTensorRule(factors)` and
-  `MixedMeasureTensorRule(factors)`: tensor products of 1-D reference
-  rules (e.g. `pyapprox.quadrature.univariate_reference.ReferenceRule1D`).
-  The first requires one measure for every factor and declares its
-  d-variate version; the
-  second accepts factors on any measures and declares their
-  `pyapprox.quadrature.ProductReference`.
+- `pyapprox.quadrature.TensorProductRule(factors, bkd)`: the tensor
+  product of 1-D rules given as (points (1, n), weights (n,)) pairs,
+  points varying fastest in the last variable.
 - Backend methods `ndtri` (standard normal quantile, accurate in the
   tails), `xlogy` (`x log y` with `0 log 0 = 0`) and `stop_gradient`
   (the value with no derivative: `v + (s - stop_gradient(s))` attaches
@@ -262,9 +254,8 @@ section is renamed to the version number when a release is tagged (see
   measure on [-1, 1]^d.** Their weights sum to 1, so `integrate` returns
   the mean of the integrand over the cube; it used to return the
   Lebesgue integral, with weights summing to 2^d. Multiply by `2**nvars`
-  for the old value. Each rule now declares its measure through
-  `reference_measure()` and can be mapped onto any box with
-  `Cubature(rule, BoxTransform(domain, bkd))`.
+  for the old value. Map a rule onto any box with
+  `pushforward(*rule(), BoxTransform(domain, bkd))`.
 - **Breaking: quadrature rules' `integrate(func)` follows the sample
   convention.** `func` returns values of shape `(nqoi, nsamples)`, as
   every `FunctionProtocol` does, and `integrate` returns `(nqoi, 1)`.
@@ -779,16 +770,16 @@ section is renamed to the version number when a release is tagged (see
   `pyapprox.surrogates.affine.basis` and `pyapprox.surrogates.affine`.
   For E[f(X)] under independent marginals use
   `pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals`;
-  for canonical-domain rules, `pyapprox.quadrature.CommonMeasureTensorRule`
-  or `MixedMeasureTensorRule` over `ReferenceRule1D` factors; stored
-  points and weights need no class.
+  for canonical-domain rules, `pyapprox.quadrature.TensorProductRule`
+  over 1-D (points, weights) pairs; stored points and weights need no
+  class.
 - **Breaking:** `pyapprox.quadrature.TensorProductQuadratureRule`, a
   tensor product of 1-D rules that declared no measure. For E[f(X)]
   under independent marginals use `cubature_for_marginals(marginals,
   npoints_1d, bkd)` (the same points and weights as the tensor of
   `gauss_rule_for_marginal` rules); for canonical-domain rules,
-  `CommonMeasureTensorRule` or `MixedMeasureTensorRule` over
-  `ReferenceRule1D` factors. `ParameterizedTensorProductQuadratureRule`
+  `TensorProductRule(factors, bkd)` over 1-D (points, weights) pairs.
+  `ParameterizedTensorProductQuadratureRule`
   stays, with the same API.
 - **Breaking:** `register_sampler`, `get_sampler` and `list_samplers`
   from `pyapprox.expdesign.quadrature` (the name registry of sampling
