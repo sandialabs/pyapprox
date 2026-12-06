@@ -24,7 +24,6 @@ import math
 from abc import abstractmethod
 from typing import Generic, Optional, TypeVar
 
-from pyapprox.util.backends.protocols import ArrayProtocol, Backend
 from pyapprox.linalg.operators.algebra import Transposed
 from pyapprox.linalg.operators.formats import FormatProtocol
 from pyapprox.linalg.operators.protocols import (
@@ -38,6 +37,7 @@ from pyapprox.linalg.operators.solvers import (
     merge_column_reports,
     require_square,
 )
+from pyapprox.util.backends.protocols import ArrayProtocol, Backend
 
 V = TypeVar("V")
 # The small dense array type of the space's reductions, a backend array.

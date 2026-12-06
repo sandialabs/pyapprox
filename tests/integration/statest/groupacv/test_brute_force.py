@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.statest.groupacv import (
     BruteForceSubsetFitter,
     BruteForceSubsetResult,

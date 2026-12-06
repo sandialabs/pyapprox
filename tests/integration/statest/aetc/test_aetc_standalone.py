@@ -7,14 +7,14 @@ They will remain after the legacy module is deleted.
 import numpy as np
 import pytest
 
-from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
-    ScipyTrustConstr,
-)
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
     ScipyDifferentialEvolution,
 )
-from pyapprox.optimization.minimize.chained.chained import Chained
-from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
+)
 from pyapprox.statest.aetc.aetcblue import AETCBLUE
 from pyapprox.statest.aetc.aetcmc import AETCMC
 from pyapprox.statest.aetc.base import AETC

@@ -56,13 +56,13 @@ than a feature.
 from dataclasses import dataclass, field
 from typing import Callable, Generic, Optional, Sequence
 
-from pyapprox.functions.derivatives import Derivatives
 from pyapprox.evaluation.protocols import MarshalError
 from pyapprox.evaluation.records import (
     Decoded,
     Outcome,
     Request,
 )
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 #: Effectively no limit on samples per task. Large enough that the

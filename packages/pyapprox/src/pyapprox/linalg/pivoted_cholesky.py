@@ -17,13 +17,13 @@ import numpy as np
 
 NumbaScalarKernelFn = Callable[[np.ndarray, np.ndarray, np.ndarray], float]
 
-from pyapprox.util.backends.numpy import NumpyBkd
-from pyapprox.util.backends.protocols import Array, Array_co, Backend
 from pyapprox.linalg.row_blocking import (
     NoBlocking,
     RowBlockingProtocol,
     row_block_ranges,
 )
+from pyapprox.util.backends.numpy import NumpyBkd
+from pyapprox.util.backends.protocols import Array, Array_co, Backend
 from pyapprox.util.optional_deps import package_available
 
 #: A pivot whose residual diagonal is at most this fraction of the largest

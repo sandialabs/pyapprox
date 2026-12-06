@@ -10,7 +10,6 @@ for small dense problems and as a verification oracle, not for speed.
 import warnings
 from typing import Generic, Optional, Sequence, TypeVar
 
-from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.linalg.operators.algebra import Transposed
 from pyapprox.linalg.operators.descriptor import SpaceDescriptor, check_column
 from pyapprox.linalg.operators.protocols import (
@@ -25,6 +24,7 @@ from pyapprox.linalg.operators.solvers import (
     require_format,
     require_square,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 _SYMMETRY_RTOL = 1e-12
 # The vector type of a row set given to a row edit; see FormatProtocol.

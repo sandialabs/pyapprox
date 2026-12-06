@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
 from pyapprox.statest.known import KnownMean, KnownVariance
 from pyapprox.util.backends.numpy import NumpyBkd
 

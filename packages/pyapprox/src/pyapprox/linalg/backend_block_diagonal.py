@@ -12,7 +12,6 @@ through the blocks and the operands is preserved; ``out`` is ignored.
 import warnings
 from typing import Generic, Optional, Sequence, TypeVar
 
-from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.linalg.backend_dense import (
     BackendRowSet,
     require_backend_dtype,
@@ -31,6 +30,7 @@ from pyapprox.linalg.operators.solvers import (
     require_format,
     require_square,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 # The vector type of a row set given to a row edit; see FormatProtocol.
 W = TypeVar("W")

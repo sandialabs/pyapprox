@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.linalg.pivoted_cholesky import KernelLike
 from pyapprox.linalg.randomized import SymmetricMatVecOperator
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class KernelMatVecOperator(SymmetricMatVecOperator[Array]):

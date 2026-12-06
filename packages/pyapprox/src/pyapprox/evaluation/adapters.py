@@ -19,13 +19,13 @@ all of them.
 
 from typing import Generic, Optional
 
-from pyapprox.functions.derivatives import Derivatives
 from pyapprox.evaluation.protocols import EvaluatorProtocol
 from pyapprox.evaluation.records import (
     EvalResult,
     JobStatus,
     Request,
 )
+from pyapprox.functions.derivatives import Derivatives
 from pyapprox.util.backends.protocols import Array, Backend
 
 

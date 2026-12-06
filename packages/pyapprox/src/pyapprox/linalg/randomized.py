@@ -54,11 +54,11 @@ from typing import Callable, Generic, Optional, Tuple
 
 import numpy as np
 
-from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox.linalg.orthonormalize import (
     HouseholderQR,
     OrthonormalizerProtocol,
 )
+from pyapprox.util.backends.protocols import Array, Backend
 
 
 class MatVecOperator(Generic[Array], ABC):

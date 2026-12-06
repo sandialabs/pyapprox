@@ -30,7 +30,6 @@ substitution,
 from dataclasses import dataclass
 from typing import Generic, Optional, Sequence, TypeVar
 
-from pyapprox.util.backends.protocols import ArrayProtocol
 from pyapprox.linalg.operators.descriptor import SpaceDescriptor
 from pyapprox.linalg.operators.formats import MatrixFree
 from pyapprox.linalg.operators.protocols import (
@@ -44,6 +43,7 @@ from pyapprox.linalg.operators.solvers import (
     SolverHandleBase,
     SolverHandleProtocol,
 )
+from pyapprox.util.backends.protocols import ArrayProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)

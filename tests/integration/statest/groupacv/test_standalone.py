@@ -8,18 +8,18 @@ from mathematical definitions.
 import numpy as np
 import pytest
 
-from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
-from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
-    ScipyTrustConstr,
-)
-from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
-    ScipyDifferentialEvolution,
-)
-from pyapprox.optimization.minimize.chained.chained import Chained
-from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
 from pyapprox.functions.autograd import WithAutogradJacobian
 from pyapprox.functions.derivative_checks.derivative_checker import (
     DerivativeChecker,
+)
+from pyapprox.optimization.minimize.chained.chained import Chained
+from pyapprox.optimization.minimize.scipy.coordinates import BackendCoordinates
+from pyapprox.optimization.minimize.scipy.scipy_differential_evolution import (
+    ScipyDifferentialEvolution,
+)
+from pyapprox.optimization.minimize.scipy.scipy_slsqp import ScipySLSQP
+from pyapprox.optimization.minimize.scipy.scipy_trust_constr import (
+    ScipyTrustConstr,
 )
 from pyapprox.statest.acv import GMFEstimator, GRDEstimator, MFMCEstimator
 from pyapprox.statest.acv.variants import _allocate_samples_mfmc

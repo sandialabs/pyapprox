@@ -17,11 +17,11 @@ tolerance test.
 from dataclasses import dataclass
 from typing import Generic, Optional, Protocol, TypeVar, runtime_checkable
 
-from pyapprox.util.backends.protocols import ArrayProtocol
 from pyapprox.linalg.operators import (
     InnerProductSpaceProtocol,
     SolverHandleProtocol,
 )
+from pyapprox.util.backends.protocols import ArrayProtocol
 
 V = TypeVar("V")
 A = TypeVar("A", bound=ArrayProtocol)
