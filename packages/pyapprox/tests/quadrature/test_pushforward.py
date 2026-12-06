@@ -21,7 +21,6 @@ from pyapprox.quadrature.measures import (
 from pyapprox.quadrature.pushforward import (
     Cubature,
     CubatureSequence,
-    M,
     PushforwardMeasure,
     ReferenceSequenceProtocol,
 )
@@ -84,20 +83,16 @@ class _UnitCubeRule(Generic[Array]):
         return self._bkd.full((self._nvars, 1), 0.5), self._bkd.ones((1,))
 
 
-class _GridSequence(Generic[Array, M]):
+class _GridSequence(Generic[Array]):
     """Point i is (-1 + (2i + 1) / 64) in every variable; equal weights."""
 
-    def __init__(self, bkd: Backend[Array], measure: M) -> None:
+    def __init__(self, bkd: Backend[Array], nvars: int) -> None:
         self._bkd = bkd
-        self._measure = measure
-        self._nvars = measure.nvars
+        self._nvars = nvars
         self._next = 0
 
     def bkd(self) -> Backend[Array]:
         return self._bkd
-
-    def reference_measure(self) -> M:
-        return self._measure
 
     def nvars(self) -> int:
         return self._nvars
@@ -117,10 +112,8 @@ class _GridSequence(Generic[Array, M]):
         self._next = 0
 
 
-def _grid(
-    bkd: Backend[Array], nvars: int
-) -> _GridSequence[Array, UniformSymmetricCube]:
-    return _GridSequence(bkd, UniformSymmetricCube(nvars))
+def _grid(bkd: Backend[Array], nvars: int) -> _GridSequence[Array]:
+    return _GridSequence(bkd, nvars)
 
 
 def _box(bkd: Backend[Array]) -> BoxTransform[Array]:
@@ -215,13 +208,8 @@ class TestCubatureSequence:
         again, _ = sequence.sample(3)
         bkd.assert_allclose(again, first, rtol=0.0)
 
-    def test_measure_is_pushforward(self, bkd: Backend[Array]) -> None:
-        box = _box(bkd)
-        sequence = CubatureSequence(_grid(bkd, 2), box)
-        measure = sequence.measure()
-        assert measure.reference == UniformSymmetricCube(2)
-        assert measure.transform is box
-        assert sequence.nvars() == 2
+    def test_nvars_is_the_sequences(self, bkd: Backend[Array]) -> None:
+        assert CubatureSequence(_grid(bkd, 2), _box(bkd)).nvars() == 2
 
     def test_satisfies_sampler_protocols(self, bkd: Backend[Array]) -> None:
         assert isinstance(_grid(bkd, 2), ReferenceSequenceProtocol)
@@ -239,12 +227,6 @@ class TestCubatureSequence:
     def test_rejects_non_transform(self, bkd: Backend[Array]) -> None:
         with pytest.raises(TypeError, match="CubatureTransformProtocol"):
             CubatureSequence(_grid(bkd, 2), object())  # type: ignore[arg-type]
-
-    def test_maps_points_from_any_reference(self, bkd: Backend[Array]) -> None:
-        unit = _GridSequence(bkd, UniformUnitCube(2))
-        reference_samples, _ = _GridSequence(bkd, UniformUnitCube(2)).sample(3)
-        samples, _ = CubatureSequence(unit, _box(bkd)).sample(3)
-        bkd.assert_allclose(samples[0], reference_samples[0] + 1.0, rtol=1e-15)
 
 
 class TestBoxTransform:

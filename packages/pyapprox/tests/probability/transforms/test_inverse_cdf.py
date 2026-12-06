@@ -12,7 +12,6 @@ from pyapprox.probability.joint.independent import IndependentJoint
 from pyapprox.probability.transforms.inverse_cdf import InverseCDFTransform
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
-from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.quadrature.pushforward import CubatureSequence
 from pyapprox.quadrature.sampling.halton import HaltonSampler
 from pyapprox.quadrature.sampling.latin_hypercube import LatinHypercubeSampler
@@ -72,12 +71,6 @@ class TestInverseCDFTransform:
             InverseCDFTransform(_standard_normal(bkd, 2)),
         ).sample(1)
         bkd.assert_allclose(samples, bkd.full((2, 1), -float("inf")))
-
-    def test_measure_is_pushforward_of_unit_cube(self, bkd: Backend[Array]) -> None:
-        transform = InverseCDFTransform(_joint(bkd))
-        measure = CubatureSequence(HaltonSampler(2, bkd), transform).measure()
-        assert measure.reference == UniformUnitCube(2)
-        assert measure.transform is transform
 
     def test_rejects_non_joint(self) -> None:
         with pytest.raises(TypeError, match="JointInvCDFProtocol"):

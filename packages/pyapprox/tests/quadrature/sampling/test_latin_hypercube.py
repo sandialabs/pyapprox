@@ -1,7 +1,6 @@
 import numpy as np
 import pytest
 
-from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.quadrature.pushforward import ReferenceSequenceProtocol
 from pyapprox.quadrature.sampling.latin_hypercube import LatinHypercubeSampler
 from pyapprox.util.backends.protocols import Array, Backend
@@ -28,10 +27,9 @@ class TestLatinHypercubeSampler:
         assert weights.shape == (nsamples,)
         bkd.assert_allclose(bkd.full((nsamples,), 1.0 / nsamples), weights)
 
-    def test_reference_measure_is_unit_cube(self, bkd: Backend[Array]) -> None:
+    def test_is_reference_sequence(self, bkd: Backend[Array]) -> None:
         sampler = LatinHypercubeSampler(3, bkd, seed=0)
         assert isinstance(sampler, ReferenceSequenceProtocol)
-        assert sampler.reference_measure() == UniformUnitCube(3)
 
     def test_latin_hypercube_property(self, bkd: Backend[Array]) -> None:
         nvars, nsamples = 4, 20

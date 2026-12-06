@@ -37,7 +37,6 @@ from pyapprox.probability.univariate import (
     GaussianMarginal,
     UniformMarginal,
 )
-from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.quadrature.pushforward import CubatureSequence
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -376,9 +375,7 @@ class TestGaussianQuadratureSampler:
 class TestOEDQuadratureSampler:
     """Tests for OED quadrature sampler with single joint sampler."""
 
-    def _joint_sampler(
-        self, ndim: int, bkd: Backend[Array]
-    ) -> CubatureSequence[Array, UniformUnitCube]:
+    def _joint_sampler(self, ndim: int, bkd: Backend[Array]) -> CubatureSequence[Array]:
         """Scrambled Halton points mapped to independent standard normals."""
         return CubatureSequence(
             HaltonSampler(ndim, bkd, seed=42),

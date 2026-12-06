@@ -60,8 +60,8 @@ class ReferenceRuleProtocol(Protocol, Generic[Array, M_co]):
 
 
 @runtime_checkable
-class ReferenceSequenceProtocol(Protocol, Generic[Array, M_co]):
-    """A point set that grows on request, for a declared reference measure.
+class ReferenceSequenceProtocol(Protocol, Generic[Array]):
+    """A point set with probability weights that grows on request.
 
     Successive calls to :meth:`sample` continue the sequence; :meth:`reset`
     returns it to its start.
@@ -69,10 +69,6 @@ class ReferenceSequenceProtocol(Protocol, Generic[Array, M_co]):
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
-        ...
-
-    def reference_measure(self) -> M_co:
-        """Return the measure the points approximate."""
         ...
 
     def nvars(self) -> int:
@@ -206,17 +202,18 @@ class Cubature(Generic[Array, M]):
         )
 
 
-class CubatureSequence(Generic[Array, M]):
+class CubatureSequence(Generic[Array]):
     """A reference sequence whose points are mapped by a transform.
 
-    The weights are the sequence's, unchanged, so the points approximate
-    the pushforward of the reference measure, which :meth:`measure`
-    returns. Each call to :meth:`sample` continues the sequence.
+    The weights are the sequence's, unchanged, so the mapped points
+    approximate the pushforward by the transform of the measure the
+    sequence approximates. Each call to :meth:`sample` continues the
+    sequence.
 
     Parameters
     ----------
-    sequence : ReferenceSequenceProtocol[Array, M]
-        Points and probability weights for the reference measure.
+    sequence : ReferenceSequenceProtocol[Array]
+        Points and probability weights on the reference domain.
     transform : CubatureTransformProtocol[Array]
         Map from the reference domain to the physical domain.
 
@@ -231,7 +228,7 @@ class CubatureSequence(Generic[Array, M]):
 
     def __init__(
         self,
-        sequence: ReferenceSequenceProtocol[Array, M],
+        sequence: ReferenceSequenceProtocol[Array],
         transform: CubatureTransformProtocol[Array],
     ) -> None:
         if not isinstance(sequence, ReferenceSequenceProtocol):
@@ -251,19 +248,14 @@ class CubatureSequence(Generic[Array, M]):
             )
         self._sequence = sequence
         self._transform = transform
-        self._measure = PushforwardMeasure(sequence.reference_measure(), transform)
 
     def bkd(self) -> Backend[Array]:
         """Return the computational backend."""
         return self._sequence.bkd()
 
-    def measure(self) -> PushforwardMeasure[Array, M]:
-        """Return the measure the points approximate."""
-        return self._measure
-
     def nvars(self) -> int:
         """Return the number of variables."""
-        return self._measure.reference.nvars
+        return self._sequence.nvars()
 
     def sample(self, nsamples: int) -> Tuple[Array, Array]:
         """Return the next physical points (nvars, nsamples) and weights (nsamples,)."""
@@ -275,4 +267,7 @@ class CubatureSequence(Generic[Array, M]):
         self._sequence.reset()
 
     def __repr__(self) -> str:
-        return f"CubatureSequence(reference={self._measure.reference!r})"
+        return (
+            f"CubatureSequence(sequence={self._sequence!r}, "
+            f"transform={self._transform!r})"
+        )

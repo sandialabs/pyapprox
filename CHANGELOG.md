@@ -187,8 +187,10 @@ section is renamed to the version number when a release is tagged (see
   transform does not, so an unscrambled sequence from `start_index=0`
   maps its first point to -inf (use `start_index >= 1` or
   `scramble=True`). `start_index` and `scramble` are now the third and
-  fourth positional parameters. Each sampler declares
-  `reference_measure() -> UniformUnitCube`.
+  fourth positional parameters. The samplers satisfy
+  `ReferenceSequenceProtocol` (`bkd`, `nvars`, `sample`, `reset`), which
+  declares no measure; `CubatureSequence` has no `measure()` and takes
+  one type parameter.
 - **Breaking: `GammaMarginal` takes `max_shape` in place of
   `quadrature_rule` and `nquad_samples`.** Its CDF no longer integrates
   by quadrature (see Fixed); `max_shape` (default 100) is the largest

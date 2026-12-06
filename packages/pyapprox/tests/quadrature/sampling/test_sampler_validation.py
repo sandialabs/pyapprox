@@ -8,7 +8,6 @@ from typing import Type, Union
 
 import pytest
 
-from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.quadrature.pushforward import ReferenceSequenceProtocol
 from pyapprox.quadrature.sampling import (
     HaltonSampler,
@@ -34,7 +33,6 @@ class TestSamplersAreReferenceSequences:
         sampler = sampler_cls(3, bkd, seed=0)
         assert isinstance(sampler, ReferenceSequenceProtocol)
         assert isinstance(sampler, QuadratureSamplerProtocol)
-        assert sampler.reference_measure() == UniformUnitCube(3)
 
     @pytest.mark.parametrize("sampler_cls", SAMPLER_CLASSES)
     def test_points_on_unit_cube_with_equal_weights(

@@ -19,7 +19,6 @@ sampling is required.
 
 from typing import Generic, Literal, Optional, Tuple
 
-from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -33,9 +32,10 @@ class LatinHypercubeSampler(Generic[Array]):
     better coverage than random sampling for numerical integration and
     space-filling designs for surrogate construction.
 
-    Implements ReferenceSequenceProtocol on the uniform measure of the
-    unit cube, and QuadratureSamplerProtocol, with the restriction that
-    `sample()` may only be called once per design (see Notes).
+    Implements ReferenceSequenceProtocol and QuadratureSamplerProtocol,
+    with the restriction that `sample()` may only be called once per
+    design (see Notes); the points approximate the uniform measure on the
+    unit cube.
 
     Parameters
     ----------
@@ -141,10 +141,6 @@ class LatinHypercubeSampler(Generic[Array]):
             Number of variables.
         """
         return self._nvars
-
-    def reference_measure(self) -> UniformUnitCube:
-        """Return the uniform measure on [0, 1]^nvars that the points approximate."""
-        return UniformUnitCube(self._nvars)
 
     def reset(self) -> None:
         """Reset the sampler so a new design can be generated.

@@ -10,7 +10,6 @@ transform such as
 
 from typing import Generic, Optional, Tuple
 
-from pyapprox.quadrature.measures import UniformUnitCube
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -22,8 +21,8 @@ class SobolSampler(Generic[Array]):
     via scipy, with equal weights. Provides better coverage than random
     sampling for numerical integration.
 
-    Implements ReferenceSequenceProtocol on the uniform measure of the
-    unit cube, and QuadratureSamplerProtocol.
+    Implements ReferenceSequenceProtocol and QuadratureSamplerProtocol;
+    the points approximate the uniform measure on the unit cube.
 
     Parameters
     ----------
@@ -104,10 +103,6 @@ class SobolSampler(Generic[Array]):
             Number of variables.
         """
         return self._nvars
-
-    def reference_measure(self) -> UniformUnitCube:
-        """Return the uniform measure on [0, 1]^nvars that the points approximate."""
-        return UniformUnitCube(self._nvars)
 
     def reset(self) -> None:
         """Reset to starting index."""
