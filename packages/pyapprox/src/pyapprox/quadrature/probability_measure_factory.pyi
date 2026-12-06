@@ -11,26 +11,9 @@ from pyapprox.surrogates.affine.marginal_bases import MarginalPairingProtocol
 from pyapprox.surrogates.affine.marginal_bases import _checked_pairing
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.surrogates.affine.marginal_quadrature import (
-    marginal_gauss_rule as marginal_gauss_rule,
-)
-from pyapprox.surrogates.affine.marginal_quadrature import (
-    gauss_rule_for_marginal as gauss_rule_for_marginal,
-)
-from pyapprox.surrogates.affine.marginal_quadrature import (
-    _gauss_rule_1d as _gauss_rule_1d,
-)
-from pyapprox.surrogates.affine.marginal_quadrature import (
-    cubature_for_marginals as cubature_for_marginals,
-)
-from pyapprox.surrogates.affine.marginal_quadrature import (
-    marginal_subset_rules as marginal_subset_rules,
-)
-
-__all__ = [
-    "marginal_gauss_rule",
-    "gauss_rule_for_marginal",
-    "_gauss_rule_1d",
-    "cubature_for_marginals",
-    "marginal_subset_rules",
-]
+from pyapprox.surrogates.affine.marginal_quadrature import marginal_gauss_rule as marginal_gauss_rule
+from pyapprox.surrogates.affine.marginal_quadrature import gauss_rule_for_marginal as gauss_rule_for_marginal
+from pyapprox.surrogates.affine.marginal_quadrature import _gauss_rule_1d as _gauss_rule_1d
+from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals as cubature_for_marginals
+from pyapprox.surrogates.affine.marginal_quadrature import marginal_subset_rules as marginal_subset_rules
+__all__ = ['marginal_gauss_rule', 'gauss_rule_for_marginal', '_gauss_rule_1d', 'cubature_for_marginals', 'marginal_subset_rules']

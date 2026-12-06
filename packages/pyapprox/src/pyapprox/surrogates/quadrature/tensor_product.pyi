@@ -7,13 +7,11 @@ from typing import Protocol
 from typing import Sequence
 from typing import Tuple
 from typing import runtime_checkable
+from pyapprox.quadrature.subset_rules import TensorProductRule
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend
-from pyapprox.util.cartesian import cartesian_product_samples
-from pyapprox.util.cartesian import outer_product_weights
 from pyapprox.quadrature.tensor_product import UnivariateRule as UnivariateRule
 from pyapprox.quadrature.tensor_product import QuadratureGrowthRuleProtocol as QuadratureGrowthRuleProtocol
-from pyapprox.quadrature.tensor_product import _tensor_product as _tensor_product
 from pyapprox.quadrature.tensor_product import ParameterizedTensorProductQuadratureRule as ParameterizedTensorProductQuadratureRule
-__all__ = ['UnivariateRule', 'QuadratureGrowthRuleProtocol', '_tensor_product', 'ParameterizedTensorProductQuadratureRule']
+__all__ = ['UnivariateRule', 'QuadratureGrowthRuleProtocol', 'ParameterizedTensorProductQuadratureRule']

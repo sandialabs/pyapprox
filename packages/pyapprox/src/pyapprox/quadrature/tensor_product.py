@@ -1,9 +1,8 @@
 """Tensor product quadrature rules parameterized by level.
 
 :class:`ParameterizedTensorProductQuadratureRule` builds, for each level,
-the tensor product of univariate rules with a growth rule's number of
-points per dimension. A tensor rule over given 1-D rules is
-:class:`~pyapprox.quadrature.subset_rules.TensorProductRule`; for
+the :class:`~pyapprox.quadrature.subset_rules.TensorProductRule` of
+univariate rules with a growth rule's number of points per dimension; for
 expectations under marginals,
 :func:`~pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals`.
 """
@@ -18,12 +17,9 @@ from typing import (
     runtime_checkable,
 )
 
+from pyapprox.quadrature.subset_rules import TensorProductRule
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
-from pyapprox.util.cartesian import (
-    cartesian_product_samples,
-    outer_product_weights,
-)
 
 UnivariateRule = Callable[[int], Tuple[Array, Array]]
 """A 1-D rule, as the tensor product uses it: ``rule(npoints)`` returns
@@ -42,24 +38,6 @@ class QuadratureGrowthRuleProtocol(Protocol):
     def __call__(self, level: int) -> int:
         """Return the number of points at ``level``."""
         ...
-
-
-def _tensor_product(
-    bkd: Backend[Array],
-    univariate_rules: Sequence[UnivariateRule[Array]],
-    npoints_1d: Sequence[int],
-) -> Tuple[Array, Array]:
-    """Tensor points (nvars, n) and weights (n,), last variable fastest."""
-    samples_1d: List[Array] = []
-    weights_1d: List[Array] = []
-    for rule, npts in zip(univariate_rules, npoints_1d):
-        samples, weights = rule(npts)
-        samples_1d.append(bkd.flatten(samples))
-        weights_1d.append(bkd.flatten(weights))
-    return (
-        cartesian_product_samples(samples_1d, bkd),
-        outer_product_weights(weights_1d, bkd),
-    )
 
 
 class ParameterizedTensorProductQuadratureRule(Generic[Array]):
@@ -118,8 +96,12 @@ class ParameterizedTensorProductQuadratureRule(Generic[Array]):
         Tuple[Array, Array]
             (samples, weights) with shapes (nvars, nsamples) and (nsamples,)
         """
-        npoints_1d = [self._growth_rule(level)] * self._nvars
-        return _tensor_product(self._bkd, self._univariate_rules, npoints_1d)
+        npoints = self._growth_rule(level)
+        factors: List[Tuple[Array, Array]] = []
+        for rule in self._univariate_rules:
+            points, weights = rule(npoints)
+            factors.append((points, self._bkd.flatten(weights)))
+        return TensorProductRule(factors, self._bkd)()
 
     def integrate(
         self,
