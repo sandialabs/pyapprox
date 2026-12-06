@@ -3,10 +3,11 @@
 This module provides Stroud's cubature rules for the uniform probability
 measure on [-1, 1]^d: the weights sum to 1, so a rule returns the mean of
 the integrand over the cube. To integrate over another box, map the
-points with a transform (``Cubature`` with ``BoxTransform`` in
-:mod:`pyapprox.quadrature.pushforward`); the result is then the mean over
-that box. The Lebesgue integral is the mean times the volume of the box
-the points lie in: 2^d for [-1, 1]^d, prod(b_i - a_i) for a mapped box.
+points with an affine transform
+(:func:`~pyapprox.quadrature.pushforward.pushforward`); the result is
+then the mean over that box. The Lebesgue integral is the mean times the
+volume of the box the points lie in: 2^d for [-1, 1]^d, prod(b_i - a_i)
+for a mapped box.
 These rules are exact for polynomials up to a specified degree.
 
 Available rules:
@@ -22,7 +23,6 @@ Reference:
 import math
 from typing import Callable, Generic, List, Tuple
 
-from pyapprox.quadrature.measures import UniformSymmetricCube
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -90,10 +90,6 @@ class StroudCdD2(Generic[Array]):
 
         return samples, weights
 
-    def reference_measure(self) -> UniformSymmetricCube:
-        """Return the uniform probability measure on [-1, 1]^nvars."""
-        return UniformSymmetricCube(self._nvars)
-
     def __call__(self) -> Tuple[Array, Array]:
         """Return cubature samples and weights summing to 1."""
         return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
@@ -159,10 +155,6 @@ class StroudCdD3(Generic[Array]):
         weights = self._bkd.full((nsamples,), 1.0 / nsamples)
 
         return samples, weights
-
-    def reference_measure(self) -> UniformSymmetricCube:
-        """Return the uniform probability measure on [-1, 1]^nvars."""
-        return UniformSymmetricCube(self._nvars)
 
     def __call__(self) -> Tuple[Array, Array]:
         """Return cubature samples and weights summing to 1."""
@@ -261,10 +253,6 @@ class StroudCdD5(Generic[Array]):
         weights = self._bkd.asarray(point_weights)
 
         return samples, weights
-
-    def reference_measure(self) -> UniformSymmetricCube:
-        """Return the uniform probability measure on [-1, 1]^nvars."""
-        return UniformSymmetricCube(self._nvars)
 
     def __call__(self) -> Tuple[Array, Array]:
         """Return cubature samples and weights summing to 1."""

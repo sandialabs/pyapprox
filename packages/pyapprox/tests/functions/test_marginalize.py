@@ -22,9 +22,7 @@ from pyapprox.polynomials.univariate.globalpoly.jacobi import (
 from pyapprox.polynomials.univariate.globalpoly.quadrature import (
     GaussQuadratureRule,
 )
-from pyapprox.quadrature.measures import UniformSymmetricCube
-from pyapprox.quadrature.tensor_reference import CommonMeasureTensorRule
-from pyapprox.quadrature.univariate_reference import ReferenceRule1D
+from pyapprox.quadrature.subset_rules import TensorProductRule
 from pyapprox.util.backends.protocols import Array, Backend
 
 
@@ -37,7 +35,7 @@ class _AffineRule(Generic[Array]):
 
     def __init__(
         self,
-        tp_rule: CommonMeasureTensorRule[Array, UniformSymmetricCube],
+        tp_rule: TensorProductRule[Array],
         lb: Array,
         ub: Array,
         bkd: Backend[Array],
@@ -93,17 +91,11 @@ class _TestQuadratureFactory(Generic[Array]):
         return self._bkd
 
     def __call__(self, integrate_indices: Sequence[int]) -> _AffineRule[Array]:
-        tp = CommonMeasureTensorRule(
-            [
-                ReferenceRule1D(
-                    self._quad_rule,
-                    self._npoints_1d[i],
-                    UniformSymmetricCube(1),
-                    self._bkd,
-                )
-                for i in integrate_indices
-            ]
-        )
+        factors = []
+        for i in integrate_indices:
+            points, weights = self._quad_rule(self._npoints_1d[i])
+            factors.append((points, self._bkd.flatten(weights)))
+        tp = TensorProductRule(factors, self._bkd)
         lb = self._bkd.asarray([float(self._domain[i, 0]) for i in integrate_indices])
         ub = self._bkd.asarray([float(self._domain[i, 1]) for i in integrate_indices])
         return _AffineRule(tp, lb, ub, self._bkd)

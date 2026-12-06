@@ -597,8 +597,7 @@ def plot_ft_vs_mc(model, prior, marginals, bkd, axes):
 
     # True moments via tensor-product Gauss quadrature
     nquad = 20
-    quad_rule = cubature_for_marginals(marginals, [nquad] * nvars, bkd)
-    quad_pts, quad_wts = quad_rule()
+    quad_pts, quad_wts = cubature_for_marginals(marginals, [nquad] * nvars, bkd)
     qoi_quad = bkd.to_numpy(model(quad_pts))[0]
     quad_wts_np = bkd.to_numpy(quad_wts)
     true_mean = (quad_wts_np @ qoi_quad).item()

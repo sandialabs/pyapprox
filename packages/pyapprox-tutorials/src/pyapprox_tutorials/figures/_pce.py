@@ -511,8 +511,7 @@ def plot_pce_vs_mc(
 
     # True moments via tensor-product Gauss quadrature
     nquad = 20
-    quad_rule = cubature_for_marginals(marginals, [nquad] * nvars, bkd)
-    quad_pts, quad_wts = quad_rule()
+    quad_pts, quad_wts = cubature_for_marginals(marginals, [nquad] * nvars, bkd)
     qoi_quad = model(quad_pts)
     qoi_quad_np = bkd.to_numpy(qoi_quad)
     quad_wts_np = bkd.to_numpy(quad_wts)

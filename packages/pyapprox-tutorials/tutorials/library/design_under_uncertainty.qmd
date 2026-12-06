@@ -276,8 +276,7 @@ from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginal
 
 # Tensor Gauss cubature for the random variables (indices 0-3); its
 # weights integrate against the product of the marginals
-quad_rule = cubature_for_marginals(marginals, [10, 10, 10, 10], bkd)
-quad_samples, quad_weights = quad_rule()
+quad_samples, quad_weights = cubature_for_marginals(marginals, [10, 10, 10, 10], bkd)
 
 n_quad = quad_samples.shape[1]
 ```

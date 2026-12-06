@@ -1,6 +1,6 @@
 """Cubature over curved domains through the collocation mesh transforms.
 
-Seam between ``quadrature`` (the consumer: ``Cubature`` and its
+Seam between ``quadrature`` (the consumer: ``pushforward`` and its
 ``CubatureTransformProtocol``) and ``pde.collocation`` (the provider: mesh
 transforms mapping [-1, 1]^d onto curved domains). A small adapter
 presents a mesh transform as a cubature transform, with no change to
@@ -20,42 +20,16 @@ from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
 from pyapprox.quadrature.change_of_measure import Lebesgue, change_of_measure
 from pyapprox.quadrature.cubature import StroudCdD2
-from pyapprox.quadrature.measures import UniformSymmetricCube
-from pyapprox.quadrature.pushforward import Cubature
-from pyapprox.quadrature.tensor_reference import CommonMeasureTensorRule
-from pyapprox.quadrature.univariate_reference import ReferenceRule1D
+from pyapprox.quadrature.pushforward import pushforward
+from pyapprox.quadrature.subset_rules import TensorProductRule
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 
 
-class _LegendreRule(Generic[Array]):
+def _legendre(bkd: Backend[Array], nvars: int, npoints: int) -> Tuple[Array, Array]:
     """Gauss-Legendre tensor rule on [-1, 1]^nvars, probability weights."""
-
-    def __init__(self, bkd: Backend[Array], nvars: int, npoints: int) -> None:
-        self._bkd = bkd
-        self._nvars = nvars
-        factor = ReferenceRule1D(
-            AffineGaussRule(LegendrePolynomial1D(bkd)),
-            npoints,
-            UniformSymmetricCube(1),
-            bkd,
-        )
-        self._rule = CommonMeasureTensorRule([factor] * nvars)
-
-    def bkd(self) -> Backend[Array]:
-        return self._bkd
-
-    def reference_measure(self) -> UniformSymmetricCube:
-        return UniformSymmetricCube(self._nvars)
-
-    def nvars(self) -> int:
-        return self._nvars
-
-    def nsamples(self) -> int:
-        return self._rule.nsamples()
-
-    def __call__(self) -> Tuple[Array, Array]:
-        return self._rule()
+    points, weights = AffineGaussRule(LegendrePolynomial1D(bkd))(npoints)
+    return TensorProductRule([(points, bkd.flatten(weights))] * nvars, bkd)()
 
 
 class _MeshTransform(Protocol, Generic[Array]):
@@ -97,10 +71,9 @@ def _polar(bkd: Backend[Array]) -> PolarTransform[Array]:
 
 class TestCurvedDomain:
     def test_points_lie_in_annulus(self, bkd: Backend[Array]) -> None:
-        cubature = Cubature(
-            _LegendreRule(bkd, 2, 5), _MeshTransformAdapter(_polar(bkd))
+        samples, weights = pushforward(
+            *_legendre(bkd, 2, 5), _MeshTransformAdapter(_polar(bkd))
         )
-        samples, weights = cubature()
         radius = bkd.sqrt(bkd.sum(samples**2, axis=0))
         assert bkd.to_bool(bkd.all(radius > 1.0))
         assert bkd.to_bool(bkd.all(radius < 2.0))
@@ -109,19 +82,18 @@ class TestCurvedDomain:
 
     def test_lebesgue_integral_through_jacobian(self, bkd: Backend[Array]) -> None:
         polar = _polar(bkd)
-        cubature = Cubature(_LegendreRule(bkd, 2, 20), _MeshTransformAdapter(polar))
+        samples, weights = pushforward(
+            *_legendre(bkd, 2, 20), _MeshTransformAdapter(polar)
+        )
         reference_volume = 4.0
-
-        def lebesgue(samples: Array) -> Array:
-            ratio = reference_volume * polar.jacobian_determinant(
-                polar.map_to_reference(samples)
-            )
-            values = bkd.stack([bkd.ones((samples.shape[1],)), samples[0]], axis=0)
-            return values * ratio[None, :]
+        ratio = reference_volume * polar.jacobian_determinant(
+            polar.map_to_reference(samples)
+        )
+        values = bkd.stack([bkd.ones((samples.shape[1],)), samples[0]], axis=0)
 
         # area = (pi/2)(2^2 - 1^2)/2 = 3 pi / 4; int x = (7/3) sin(pi/2) = 7/3
         bkd.assert_allclose(
-            cubature.integrate(lebesgue),
+            quadrature_sum(values * ratio[None, :], weights, bkd),
             bkd.asarray([[3.0 * math.pi / 4.0], [7.0 / 3.0]]),
             rtol=1e-13,
         )
@@ -130,18 +102,36 @@ class TestCurvedDomain:
         # det J = r * (1/2) * (pi/4) is linear in the reference radius,
         # so the degree-2 Stroud rule gets the area exactly.
         polar = _polar(bkd)
-        cubature = Cubature(StroudCdD2(bkd, 2), _MeshTransformAdapter(polar))
-        area = cubature.integrate(
-            lambda x: (
-                4.0 * polar.jacobian_determinant(polar.map_to_reference(x))[None, :]
-            )
+        samples, weights = pushforward(
+            *StroudCdD2(bkd, 2)(), _MeshTransformAdapter(polar)
         )
-        bkd.assert_allclose(area, bkd.asarray([[3.0 * math.pi / 4.0]]), rtol=1e-13)
+        ratio = 4.0 * polar.jacobian_determinant(polar.map_to_reference(samples))
+        bkd.assert_allclose(
+            quadrature_sum(ratio[None, :], weights, bkd),
+            bkd.asarray([[3.0 * math.pi / 4.0]]),
+            rtol=1e-13,
+        )
+
+    def test_stroud_change_of_measure_gives_area(self, bkd: Backend[Array]) -> None:
+        # The same area with the Jacobian moved into the weights.
+        points, weights = StroudCdD2(bkd, 2)()
+        _, area_weights = change_of_measure(
+            points,
+            weights,
+            bkd.full((1, points.shape[1]), -2.0 * math.log(2.0)),
+            _MeshTransformAdapter(_polar(bkd)),
+            Lebesgue(bkd),
+        )
+        bkd.assert_allclose(
+            bkd.sum(area_weights, keepdims=True),
+            bkd.asarray([3.0 * math.pi / 4.0]),
+            rtol=1e-13,
+        )
 
     def test_change_of_measure_gives_area(self, bkd: Backend[Array]) -> None:
         # Lebesgue target: w = |det J| / 2^-2; the rule's weights then sum
         # to the area, with no hand-written ratio in the integrand.
-        points, weights = _LegendreRule(bkd, 2, 20)()
+        points, weights = _legendre(bkd, 2, 20)
         samples, area_weights = change_of_measure(
             points,
             weights,

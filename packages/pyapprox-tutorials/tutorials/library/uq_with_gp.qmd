@@ -246,8 +246,7 @@ from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginal
 
 # Reference: true model evaluated on TP Gauss-Hermite quadrature
 nquad_ref = 5
-tp_rule = cubature_for_marginals(marginals, [nquad_ref] * nvars, bkd)
-X_quad, w_quad = tp_rule()                    # (nvars, 125), (125,)
+X_quad, w_quad = cubature_for_marginals(marginals, [nquad_ref] * nvars, bkd)                    # (nvars, 125), (125,)
 y_quad = model(X_quad)[:1, :]                 # true model at quad pts
 
 ref_mean = float(bkd.to_numpy(bkd.sum(w_quad * y_quad[0, :])))

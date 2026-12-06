@@ -35,7 +35,7 @@ class TestPCEDimensionReducer:
         )
 
         nquad = 5
-        pts, wts = cubature_for_marginals(marginals, [nquad] * 3, bkd)()
+        pts, wts = cubature_for_marginals(marginals, [nquad] * 3, bkd)
 
         # f(x,y,z) = 1 + x + 2y + 3z + xy + xz + yz + xyz
         x, y, z = pts[0], pts[1], pts[2]

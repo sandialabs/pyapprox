@@ -357,8 +357,7 @@ from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginal
 
 nquad = 40
 marginals = variable.marginals()
-quad_rule = cubature_for_marginals(marginals, [nquad] * len(marginals), bkd)
-quad_pts, quad_wts = quad_rule()
+quad_pts, quad_wts = cubature_for_marginals(marginals, [nquad] * len(marginals), bkd)
 
 qoi_quad = model(quad_pts)[0]  # tip deflection
 ```

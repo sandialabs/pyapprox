@@ -30,11 +30,10 @@ from pyapprox.probability.moments import (
 )
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
 from pyapprox.quadrature import ParameterizedTensorProductQuadratureRule
-from pyapprox.quadrature.measures import ProductReference
-from pyapprox.quadrature.pushforward import Cubature
+from pyapprox.quadrature.subset_rules import TensorProductRule
 from pyapprox.surrogates.affine.marginal_quadrature import (
-    cubature_for_marginals,
     gauss_rule_for_marginal,
+    marginal_subset_rules,
 )
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -112,9 +111,9 @@ class TestQuadratureMoments:
             for marginal in marginals
         ]
 
-    def _tensor_rule(self, bkd: Backend[Array]) -> Cubature[Array, ProductReference]:
+    def _tensor_rule(self, bkd: Backend[Array]) -> TensorProductRule[Array]:
         marginals = [GaussianMarginal(m, s, bkd) for m, s in zip(self._mu, self._std)]
-        return cubature_for_marginals(marginals, [2, 2, 2], bkd)
+        return marginal_subset_rules(marginals, [2, 2, 2], bkd)([0, 1, 2])
 
     def _exact(self) -> Tuple[np.ndarray, np.ndarray]:
         """Mean and covariance of (x[0:2], B x, A x)."""

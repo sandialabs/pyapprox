@@ -10,8 +10,7 @@ import pytest
 
 from pyapprox.quadrature.box_transform import BoxTransform
 from pyapprox.quadrature.cubature import StroudCdD2, StroudCdD3, StroudCdD5
-from pyapprox.quadrature.measures import UniformSymmetricCube
-from pyapprox.quadrature.pushforward import Cubature
+from pyapprox.quadrature.pushforward import pushforward
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
 
@@ -96,16 +95,15 @@ class TestStroudRules:
         rule = rule_class(bkd, 3)
         _, weights = rule()
         bkd.assert_allclose(bkd.sum(weights, keepdims=True), bkd.ones((1,)))
-        assert rule.reference_measure() == UniformSymmetricCube(3)
 
     def test_pushed_forward_onto_box(self, bkd: Backend[Array]) -> None:
         # Mean of x^2 y^2 under U[0, 2] x U[1, 4]: (4/3) * 7
-        cubature = Cubature(
-            StroudCdD5(bkd, 2),
+        samples, weights = pushforward(
+            *StroudCdD5(bkd, 2)(),
             BoxTransform(bkd.asarray([[0.0, 2.0], [1.0, 4.0]]), bkd),
         )
         bkd.assert_allclose(
-            cubature.integrate(lambda x: x[0:1] ** 2 * x[1:2] ** 2),
+            quadrature_sum(samples[0:1] ** 2 * samples[1:2] ** 2, weights, bkd),
             bkd.asarray([[28.0 / 3.0]]),
             rtol=1e-13,
         )

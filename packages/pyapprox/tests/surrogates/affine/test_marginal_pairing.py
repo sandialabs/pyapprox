@@ -18,6 +18,7 @@ from pyapprox.probability.protocols.distribution import MarginalProtocol
 from pyapprox.probability.univariate.beta import BetaMarginal
 from pyapprox.probability.univariate.gamma import GammaMarginal
 from pyapprox.probability.univariate.uniform import UniformMarginal
+from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.surrogates.affine.expansions.pce import create_pce_from_marginals
 from pyapprox.surrogates.affine.marginal_bases import (
     DefaultPairing,
@@ -59,8 +60,14 @@ class TestInjectedPairing:
 
     def test_cubature(self, bkd: Backend[Array]) -> None:
         marginals = [UniformMarginal(0.0, 1.0, bkd)]
-        cubature = cubature_for_marginals(marginals, [2], bkd, _ShiftedLegendre())
-        bkd.assert_allclose(cubature.integrate(_x), bkd.asarray([[1.0]]), rtol=1e-14)
+        samples, weights = cubature_for_marginals(
+            marginals, [2], bkd, _ShiftedLegendre()
+        )
+        bkd.assert_allclose(
+            quadrature_sum(_x(samples), weights, bkd),
+            bkd.asarray([[1.0]]),
+            rtol=1e-14,
+        )
 
     def test_subset_rules(self, bkd: Backend[Array]) -> None:
         marginals = [UniformMarginal(0.0, 1.0, bkd) for _ in range(2)]
@@ -98,10 +105,10 @@ class TestInjectedPairing:
 class TestDefaultPairing:
     def test_matches_omitted_pairing(self, bkd: Backend[Array]) -> None:
         marginals = [UniformMarginal(0.0, 1.0, bkd), UniformMarginal(-2.0, 3.0, bkd)]
-        samples, weights = cubature_for_marginals(marginals, [3, 4], bkd)()
+        samples, weights = cubature_for_marginals(marginals, [3, 4], bkd)
         injected_samples, injected_weights = cubature_for_marginals(
             marginals, [3, 4], bkd, DefaultPairing()
-        )()
+        )
         bkd.assert_allclose(injected_samples, samples, rtol=0.0, atol=0.0)
         bkd.assert_allclose(injected_weights, weights, rtol=0.0, atol=0.0)
 

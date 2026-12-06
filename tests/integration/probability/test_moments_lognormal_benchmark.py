@@ -17,7 +17,7 @@ from pyapprox.probability.moments import (
     SampledRule,
 )
 from pyapprox.probability.univariate.gaussian import GaussianMarginal
-from pyapprox.surrogates.affine.marginal_quadrature import cubature_for_marginals
+from pyapprox.surrogates.affine.marginal_quadrature import marginal_subset_rules
 from pyapprox.util.backends.protocols import Array, Backend
 from pyapprox_benchmarks.expdesign import (
     LinearGaussianNuisanceLognormalBenchmark,
@@ -102,7 +102,9 @@ class TestMomentsOnLognormalBenchmark:
         # 16 points per dimension converge the exponential moments to
         # rounding; the rule's first point is its extreme corner, which
         # also guards the accumulator against centring on an outlier.
-        rule = cubature_for_marginals(marginals, [16] * len(marginals), bkd)
+        rule = marginal_subset_rules(marginals, [16] * len(marginals), bkd)(
+            range(len(marginals))
+        )
         for batch_size in (None, 97):
             blocks = QuadratureMoments(
                 rule, self._evaluator(bench), batch_size=batch_size

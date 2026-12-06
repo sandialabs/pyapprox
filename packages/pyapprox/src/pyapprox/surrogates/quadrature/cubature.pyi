@@ -5,7 +5,6 @@ from typing import Callable
 from typing import Generic
 from typing import List
 from typing import Tuple
-from pyapprox.quadrature.measures import UniformSymmetricCube
 from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array
 from pyapprox.util.backends.protocols import Backend

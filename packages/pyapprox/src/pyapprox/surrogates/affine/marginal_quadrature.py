@@ -12,19 +12,13 @@ integrating out input variables of a function
 (:func:`marginal_subset_rules`, for ``FunctionMarginalizer``).
 """
 
-from dataclasses import dataclass
-from typing import Generic, Optional, Sequence, Tuple
+from typing import Optional, Sequence, Tuple
 
 from pyapprox.polynomials.univariate.gauss_rule import AffineGaussRule
 from pyapprox.probability.protocols.distribution import MarginalProtocol
-from pyapprox.quadrature.measures import ProductReference, ReferenceMeasure
-from pyapprox.quadrature.pushforward import Cubature
-from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
-from pyapprox.quadrature.tensor_reference import MixedMeasureTensorRule
-from pyapprox.quadrature.univariate_reference import ReferenceRule1D
+from pyapprox.quadrature.subset_rules import TensorProductRule, TensorProductSubsetRules
 from pyapprox.surrogates.affine.marginal_bases import (
     MarginalPairingProtocol,
-    MarginalPolynomial,
     _checked_pairing,
 )
 from pyapprox.util.backends.protocols import Array, Backend
@@ -84,126 +78,15 @@ def gauss_rule_for_marginal(
     return marginal_gauss_rule(marginal, bkd, pairing)(npoints)
 
 
-@dataclass(frozen=True)
-class CanonicalMarginalReference(ReferenceMeasure, Generic[Array]):
-    """One marginal on its polynomial's canonical domain.
-
-    The image of the marginal under ``pairing.transform``: the measure
-    ``pairing.polynomial`` is orthonormal under. Pushing it forward by
-    the inverse map gives the marginal. The reference of
-    :func:`cubature_for_marginals` is the
-    :class:`~pyapprox.quadrature.measures.ProductReference` of one of
-    these per variable.
-
-    Raises
-    ------
-    ValueError
-        If ``nvars`` is not 1.
-    """
-
-    pairing: MarginalPolynomial[Array]
-
-    def __post_init__(self) -> None:
-        super().__post_init__()
-        if self.nvars != 1:
-            raise ValueError(f"nvars must be 1, got {self.nvars}")
-
-
-def marginal_canonical_rule(
-    pairings: Sequence[MarginalPolynomial[Array]],
-    npoints_1d: Sequence[int],
+def _gauss_rule_1d(
+    marginal: MarginalProtocol[Array],
+    npoints: int,
     bkd: Backend[Array],
-) -> MixedMeasureTensorRule[Array]:
-    """Return the tensor of the pairings' Gauss rules on their canonical domains.
-
-    Factor i is the ``npoints_1d[i]``-point Gauss rule of
-    ``pairings[i].polynomial``, declaring
-    :class:`CanonicalMarginalReference` of that pairing; probability
-    weights summing to 1.
-
-    Parameters
-    ----------
-    pairings : Sequence[MarginalPolynomial[Array]]
-        One per variable. Each Gauss rule raises its polynomial's number
-        of terms as needed, so pass pairings no basis shares.
-    npoints_1d : Sequence[int]
-        Number of Gauss points per variable.
-    bkd : Backend[Array]
-        Computational backend.
-
-    Raises
-    ------
-    ValueError
-        If ``pairings`` and ``npoints_1d`` differ in length.
-    """
-    if len(pairings) != len(npoints_1d):
-        raise ValueError(
-            f"pairings and npoints_1d must have the same length, "
-            f"got {len(pairings)} and {len(npoints_1d)}"
-        )
-    return MixedMeasureTensorRule(
-        [
-            ReferenceRule1D(
-                AffineGaussRule(pairing.polynomial),
-                npoints,
-                CanonicalMarginalReference(1, pairing),
-                bkd,
-            )
-            for pairing, npoints in zip(pairings, npoints_1d)
-        ]
-    )
-
-
-class MarginalCanonicalTransform(Generic[Array]):
-    """Maps each variable from its polynomial's canonical domain to its marginal's.
-
-    :func:`cubature_for_marginals` builds it from the same pairings as
-    the canonical rule, so the map and the rule's points agree by
-    construction.
-
-    Parameters
-    ----------
-    pairings : Sequence[MarginalPolynomial[Array]]
-        One per variable; a pairing without a transform leaves its
-        variable unchanged.
-    bkd : Backend[Array]
-        Computational backend.
-    """
-
-    def __init__(
-        self, pairings: Sequence[MarginalPolynomial[Array]], bkd: Backend[Array]
-    ) -> None:
-        self._pairings = tuple(pairings)
-        self._bkd = bkd
-
-    def bkd(self) -> Backend[Array]:
-        """Return the computational backend."""
-        return self._bkd
-
-    def nvars(self) -> int:
-        """Return the number of variables."""
-        return len(self._pairings)
-
-    def map_from_canonical(self, samples: Array) -> Array:
-        """Map canonical points (nvars, n) onto the marginals' domains.
-
-        Raises
-        ------
-        ValueError
-            If ``samples`` is not (nvars, n).
-        """
-        nvars = len(self._pairings)
-        if samples.ndim != 2 or samples.shape[0] != nvars:
-            raise ValueError(
-                f"samples must have shape ({nvars}, n), got {tuple(samples.shape)}"
-            )
-        rows = []
-        for ii, pairing in enumerate(self._pairings):
-            row = samples[ii : ii + 1]
-            if pairing.transform is not None:
-                row = pairing.transform.map_from_canonical(row)
-            rows.append(row)
-        return self._bkd.concatenate(rows, axis=0)
+    pairing: MarginalPairingProtocol[Array],
+) -> Tuple[Array, Array]:
+    """Return a marginal's Gauss rule as points (1, n) and weights (n,)."""
+    points, weights = marginal_gauss_rule(marginal, bkd, pairing)(npoints)
+    return points, bkd.flatten(weights)
 
 
 def cubature_for_marginals(
@@ -211,16 +94,16 @@ def cubature_for_marginals(
     npoints_1d: Sequence[int],
     bkd: Backend[Array],
     pairing: Optional[MarginalPairingProtocol[Array]] = None,
-) -> Cubature[Array, ProductReference]:
+) -> Tuple[Array, Array]:
     """Return a tensor Gauss cubature for independent marginals.
 
     Each marginal is paired with its orthonormal polynomial by
     ``pairing`` (default
-    :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`).
-    The reference rule is the tensor product of the polynomials' Gauss
-    rules on their canonical domains; the transform maps each variable
-    onto its marginal's domain. The cubature integrates against the
-    product of the marginals: ``integrate(f)`` returns E[f(X)].
+    :class:`~pyapprox.surrogates.affine.marginal_bases.DefaultPairing`),
+    and factor i is that polynomial's ``npoints_1d[i]``-point Gauss rule
+    mapped onto the marginal's domain. The tensor product of the factors
+    integrates against the product of the marginals:
+    ``quadrature_sum(f(points), weights, bkd)`` is E[f(X)].
 
     Parameters
     ----------
@@ -233,6 +116,14 @@ def cubature_for_marginals(
     pairing : MarginalPairingProtocol[Array], optional
         Chooses each polynomial and map. Default: ``DefaultPairing``.
 
+    Returns
+    -------
+    points : Array
+        Points in the marginals' domains, varying fastest in the last
+        variable. Shape: (nvars, prod(npoints_1d))
+    weights : Array
+        Probability weights summing to 1. Shape: (prod(npoints_1d),)
+
     Raises
     ------
     TypeError
@@ -241,12 +132,19 @@ def cubature_for_marginals(
         If ``marginals`` and ``npoints_1d`` differ in length, or a marginal
         has no polynomial (see ``polynomial_for_marginal``).
     """
+    if len(marginals) != len(npoints_1d):
+        raise ValueError(
+            f"marginals and npoints_1d must have the same length, "
+            f"got {len(marginals)} and {len(npoints_1d)}"
+        )
     checked = _checked_pairing(pairing)
-    pairings = tuple(checked.pair(marginal, bkd) for marginal in marginals)
-    return Cubature(
-        marginal_canonical_rule(pairings, npoints_1d, bkd),
-        MarginalCanonicalTransform(pairings, bkd),
-    )
+    return TensorProductRule(
+        [
+            _gauss_rule_1d(marginal, npoints, bkd, checked)
+            for marginal, npoints in zip(marginals, npoints_1d)
+        ],
+        bkd,
+    )()
 
 
 def marginal_subset_rules(
@@ -257,8 +155,8 @@ def marginal_subset_rules(
 ) -> TensorProductSubsetRules[Array]:
     """Return subset rules for the product of independent marginals.
 
-    Factor i is the 1-D :func:`cubature_for_marginals` of ``marginals[i]``
-    with ``npoints_1d[i]`` Gauss points and the same ``pairing``, so the
+    Factor i is the Gauss rule of ``marginals[i]`` with ``npoints_1d[i]``
+    points and the same ``pairing``, as in :func:`cubature_for_marginals`, so the
     rule for any subset integrates against the product of those
     marginals (weights sum to 1). Use it to integrate out input
     variables of a function, e.g. for main effects in sensitivity
@@ -279,7 +177,7 @@ def marginal_subset_rules(
     checked = _checked_pairing(pairing)
     return TensorProductSubsetRules(
         [
-            cubature_for_marginals([marginal], [npoints], bkd, checked)()
+            _gauss_rule_1d(marginal, npoints, bkd, checked)
             for marginal, npoints in zip(marginals, npoints_1d)
         ],
         bkd,

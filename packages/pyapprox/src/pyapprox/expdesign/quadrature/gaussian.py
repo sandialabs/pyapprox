@@ -65,10 +65,9 @@ class GaussianQuadratureSampler(Generic[Array]):
     def _build_quadrature(self) -> Tuple[Array, Array]:
         """Build the tensor product Gauss-Hermite samples and weights."""
         marginals = [GaussianMarginal(0.0, 1.0, self._bkd) for _ in range(self._nvars)]
-        cubature = cubature_for_marginals(
+        return cubature_for_marginals(
             marginals, [self._npoints_1d] * self._nvars, self._bkd
         )
-        return cubature()
 
     def bkd(self) -> Backend[Array]:
         """Get the backend used for computations."""

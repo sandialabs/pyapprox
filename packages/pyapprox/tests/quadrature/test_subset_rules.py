@@ -10,26 +10,9 @@ from typing import Tuple
 
 import pytest
 
-from pyapprox.polynomials.univariate.gauss_rule import (
-    AffineGaussRule,
-    lebesgue_gauss_legendre,
-)
-from pyapprox.polynomials.univariate.globalpoly.jacobi import LegendrePolynomial1D
-from pyapprox.quadrature.measures import UniformSymmetricCube
+from pyapprox.polynomials.univariate.gauss_rule import lebesgue_gauss_legendre
 from pyapprox.quadrature.subset_rules import TensorProductSubsetRules
-from pyapprox.quadrature.univariate_reference import ReferenceRule1D
 from pyapprox.util.backends.protocols import Array, Backend
-
-
-def _legendre(
-    bkd: Backend[Array], npoints: int
-) -> ReferenceRule1D[Array, UniformSymmetricCube]:
-    return ReferenceRule1D(
-        AffineGaussRule(LegendrePolynomial1D(bkd)),
-        npoints,
-        UniformSymmetricCube(1),
-        bkd,
-    )
 
 
 def _uniform(
@@ -38,36 +21,6 @@ def _uniform(
     """Gauss-Legendre on [lb, ub] with probability weights."""
     points, weights = lebesgue_gauss_legendre(lb, ub, npoints, bkd)
     return points, weights / (ub - lb)
-
-
-class TestReferenceRule1D:
-    def test_declares_measure_and_probability_weights(
-        self, bkd: Backend[Array]
-    ) -> None:
-        rule = _legendre(bkd, 4)
-        points, weights = rule()
-        assert points.shape == (1, 4)
-        assert weights.shape == (4,)
-        assert rule.reference_measure() == UniformSymmetricCube(1)
-        bkd.assert_allclose(bkd.sum(weights, keepdims=True), bkd.ones((1,)))
-
-    def test_rejects_multivariate_measure(self, bkd: Backend[Array]) -> None:
-        with pytest.raises(ValueError, match="one variable"):
-            ReferenceRule1D(
-                AffineGaussRule(LegendrePolynomial1D(bkd)),
-                3,
-                UniformSymmetricCube(2),
-                bkd,
-            )
-
-    def test_rejects_nonpositive_npoints(self, bkd: Backend[Array]) -> None:
-        with pytest.raises(ValueError, match="positive"):
-            ReferenceRule1D(
-                AffineGaussRule(LegendrePolynomial1D(bkd)),
-                0,
-                UniformSymmetricCube(1),
-                bkd,
-            )
 
 
 class TestTensorProductSubsetRules:

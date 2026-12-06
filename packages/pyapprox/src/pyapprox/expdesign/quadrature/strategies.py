@@ -128,7 +128,7 @@ class GaussStrategy(Generic[Array]):
 
         # Gauss-Hermite on each marginal's canonical domain, mapped by
         # x = mean + std * z
-        return cubature_for_marginals(gaussians, [npoints_1d] * nvars, bkd)()
+        return cubature_for_marginals(gaussians, [npoints_1d] * nvars, bkd)
 
 
 class MCStrategy(Generic[Array]):

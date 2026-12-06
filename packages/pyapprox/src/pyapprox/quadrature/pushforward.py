@@ -13,50 +13,22 @@ from how the caller built the rule and the map; constructors that pair a
 distribution with its rule derive both from one owner.
 
 The weights are never rescaled here. An integral against another measure
-nu is the caller's: wrap the integrand with the density ratio dnu/d(T#mu)
-(the box volume for the Lebesgue measure on a box).
+nu is the caller's: reweight with
+:func:`~pyapprox.quadrature.change_of_measure.change_of_measure`, or
+multiply by the box volume for the Lebesgue measure on a box.
 
-A sequence that grows on request (quasi-Monte Carlo points, a Latin
-hypercube design) is mapped the same way by :class:`CubatureSequence`.
-For a joint distribution with an inverse CDF::
+A fixed rule is two arrays, so :func:`pushforward` is a function. A
+sequence that grows on request (quasi-Monte Carlo points, a Latin
+hypercube design) owns its position and is mapped by
+:class:`CubatureSequence`. For a joint distribution with an inverse
+CDF::
 
     CubatureSequence(SobolSampler(nvars, bkd), InverseCDFTransform(joint))
 """
 
-from dataclasses import dataclass
-from typing import Callable, Generic, Protocol, Tuple, TypeVar, runtime_checkable
+from typing import Generic, Protocol, Tuple, runtime_checkable
 
-from pyapprox.quadrature.measures import ReferenceMeasure
-from pyapprox.quadrature.weighted_sum import quadrature_sum
 from pyapprox.util.backends.protocols import Array, Backend
-
-M = TypeVar("M", bound=ReferenceMeasure)
-M_co = TypeVar("M_co", bound=ReferenceMeasure, covariant=True)
-
-
-@runtime_checkable
-class ReferenceRuleProtocol(Protocol, Generic[Array, M_co]):
-    """Points and probability weights for a declared reference measure."""
-
-    def bkd(self) -> Backend[Array]:
-        """Return the computational backend."""
-        ...
-
-    def reference_measure(self) -> M_co:
-        """Return the measure the weights integrate against."""
-        ...
-
-    def nvars(self) -> int:
-        """Return the number of variables."""
-        ...
-
-    def nsamples(self) -> int:
-        """Return the number of points."""
-        ...
-
-    def __call__(self) -> Tuple[Array, Array]:
-        """Return points (nvars, nsamples) and weights (nsamples,) summing to 1."""
-        ...
 
 
 @runtime_checkable
@@ -101,105 +73,50 @@ class CubatureTransformProtocol(Protocol, Generic[Array]):
         ...
 
 
-@dataclass(frozen=True)
-class PushforwardMeasure(Generic[Array, M]):
-    """The measure T#mu: ``reference`` mapped by ``transform``."""
-
-    reference: M
-    transform: CubatureTransformProtocol[Array]
-
-
-class Cubature(Generic[Array, M]):
-    """A reference rule whose points are mapped by a transform.
-
-    The weights are the reference rule's, unchanged, so the rule
-    integrates against the pushforward of the reference measure, which
-    :meth:`measure` returns.
+def pushforward(
+    points: Array, weights: Array, transform: CubatureTransformProtocol[Array]
+) -> Tuple[Array, Array]:
+    """Map a reference rule's points by ``transform``, keeping its weights.
 
     Parameters
     ----------
-    rule : ReferenceRuleProtocol[Array, M]
-        Points and probability weights for the reference measure.
+    points : Array
+        Reference points. Shape: (nvars, nsamples)
+    weights : Array
+        Probability weights for the reference measure. Shape: (nsamples,)
     transform : CubatureTransformProtocol[Array]
         Map from the reference domain to the physical domain.
+
+    Returns
+    -------
+    points : Array
+        Physical points. Shape: (nvars, nsamples)
+    weights : Array
+        The given weights. Shape: (nsamples,)
 
     Raises
     ------
     TypeError
-        If an argument does not satisfy its protocol.
+        If ``transform`` does not satisfy ``CubatureTransformProtocol``.
     ValueError
-        If the rule and the transform differ in their number of variables.
+        If ``points`` is not (transform.nvars(), n) or ``weights`` is not
+        (n,).
     """
-
-    def __init__(
-        self,
-        rule: ReferenceRuleProtocol[Array, M],
-        transform: CubatureTransformProtocol[Array],
-    ) -> None:
-        if not isinstance(rule, ReferenceRuleProtocol):
-            raise TypeError(
-                f"rule must satisfy ReferenceRuleProtocol, got {type(rule).__name__}"
-            )
-        if not isinstance(transform, CubatureTransformProtocol):
-            raise TypeError(
-                "transform must satisfy CubatureTransformProtocol, "
-                f"got {type(transform).__name__}"
-            )
-        if rule.nvars() != transform.nvars():
-            raise ValueError(
-                f"rule has {rule.nvars()} variables, transform has {transform.nvars()}"
-            )
-        self._bkd = rule.bkd()
-        self._measure = PushforwardMeasure(rule.reference_measure(), transform)
-        reference_samples, self._weights = rule()
-        self._samples = transform.map_from_canonical(reference_samples)
-
-    def bkd(self) -> Backend[Array]:
-        """Return the computational backend."""
-        return self._bkd
-
-    def measure(self) -> PushforwardMeasure[Array, M]:
-        """Return the measure the rule integrates against."""
-        return self._measure
-
-    def nvars(self) -> int:
-        """Return the number of variables."""
-        return self._measure.reference.nvars
-
-    def nsamples(self) -> int:
-        """Return the number of points."""
-        return self._samples.shape[1]
-
-    def __call__(self) -> Tuple[Array, Array]:
-        """Return physical points (nvars, nsamples) and weights (nsamples,)."""
-        return self._bkd.copy(self._samples), self._bkd.copy(self._weights)
-
-    def integrate(self, func: Callable[[Array], Array]) -> Array:
-        """Integrate ``func`` against :meth:`measure`.
-
-        Parameters
-        ----------
-        func : Callable[[Array], Array]
-            Maps physical points (nvars, nsamples) to values
-            (nqoi, nsamples).
-
-        Returns
-        -------
-        Array
-            The estimate. Shape: (nqoi, 1)
-
-        Raises
-        ------
-        ValueError
-            If the values are not (nqoi, nsamples).
-        """
-        return quadrature_sum(func(self._samples), self._weights, self._bkd)
-
-    def __repr__(self) -> str:
-        return (
-            f"Cubature(reference={self._measure.reference!r}, "
-            f"nsamples={self.nsamples()})"
+    if not isinstance(transform, CubatureTransformProtocol):
+        raise TypeError(
+            "transform must satisfy CubatureTransformProtocol, "
+            f"got {type(transform).__name__}"
         )
+    if points.ndim != 2 or points.shape[0] != transform.nvars():
+        raise ValueError(
+            f"points must have shape ({transform.nvars()}, n), "
+            f"got {tuple(points.shape)}"
+        )
+    if weights.shape != (points.shape[1],):
+        raise ValueError(
+            f"weights must have shape ({points.shape[1]},), got {tuple(weights.shape)}"
+        )
+    return transform.map_from_canonical(points), weights
 
 
 class CubatureSequence(Generic[Array]):

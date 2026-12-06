@@ -2,10 +2,9 @@
 
 :class:`ParameterizedTensorProductQuadratureRule` builds, for each level,
 the tensor product of univariate rules with a growth rule's number of
-points per dimension. A tensor rule at fixed points that declares its
-measure is :class:`~pyapprox.quadrature.tensor_reference.CommonMeasureTensorRule`
-or :class:`~pyapprox.quadrature.tensor_reference.MixedMeasureTensorRule`;
-for expectations under marginals,
+points per dimension. A tensor rule over given 1-D rules is
+:class:`~pyapprox.quadrature.subset_rules.TensorProductRule`; for
+expectations under marginals,
 :func:`~pyapprox.surrogates.affine.marginal_quadrature.cubature_for_marginals`.
 """
 

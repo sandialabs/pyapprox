@@ -9,10 +9,7 @@ a marginal are built by
 :func:`pyapprox.surrogates.affine.marginal_quadrature.gauss_rule_for_marginal`.
 
 Key classes:
-- CommonMeasureTensorRule: Tensor of 1-D reference rules on one measure,
-  declaring its d-variate version
-- MixedMeasureTensorRule: Tensor of 1-D reference rules on any measures,
-  declaring their ProductReference
+- TensorProductRule: Tensor product of 1-D (points, weights) rules
 - ParameterizedTensorProductQuadratureRule: Level-parameterized tensor product
 - StroudCdD2, StroudCdD3, StroudCdD5: Stroud cubature rules
 
@@ -28,17 +25,13 @@ from .cubature import (
     StroudCdD3,
     StroudCdD5,
 )
-from .measures import ProductReference
+from .subset_rules import TensorProductRule
 from .tensor_product import ParameterizedTensorProductQuadratureRule
-from .tensor_reference import CommonMeasureTensorRule, MixedMeasureTensorRule
 
 __all__ = [
     # Tensor product
     "ParameterizedTensorProductQuadratureRule",
-    # Tensor reference rules and their measures
-    "CommonMeasureTensorRule",
-    "MixedMeasureTensorRule",
-    "ProductReference",
+    "TensorProductRule",
     # Cubature
     "StroudCdD2",
     "StroudCdD3",
