@@ -11,6 +11,17 @@ section is renamed to the version number when a release is tagged (see
 
 ### Added
 
+- `pyapprox.quadrature.compression.MomentCompressor(bkd, solver,
+  selector=AllCandidates(bkd)).compress(points, weights, basis) ->
+  ((points, weights), diagnostics)`: compresses a rule to about as many
+  positive-weight nodes as the basis has functions, matching its moments
+  by non-negative least squares (pass the degree-2N basis to keep
+  degree-N Gram matrices). The solver (`pyapprox.linalg.nnls.ScipyNNLS`
+  or `EarlyStoppingLawsonHanson`) and the candidate selector satisfy
+  protocols the module owns, so `quadrature` imports neither `linalg` nor
+  `polynomials`. `pyapprox.polynomials.leja.candidates.
+  LejaSeededCandidates` proposes the rows a row-pivoted LU selects plus
+  random rows, fewer candidates than every node.
 - `pyapprox.quadrature.pushforward.pushforward(points, weights,
   transform) -> (points, weights)`: maps a reference rule's points by a
   transform (`CubatureTransformProtocol`, `map_from_canonical(samples)`)
