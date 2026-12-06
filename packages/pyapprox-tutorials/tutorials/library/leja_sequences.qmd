@@ -63,9 +63,7 @@ from pyapprox.polynomials.univariate import (
     GaussQuadratureRule,
     LagrangeBasis1D,
 )
-from pyapprox.polynomials.univariate.globalpoly import (
-    ClenshawCurtisQuadratureRule,
-)
+from pyapprox.quadrature.clenshaw_curtis import ClenshawCurtisQuadratureRule
 from pyapprox.polynomials.leja import (
     LejaSequence1D,
     ChristoffelWeighting,

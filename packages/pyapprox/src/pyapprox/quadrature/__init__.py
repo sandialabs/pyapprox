@@ -3,6 +3,7 @@
 This module provides quadrature rules for numerical integration including:
 - Tensor product quadrature rules
 - Stroud cubature rules for hypercubes
+- Clenshaw-Curtis quadrature on [-1, 1]
 
 Rules take 1-D rules and never a marginal distribution; Gauss rules for
 a marginal are built by
@@ -20,6 +21,7 @@ Protocols:
 - AdaptiveQuadratureRuleProtocol: Adaptive quadrature
 """
 
+from .clenshaw_curtis import ClenshawCurtisQuadratureRule
 from .cubature import (
     StroudCdD2,
     StroudCdD3,
@@ -32,7 +34,8 @@ __all__ = [
     # Tensor product
     "ParameterizedTensorProductQuadratureRule",
     "TensorProductRule",
-    # Cubature
+    # Closed-form rules
+    "ClenshawCurtisQuadratureRule",
     "StroudCdD2",
     "StroudCdD3",
     "StroudCdD5",

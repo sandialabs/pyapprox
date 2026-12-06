@@ -65,7 +65,6 @@ from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     RecurrenceProtocol,
 )
 from pyapprox.polynomials.univariate.globalpoly.quadrature import (
-    ClenshawCurtisQuadratureRule,
     GaussLobattoQuadratureRule,
     GaussQuadratureRule,
 )
@@ -110,5 +109,4 @@ __all__ = [
     # Quadrature
     "GaussQuadratureRule",
     "GaussLobattoQuadratureRule",
-    "ClenshawCurtisQuadratureRule",
 ]

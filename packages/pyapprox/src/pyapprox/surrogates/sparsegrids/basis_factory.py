@@ -52,9 +52,6 @@ from pyapprox.polynomials.leja.weighting import ChristoffelWeighting
 from pyapprox.polynomials.univariate.globalpoly.orthopoly_base import (
     OrthonormalPolynomial1D,
 )
-from pyapprox.polynomials.univariate.globalpoly.quadrature import (
-    ClenshawCurtisQuadratureRule,
-)
 from pyapprox.polynomials.univariate.lagrange import LagrangeBasis1D
 from pyapprox.polynomials.univariate.piecewisepoly import (
     DynamicPiecewiseBasis,
@@ -68,6 +65,7 @@ from pyapprox.polynomials.univariate.transforms import (
     Univariate1DTransformProtocol,
 )
 from pyapprox.probability.protocols.distribution import MarginalProtocol
+from pyapprox.quadrature.clenshaw_curtis import ClenshawCurtisQuadratureRule
 from pyapprox.surrogates.affine.marginal_bases import (
     DefaultPairing,
     MarginalPolynomial,
@@ -627,9 +625,7 @@ class ClenshawCurtisLagrangeFactory(Generic[Array]):
     def _setup(self) -> None:
         """Initialize Clenshaw-Curtis quadrature and transform (lazy)."""
         if self._cc_rule is None:
-            self._cc_rule = ClenshawCurtisQuadratureRule(
-                self._bkd, store=True, prob_measure=True
-            )
+            self._cc_rule = ClenshawCurtisQuadratureRule(self._bkd, store=True)
             self._transform = transform_for_marginal(
                 self._marginal, self._bkd, self._pairing
             )
@@ -769,7 +765,7 @@ class PrebuiltBasisFactory(Generic[Array]):
     --------
     >>> from pyapprox.util.backends.numpy import NumpyBkd
     >>> from pyapprox.polynomials.univariate import LagrangeBasis1D
-    >>> from pyapprox.polynomials.univariate.globalpoly import (
+    >>> from pyapprox.quadrature.clenshaw_curtis import (
     ...     ClenshawCurtisQuadratureRule,
     ... )
     >>> bkd = NumpyBkd()

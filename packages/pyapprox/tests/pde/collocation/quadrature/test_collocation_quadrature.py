@@ -1,6 +1,5 @@
 """Tests for collocation quadrature weights."""
 
-
 from pyapprox.pde.collocation.basis.chebyshev.basis_1d import (
     ChebyshevBasis1D,
 )
@@ -11,9 +10,7 @@ from pyapprox.pde.collocation.mesh.transforms.affine import (
 from pyapprox.pde.collocation.quadrature.collocation_quadrature import (
     CollocationQuadrature1D,
 )
-from pyapprox.polynomials.univariate.globalpoly.quadrature import (
-    ClenshawCurtisQuadratureRule,
-)
+from pyapprox.quadrature.clenshaw_curtis import ClenshawCurtisQuadratureRule
 from pyapprox.util.backends.protocols import Array
 
 

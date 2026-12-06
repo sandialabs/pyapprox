@@ -40,10 +40,8 @@ from pyapprox.pde.models.collocation.steady_residual import (
     collocation_steady_residual,
 )
 from pyapprox.polynomials.induced import InducedSampler
-from pyapprox.polynomials.univariate.globalpoly.quadrature import (
-    ClenshawCurtisQuadratureRule,
-)
 from pyapprox.probability import UniformMarginal
+from pyapprox.quadrature.clenshaw_curtis import ClenshawCurtisQuadratureRule
 from pyapprox.surrogates.affine.basis.orthonormal_poly import (
     OrthonormalPolynomialBasis,
 )
@@ -130,7 +128,7 @@ def _sine_encoder(
     modes = np.arange(1, nmodes + 1)
     raw = np.sqrt(2.0) * np.sin(np.outer(np_nodes, modes) * np.pi)
 
-    rule = ClenshawCurtisQuadratureRule(bkd, store=True, prob_measure=True)
+    rule = ClenshawCurtisQuadratureRule(bkd, store=True)
     quad_nodes, quad_weights = rule(np_nodes.shape[0])
     # The rule is built on [-1, 1] and ordered by its own convention;
     # match each weight to the mesh node it belongs to.

@@ -150,6 +150,14 @@ section is renamed to the version number when a release is tagged (see
 
 ### Changed
 
+- **Breaking: `ClenshawCurtisQuadratureRule` moved to
+  `pyapprox.quadrature.clenshaw_curtis` and lost `prob_measure`.** Import
+  it from there or from `pyapprox.quadrature`; the old path
+  `pyapprox.polynomials.univariate.globalpoly(.quadrature)` no longer
+  exports it (no alias: `polynomials` and `quadrature` do not import each
+  other). Its weights are always probability weights, summing to 1; for
+  the Lebesgue measure on [-1, 1] multiply them by 2, which is what
+  `prob_measure=False` did.
 - **Breaking: `GaussianTransform` and `IndependentGaussianTransform`
   take marginals with `sf` and `isf`.** They declare
   `GaussianTransformMarginalProtocol` (`nvars`, `cdf`, `sf`, `invcdf`,
